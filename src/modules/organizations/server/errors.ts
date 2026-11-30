@@ -223,6 +223,9 @@ export function mapWorkspaceDataError(error: unknown): WorkspaceError {
     if (message.includes("INBOX_REPLY_CHANGED")) {
       return new WorkspaceError("INBOX_REPLY_CHANGED", 409, "This reply changed since you opened it, or it is not at a stage where this is possible. Reload and try again.");
     }
+    if (message.includes("INBOX_PROPERTY_MEDIA_NOT_FOUND")) {
+      return new WorkspaceError("NOT_FOUND", 404, "This property file was not found, or you cannot open it.");
+    }
     if (message.includes("INBOX_REPLY_LIMIT")) {
       return new WorkspaceError("VALIDATION_ERROR", 400, "This conversation already has 10 open replies. Send or cancel some first.");
     }

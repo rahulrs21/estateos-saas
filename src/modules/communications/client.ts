@@ -32,7 +32,18 @@ export async function communicationsSend<T>(path: string, organizationId: string
   }), fallback);
 }
 
-export const errorMessage = (error: unknown, fallback: string) => error instanceof Error && error.message ? error.message : fallback;
+/** A file as the raw request body (Phase 7G.2 inbox media), with the same CSRF token and company header as every change. */
+export async function communicationsUpload<T>(path: string, organizationId: string, file: Blob, headers: Record<string, string>, fallback = "The file could not be uploaded.") {
+  const csrf = await fetch("/api/auth/csrf", {credentials: "same-origin", cache: "no-store"});
+  const token = ((await csrf.json().catch(() => ({}))) as {csrfToken?: string}).csrfToken;
+  if (!csrf.ok || !token) throw new CommunicationsRequestError("Could not prepare a secure request. Reload and try again.", "CSRF_UNAVAILABLE", csrf.status);
+  return readJson<T>(await fetch(path, {
+    method: "POST", credentials: "same-origin", cache: "no-store", body: file,
+    headers: {...headers, "X-CSRF-Token": token, "X-EstateOS-Organization": organizationId, "Content-Type": "application/octet-stream"},
+  }), fallback);
+}
+
+export const errorMessage =(error: unknown, fallback: string) => error instanceof Error && error.message ? error.message : fallback;
 
 export function formatDuration(seconds: number) {
   const minutes = Math.floor(seconds / 60), rest = seconds % 60;

@@ -121,6 +121,8 @@ const metaAdsUserToken = "e2e-meta-ads-long-token-" + randomBytes(12).toString("
 const dubaiDate = offset => new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Dubai"}).format(new Date(Date.now() + offset * 86_400_000));
 metaForms.set(META_CONNECT_FORM, {id: META_CONNECT_FORM, name: "E2E Connected form", status: "ACTIVE", questions: [{key: "full_name", label: "Full name", type: "FULL_NAME"}, {key: "email", label: "Email", type: "EMAIL"}, {key: "price_range", label: "Your price range", type: "CUSTOM"}]});
 let graphMessages = 0;
+// Phase 7G.2: files EstateOS uploaded to Meta before sending them (multipart; the fake records what it saw).
+const graphUploads = [];
 const graph = createHttpServer((request, response) => {
   let raw = "";
   request.on("data", chunk => { raw += chunk; });
@@ -236,6 +238,10 @@ const graph = createHttpServer((request, response) => {
     if (request.method === "GET" && request.url.startsWith(`/v27.0/${WA_WABA}/phone_numbers?`)) return reply(200, {data: [{id: WA_ACCOUNT}]});
     if (request.method === "GET" && request.url.startsWith(`/v27.0/${WA_WABA}/message_templates?`)) return reply(200, {data: graphTemplates});
     if (request.method === "GET" && /^\/v27\.0\/\d+\/(phone_numbers|message_templates)\?/.test(request.url)) return reply(400, {error: {code: 100, message: "Unsupported get request. Object does not exist."}});
+    if (request.method === "POST" && request.url === `/v27.0/${WA_ACCOUNT}/media`) {
+      graphUploads.push({contentType: request.headers["content-type"] ?? "", product: raw.includes('name="messaging_product"') && raw.includes("whatsapp"), png: raw.includes("PNG"), pdf: raw.includes("%PDF-")});
+      return reply(200, {id: `E2E-UPLOADED-${graphUploads.length}`});
+    }
     if (request.method === "POST" && request.url === `/v27.0/${WA_ACCOUNT}/messages`) {
       if (body?.to === "447700900704") return reply(400, {error: {code: 131026, message: "Message undeliverable."}});
       graphMessages += 1;
@@ -2015,6 +2021,112 @@ try {
   await waitFor("location.pathname === '/leads/new' && Boolean(document.querySelector('form [name=fullName]'))", "the new lead form from a shared contact");
   assert.deepEqual(await evaluate("({name: document.querySelector('form [name=fullName]').value, phone: document.querySelector('form [name=phone]').value})"), {name: "Omar Buyer", phone: "+971500000001"});
   pass("Phase 7G.1: a voice note plays in the chat through the authorized route; a shared location (with Open in Maps) and a contact show as text cards; Create lead starts a lead from the contact");
+
+  // Phase 7G.2: a photo from the computer is attached in the message box, goes for approval, the approver sees the file
+  // itself, and sending uploads it to Meta first; a property's brochure is copied into the reply; refused files store nothing.
+  const PNG64 = graphMedia.get("MEDIA-PHOTO-1").bytes.toString("base64");
+  const upload = (conversationId, base64, name, {caption = "", send = false} = {}) => evaluate(`(async()=>{const c=await (await fetch('/api/auth/csrf')).json();
+    const bytes=Uint8Array.from(atob(${JSON.stringify(base64)}),ch=>ch.charCodeAt(0));
+    const r=await fetch(${JSON.stringify(`/api/inbox/conversations/${conversationId}/replies/media`)},{method:'POST',body:bytes,headers:{'Content-Type':'application/octet-stream','X-CSRF-Token':c.csrfToken,
+      'X-EstateOS-Organization':${JSON.stringify(f.orgA)},'X-File-Name':encodeURIComponent(${JSON.stringify(name)}),'X-Caption':encodeURIComponent(${JSON.stringify(caption)}),'X-Send':${JSON.stringify(send ? "1" : "0")}}});
+    let body=null;const text=await r.text();try{body=JSON.parse(text)}catch{body=text}return {status:r.status,body};})()`, 240000);
+  const outboundJobs = async () => (await sql(`query J($org: UUID!, $id: UUID!) { outboundMessageJobs(where: {organizationId: {eq: $org}, conversationId: {eq: $id}, attachmentPath: {isNull: false}}) { id attachmentPath attachmentFileName stage } }`,
+    {org: f.orgA, id: liveConversation})).outboundMessageJobs;
+  const repliesNow = async () => (await api(`/api/inbox/conversations/${liveConversation}/replies`)).body.data.replies;
+  const orgKey = String(f.orgA).replaceAll("-", "").toLowerCase();
+  const bucket = getStorage(authApp).bucket(BUCKET);
+  await signIn("owner-a");
+  await load(`/inbox/${liveConversation}`, "Boolean(document.querySelector('[data-testid=composer-attach]'))");
+  await evaluate("document.querySelector('[data-testid=composer-attach]').click()");
+  await waitFor("Boolean(document.querySelector('[data-testid=attach-file-input]'))", "the attach dialog");
+  await evaluate(`(()=>{const i=document.querySelector('[data-testid=attach-file-input]');const bytes=Uint8Array.from(atob(${JSON.stringify(PNG64)}),c=>c.charCodeAt(0));
+    const t=new DataTransfer();t.items.add(new File([bytes],'floor-plan.png',{type:'image/png'}));i.files=t.files;i.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await waitFor("document.querySelector('[data-testid=composer-attachment]')?.innerText.includes('floor-plan.png') && !document.querySelector('[role=dialog]')", "the chosen file in the message box");
+  await evaluate(`(()=>{const e=document.querySelector('form textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'Floor plan for unit 1204');e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await pause(200);
+  assert.equal(await evaluate("document.querySelector('form textarea').placeholder"), "Add a caption (optional)");
+  await screenshot("whatsapp-attach-composer");
+  await evaluate("document.querySelector('[data-testid=composer-send]').click()");
+  await waitFor("Boolean(document.querySelector('[data-testid=reply-row-attachment]')) && !document.querySelector('[data-testid=composer-attachment]')", "the file reply waiting for approval");
+  const photoReply = (await repliesNow()).find(item => item.attachment?.fileName === "floor-plan.png");
+  assert.deepEqual({stage: photoReply.stage, kind: photoReply.attachment.kind, mime: photoReply.attachment.mimeType, caption: photoReply.content, edit: photoReply.can.edit, property: photoReply.attachment.fromProperty},
+    {stage: "PENDING_APPROVAL", kind: "IMAGE", mime: "image/png", caption: "Floor plan for unit 1204", edit: false, property: false}, "approval is required, as for text");
+  const storedPhoto = (await outboundJobs()).find(row => row.attachmentFileName === "floor-plan.png");
+  assert.match(storedPhoto.attachmentPath, new RegExp(`^organizations/${orgKey}|^organizations/${f.orgA}`));
+  assert.ok(storedPhoto.attachmentPath.includes("/inbox/outbound/"), "stored privately with the reply");
+  assert.equal((await bucket.file(storedPhoto.attachmentPath).exists())[0], true);
+  const uploadsBefore = graphUploads.length;
+  assert.equal(graphRequests.filter(item => item.url.endsWith("/media") && item.method === "POST").length, 0, "nothing goes to Meta before approval");
+
+  // The approver sees the file itself, then approves; the author sends it.
+  await signIn("admin-a");
+  await load(`/inbox/${liveConversation}`, "Boolean(document.querySelector('[data-testid=reply-row-attachment]'))");
+  await evaluate("[...document.querySelectorAll('[data-testid=inbox-reply]')].find(r=>r.querySelector('[data-testid=reply-row-attachment]')).querySelector('[aria-label=\"Open the reply\"]').click()");
+  await waitFor("document.querySelector('[data-testid=reply-attachment-preview]')?.complete && document.querySelector('[data-testid=reply-attachment-preview]').naturalWidth > 0", "the approver's preview of the photo");
+  const previewUrl = await evaluate("document.querySelector('[data-testid=reply-attachment-preview]').getAttribute('src')");
+  const previewHead = await evaluate(`fetch(${JSON.stringify(previewUrl)}).then(r=>({type: r.headers.get('content-type'), disposition: r.headers.get('content-disposition'), csp: r.headers.get('content-security-policy'), cache: r.headers.get('cache-control')}))`);
+  assert.deepEqual({type: previewHead.type, inline: previewHead.disposition.startsWith("inline"), csp: previewHead.csp, cache: previewHead.cache}, {type: "image/png", inline: true, csp: "default-src 'none'; sandbox", cache: "private, no-store"});
+  await screenshot("whatsapp-attach-approval");
+  const pendingPhoto = (await repliesNow()).find(item => item.id === photoReply.id);
+  assert.equal((await post(`/api/inbox/conversations/${liveConversation}/replies/${photoReply.id}/decide`, {expectedRevision: pendingPhoto.revision, decision: "APPROVE"})).status, 200);
+  await signIn("owner-a");
+  const approvedPhoto = (await repliesNow()).find(item => item.id === photoReply.id);
+  const sentPhoto = await post(`/api/inbox/conversations/${liveConversation}/replies/${photoReply.id}/send`, {expectedRevision: approvedPhoto.revision});
+  assert.equal(sentPhoto.status, 200, JSON.stringify(sentPhoto.body));
+  assert.equal(sentPhoto.body.data.stage, "SENT");
+  assert.equal(graphUploads.length, uploadsBefore + 1);
+  const uploaded = graphUploads.at(-1);
+  assert.deepEqual({multipart: uploaded.contentType.startsWith("multipart/form-data"), product: uploaded.product, png: uploaded.png}, {multipart: true, product: true, png: true}, "the file went to Meta's media upload");
+  const uploadRequest = graphRequests.filter(item => item.method === "POST" && item.url.endsWith("/media")).at(-1);
+  assert.equal(uploadRequest.authorization, `Bearer ${graphToken}`, "uploaded with the channel's token");
+  const photoMessage = graphRequests.filter(item => item.method === "POST" && item.url.endsWith("/messages")).at(-1);
+  assert.deepEqual(photoMessage.body, {messaging_product: "whatsapp", recipient_type: "individual", to: "447700900703", type: "image", image: {id: `E2E-UPLOADED-${graphUploads.length}`, caption: "Floor plan for unit 1204"}});
+  const lastOutbound = (await liveRows()).filter(row => row.direction === "OUTBOUND").at(-1);
+  assert.deepEqual([lastOutbound.messageType, lastOutbound.deliveryStatus], ["IMAGE", "SENT"]);
+  await load(`/inbox/${liveConversation}`, "[...document.querySelectorAll('[data-testid=attachment-preview]')].filter(i=>i.complete&&i.naturalWidth>0).length >= 2");
+  await screenshot("whatsapp-attach-sent");
+
+  // A property's brochure: listed for the member, copied into the reply (later property changes never change it), deleted with an unsent reply.
+  const brochureProperty = randomUUID(), brochureId = randomUUID(), webpId = randomUUID();
+  await sql(`mutation P($data: [Property_Data!]!) { property_insertMany(data: $data) }`, {data: [{organizationId: f.orgA, id: brochureProperty, propertyReference: `E2E-BROCHURE-${brochureProperty.slice(0, 6)}`,
+    propertyType: "APARTMENT", emirate: "DUBAI", community: "E2E Brochure Bay", unitNumber: "905", createdByUid: "owner-a", updatedByUid: "owner-a"}]});
+  const brochurePath = `organizations/${f.orgA}/properties/${brochureProperty}/${brochureId}.pdf`, webpPath = `organizations/${f.orgA}/properties/${brochureProperty}/${webpId}.webp`;
+  const pdfBytes = Buffer.from("%PDF-1.4\n% E2E fictional brochure\n%%EOF\n");
+  const webpBytes = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBPVP8 "), Buffer.alloc(8)]);
+  await bucket.file(brochurePath).save(pdfBytes, {contentType: "application/pdf"});
+  await bucket.file(webpPath).save(webpBytes, {contentType: "image/webp"});
+  await sql(`mutation M($data: [InventoryMedia_Data!]!) { inventoryMedia_insertMany(data: $data) }`, {data: [
+    {organizationId: f.orgA, id: brochureId, propertyId: brochureProperty, storagePath: brochurePath, fileName: "brochure.pdf", contentType: "application/pdf", byteSize: String(pdfBytes.length), mediaKind: "BROCHURE", status: "ACTIVE", sortOrder: 0, uploadedByUid: "owner-a"},
+    {organizationId: f.orgA, id: webpId, propertyId: brochureProperty, storagePath: webpPath, fileName: "terrace.webp", contentType: "image/webp", byteSize: String(webpBytes.length), mediaKind: "PROPERTY_PHOTO", status: "ACTIVE", sortOrder: 1, uploadedByUid: "owner-a"}]});
+  const options = (await api(`/api/inbox/conversations/${liveConversation}/property-media?q=${encodeURIComponent("Brochure Bay")}`)).body.data;
+  const listedProperty = options.properties.find(item => item.id.replaceAll("-", "") === brochureProperty.replaceAll("-", ""));
+  const listedFiles = Object.fromEntries(listedProperty.media.map(item => [item.fileName, {sendable: item.sendable, kind: item.kind}]));
+  assert.deepEqual(listedFiles, {"brochure.pdf": {sendable: true, kind: "DOCUMENT"}, "terrace.webp": {sendable: false, kind: null}});
+  assert.match(listedProperty.media.find(item => item.fileName === "terrace.webp").reason, /JPEG or PNG/);
+  const refusedWebp = await post(`/api/inbox/conversations/${liveConversation}/replies/media`, {propertyMediaId: webpId, caption: "", send: false});
+  assert.equal(refusedWebp.status, 400);
+  const fromProperty = await post(`/api/inbox/conversations/${liveConversation}/replies/media`, {propertyMediaId: brochureId, caption: "The brochure, as promised", send: false});
+  assert.equal(fromProperty.status, 201, JSON.stringify(fromProperty.body));
+  assert.equal(fromProperty.body.data.outcome, "DRAFTED");
+  const brochureReply = (await repliesNow()).find(item => item.id === fromProperty.body.data.id);
+  assert.deepEqual({stage: brochureReply.stage, kind: brochureReply.attachment.kind, name: brochureReply.attachment.fileName, property: brochureReply.attachment.fromProperty},
+    {stage: "DRAFT", kind: "DOCUMENT", name: "brochure.pdf", property: true});
+  const copied = (await outboundJobs()).find(row => row.id.replaceAll("-", "") === fromProperty.body.data.id.replaceAll("-", ""));
+  assert.notEqual(copied.attachmentPath, brochurePath, "copied into the inbox store");
+  assert.equal((await bucket.file(copied.attachmentPath).exists())[0], true);
+  const removed = await post(`/api/inbox/conversations/${liveConversation}/replies/${brochureReply.id}`, {expectedRevision: brochureReply.revision}, f.orgA, "DELETE");
+  assert.equal(removed.status, 200, JSON.stringify(removed.body));
+  assert.equal((await bucket.file(copied.attachmentPath).exists())[0], false, "an unsent reply's file is deleted with it");
+  assert.equal((await bucket.file(brochurePath).exists())[0], true, "the property's own file is untouched");
+
+  // Refused before anything is stored: a program renamed as a PDF, and a reply to a conversation the member cannot see.
+  const jobsBefore = (await outboundJobs()).length;
+  const disguisedUpload = await upload(liveConversation, Buffer.from("MZ\u0090\u0000\u0003 This program cannot be run in DOS mode").toString("base64"), "contract.pdf", {send: true});
+  assert.equal(disguisedUpload.status, 400);
+  assert.match(disguisedUpload.body.error.message, /not a photo, video or document/);
+  assert.equal((await upload(randomUUID(), PNG64, "x.png")).status, 404, "an unknown conversation");
+  assert.equal((await outboundJobs()).length, jobsBefore, "nothing was drafted");
+  pass("Phase 7G.2: a photo is attached in the message box with a caption, goes for approval, the approver sees the file, and sending uploads it to Meta with the channel's token before an image message; a property's brochure is copied into the reply and deleted with it; WebP photos and disguised programs are refused");
 
   // ------------------------------------------------------------ 7B.1: refusals and the test-recipient rule
   const refusedStart = await post("/api/inbox/whatsapp/start", {connectionId: liveChannel.id, phone: "+44 7700 900704", template});

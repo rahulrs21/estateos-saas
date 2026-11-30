@@ -28,6 +28,9 @@ import { emailRecipientAllowed, emailSendingConfigured, mailboxAccessToken, prov
 import { outlookFindSentReply, outlookReply, outlookReplyReference } from "./microsoft";
 import { renderTemplate, templateComponents, templateValueProblems, templateValues } from "../whatsapp-templates";
 import { approvedTemplate } from "./whatsapp-templates";
+import { uploadWhatsAppMedia } from "./whatsapp-cloud";
+import { createMediaReply, deleteOutboundFile, readOutboundFile, type MediaInput } from "./outbound-media";
+import { MEDIA_LIMITS, mediaPreviewText, type MediaKind } from "../outbound-media";
 
 /*
  * Inbox replies (docs/UNIFIED_INBOX.md#outbound). Members draft, check and
@@ -103,6 +106,8 @@ export async function listReplies(context: Context, rawConversationId: string) {
     role, approvalRequired: data.settings?.approvalRequired ?? true, aiEnabled: data.settings?.aiEnabled ?? false, simulatorSend, sendMode: delivery.mode,
     // WhatsApp outside the 24-hour window (or a business-started conversation): only an approved template can be sent.
     templateOnly: conversation.channel === "WHATSAPP" && !conversation.simulated && Boolean(window && !window.open),
+    // Phase 7G.2: a photo, video or document can be attached in real WhatsApp conversations (sent within the 24-hour window).
+    mediaAllowed: conversation.channel === "WHATSAPP" && !conversation.simulated && Boolean(conversation.channelConnectionId),
     sendingNote: simulatorSend ? "Developer simulator: approved replies are delivered to this simulated conversation only."
       : delivery.mode === "WHATSAPP" ? (delivery.live ? "WhatsApp (real customers): approved replies are sent by Meta to this customer." : "WhatsApp (test mode): approved replies are sent by Meta to this test number.")
       : delivery.mode === "EMAIL" ? `Email (test mode): approved replies are sent from ${conversation.channelConnection?.externalAccountReference ?? "the mailbox"} in this thread, to this test address.`
@@ -116,13 +121,15 @@ export async function listReplies(context: Context, rawConversationId: string) {
       const approval = outboundApproval({approverUid: me, approverRole: role, createdByUid: job.createdByUid, lastEditedByUid: job.lastEditedByUid ?? null});
       return {
         id: canonicalUuid(job.id), stage, stageLabel: STAGE_LABELS[stage], source: job.source as OutboundSource, content: job.content, edited: job.edited, revision: job.revision,
+        attachment: job.attachmentKind && job.attachmentFileName ? {kind: job.attachmentKind as MediaKind, label: MEDIA_LIMITS[job.attachmentKind as MediaKind]?.label ?? "File", fileName: job.attachmentFileName,
+          mimeType: job.attachmentMimeType ?? "application/octet-stream", sizeBytes: job.attachmentSizeBytes ?? 0, fromProperty: job.attachmentSource === "PROPERTY"} : null,
         template: parseTemplate(job.templateName), templateValues: parseJson<Record<string, string>>(job.templateParamsJson, {}),
         versions: parseJson<Array<{content: string; at: string; by: string | null}>>(job.versionsJson, []), validation: parseJson<ValidationResult | null>(job.validationJson, null),
         createdBy: job.createdBy?.displayName ?? null, lastEditedBy: job.lastEditedBy?.displayName ?? null, approvedBy: job.approvedBy?.displayName ?? null, approvedAt: job.approvedAt ?? null,
         approvalRequestedAt: job.approvalRequestedAt ?? null, approvalNote: job.approvalNote ?? null, selfApproved: job.selfApproved, failureReason: job.failureReason ?? null,
         messageId: id(job.messageId), createdAt: job.createdAt, updatedAt: job.updatedAt,
         can: {
-          edit: EDITABLE_STAGES.includes(stage) && !job.templateName, check: stage === "DRAFT", submit: stage === "VALIDATED",
+          edit: EDITABLE_STAGES.includes(stage) && !job.templateName && !job.attachmentKind, check: stage === "DRAFT", submit: stage === "VALIDATED",
           decide: stage === "PENDING_APPROVAL" && approval.allowed, ownReply: stage === "PENDING_APPROVAL" && approver && !approval.allowed,
           cancel: CANCELLABLE_STAGES.includes(stage) && (approver || own),
           remove: !["QUEUED", "SENT"].includes(stage) && (approver || own), send: stage === "APPROVED" && delivery.mode !== null,
@@ -207,7 +214,7 @@ async function validationOf(context: Context, input: Awaited<ReturnType<typeof r
     channel: target.channel as InboxChannel, provider, connectionStatus: target.channelConnection?.connectionStatus ?? null,
     deliverable: delivery.mode !== null, deliveryNote: delivery.note, templateName: job.templateName ?? null,
     optedOut: target.optedOut, suppressed: restrictions.numbers.some(row => row.scope === "ALL") || restrictions.emails.length > 0, lastInboundAt: target.lastInboundAt ?? null,
-    content: job.content, source: job.source as OutboundSource, edited: job.edited, unsupportedNumbers: insight?.unsupportedNumbers ?? [], now: Date.now(),
+    content: job.content, source: job.source as OutboundSource, edited: job.edited, unsupportedNumbers: insight?.unsupportedNumbers ?? [], now: Date.now(), attachmentKind: job.attachmentKind ?? null,
   });
 }
 
@@ -269,6 +276,8 @@ export async function deleteReply(context: Context, rawConversationId: string, r
   const {replyId, job} = await replyFacts(context, rawConversationId, rawId);
   if (job.stage === "QUEUED" || job.stage === "SENT") throw new WorkspaceError("INBOX_REPLY_CHANGED", 409, "A reply that was sent (or is being sent) cannot be deleted.");
   await asMember(context, "DeleteInboxReply", (dc, options) => sdk.deleteInboxReply(dc, {organizationId: context.organizationId, id: replyId, expectedRevision}, options));
+  // Phase 7G.2: a file never queued goes with the reply (a queued or failed one is the thread's record of what was sent).
+  if (job.attachmentPath && !job.messageId) await deleteOutboundFile(context.organizationId, job.attachmentPath);
   return {id: replyId, deleted: true};
 }
 
@@ -306,6 +315,8 @@ export async function sendReply(context: Context, rawConversationId: string, raw
   if (delivery.mode === "WHATSAPP" && (!token || !connection.externalAccountReference)) {
     throw new WorkspaceError("INBOX_SENDING_DISABLED", 409, "The server has no access token for this WhatsApp channel. An administrator must set it and check the connection again.");
   }
+  // Phase 7G.2: files go on WhatsApp only.
+  if (job.attachmentKind && delivery.mode !== "WHATSAPP") throw new WorkspaceError("INBOX_SENDING_DISABLED", 409, "Files can be sent only on WhatsApp.");
   // Phase 7B.2: a template is read fresh from Meta before anything is queued. Paused, rejected, or changed since it
   // was drafted (it would no longer read as the approved text) means nothing is sent.
   let components: ReturnType<typeof templateComponents> | undefined;
@@ -322,6 +333,16 @@ export async function sendReply(context: Context, rawConversationId: string, raw
     await enforceRateLimit([{rule: {scope: "inbox.whatsapp.send", limit: 60, windowSeconds: 60}, subject: channel}], "This WhatsApp channel is sending too fast. Wait a minute and try again.");
     if (template) await enforceRateLimit([{rule: {scope: "inbox.whatsapp.templates.daily", limit: dailyTemplateLimit(), windowSeconds: 86_400}, subject: channel}],
       "This WhatsApp channel has sent its daily allowance of template messages (a cost guard). Try again tomorrow, or ask the server administrator to raise INBOX_WHATSAPP_DAILY_TEMPLATE_LIMIT.");
+  }
+  // Phase 7G.2: the file is uploaded to Meta before anything is queued, so a file Meta refuses queues nothing and the
+  // approved reply waits with the reason. The media ID is used once, in this message, and never logged.
+  let media: {kind: MediaKind; mediaId: string} | null = null;
+  if (job.attachmentKind && delivery.mode === "WHATSAPP") {
+    const bytes = await readOutboundFile(context.organizationId, job.attachmentPath);
+    const uploaded = await uploadWhatsAppMedia(token!, connection.externalAccountReference!, {bytes, mimeType: job.attachmentMimeType ?? "application/octet-stream", fileName: job.attachmentFileName ?? "attachment"});
+    console.info(JSON.stringify({event: "inbox.whatsapp.media_upload", replyId: facts.replyId, ok: uploaded.ok, code: uploaded.ok ? null : uploaded.code, kind: job.attachmentKind}));
+    if (!uploaded.ok) throw new WorkspaceError("INBOX_MEDIA_REFUSED", 409, uploaded.code === "TIMEOUT" || uploaded.code === "NETWORK" ? `${uploaded.message} Nothing was sent; try again.` : `Meta refused the file (${uploaded.code}): ${uploaded.message} Nothing was sent.`);
+    media = {kind: job.attachmentKind as MediaKind, mediaId: uploaded.mediaId};
   }
   const messageId = randomUUID();
   const simulated = target.simulated;
@@ -351,13 +372,17 @@ export async function sendReply(context: Context, rawConversationId: string, raw
   }
   const variables = {organizationId: context.organizationId, id: facts.replyId, conversationId: facts.conversation.id, messageId, actorUid: uid(context)};
   await asServer("QueueInboxReply", dc => sdk.queueInboxReply(dc, {...variables, expectedRevision, channelConnectionId: canonicalUuid(target.channelConnectionId!), content: job.content,
-    pendingExternalId: `pending:${facts.replyId}`, recipientIdentity: target.customerIdentity, preview: preview(job.content), simulated, template: Boolean(template)}));
+    pendingExternalId: `pending:${facts.replyId}`, recipientIdentity: target.customerIdentity, simulated, template: Boolean(template),
+    preview: preview(media ? mediaPreviewText(media.kind, job.attachmentFileName ?? "file", job.content.trim()) : job.content),
+    mediaKind: media?.kind ?? null, attachmentId: media ? randomUUID() : null, hasAttachment: Boolean(media)}));
 
   let ack: {accepted: true; providerMessageId: string} | {accepted: false; reason: string};
   if (delivery.mode === "WHATSAPP") {
     const sent = await sendWhatsAppMessage(token!, connection.externalAccountReference!, target.customerIdentity,
-      template ? {kind: "TEMPLATE", name: template.name, language: template.language, components} : {kind: "TEXT", text: job.content});
-    console.info(JSON.stringify({event: "inbox.whatsapp.send", replyId: facts.replyId, ok: sent.ok, code: sent.ok ? null : sent.code, template: Boolean(template)}));
+      template ? {kind: "TEMPLATE", name: template.name, language: template.language, components}
+        : media ? {kind: "MEDIA", type: media.kind === "IMAGE" ? "image" : media.kind === "VIDEO" ? "video" : "document", mediaId: media.mediaId, caption: job.content.trim(), fileName: job.attachmentFileName ?? undefined}
+        : {kind: "TEXT", text: job.content});
+    console.info(JSON.stringify({event: "inbox.whatsapp.send", replyId: facts.replyId, ok: sent.ok, code: sent.ok ? null : sent.code, template: Boolean(template), media: media?.kind ?? null}));
     ack = sent.ok ? {accepted: true, providerMessageId: sent.providerMessageId}
       : {accepted: false, reason: sent.code === "TIMEOUT" || sent.code === "NETWORK" ? `${sent.message} It may or may not have been delivered; check WhatsApp before sending again.` : `Meta refused it (${sent.code}): ${sent.message}`};
   } else if (delivery.mode === "EMAIL" && email) {
@@ -407,6 +432,19 @@ export type SendNowOutcome =
  */
 export async function sendNow(context: Context, rawConversationId: string, body: unknown): Promise<SendNowOutcome> {
   const {id} = await createReply(context, rawConversationId, body);
+  return sendCreated(context, rawConversationId, id);
+}
+
+/**
+ * Phase 7G.2: a reply with one file (from the computer or a property), drafted and, with sendNow, taken through the same
+ * steps as the message box's Send. Without sendNow it waits in Replies as a draft.
+ */
+export async function sendMedia(context: Context, rawConversationId: string, input: MediaInput, caption: unknown, now: boolean): Promise<SendNowOutcome | {id: string; outcome: "DRAFTED"}> {
+  const {id} = await createMediaReply(context, rawConversationId, input, caption);
+  return now ? sendCreated(context, rawConversationId, id) : {id, outcome: "DRAFTED"};
+}
+
+async function sendCreated(context: Context, rawConversationId: string, id: string): Promise<SendNowOutcome> {
   const revision = async () => (await replyFacts(context, rawConversationId, id)).job.revision;
   const checked = await checkReply(context, rawConversationId, id, {expectedRevision: await revision()});
   if (!checked.valid) return {id, outcome: "NEEDS_CHANGES", problems: checked.problems.map(problem => ({code: problem.code, message: problem.message, blocksApproval: problem.blocksApproval}))};

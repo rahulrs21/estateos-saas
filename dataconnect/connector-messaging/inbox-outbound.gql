@@ -16,7 +16,7 @@ query ListInboxReplies($organizationId: UUID!, $conversationId: UUID!)
     ]}]}}) @check(expr: "this != null", message: "INBOX_CONVERSATION_NOT_FOUND") {
     id
     jobs: outboundMessageJobs_on_conversation(orderBy: [{createdAt: DESC}], limit: 20) {
-      id stage source content templateName templateParamsJson versionsJson validationJson edited createdByUid createdBy {displayName} lastEditedByUid lastEditedBy {displayName}
+      id stage source content templateName templateParamsJson attachmentFileName attachmentMimeType attachmentSizeBytes attachmentKind attachmentSource versionsJson validationJson edited createdByUid createdBy {displayName} lastEditedByUid lastEditedBy {displayName}
       approvalRequestedAt approvedByUid approvedBy {displayName} approvedAt approvalNote selfApproved messageId providerMessageId failureReason revision createdAt updatedAt
     }
     insights: inboxAiInsights_on_conversation(orderBy: [{createdAt: DESC}], limit: 1) {id insightJson unverifiedCount coveredUntil draftJobId model source createdAt createdBy {displayName}}
@@ -43,12 +43,71 @@ mutation CreateInboxReplyDraft($organizationId: UUID!, $id: UUID!, $conversation
     metadata_expr: "{'event': 'DRAFTED', 'conversationId': vars.conversationId, 'source': 'AGENT'}"})
 }
 
+# Phase 7G.2 (docs/WHATSAPP_MEDIA_PLAN.md): a reply with one file (a photo, video or document) for a real WhatsApp
+# conversation, the content being its caption (may be empty). The server checked the file's content and Meta's limits
+# and stored it privately under the company's inbox path before this runs; it then goes through the same checks and
+# approval as any reply. Its caption is not edited in place: delete it and attach the file again.
+mutation CreateInboxMediaReplyDraft($organizationId: UUID!, $id: UUID!, $conversationId: UUID!, $caption: String!, $attachmentPath: String!, $attachmentFileName: String!,
+  $attachmentMimeType: String!, $attachmentSizeBytes: Int!, $attachmentKind: String!, $attachmentSource: String!, $attachmentInventoryMediaId: UUID)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.caption.size() <= 1024 && vars.attachmentKind in ['IMAGE', 'VIDEO', 'DOCUMENT'] && vars.attachmentSource in ['UPLOAD', 'PROPERTY'] && vars.attachmentSizeBytes >= 1 && vars.attachmentSizeBytes <= 26214400 && vars.attachmentFileName.size() >= 1 && vars.attachmentFileName.size() <= 200 && vars.attachmentMimeType.size() <= 100 && vars.attachmentPath.matches('^organizations/[0-9a-f-]{32,36}/inbox/outbound/[0-9a-f-]{32,36}[.][a-z0-9]{2,5}$') && ((vars.attachmentSource == 'PROPERTY') == (has(vars.attachmentInventoryMediaId) && vars.attachmentInventoryMediaId != null))") @transaction {
+  authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
+  current: query @redact {
+    conversation: inboxConversation(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $conversationId}, channel: {eq: WHATSAPP}, simulated: {eq: false}, channelConnectionId: {isNull: false}}, {_or: [
+      {organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}},
+      {assignedMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}},
+      {lead: {assignedMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}},
+      {assignedMembershipId: {isNull: true}, organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {eq: MANAGER}}}}}
+    ]}]}})
+      @check(expr: "this != null", message: "INBOX_CONVERSATION_NOT_FOUND") {id}
+    open: outboundMessageJobs(where: {organizationId: {eq: $organizationId}, conversationId: {eq: $conversationId}, stage: {in: [DRAFT, VALIDATED, PENDING_APPROVAL, APPROVED]}}, limit: 10) @check(expr: "this.size() < 10", message: "INBOX_REPLY_LIMIT") {id}
+  }
+  outboundMessageJob_insert(data: {organizationId: $organizationId, id: $id, conversationId: $conversationId, stage: DRAFT, source: "AGENT", content: $caption, attachmentPath: $attachmentPath,
+    attachmentFileName: $attachmentFileName, attachmentMimeType: $attachmentMimeType, attachmentSizeBytes: $attachmentSizeBytes, attachmentKind: $attachmentKind, attachmentSource: $attachmentSource,
+    attachmentInventoryMediaId: $attachmentInventoryMediaId, createdByUid_expr: "auth.uid", lastEditedByUid_expr: "auth.uid"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: INBOX_OUTBOUND_CHANGED, targetType: OUTBOUND_MESSAGE, targetId: $id,
+    metadata_expr: "{'event': 'DRAFTED', 'conversationId': vars.conversationId, 'source': 'AGENT', 'attachment': vars.attachmentKind, 'attachmentSource': vars.attachmentSource}"})
+}
+
+# Phase 7G.2: the photos, floor plans, brochures and documents of properties this member may open, for attaching to a
+# WhatsApp reply. The rule is the inventory's own: OWNERs and ADMINs see every property's media, AGENTs only the media of
+# properties assigned to them, others none. The linked lead's shortlisted properties come first; a search finds others.
+query InboxPropertyMedia($organizationId: UUID!, $hasLead: Boolean!, $leadId: UUID, $search: String! = "%", $hasSearch: Boolean!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && (!has(vars.search) || vars.search.size() <= 82)") {
+  me: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+  shortlisted: properties(where: {_and: [{organizationId: {eq: $organizationId}, archivedAt: {isNull: true}, leadPropertyInterests_on_property: {exist: {leadId: {eq: $leadId}}}}, {_or: [
+      {organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}},
+      {assignedMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {eq: AGENT}}}
+    ]}]},
+    orderBy: [{updatedAt: DESC}], limit: 10) @include(if: $hasLead) {
+    id propertyReference unitNumber community project {projectName} building {name}
+    media: inventoryMedias_on_property(where: {status: {eq: ACTIVE}, archivedAt: {isNull: true}}, orderBy: [{isCover: DESC}, {sortOrder: ASC}, {createdAt: ASC}], limit: 30) {id fileName contentType byteSize mediaKind}
+  }
+  found: properties(where: {_and: [{organizationId: {eq: $organizationId}, archivedAt: {isNull: true}}, {_or: [{propertyReference: {pattern: {like: $search, ignoreCase: true}}}, {community: {pattern: {like: $search, ignoreCase: true}}}, {unitNumber: {pattern: {like: $search, ignoreCase: true}}}]}, {_or: [
+      {organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}},
+      {assignedMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {eq: AGENT}}}
+    ]}]},
+    orderBy: [{updatedAt: DESC}], limit: 10) @include(if: $hasSearch) {
+    id propertyReference unitNumber community project {projectName} building {name}
+    media: inventoryMedias_on_property(where: {status: {eq: ACTIVE}, archivedAt: {isNull: true}}, orderBy: [{isCover: DESC}, {sortOrder: ASC}, {createdAt: ASC}], limit: 30) {id fileName contentType byteSize mediaKind}
+  }
+}
+
+# Phase 7G.2: one property file the member may open (the same rule as above), before the server copies it into the reply.
+query InboxPropertyMediaFile($organizationId: UUID!, $id: UUID!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") {
+  media: inventoryMedia(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: ACTIVE}, archivedAt: {isNull: true}, propertyId: {isNull: false}}, {property: {_and: [{archivedAt: {isNull: true}}, {_or: [
+      {organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}},
+      {assignedMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {eq: AGENT}}}
+    ]}]}}]}})
+    @check(expr: "this != null", message: "INBOX_PROPERTY_MEDIA_NOT_FOUND") {id fileName contentType byteSize mediaKind storagePath propertyId}
+}
+
 # Editing returns the reply to DRAFT (an approval request is withdrawn) and keeps the earlier text.
 mutation UpdateInboxReplyDraft($organizationId: UUID!, $id: UUID!, $expectedRevision: Int!, $content: String!, $versionsJson: String!)
   @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.content.size() >= 1 && vars.content.size() <= 4000 && vars.versionsJson.size() <= 20000") @transaction {
   authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
   current: query @redact {
-    job: outboundMessageJob(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}, stage: {in: [DRAFT, VALIDATED, PENDING_APPROVAL]}}, {conversation: {_or: [
+    job: outboundMessageJob(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}, stage: {in: [DRAFT, VALIDATED, PENDING_APPROVAL]}, attachmentPath: {isNull: true}}, {conversation: {_or: [
       {organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}},
       {assignedMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}},
       {lead: {assignedMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}},

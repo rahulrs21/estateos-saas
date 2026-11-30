@@ -1,9 +1,11 @@
 import "server-only";
 
 import { connection } from "next/server";
+import { z } from "zod";
 import { enforceRateLimit } from "@/lib/rate-limit/server";
+import { WorkspaceError } from "@/modules/organizations/server/errors";
 import type { Context } from "@/modules/communications/server/data";
-import { errorResponse, read, readContext, write as baseWrite } from "@/modules/communications/server/http";
+import { binaryWrite, errorResponse, read, readContext, write as baseWrite } from "@/modules/communications/server/http";
 import { attachmentFile } from "./attachments";
 import { isInlineType } from "../attachments";
 import { checkConnection, createConnection, listConnections, setConnectionEnabled, setConnectionLiveSending, setConnectionSending, updateConnection } from "./connections";
@@ -14,7 +16,9 @@ import {
 } from "./conversations";
 import { SIMULATOR_BODY_BYTES, inboxSimulatorState, simulateInbound, simulateReceipt, simulateWebsiteEnquiry } from "./simulator";
 import { analyseConversation, applyRequirements } from "./assistant";
-import { cancelReply, checkReply, createReply, decideReply, listReplies, sendNow, sendReply, startWhatsAppConversation, submitReply, updateReply, deleteReply } from "./outbound";
+import { cancelReply, checkReply, createReply, decideReply, listReplies, sendMedia, sendNow, sendReply, startWhatsAppConversation, submitReply, updateReply, deleteReply } from "./outbound";
+import { propertyMediaOptions, replyMediaFile } from "./outbound-media";
+import { MAX_MEDIA_BYTES, decodeFileNameHeader } from "../outbound-media";
 import { devToolsEnabled } from "@/modules/communications/dev/guard";
 import { completeMailboxConnect, disconnectMailbox, listMailboxes, setMailboxSending, startMailboxConnect, type ConnectOutcome, type MailProvider } from "./mailboxes";
 import { syncMailboxNow } from "./mail-sync";
@@ -66,6 +70,49 @@ export function replyActionResponse(request: Request, id: string, replyId: strin
   const work = REPLY_ACTIONS[action as keyof typeof REPLY_ACTIONS];
   if (!work || !Object.hasOwn(REPLY_ACTIONS, action)) return new Response(null, {status: 404, headers: {"Cache-Control": "no-store"}});
   return write(request, `inbox.replies.${action}`, (context, body) => work(context, id, replyId, body));
+}
+// Phase 7G.2: files on WhatsApp replies. Attaching stores a file, so it has its own limit per member as well.
+const MEDIA_LIMIT = {scope: "inbox.media.member", limit: 30, windowSeconds: 600};
+const mediaLimit = (context: Context) => enforceRateLimit([{rule: WRITE_LIMIT, subject: context.membership.id}, {rule: MEDIA_LIMIT, subject: context.membership.id}],
+  "You are attaching files too quickly. Wait a few minutes and try again.");
+const propertyMediaSchema = z.strictObject({propertyMediaId: z.string().max(64), caption: z.string().max(1100).optional(), send: z.boolean().default(false)});
+/**
+ * A reply with a file: a property's file (JSON naming it) or one from the member's computer (the raw file as the body,
+ * its name, caption and whether to send in percent-encoded headers). With send, the reply takes the message box's Send
+ * steps; otherwise it waits in Replies as a draft.
+ */
+export function mediaReplyResponse(request: Request, id: string) {
+  if ((request.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) {
+    return baseWrite(request, "inbox.replies.media", async (context, body) => {
+      await mediaLimit(context);
+      const input = propertyMediaSchema.safeParse(body);
+      if (!input.success) throw new WorkspaceError("VALIDATION_ERROR", 400, "Choose a property file to attach.");
+      return sendMedia(context, id, {source: "PROPERTY", mediaId: input.data.propertyMediaId}, input.data.caption ?? "", input.data.send);
+    }, 201);
+  }
+  return binaryWrite(request, "inbox.replies.media", {maxBytes: MAX_MEDIA_BYTES, tooLarge: "Files can be at most 25 MB (photos 5 MB, videos 16 MB) on WhatsApp.", empty: "Choose a file to attach."},
+    async (context, bytes) => {
+      await mediaLimit(context);
+      let caption = "";
+      try { caption = decodeURIComponent(request.headers.get("x-caption") ?? ""); } catch { throw new WorkspaceError("VALIDATION_ERROR", 400, "The caption could not be read. Try again."); }
+      return sendMedia(context, id, {source: "UPLOAD", bytes, fileName: decodeFileNameHeader(request.headers.get("x-file-name"))}, caption, request.headers.get("x-send") === "1");
+    }, 201);
+}
+export const propertyMediaResponse = (request: Request, id: string) => read(request, "inbox.property-media", (context, query) => propertyMediaOptions(context, id, query));
+/** A reply's file, for its preview: shown inline only for a photo, audio or video EstateOS's content check found. */
+export async function replyMediaResponse(request: Request, id: string, replyId: string) {
+  await connection();
+  try {
+    const file = await replyMediaFile(await readContext(request), id, replyId);
+    const body = new Uint8Array(file.bytes.byteLength);
+    body.set(file.bytes);
+    const ascii = file.fileName.replace(/[^A-Za-z0-9._ -]/g, "_");
+    const inline = new URL(request.url).searchParams.get("inline") === "1" && file.inline;
+    return new Response(body, {headers: {
+      "Content-Type": file.mimeType, "Content-Length": String(body.byteLength), "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox", "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+    }});
+  } catch (error) { return errorResponse("inbox.replies.media.get", error); }
 }
 export const assistantResponse = (request: Request, id: string) => write(request, "inbox.assistant", (context, body) => analyseConversation(request, context, id, body), 201);
 export const applyRequirementsResponse = (request: Request, id: string) => write(request, "inbox.assistant.apply", (context, body) => applyRequirements(context, id, body));

@@ -1,20 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Bot, Check, CheckCircle2, ChevronDown, CircleAlert, FileText, Info, Loader2, Maximize2, PenLine, Send, ShieldAlert, Sparkles, Trash2, XCircle } from "lucide-react";
+import { Bot, Check, CheckCircle2, ChevronDown, CircleAlert, Download, FileText, Film, ImageIcon, Info, Loader2, Maximize2, Paperclip, PenLine, Send, ShieldAlert, Sparkles, Trash2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { communicationsGet, communicationsSend, errorMessage } from "@/modules/communications/client";
+import { communicationsGet, communicationsSend, communicationsUpload, errorMessage } from "@/modules/communications/client";
 import { formatLeadDate, textareaClassName } from "@/modules/leads/components/lead-ui";
 import type { CheckedPoint, RequirementField } from "../assistant";
 import type { InboxChannel } from "../model";
 import type { CustomerContextView } from "../server/conversations";
 import type { RepliesView } from "../server/outbound";
 import { TemplatePicker, type ChosenTemplate, type QuickFill } from "./template-picker";
+import { AttachDialog, ChosenMediaChip, formatSize, type ChosenMedia } from "./media-attach";
+import { MAX_CAPTION_CHARS } from "../outbound-media";
 
 type Reply = RepliesView["replies"][number];
 const STAGE_VARIANT: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
@@ -29,7 +31,7 @@ const STEPS = ["Draft", "Checked", "Approval", "Approved", "Sent"] as const;
 const STEP_OF: Record<string, number> = {DRAFT: 0, VALIDATED: 1, PENDING_APPROVAL: 2, APPROVED: 3, QUEUED: 3, SENT: 4};
 const FINISHED = ["SENT", "CANCELLED"];
 
-type SendNowResult = {outcome: "SENT"} | {outcome: "PENDING_APPROVAL"} | {outcome: "NEEDS_CHANGES"; problems: {message: string; blocksApproval: boolean}[]} | {outcome: "FAILED" | "NOT_SENT"; reason: string};
+type SendNowResult = {outcome: "DRAFTED"} | {outcome: "SENT"} | {outcome: "PENDING_APPROVAL"} | {outcome: "NEEDS_CHANGES"; problems: {message: string; blocksApproval: boolean}[]} | {outcome: "FAILED" | "NOT_SENT"; reason: string};
 type Act = (key: string, path: string, body: unknown, success: string, method?: "POST" | "PUT" | "DELETE") => Promise<boolean>;
 
 /** Replies (draft, check, approve, send, delete) and the Claude assistant for one conversation, shared by the replies tray, the composer and the details panel. */
@@ -68,6 +70,14 @@ export function useReplies({conversationId, organizationId, onSent}: {conversati
     catch (problem) { toast.error(errorMessage(problem, "The draft could not be saved.")); return false; }
     finally { setBusy(null); void load(); }
   }
+  /** What happened to a reply sent from the message box, as a toast. */
+  function report(result: SendNowResult) {
+    if (result.outcome === "DRAFTED") toast.success(view?.approvalRequired ? "Draft saved with the file. Check it, then request approval." : "Draft saved with the file. Check it, then send.");
+    else if (result.outcome === "SENT") toast.success(view?.sendMode === "WHATSAPP" ? "Sent on WhatsApp." : view?.sendMode === "EMAIL" ? "Email sent." : "Sent to the simulated conversation.");
+    else if (result.outcome === "PENDING_APPROVAL") toast.success("Sent for approval. It goes out when an owner, administrator or manager approves it.");
+    else if (result.outcome === "NEEDS_CHANGES") toast.warning(`Not sent: ${result.problems.find(problem => problem.blocksApproval)?.message ?? "the reply needs changes."} It is kept in Replies.`);
+    else toast.error(`Not sent: ${result.reason} It is kept in Replies.`);
+  }
   /**
    * The message box's Send: the server drafts, checks and, without required approval, approves and sends it in one step
    * (with approval required it goes for approval). Whatever is not sent waits in the replies list with the reason.
@@ -76,14 +86,26 @@ export function useReplies({conversationId, organizationId, onSent}: {conversati
   async function sendNow(body: {content: string; fromInsightId?: string} | {template: ChosenTemplate}) {
     setBusy("send-now");
     try {
-      const result = await communicationsSend<SendNowResult>(`${path}/replies/send-now`, organizationId, "POST", body);
-      if (result.outcome === "SENT") toast.success(view?.sendMode === "WHATSAPP" ? "Sent on WhatsApp." : view?.sendMode === "EMAIL" ? "Email sent." : "Sent to the simulated conversation.");
-      else if (result.outcome === "PENDING_APPROVAL") toast.success("Sent for approval. It goes out when an owner, administrator or manager approves it.");
-      else if (result.outcome === "NEEDS_CHANGES") toast.warning(`Not sent: ${result.problems.find(problem => problem.blocksApproval)?.message ?? "the reply needs changes."} It is kept in Replies.`);
-      else toast.error(`Not sent: ${result.reason} It is kept in Replies.`);
+      report(await communicationsSend<SendNowResult>(`${path}/replies/send-now`, organizationId, "POST", body));
       onSent();
       return true;
     } catch (problem) { toast.error(errorMessage(problem, "The reply could not be sent.")); return false; }
+    finally { setBusy(null); void load(); }
+  }
+  /**
+   * Phase 7G.2: a reply with one file and its caption. With send it takes the message box's Send steps; otherwise it is
+   * saved in Replies. The file is checked again on the server (content, Meta's limits).
+   */
+  async function sendMedia(media: ChosenMedia, caption: string, send: boolean) {
+    setBusy(send ? "send-now" : "new");
+    try {
+      report(media.source === "UPLOAD"
+        ? await communicationsUpload<SendNowResult>(`${path}/replies/media`, organizationId, media.file,
+          {"X-File-Name": encodeURIComponent(media.fileName), "X-Caption": encodeURIComponent(caption), "X-Send": send ? "1" : "0"}, "The file could not be attached.")
+        : await communicationsSend<SendNowResult>(`${path}/replies/media`, organizationId, "POST", {propertyMediaId: media.mediaId, caption, send}, "The file could not be attached."));
+      onSent();
+      return true;
+    } catch (problem) { toast.error(errorMessage(problem, "The file could not be attached.")); return false; }
     finally { setBusy(null); void load(); }
   }
   /** Claude's analysis. For the composer, the suggested reply comes back to be edited in the message box. */
@@ -108,7 +130,7 @@ export function useReplies({conversationId, organizationId, onSent}: {conversati
     } catch (problem) { toast.error(errorMessage(problem, "The lead could not be updated.")); return false; }
     finally { setBusy(null); }
   }
-  return {view, error, busy, load, act, receipt, save, sendNow, analyse, apply};
+  return {view, error, busy, load, act, receipt, save, sendNow, sendMedia, analyse, apply, path};
 }
 export type RepliesState = ReturnType<typeof useReplies>;
 
@@ -124,7 +146,26 @@ function Stepper({stage}: {stage: string}) {
 }
 
 /** One reply in full (in its pop-up): the text, the checks, and every step it can take next. */
-function ReplyCard({reply, view, busy, act, receipt, onDeleted}: {reply: Reply; view: RepliesView; busy: string | null; act: Act; receipt: RepliesState["receipt"]; onDeleted: () => void}) {
+/** Phase 7G.2: a reply's file as the customer will receive it, so the approver sees the file itself before approving. */
+function ReplyMedia({attachment, url}: {attachment: NonNullable<Reply["attachment"]>; url: string}) {
+  const Icon = attachment.kind === "IMAGE" ? ImageIcon : attachment.kind === "VIDEO" ? Film : FileText;
+  return <div className="space-y-2 rounded-lg border bg-muted/30 p-2" data-testid="reply-attachment">
+    {attachment.kind === "IMAGE" ? <>
+      {/* eslint-disable-next-line @next/next/no-img-element -- a private, authorized file: never through the public image optimizer */}
+      <img src={`${url}?inline=1`} alt={attachment.fileName} className="max-h-72 rounded-md object-contain" data-testid="reply-attachment-preview" /></>
+      : attachment.kind === "VIDEO" ? <video controls preload="metadata" src={`${url}?inline=1`} className="max-h-72 w-full rounded-md bg-black" aria-label={attachment.fileName} /> : null}
+    <div className="flex min-w-0 items-center gap-2 text-xs">
+      <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 truncate font-medium" title={attachment.fileName}>{attachment.fileName}</span>
+      <span className="shrink-0 text-muted-foreground">{attachment.label} · {formatSize(attachment.sizeBytes)}{attachment.fromProperty ? " · from a property" : ""}</span>
+      <a href={url} download className="ml-auto inline-flex shrink-0 items-center gap-1 font-medium hover:underline"><Download aria-hidden className="size-3.5" />Download</a>
+    </div>
+  </div>;
+}
+
+
+function ReplyCard({reply, view, busy, act, receipt, onDeleted, mediaUrl}: {reply: Reply; view: RepliesView; busy: string | null; act: Act; receipt: RepliesState["receipt"]; onDeleted: () => void;
+  /** Phase 7G.2: where the reply's file is served, when it has one. */ mediaUrl: string | null}) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(reply.content);
   const [note, setNote] = useState("");
@@ -140,7 +181,7 @@ function ReplyCard({reply, view, busy, act, receipt, onDeleted}: {reply: Reply; 
   return <div className="space-y-3" data-testid="inbox-reply-detail" data-stage={reply.stage}>
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-muted-foreground">
       <Badge variant={STAGE_VARIANT[reply.stage] ?? "outline"}>{reply.stageLabel}</Badge>
-      <span className="flex items-center gap-1"><Source aria-hidden className="size-3.5" />{reply.template ? "Approved WhatsApp template" : SOURCE_LABEL[reply.source]}{reply.source !== "AGENT" && reply.edited ? ", edited" : ""}</span>
+      <span className="flex items-center gap-1"><Source aria-hidden className="size-3.5" />{reply.template ? "Approved WhatsApp template" : reply.attachment ? `${reply.attachment.label} with ${reply.content.trim() ? "a caption" : "no caption"}` : SOURCE_LABEL[reply.source]}{reply.source !== "AGENT" && reply.edited ? ", edited" : ""}</span>
       <span>· {reply.lastEditedBy ?? reply.createdBy ?? "Team member"} · {formatLeadDate(reply.updatedAt, true)}</span>
       {reply.selfApproved && <Badge variant="outline">Self-approved (owner)</Badge>}
     </div>
@@ -150,7 +191,10 @@ function ReplyCard({reply, view, busy, act, receipt, onDeleted}: {reply: Reply; 
       <textarea id={`reply-${reply.id}`} value={text} onChange={event => setText(event.target.value)} rows={8} maxLength={4000} className={textareaClassName} dir="auto" />
       <div className="flex gap-2"><Button size="sm" disabled={working || !text.trim()} onClick={() => void act(`${base}:edit`, "", {expectedRevision: reply.revision, content: text}, "Reply updated.", "PUT").then(ok => ok && setEditing(false))}>Save changes</Button>
         <Button size="sm" variant="ghost" onClick={() => { setEditing(false); setText(reply.content); }}>Discard</Button></div>
-    </div> : <p dir="auto" className="max-h-[40svh] overflow-y-auto whitespace-pre-wrap wrap-break-word rounded-lg border bg-muted/30 p-3 text-sm leading-6">{reply.content}</p>}
+    </div> : <>
+      {reply.attachment && mediaUrl && <ReplyMedia attachment={reply.attachment} url={mediaUrl} />}
+      {(reply.content.trim() || !reply.attachment) && <p dir="auto" className="max-h-[40svh] overflow-y-auto whitespace-pre-wrap wrap-break-word rounded-lg border bg-muted/30 p-3 text-sm leading-6">{reply.content}</p>}
+    </>}
     {problems.length > 0 && <ul className={cn("space-y-1 rounded-md px-3 py-2 text-xs", blocked ? "bg-destructive/10" : "bg-muted/60")} aria-label="Checks">{problems.map(problem =>
       <li key={problem.code} className={cn("flex gap-1.5", problem.blocksApproval ? "text-destructive" : "text-muted-foreground")}>
         {problem.blocksApproval ? <XCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" /> : <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />}
@@ -191,7 +235,8 @@ function ReplyRow({reply, view, busy, act, onOpen}: {reply: Reply; view: Replies
   return <li className={cn("flex min-w-0 items-center gap-2 rounded-lg border bg-card px-2 py-1.5", reply.stage === "DRAFT" && "border-dashed", reply.stage === "FAILED" && "border-destructive/50",
     reply.stage === "APPROVED" && "border-primary/50")} data-testid="inbox-reply" data-stage={reply.stage}>
     <Badge variant={STAGE_VARIANT[reply.stage] ?? "outline"} className="h-5 shrink-0 text-[10px]">{reply.stageLabel}</Badge>
-    <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left text-[13px] hover:underline" title="Open the reply" dir="auto">{reply.content}</button>
+    <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left text-[13px] hover:underline" title="Open the reply" dir="auto">
+      {reply.attachment && <span className="mr-1 inline-flex items-center gap-1 text-muted-foreground" data-testid="reply-row-attachment"><Paperclip aria-hidden className="size-3" />{reply.attachment.fileName}{reply.content.trim() ? " ·" : ""}</span>}{reply.content}</button>
     {blocked && <XCircle aria-label="Needs changes before approval" className="size-4 shrink-0 text-destructive" />}
     {reply.failureReason && <CircleAlert aria-label={`Not delivered: ${reply.failureReason}`} className="size-4 shrink-0 text-destructive" />}
     <div className="flex shrink-0 items-center gap-1">
@@ -213,7 +258,7 @@ function ReplyRow({reply, view, busy, act, onOpen}: {reply: Reply; view: Replies
  * in full in a pop-up.
  */
 export function ReplyTray({replies}: {replies: RepliesState}) {
-  const {view, busy, act, receipt, error} = replies;
+  const {view, busy, act, receipt, error, path} = replies;
   const [openId, setOpenId] = useState<string | null>(null);
   if (error) return <p role="alert" className="shrink-0 border-t px-4 py-2 text-sm text-destructive">{error}</p>;
   if (!view || !view.replies.length) return null;
@@ -235,7 +280,8 @@ export function ReplyTray({replies}: {replies: RepliesState}) {
       <DialogContent className="max-h-[90svh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-2xl">
         <DialogHeader><DialogTitle>Reply</DialogTitle>
           <DialogDescription>{view.approvalRequired ? "Check it, have it approved, then send it." : "Check it, then send it."} Nothing is sent until someone clicks Send.</DialogDescription></DialogHeader>
-        {opened && <ReplyCard key={`${opened.id}:${opened.revision}`} reply={opened} view={view} busy={busy} act={act} receipt={receipt} onDeleted={() => setOpenId(null)} />}
+        {opened && <ReplyCard key={`${opened.id}:${opened.revision}`} reply={opened} view={view} busy={busy} act={act} receipt={receipt} onDeleted={() => setOpenId(null)}
+          mediaUrl={opened.attachment ? `${path}/replies/${opened.id}/media` : null} />}
       </DialogContent>
     </Dialog>
   </section>;
@@ -249,8 +295,11 @@ export function ReplyTray({replies}: {replies: RepliesState}) {
 export function Composer({replies, conversationId, channel, recipient, notice, templates}: {replies: RepliesState; conversationId: string; channel: InboxChannel; recipient: string;
   /** Why this channel cannot send at all, when it cannot. */ notice: string | null;
   /** Phase 7B.2: approved WhatsApp templates (a real WhatsApp conversation), with quick fills for their blanks. */ templates: {source: string; quickFills: QuickFill[]} | null}) {
-  const {view, busy, save, sendNow, analyse} = replies;
+  const {view, busy, save, sendNow, sendMedia, analyse} = replies;
   const [draft, setDraft] = useState("");
+  /** Phase 7G.2: a file waiting in the box (the text is then its caption). */
+  const [media, setMedia] = useState<ChosenMedia | null>(null);
+  const [attachOpen, setAttachOpen] = useState(false);
   /** The analysis the text in the box came from (Draft with Claude), so it is saved as Claude's draft. */
   const [fromInsight, setFromInsight] = useState<string | null>(null);
   /** An approved template waiting in the box, with the exact text the customer will receive. */
@@ -261,15 +310,18 @@ export function Composer({replies, conversationId, channel, recipient, notice, t
   const mode = view.approvalRequired ? "APPROVAL" : view.sendMode ? "DIRECT" : "DRAFT";
   const chat = channel !== "EMAIL";
   const working = busy !== null;
-  const hasContent = template !== null || draft.trim().length > 0;
+  const hasContent = template !== null || media !== null || draft.trim().length > 0;
   const body = () => template ? {template: template.choice} : {content: draft, ...(fromInsight ? {fromInsightId: fromInsight} : {})};
-  const clear = () => { setDraft(""); setFromInsight(null); setTemplate(null); };
+  const clear = () => { setDraft(""); setFromInsight(null); setTemplate(null); setMedia(null); };
   async function primary() {
     if (!hasContent || working) return;
+    if (media) { if (await sendMedia(media, draft, mode !== "DRAFT")) clear(); return; }
     if (await (mode === "DRAFT" ? save(body()) : sendNow(body()))) clear();
   }
   async function saveDraft() {
-    if (hasContent && !working && await save(body())) clear();
+    if (!hasContent || working) return;
+    if (media) { if (await sendMedia(media, draft, false)) clear(); return; }
+    if (await save(body())) clear();
   }
   async function draftWithClaude() {
     if (draft.trim() && !window.confirm("Replace the text in the message box with Claude's draft?")) return;
@@ -303,19 +355,22 @@ export function Composer({replies, conversationId, channel, recipient, notice, t
           : <span className="text-xs text-muted-foreground">Templates are only for real WhatsApp conversations.</span>}
       </div>
       : <>
-        <label htmlFor={`draft-${conversationId}`} className="sr-only">Write a reply</label>
+        {media && <div className="px-2.5 pt-2.5"><ChosenMediaChip media={media} disabled={working} onRemove={() => setMedia(null)} /></div>}
+        <label htmlFor={`draft-${conversationId}`} className="sr-only">{media ? "Caption" : "Write a reply"}</label>
         <textarea id={`draft-${conversationId}`} value={draft} onChange={event => { setDraft(event.target.value); if (!event.target.value.trim()) setFromInsight(null); }}
-          rows={draft ? Math.min(8, Math.max(2, draft.split("\n").length + 1)) : 2} maxLength={4000} dir="auto" disabled={busy === "compose" || busy === "send-now"}
+          rows={draft ? Math.min(8, Math.max(2, draft.split("\n").length + 1)) : 2} maxLength={media ? MAX_CAPTION_CHARS : 4000} dir="auto" disabled={busy === "compose" || busy === "send-now"}
           onKeyDown={event => {
             if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
             if (chat ? !event.shiftKey : event.ctrlKey || event.metaKey) { event.preventDefault(); void primary(); }
           }}
           className="block max-h-56 min-h-12 w-full resize-y rounded-t-xl bg-transparent px-3 pt-2 text-sm leading-6 outline-none placeholder:text-muted-foreground disabled:opacity-60"
-          placeholder={busy === "compose" ? "Claude is drafting a reply…" : channel === "EMAIL" ? `Reply to ${recipient}` : channel === "WHATSAPP" ? "Type a message" : "Write a reply"} />
+          placeholder={busy === "compose" ? "Claude is drafting a reply…" : media ? "Add a caption (optional)" : channel === "EMAIL" ? `Reply to ${recipient}` : channel === "WHATSAPP" ? "Type a message" : "Write a reply"} />
       </>}
       <div className="flex items-center gap-1 px-1.5 pb-1.5 pt-1">
         {view.aiEnabled && !view.templateOnly && <Button type="button" size="sm" variant="ghost" className="text-muted-foreground" disabled={working} onClick={() => void draftWithClaude()}>
           {busy === "compose" ? <Loader2 aria-hidden className="animate-spin" /> : <Sparkles aria-hidden />}Draft with Claude</Button>}
+        {view.mediaAllowed && !view.templateOnly && <Button type="button" size="sm" variant="ghost" className="text-muted-foreground" disabled={working} onClick={() => setAttachOpen(true)} data-testid="composer-attach">
+          <Paperclip aria-hidden />Attach</Button>}
         {templates && !view.templateOnly && <Button type="button" size="sm" variant="ghost" className="text-muted-foreground" disabled={working} onClick={() => setTemplateOpen(true)}><FileText aria-hidden />Template</Button>}
         {fromInsight && !template && <span className="hidden truncate text-[11px] text-muted-foreground xl:inline">Claude&apos;s draft: check it before sending</span>}
         <span className="ml-auto hidden truncate text-[11px] text-muted-foreground 2xl:inline">{template || view.templateOnly ? "" : keyHint}</span>
@@ -330,9 +385,11 @@ export function Composer({replies, conversationId, channel, recipient, notice, t
         <DialogHeader><DialogTitle>Choose a WhatsApp template</DialogTitle>
           <DialogDescription>Approved templates from your WhatsApp account. Fill in the blanks and check the preview; it goes into the message box, ready to send. Meta may charge for template messages.</DialogDescription></DialogHeader>
         <TemplatePicker source={templates.source} quickFills={templates.quickFills} submitLabel="Use this template" busy={false}
-          onCancel={() => setTemplateOpen(false)} onSubmit={(choice, text) => { setTemplate({choice, text}); setDraft(""); setFromInsight(null); setTemplateOpen(false); }} />
+          onCancel={() => setTemplateOpen(false)} onSubmit={(choice, text) => { setTemplate({choice, text}); setMedia(null); setDraft(""); setFromInsight(null); setTemplateOpen(false); }} />
       </DialogContent>
     </Dialog>}
+    {view.mediaAllowed && <AttachDialog open={attachOpen} onOpenChange={setAttachOpen} conversationId={conversationId}
+      onChosen={chosen => { setMedia(chosen); setTemplate(null); setAttachOpen(false); }} />}
   </div>;
 }
 

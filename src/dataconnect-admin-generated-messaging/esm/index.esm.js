@@ -245,6 +245,13 @@ export const InboxPriority = {
   URGENT: "URGENT",
 }
 
+export const InventoryMediaKind = {
+  PROPERTY_PHOTO: "PROPERTY_PHOTO",
+  FLOOR_PLAN: "FLOOR_PLAN",
+  BROCHURE: "BROCHURE",
+  DOCUMENT: "DOCUMENT",
+}
+
 export const LeadPriority = {
   LOW: "LOW",
   NORMAL: "NORMAL",
@@ -1065,6 +1072,24 @@ export function createInboxReplyDraft(dcOrVarsOrOptions, varsOrOptions, options)
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
   dcInstance.useGen(true);
   return dcInstance.executeMutation('CreateInboxReplyDraft', inputVars, inputOpts);
+}
+
+export function createInboxMediaReplyDraft(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CreateInboxMediaReplyDraft', inputVars, inputOpts);
+}
+
+export function inboxPropertyMedia(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('InboxPropertyMedia', inputVars, inputOpts);
+}
+
+export function inboxPropertyMediaFile(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('InboxPropertyMediaFile', inputVars, inputOpts);
 }
 
 export function updateInboxReplyDraft(dcOrVarsOrOptions, varsOrOptions, options) {

@@ -320,6 +320,18 @@ type OutboundMessageJob @table(key: ["organization", "id"])
   templateName: String @col(dataType: "varchar(120)")
   # Phase 7B.2: the template's filled blanks (JSON object, bounded); the content is the rendered text.
   templateParamsJson: String @col(dataType: "varchar(4000)")
+  # Phase 7G.2 (docs/WHATSAPP_MEDIA_PLAN.md): one file sent with the reply (a photo, video or document), the content being
+  # its caption (may be empty). Stored privately under organizations/{org}/inbox/outbound/; a file picked from a property
+  # is copied there, so later changes to the property never change what was sent. The kind is WhatsApp's: IMAGE, VIDEO
+  # or DOCUMENT, decided by EstateOS's content check.
+  attachmentPath: String @col(dataType: "varchar(300)")
+  attachmentFileName: String @col(dataType: "varchar(200)")
+  attachmentMimeType: String @col(dataType: "varchar(100)")
+  attachmentSizeBytes: Int
+  attachmentKind: String @col(dataType: "varchar(12)")
+  # UPLOAD (from the member's computer) or PROPERTY (copied from a property's media, whose ID is kept).
+  attachmentSource: String @col(dataType: "varchar(12)")
+  attachmentInventoryMediaId: UUID
   createdBy: UserProfile!
   # Who last wrote the content (the author until someone edits it); neither may approve it unless an OWNER.
   lastEditedBy: UserProfile

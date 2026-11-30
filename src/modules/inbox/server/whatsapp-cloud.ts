@@ -109,7 +109,9 @@ export async function listMessageTemplates(token: string, businessAccountId: str
   return {ok: true as const, templates};
 }
 
-export type WhatsAppMessage = {kind: "TEXT"; text: string} | {kind: "TEMPLATE"; name: string; language: string; components?: ReturnType<typeof templateComponents>};
+export type WhatsAppMessage = {kind: "TEXT"; text: string} | {kind: "TEMPLATE"; name: string; language: string; components?: ReturnType<typeof templateComponents>}
+  /** Phase 7G.2: a file uploaded to Meta first (its media ID), with an optional caption; documents keep their file name. */
+  | {kind: "MEDIA"; type: "image" | "video" | "document"; mediaId: string; caption: string; fileName?: string};
 
 /** Phase 7B.2: where a customer's media can be downloaded (Meta answers with a short-lived URL, its type, size and sha256). */
 export async function whatsappMediaLookup(token: string, mediaId: string) {
@@ -156,11 +158,42 @@ export async function downloadWhatsAppMedia(token: string, url: string, maxBytes
   return {ok: true as const, bytes};
 }
 
+/**
+ * Phase 7G.2: uploads a reply's file to Meta (POST /{phone-number-id}/media) with the channel's token; Meta answers with
+ * a media ID used once in the message. The file and its media ID are never logged. A slow upload gets a minute.
+ */
+export async function uploadWhatsAppMedia(token: string, phoneNumberId: string, file: {bytes: Uint8Array; mimeType: string; fileName: string}) {
+  if (!/^\d{5,30}$/.test(phoneNumberId)) return {ok: false, status: 0, code: "ACCOUNT", message: "The phone number ID must be digits."} satisfies GraphFailure;
+  const form = new FormData();
+  form.set("messaging_product", "whatsapp");
+  form.set("type", file.mimeType);
+  const copy = new Uint8Array(file.bytes.byteLength);
+  copy.set(file.bytes);
+  form.set("file", new Blob([copy], {type: file.mimeType}), file.fileName);
+  let response: Response;
+  try {
+    response = await fetch(`${graphBase()}/${graphVersion()}/${phoneNumberId}/media`, {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(60_000), headers: {Authorization: `Bearer ${token}`}, body: form,
+    });
+  } catch (error) {
+    const timeout = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+    return {ok: false, status: 0, code: timeout ? "TIMEOUT" : "NETWORK", message: timeout ? "Meta did not take the file in time." : "Meta could not be reached."} satisfies GraphFailure;
+  }
+  const body = await response.json().catch(() => null) as {id?: unknown} | null;
+  if (!response.ok) return failure(response.status, body);
+  const id = typeof body?.id === "string" ? body.id : "";
+  if (!/^[A-Za-z0-9_.-]{1,200}$/.test(id)) return {ok: false, status: response.status, code: "NO_MEDIA_ID", message: "Meta accepted the file but returned no media ID."} satisfies GraphFailure;
+  return {ok: true as const, mediaId: id};
+}
+
 /** Sends one message. Only an accepted response with a message ID counts as sent. */
 export async function sendWhatsAppMessage(token: string, phoneNumberId: string, to: string, message: WhatsAppMessage) {
   const recipient = to.replace(/\D/g, "");
   const body = message.kind === "TEXT"
     ? {messaging_product: "whatsapp", recipient_type: "individual", to: recipient, type: "text", text: {preview_url: false, body: message.text}}
+    : message.kind === "MEDIA"
+    ? {messaging_product: "whatsapp", recipient_type: "individual", to: recipient, type: message.type,
+      [message.type]: {id: message.mediaId, ...(message.caption ? {caption: message.caption} : {}), ...(message.type === "document" && message.fileName ? {filename: message.fileName} : {})}}
     : {messaging_product: "whatsapp", recipient_type: "individual", to: recipient, type: "template",
       template: {name: message.name, language: {code: message.language}, ...(message.components?.length ? {components: message.components} : {})}};
   const result = await graph<{messages?: Array<{id?: unknown}>}>(`${phoneNumberId}/messages`, token, {method: "POST", body});

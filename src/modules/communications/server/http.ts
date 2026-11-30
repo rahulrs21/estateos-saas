@@ -124,12 +124,12 @@ export const deleteTranscriptResponse = (request: Request, id: string) => write(
 export const transcriptContentResponse = (request: Request, id: string) => read(request, "transcript.content", context => transcriptFile(context, id));
 
 /** Reads an upload with a running size cap (the declared length is not trusted). */
-async function readBinary(request: Request, maxBytes: number) {
-  const tooLarge = () => new WorkspaceError("VALIDATION_ERROR", 413, "Recordings can be at most 30 MB.");
+async function readBinary(request: Request, maxBytes: number, tooLargeMessage = "Recordings can be at most 30 MB.", emptyMessage = "Choose a recording to upload.") {
+  const tooLarge = () => new WorkspaceError("VALIDATION_ERROR", 413, tooLargeMessage);
   const declared = request.headers.get("content-length");
   if (declared && (!/^\d+$/.test(declared) || Number(declared) > maxBytes)) throw tooLarge();
   const reader = request.body?.getReader();
-  if (!reader) throw new WorkspaceError("VALIDATION_ERROR", 400, "Choose a recording to upload.");
+  if (!reader) throw new WorkspaceError("VALIDATION_ERROR", 400, emptyMessage);
   const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {
@@ -143,6 +143,23 @@ async function readBinary(request: Request, maxBytes: number) {
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   return bytes;
+}
+
+/**
+ * A file upload as the raw body (Phase 7G.2 inbox media): the same request policy as every change (same origin, CSRF
+ * token, session, company header), and the body read with a running size cap.
+ */
+export async function binaryWrite(request: Request, endpoint: string, limit: {maxBytes: number; tooLarge: string; empty: string},
+  work: (context: Context, bytes: Uint8Array) => Promise<unknown>, status = 200) {
+  try {
+    validateMutationRequest(request, {origin: getAppOrigin(), csrfToken: (await cookies()).get(authCookies().csrf.name)?.value});
+    if (!await getSession()) throw new WorkspaceError("UNAUTHENTICATED", 401, "Sign in to continue.");
+    const context = await requireActiveOrganizationRequest();
+    assertExpectedOrganization(request.headers.get("x-estateos-organization"), context.organizationId);
+    const bytes = await readBinary(request, limit.maxBytes, limit.tooLarge, limit.empty);
+    if (!bytes.byteLength) throw new WorkspaceError("VALIDATION_ERROR", 400, limit.empty);
+    return authJson({data: await work(context, bytes)}, status);
+  } catch (error) { return errorResponse(endpoint, error); }
 }
 
 /** A recording upload: the raw audio as the body, the consent it relies on in X-Consent-Evidence. */

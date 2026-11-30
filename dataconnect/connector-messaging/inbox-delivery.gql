@@ -11,7 +11,7 @@
 # What the server checks before approval and again before sending.
 query InboxReplyFacts($organizationId: UUID!, $id: UUID!) @auth(level: NO_ACCESS) {
   job: outboundMessageJob(key: {organizationId: $organizationId, id: $id}) {
-    id stage revision content source edited templateName templateParamsJson createdByUid lastEditedByUid conversationId versionsJson messageId
+    id stage revision content source edited templateName templateParamsJson attachmentPath attachmentFileName attachmentMimeType attachmentSizeBytes attachmentKind attachmentSource createdByUid lastEditedByUid conversationId versionsJson messageId
     conversation {id channel simulated optedOut lastInboundAt customerIdentity externalThreadId subject channelConnectionId
       channelConnection {id provider connectionStatus sendingEnabled liveSending externalAccountReference businessAccountReference accessTokenReference accessTokenStoredAt ownerMembershipId ownerMembership {userProfileUid}}}
   }
@@ -27,11 +27,14 @@ query InboxContactRestrictions($organizationId: UUID!, $identity: String!) @auth
 
 # Queues an approved reply for the developer simulator only (see the note above).
 mutation QueueInboxReply($organizationId: UUID!, $id: UUID!, $expectedRevision: Int!, $conversationId: UUID!, $channelConnectionId: UUID!, $content: String!, $actorUid: String!,
-  $messageId: UUID!, $pendingExternalId: String!, $recipientIdentity: String!, $preview: String!, $simulated: Boolean! = true, $template: Boolean! = false) @auth(level: NO_ACCESS) @transaction {
+  $messageId: UUID!, $pendingExternalId: String!, $recipientIdentity: String!, $preview: String!, $simulated: Boolean! = true, $template: Boolean! = false,
+  # Phase 7G.2: a reply with a file (IMAGE, VIDEO or DOCUMENT): the message takes that type, and the reply's stored file becomes its attachment in the thread.
+  $mediaKind: String, $attachmentId: UUID, $hasAttachment: Boolean! = false) @auth(level: NO_ACCESS) @transaction {
   before: query @redact {
     actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id}
     job: outboundMessageJob(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}, stage: {eq: APPROVED}, conversationId: {eq: $conversationId}, content: {eq: $content}}})
-      @check(expr: "this != null", message: "INBOX_REPLY_CHANGED") {id}
+      @check(expr: "this != null && (this.attachmentKind == null) == !vars.hasAttachment && (this.attachmentKind == null) == (!has(vars.mediaKind) || vars.mediaKind == null) && (this.attachmentKind == null || this.attachmentKind == vars.mediaKind) && (this.attachmentKind == null || (has(vars.attachmentId) && vars.attachmentId != null))", message: "INBOX_REPLY_CHANGED")
+      {id attachmentKind attachmentPath attachmentFileName attachmentMimeType attachmentSizeBytes}
     deliverable: inboxConversation(first: {where: {_and: [
       {organizationId: {eq: $organizationId}, id: {eq: $conversationId}, simulated: {eq: $simulated}, optedOut: {eq: false}, channelConnectionId: {eq: $channelConnectionId}},
       {_or: [
@@ -44,11 +47,15 @@ mutation QueueInboxReply($organizationId: UUID!, $id: UUID!, $expectedRevision: 
     ]}}) @check(expr: "this != null", message: "INBOX_SENDING_DISABLED") {id}
   }
   message: inboxMessage_insert(data: {organizationId: $organizationId, id: $messageId, conversationId: $conversationId, channelConnectionId: $channelConnectionId, externalMessageId: $pendingExternalId,
-    direction: OUTBOUND, recipientIdentity: $recipientIdentity, messageType_expr: "vars.template ? 'TEMPLATE' : 'TEXT'", content: $content, deliveryStatus: QUEUED, authorUid: $actorUid, simulated: $simulated})
+    direction: OUTBOUND, recipientIdentity: $recipientIdentity, messageType_expr: "vars.template ? 'TEMPLATE' : (has(vars.mediaKind) && vars.mediaKind != null ? vars.mediaKind : 'TEXT')", content: $content, deliveryStatus: QUEUED, authorUid: $actorUid, simulated: $simulated})
   job: outboundMessageJob_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}, stage: {eq: APPROVED}}},
     data: {stage: QUEUED, messageId: $messageId, attempts_update: {inc: 1}, revision_update: {inc: 1}, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "INBOX_REPLY_CHANGED")
   conversation: inboxConversation_update(key: {organizationId: $organizationId, id: $conversationId}, data: {lastMessageAt_expr: "request.time", lastOutboundAt_expr: "request.time", lastMessagePreview: $preview,
     revision_update: {inc: 1}, updatedAt_expr: "request.time"})
+  # The file the customer receives, shown in the thread like received media (EstateOS checked its content when it was attached).
+  attachment: inboxAttachment_insert(data: {organizationId: $organizationId, id: $attachmentId, messageId: $messageId, conversationId: $conversationId,
+    fileName_expr: "response.before.job.attachmentFileName", mimeType_expr: "response.before.job.attachmentMimeType", sizeBytes_expr: "response.before.job.attachmentSizeBytes",
+    storagePath_expr: "response.before.job.attachmentPath", scanStatus: NOT_SCANNED, mediaFetchedAt_expr: "request.time"}) @include(if: $hasAttachment)
   auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: INBOX_OUTBOUND_CHANGED, targetType: OUTBOUND_MESSAGE, targetId: $id,
     metadata_expr: "{'event': 'QUEUED', 'conversationId': vars.conversationId, 'messageId': vars.messageId, 'simulated': vars.simulated}"})
 }

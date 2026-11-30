@@ -1,6 +1,8 @@
 # Phase 7G: WhatsApp media (plan)
 
-Status: **7G.1 built locally** (seeing media), not yet deployed. Decisions taken (2026-11-27), as recommended:
+Status:
+- **7G.1** (seeing media) is on staging.
+- **7G.2** (sending photos, documents and video) is built locally and not yet deployed. Decisions taken (2026-11-27), as recommended:
 - attach from the property's media as well as from the computer;
 - a 25 MB document cap;
 - MP4 video up to 16 MB;
@@ -19,6 +21,42 @@ It builds on the WhatsApp inbox ([WHATSAPP_INTEGRATION_PLAN.md](WHATSAPP_INTEGRA
   - `InboxMessage.detailsJson` (bounded JSON, validated when parsed and again before it is shown) and the message types `LOCATION` and `CONTACTS`, appended;
   - retention clears the details with the text;
   - the rules are in `src/modules/inbox/message-details.ts`, pure and unit-tested.
+
+## Built in 7G.2
+
+- **Attach** in the reply box of a real WhatsApp conversation, inside the 24-hour window. It offers two sources:
+  - **From this computer:** choose or drop a file.
+  - **From a property:** the linked lead's shortlisted properties first, then a search by reference, community or unit.
+
+  The text becomes the file's caption, which is optional. One file per message.
+- **Meta's limits are checked before anything is drafted** (`src/modules/inbox/outbound-media.ts`, pure and unit-tested):
+  - photos JPEG or PNG up to 5 MB;
+  - MP4 video up to 16 MB;
+  - PDF, Word, Excel and PowerPoint up to 25 MB;
+  - captions up to 1,024 characters.
+
+  The type is the one the content check proves, so a program renamed as a PDF is refused. WebP photos and audio files are refused with what to do instead. In the property picker, files WhatsApp won't take are shown with the reason.
+- **Property files** follow the inventory's own rule, enforced by the database:
+  - owners and administrators can attach any property's files;
+  - agents only files of properties assigned to them;
+  - managers none.
+
+  The file is **copied** into the reply, so later changes to the property never change what was sent.
+- **Same steps as text:** check, approval when the company requires it, Send.
+  - The approver sees the photo or video itself, or downloads the document, through an authorized route (`no-store`, sandboxed).
+  - A file reply's caption isn't edited in place: delete the reply and attach the file again.
+  - Deleting a reply that was never sent deletes its file.
+- **Sending:**
+  1. The server uploads the file to Meta (`POST /{phone-number-id}/media`) with the channel's token, before anything is queued. A file Meta refuses queues nothing, and the approved reply waits with the reason.
+  2. It then sends an image, video or document message with the caption and, for documents, the file name.
+  3. The sent message takes the file's type, and the file appears in the thread like received media. Inbox retention removes it with the conversation's other files.
+
+  Files and Meta media IDs are never logged.
+- **Data:**
+  - additive columns on `OutboundMessageJob` (`attachmentPath`, `attachmentFileName`, `attachmentMimeType`, `attachmentSizeBytes`, `attachmentKind`, `attachmentSource`, `attachmentInventoryMediaId`);
+  - the operations `CreateInboxMediaReplyDraft`, `InboxPropertyMedia` and `InboxPropertyMediaFile`;
+  - `QueueInboxReply` takes the file's kind and creates the attachment.
+- **Limits:** attaching counts against the member's inbox limit, plus 30 files per 10 minutes. The per-minute WhatsApp limit applies to sending.
 
 ## Goal
 

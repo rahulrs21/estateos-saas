@@ -1088,4 +1088,125 @@ export function registerInboxCases({sdk, run, forbidden, dc}) {
       assert.deepEqual({content: after.content, details: after.detailsJson, redacted: Boolean(after.contentRedactedAt)}, {content: null, details: null, redacted: true}, "retention removes the location too");
     });
   });
+
+  // Phase 7G.2 (docs/WHATSAPP_MEDIA_PLAN.md): a WhatsApp reply carrying one file. Only on real WhatsApp conversations the
+  // member may see, with a stored path built by the server; the file becomes the sent message's attachment; property
+  // files follow the inventory's rule (OWNERs and ADMINs every property, AGENTs only their assigned ones).
+  describe("Phase 7G.2 files on WhatsApp replies", {concurrency: false}, () => {
+    const server = async (operation, variables) => (await operation(dc, variables)).data;
+    const key = value => String(value).replaceAll("-", "").toLowerCase();
+    const rejectsWith = (promise, token) => assert.rejects(promise, error => String(error?.message ?? error).includes(token), token);
+    const connectionId = randomUUID(), conversationId = randomUUID(), propertyId = randomUUID(), otherProperty = randomUUID();
+    const identity = "+447700900692";
+    const draft = (id, overrides = {}) => ({organizationId: f.orgA, id, conversationId, caption: "Floor plan for unit 1204", attachmentPath: `organizations/${key(f.orgA)}/inbox/outbound/${key(id)}.png`,
+      attachmentFileName: "floor-plan.png", attachmentMimeType: "image/png", attachmentSizeBytes: 68, attachmentKind: "IMAGE", attachmentSource: "UPLOAD", attachmentInventoryMediaId: null, ...overrides});
+    const job = async (uid, id) => (await run(sdk.listInboxReplies, uid, {organizationId: f.orgA, conversationId})).conversation.jobs.find(row => key(row.id) === key(id));
+
+    it("drafts a file reply only on a real WhatsApp conversation the member may see, with a server-built path", async () => {
+      await dc.executeGraphql(`mutation C($org: UUID!, $id: UUID!) { channelConnection_insert(data: {organizationId: $org, id: $id, provider: WHATSAPP_CLOUD, displayName: "Media WhatsApp",
+        externalAccountReference: "1987654321012", credentialReference: "INBOX_TEST_WA_SECRET", connectionStatus: VERIFIED, sendingEnabled: true, createdByUid: "owner-a"}) }`, {variables: {org: f.orgA, id: connectionId}});
+      await server(sdk.createInboxConversationWithMessage, {organizationId: f.orgA, conversationId, channelConnectionId: connectionId, channel: sdk.InboxChannel.WHATSAPP, externalThreadId: `wa:${identity}`,
+        customerIdentity: identity, customerName: "Media customer", subject: null, contactId: null, leadId: null, assignedMembershipId: f.memberAgentA, messageId: randomUUID(),
+        externalMessageId: `wamid.${randomUUID()}`, messageType: sdk.InboxMessageType.TEXT, content: "Can you send the floor plan?", detailsJson: null, senderIdentity: identity, recipientIdentity: null,
+        providerTimestamp: null, preview: "Can you send the floor plan?", simulated: false, optedOut: false});
+
+      const id = randomUUID();
+      await run(sdk.createInboxMediaReplyDraft, "agent-a", draft(id));
+      const row = await job("agent-a", id);
+      assert.deepEqual({kind: row.attachmentKind, name: row.attachmentFileName, mime: row.attachmentMimeType, size: row.attachmentSizeBytes, source: row.attachmentSource, caption: row.content, stage: row.stage},
+        {kind: "IMAGE", name: "floor-plan.png", mime: "image/png", size: 68, source: "UPLOAD", caption: "Floor plan for unit 1204", stage: "DRAFT"});
+      await run(sdk.createInboxMediaReplyDraft, "agent-a", draft(randomUUID(), {caption: ""}));
+
+      // The browser never chooses a path, a kind, or a size past the limit; captions stay within WhatsApp's 1,024 characters.
+      for (const bad of [{attachmentPath: "organizations/x/../secrets.png"}, {attachmentPath: `organizations/${key(f.orgA)}/properties/x.png`}, {attachmentKind: "AUDIO"},
+        {attachmentSizeBytes: 26 * 1024 * 1024}, {caption: "x".repeat(1025)}, {attachmentSource: "PROPERTY"}, {attachmentInventoryMediaId: randomUUID()}]) {
+        await forbidden(sdk.createInboxMediaReplyDraft, "agent-a", draft(randomUUID(), bad));
+      }
+      await rejectsWith(run(sdk.createInboxMediaReplyDraft, "shared-agent", draft(randomUUID())), "INBOX_CONVERSATION_NOT_FOUND");
+      await assert.rejects(run(sdk.createInboxMediaReplyDraft, "owner-b", draft(randomUUID())), "another company");
+      // A file reply's caption is not edited in place.
+      await rejectsWith(run(sdk.updateInboxReplyDraft, "agent-a", {organizationId: f.orgA, id, expectedRevision: 1, content: "Edited", versionsJson: "[]"}), "INBOX_REPLY_CHANGED");
+    });
+
+    it("queues an approved file reply with its file as the message's attachment, only when the server says so", async () => {
+      const id = randomUUID();
+      await run(sdk.createInboxMediaReplyDraft, "agent-a", draft(id, {attachmentKind: "DOCUMENT", attachmentMimeType: "application/pdf", attachmentFileName: "brochure.pdf",
+        attachmentPath: `organizations/${key(f.orgA)}/inbox/outbound/${key(id)}.pdf`, caption: "The brochure, as promised"}));
+      await run(sdk.recordInboxReplyCheck, "agent-a", {organizationId: f.orgA, id, expectedRevision: 1, valid: true, validationJson: "{}"});
+      await run(sdk.submitInboxReply, "agent-a", {organizationId: f.orgA, id, expectedRevision: 2, approvalRequired: true, notificationId: randomUUID()});
+      await run(sdk.decideInboxReply, "admin-a", {organizationId: f.orgA, id, expectedRevision: 3, approve: true, note: null});
+      const approved = await job("agent-a", id);
+      const queue = (extra = {}) => server(sdk.queueInboxReply, {organizationId: f.orgA, id, expectedRevision: approved.revision, conversationId, channelConnectionId: connectionId,
+        content: approved.content, actorUid: "agent-a", messageId: randomUUID(), pendingExternalId: `pending:${id}`, recipientIdentity: identity, preview: "Document: brochure.pdf",
+        simulated: false, template: false, mediaKind: "DOCUMENT", attachmentId: randomUUID(), hasAttachment: true, ...extra});
+      await rejectsWith(queue({hasAttachment: false, mediaKind: null, attachmentId: null}), "INBOX_REPLY_CHANGED");
+      await rejectsWith(queue({mediaKind: "IMAGE"}), "INBOX_REPLY_CHANGED");
+      const messageId = randomUUID();
+      await queue({messageId});
+      const message = (await run(sdk.listInboxMessages, "agent-a", {organizationId: f.orgA, conversationId, limit: 10})).messages.find(item => key(item.id) === key(messageId));
+      assert.equal(message.messageType, "DOCUMENT");
+      assert.equal(message.content, "The brochure, as promised");
+      assert.deepEqual(message.attachments.map(item => ({name: item.fileName, mime: item.mimeType, size: item.sizeBytes, path: item.storagePath})),
+        [{name: "brochure.pdf", mime: "application/pdf", size: 68, path: `organizations/${key(f.orgA)}/inbox/outbound/${key(id)}.pdf`}]);
+      // A text reply still queues as text, with no attachment.
+      const text = randomUUID();
+      await run(sdk.createInboxReplyDraft, "agent-a", {organizationId: f.orgA, id: text, conversationId, content: "Anything else?", templateName: null, templateParamsJson: null});
+      await run(sdk.recordInboxReplyCheck, "agent-a", {organizationId: f.orgA, id: text, expectedRevision: 1, valid: true, validationJson: "{}"});
+      await run(sdk.submitInboxReply, "agent-a", {organizationId: f.orgA, id: text, expectedRevision: 2, approvalRequired: true, notificationId: randomUUID()});
+      await run(sdk.decideInboxReply, "admin-a", {organizationId: f.orgA, id: text, expectedRevision: 3, approve: true, note: null});
+      const textJob = await job("agent-a", text);
+      await rejectsWith(server(sdk.queueInboxReply, {organizationId: f.orgA, id: text, expectedRevision: textJob.revision, conversationId, channelConnectionId: connectionId, content: textJob.content,
+        actorUid: "agent-a", messageId: randomUUID(), pendingExternalId: `pending:${text}`, recipientIdentity: identity, preview: "x", simulated: false, template: false, mediaKind: "IMAGE",
+        attachmentId: randomUUID(), hasAttachment: true}), "INBOX_REPLY_CHANGED");
+      const textMessage = randomUUID();
+      await server(sdk.queueInboxReply, {organizationId: f.orgA, id: text, expectedRevision: textJob.revision, conversationId, channelConnectionId: connectionId, content: textJob.content,
+        actorUid: "agent-a", messageId: textMessage, pendingExternalId: `pending:${text}`, recipientIdentity: identity, preview: "Anything else?", simulated: false, template: false});
+      const sentText = (await run(sdk.listInboxMessages, "agent-a", {organizationId: f.orgA, conversationId, limit: 10})).messages.find(item => key(item.id) === key(textMessage));
+      assert.deepEqual({type: sentText.messageType, files: sentText.attachments.length}, {type: "TEXT", files: 0});
+    });
+
+    it("offers property files by the inventory's rule: every property for owners and admins, assigned ones for agents, none for others", async () => {
+      await dc.executeGraphql(`mutation P($data: [Property_Data!]!) { property_insertMany(data: $data) }`, {variables: {data: [
+        {organizationId: f.orgA, id: propertyId, propertyReference: `MEDIA-${propertyId.slice(0, 8)}`, propertyType: "APARTMENT", emirate: "DUBAI", community: "Media Marina", unitNumber: "1204",
+          assignedMembershipId: f.memberAgentA, createdByUid: "owner-a", updatedByUid: "owner-a"},
+        {organizationId: f.orgA, id: otherProperty, propertyReference: `MEDIA-${otherProperty.slice(0, 8)}`, propertyType: "VILLA", emirate: "DUBAI", community: "Media Marina",
+          assignedMembershipId: f.memberSharedA, createdByUid: "owner-a", updatedByUid: "owner-a"},
+      ]}});
+      const photo = randomUUID(), brochure = randomUUID(), hidden = randomUUID(), pending = randomUUID();
+      const mediaRow = (id, property, fileName, contentType, mediaKind, status = "ACTIVE") => ({organizationId: f.orgA, id, propertyId: property, storagePath: `organizations/${key(f.orgA)}/properties/${property}/${id}`,
+        fileName, contentType, byteSize: "68", mediaKind, status, sortOrder: 0, uploadedByUid: "owner-a"});
+      await dc.executeGraphql(`mutation M($data: [InventoryMedia_Data!]!) { inventoryMedia_insertMany(data: $data) }`, {variables: {data: [
+        mediaRow(photo, propertyId, "living-room.png", "image/png", "PROPERTY_PHOTO"), mediaRow(brochure, propertyId, "brochure.pdf", "application/pdf", "BROCHURE"),
+        mediaRow(pending, propertyId, "uploading.png", "image/png", "PROPERTY_PHOTO", "PENDING"), mediaRow(hidden, otherProperty, "villa.png", "image/png", "PROPERTY_PHOTO"),
+      ]}});
+      const search = (uid, term = "%Media Marina%") => run(sdk.inboxPropertyMedia, uid, {organizationId: f.orgA, hasLead: false, leadId: null, hasSearch: true, search: term});
+      const files = data => Object.fromEntries((data.found ?? []).filter(row => [key(propertyId), key(otherProperty)].includes(key(row.id))).map(row => [key(row.id), row.media.map(item => item.fileName).sort()]));
+      assert.deepEqual(files(await search("owner-a")), {[key(propertyId)]: ["brochure.pdf", "living-room.png"], [key(otherProperty)]: ["villa.png"]}, "owners see every property's active files");
+      assert.deepEqual(files(await search("admin-a")), {[key(propertyId)]: ["brochure.pdf", "living-room.png"], [key(otherProperty)]: ["villa.png"]});
+      assert.deepEqual(files(await search("agent-a")), {[key(propertyId)]: ["brochure.pdf", "living-room.png"]}, "an agent sees only properties assigned to them");
+      assert.deepEqual(files(await search("manager-a")), {}, "managers do not open property files (the inventory's rule)");
+      assert.deepEqual(files(await search("owner-a", "%1204%")), {[key(propertyId)]: ["brochure.pdf", "living-room.png"]}, "found by unit number");
+      await assert.rejects(search("owner-b"), "another company's member");
+      assert.deepEqual(((await run(sdk.inboxPropertyMedia, "owner-b", {organizationId: f.orgB, hasLead: false, leadId: null, hasSearch: true, search: "%Media Marina%"})).found ?? []).length, 0);
+
+      const file = (uid, id) => run(sdk.inboxPropertyMediaFile, uid, {organizationId: f.orgA, id});
+      assert.equal((await file("agent-a", photo)).media.fileName, "living-room.png");
+      await rejectsWith(file("agent-a", hidden), "INBOX_PROPERTY_MEDIA_NOT_FOUND");
+      await rejectsWith(file("manager-a", photo), "INBOX_PROPERTY_MEDIA_NOT_FOUND");
+      await rejectsWith(file("owner-a", pending), "INBOX_PROPERTY_MEDIA_NOT_FOUND");
+      assert.equal((await file("owner-a", hidden)).media.fileName, "villa.png");
+      await assert.rejects(run(sdk.inboxPropertyMediaFile, "owner-b", {organizationId: f.orgB, id: photo}), "another company never opens it");
+    });
+
+    it("lists the linked lead's shortlisted properties first", async () => {
+      const lead = (await run(sdk.createLead, "owner-a", {organizationId: f.orgA, fullName: `Media lead ${randomUUID().slice(0, 6)}`, assignedMembershipId: f.memberAgentA})).lead.id;
+      await dc.executeGraphql(`mutation S($org: UUID!, $lead: UUID!, $property: UUID!) { leadPropertyInterest_insert(data: {organizationId: $org, leadId: $lead, propertyId: $property, createdByUid: "owner-a", updatedByUid: "owner-a"}) }`,
+        {variables: {org: f.orgA, lead, property: propertyId}});
+      const data = await run(sdk.inboxPropertyMedia, "agent-a", {organizationId: f.orgA, hasLead: true, leadId: lead, hasSearch: false});
+      assert.deepEqual(data.shortlisted.map(row => key(row.id)), [key(propertyId)]);
+      assert.equal(data.found ?? null, null, "no search was made");
+      // The conversation is left unlinked and unassigned-free for other cases.
+      await dc.executeGraphql(`mutation U($org: UUID!, $id: UUID!) { inboxConversation_update(key: {organizationId: $org, id: $id}, data: {status: RESOLVED}) }`, {variables: {org: f.orgA, id: conversationId}});
+    });
+  });
 }

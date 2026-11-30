@@ -270,6 +270,14 @@ const InboxPriority = {
 }
 exports.InboxPriority = InboxPriority;
 
+const InventoryMediaKind = {
+  PROPERTY_PHOTO: "PROPERTY_PHOTO",
+  FLOOR_PLAN: "FLOOR_PLAN",
+  BROCHURE: "BROCHURE",
+  DOCUMENT: "DOCUMENT",
+}
+exports.InventoryMediaKind = InventoryMediaKind;
+
 const LeadPriority = {
   LOW: "LOW",
   NORMAL: "NORMAL",
@@ -1225,6 +1233,27 @@ function createInboxReplyDraft(dcOrVarsOrOptions, varsOrOptions, options) {
   return dcInstance.executeMutation('CreateInboxReplyDraft', inputVars, inputOpts);
 }
 exports.createInboxReplyDraft = createInboxReplyDraft;
+
+function createInboxMediaReplyDraft(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CreateInboxMediaReplyDraft', inputVars, inputOpts);
+}
+exports.createInboxMediaReplyDraft = createInboxMediaReplyDraft;
+
+function inboxPropertyMedia(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('InboxPropertyMedia', inputVars, inputOpts);
+}
+exports.inboxPropertyMedia = inboxPropertyMedia;
+
+function inboxPropertyMediaFile(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('InboxPropertyMediaFile', inputVars, inputOpts);
+}
+exports.inboxPropertyMediaFile = inboxPropertyMediaFile;
 
 function updateInboxReplyDraft(dcOrVarsOrOptions, varsOrOptions, options) {
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);

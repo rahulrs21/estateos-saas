@@ -227,6 +227,12 @@ export enum InboxPriority {
   HIGH = "HIGH",
   URGENT = "URGENT",
 }
+export enum InventoryMediaKind {
+  PROPERTY_PHOTO = "PROPERTY_PHOTO",
+  FLOOR_PLAN = "FLOOR_PLAN",
+  BROCHURE = "BROCHURE",
+  DOCUMENT = "DOCUMENT",
+}
 export enum LeadPriority {
   LOW = "LOW",
   NORMAL = "NORMAL",
@@ -1350,6 +1356,25 @@ export interface CreateInboxConversationWithMessageVariables {
   adSourcePath?: string | null;
   adCtwaClid?: string | null;
   adCampaignKey?: string | null;
+}
+
+export interface CreateInboxMediaReplyDraftData {
+  outboundMessageJob_insert: OutboundMessageJob_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface CreateInboxMediaReplyDraftVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  conversationId: UUIDString;
+  caption: string;
+  attachmentPath: string;
+  attachmentFileName: string;
+  attachmentMimeType: string;
+  attachmentSizeBytes: number;
+  attachmentKind: string;
+  attachmentSource: string;
+  attachmentInventoryMediaId?: UUIDString | null;
 }
 
 export interface CreateInboxReplyDraftData {
@@ -2617,6 +2642,76 @@ export interface InboxNote_Key {
   __typename?: 'InboxNote_Key';
 }
 
+export interface InboxPropertyMediaData {
+  me?: {
+    id: UUIDString;
+    role: MembershipRole;
+  };
+  shortlisted: ({
+    id: UUIDString;
+    propertyReference: string;
+    unitNumber?: string | null;
+    community?: string | null;
+    project?: {
+      projectName: string;
+    };
+    building?: {
+      name: string;
+    };
+    media: ({
+      id: UUIDString;
+      fileName: string;
+      contentType: string;
+      byteSize: Int64String;
+      mediaKind: InventoryMediaKind;
+    })[];
+  })[];
+  found: ({
+    id: UUIDString;
+    propertyReference: string;
+    unitNumber?: string | null;
+    community?: string | null;
+    project?: {
+      projectName: string;
+    };
+    building?: {
+      name: string;
+    };
+    media: ({
+      id: UUIDString;
+      fileName: string;
+      contentType: string;
+      byteSize: Int64String;
+      mediaKind: InventoryMediaKind;
+    })[];
+  })[];
+}
+
+export interface InboxPropertyMediaFileData {
+  media?: {
+    id: UUIDString;
+    fileName: string;
+    contentType: string;
+    byteSize: Int64String;
+    mediaKind: InventoryMediaKind;
+    storagePath: string;
+    propertyId?: UUIDString | null;
+  };
+}
+
+export interface InboxPropertyMediaFileVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+}
+
+export interface InboxPropertyMediaVariables {
+  organizationId: UUIDString;
+  hasLead: boolean;
+  leadId?: UUIDString | null;
+  search?: string;
+  hasSearch: boolean;
+}
+
 export interface InboxReplyFactsData {
   job?: {
     id: UUIDString;
@@ -2627,6 +2722,12 @@ export interface InboxReplyFactsData {
     edited: boolean;
     templateName?: string | null;
     templateParamsJson?: string | null;
+    attachmentPath?: string | null;
+    attachmentFileName?: string | null;
+    attachmentMimeType?: string | null;
+    attachmentSizeBytes?: number | null;
+    attachmentKind?: string | null;
+    attachmentSource?: string | null;
     createdByUid: string;
     lastEditedByUid?: string | null;
     conversationId: UUIDString;
@@ -3379,6 +3480,11 @@ export interface ListInboxRepliesData {
       content: string;
       templateName?: string | null;
       templateParamsJson?: string | null;
+      attachmentFileName?: string | null;
+      attachmentMimeType?: string | null;
+      attachmentSizeBytes?: number | null;
+      attachmentKind?: string | null;
+      attachmentSource?: string | null;
       versionsJson: string;
       validationJson?: string | null;
       edited: boolean;
@@ -4115,6 +4221,7 @@ export interface QueueInboxReplyData {
   message: InboxMessage_Key;
   job?: OutboundMessageJob_Key | null;
   conversation?: InboxConversation_Key | null;
+  attachment: InboxAttachment_Key;
   auditLog_insert: AuditLog_Key;
 }
 
@@ -4132,6 +4239,9 @@ export interface QueueInboxReplyVariables {
   preview: string;
   simulated?: boolean;
   template?: boolean;
+  mediaKind?: string | null;
+  attachmentId?: UUIDString | null;
+  hasAttachment?: boolean;
 }
 
 export interface RateLimitCounter_Key {
@@ -5556,6 +5666,21 @@ export function listInboxReplies(vars: ListInboxRepliesVariables, options?: Oper
 export function createInboxReplyDraft(dc: DataConnect, vars: CreateInboxReplyDraftVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateInboxReplyDraftData>>;
 /** Generated Node Admin SDK operation action function for the 'CreateInboxReplyDraft' Mutation. Allow users to pass in custom DataConnect instances. */
 export function createInboxReplyDraft(vars: CreateInboxReplyDraftVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateInboxReplyDraftData>>;
+
+/** Generated Node Admin SDK operation action function for the 'CreateInboxMediaReplyDraft' Mutation. Allow users to execute without passing in DataConnect. */
+export function createInboxMediaReplyDraft(dc: DataConnect, vars: CreateInboxMediaReplyDraftVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateInboxMediaReplyDraftData>>;
+/** Generated Node Admin SDK operation action function for the 'CreateInboxMediaReplyDraft' Mutation. Allow users to pass in custom DataConnect instances. */
+export function createInboxMediaReplyDraft(vars: CreateInboxMediaReplyDraftVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateInboxMediaReplyDraftData>>;
+
+/** Generated Node Admin SDK operation action function for the 'InboxPropertyMedia' Query. Allow users to execute without passing in DataConnect. */
+export function inboxPropertyMedia(dc: DataConnect, vars: InboxPropertyMediaVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<InboxPropertyMediaData>>;
+/** Generated Node Admin SDK operation action function for the 'InboxPropertyMedia' Query. Allow users to pass in custom DataConnect instances. */
+export function inboxPropertyMedia(vars: InboxPropertyMediaVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<InboxPropertyMediaData>>;
+
+/** Generated Node Admin SDK operation action function for the 'InboxPropertyMediaFile' Query. Allow users to execute without passing in DataConnect. */
+export function inboxPropertyMediaFile(dc: DataConnect, vars: InboxPropertyMediaFileVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<InboxPropertyMediaFileData>>;
+/** Generated Node Admin SDK operation action function for the 'InboxPropertyMediaFile' Query. Allow users to pass in custom DataConnect instances. */
+export function inboxPropertyMediaFile(vars: InboxPropertyMediaFileVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<InboxPropertyMediaFileData>>;
 
 /** Generated Node Admin SDK operation action function for the 'UpdateInboxReplyDraft' Mutation. Allow users to execute without passing in DataConnect. */
 export function updateInboxReplyDraft(dc: DataConnect, vars: UpdateInboxReplyDraftVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<UpdateInboxReplyDraftData>>;

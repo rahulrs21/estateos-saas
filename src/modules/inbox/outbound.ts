@@ -1,5 +1,6 @@
 import type { InboxChannel, Role } from "./model";
 import { serviceWindow } from "./policy";
+import { MAX_CAPTION_CHARS } from "./outbound-media";
 
 /*
  * Outbound messages (docs/UNIFIED_INBOX.md#outbound). A reply moves through
@@ -76,6 +77,8 @@ export interface ValidationFacts {
   templateName?: string | null;
   /** Why the channel cannot deliver right now, when the server knows (for example the 7B.1 test-recipient rule). */
   deliveryNote?: string | null;
+  /** Phase 7G.2: the reply carries a file (IMAGE, VIDEO or DOCUMENT); the content is then its caption and may be empty. */
+  attachmentKind?: string | null;
   now: number;
 }
 
@@ -88,7 +91,7 @@ export function parseTemplate(value: string | null | undefined) {
 }
 export const templateLabel = (template: {name: string; language: string}) => `WhatsApp template "${template.name}" (${template.language})`;
 
-export type ProblemCode = "EMPTY" | "TOO_LONG" | "PLACEHOLDER" | "LINK_SCHEME" | "OPTED_OUT" | "SUPPRESSED" | "WINDOW_CLOSED" | "UNSUPPORTED_NUMBERS" | "NO_CHANNEL" | "SENDING_DISABLED" | "TEMPLATE_CHANNEL" | "TEMPLATE_INVALID";
+export type ProblemCode = "EMPTY" | "TOO_LONG" | "PLACEHOLDER" | "LINK_SCHEME" | "OPTED_OUT" | "SUPPRESSED" | "WINDOW_CLOSED" | "UNSUPPORTED_NUMBERS" | "NO_CHANNEL" | "SENDING_DISABLED" | "TEMPLATE_CHANNEL" | "TEMPLATE_INVALID" | "ATTACHMENT_CHANNEL";
 export interface Problem {code: ProblemCode; message: string; /** Blocks approval (the content or customer rules); delivery problems only block sending. */ blocksApproval: boolean}
 export interface ValidationResult {valid: boolean; sendable: boolean; problems: Problem[]; checkedAt: string; window: {open: boolean; closesAt: string | null} | null}
 
@@ -107,8 +110,11 @@ export function validateOutbound(facts: ValidationFacts): ValidationResult {
   const template = facts.templateName ? parseTemplate(facts.templateName) : null;
   if (facts.templateName && !template) add("TEMPLATE_INVALID", "Give the template as name:language, for example hello_world:en_US.");
   if (template && facts.channel !== "WHATSAPP") add("TEMPLATE_CHANNEL", "Templates are only for WhatsApp conversations.");
-  if (!text) add("EMPTY", "Write the message first.");
-  if (facts.content.length > MAX_OUTBOUND_CHARS) add("TOO_LONG", `Keep the message under ${MAX_OUTBOUND_CHARS} characters.`);
+  const attachment = Boolean(facts.attachmentKind);
+  if (attachment && facts.channel !== "WHATSAPP") add("ATTACHMENT_CHANNEL", "Files can only be sent on WhatsApp.");
+  if (!text && !attachment) add("EMPTY", "Write the message first.");
+  if (attachment && facts.content.length > MAX_CAPTION_CHARS) add("TOO_LONG", `Keep the caption under ${MAX_CAPTION_CHARS.toLocaleString("en")} characters.`);
+  else if (facts.content.length > MAX_OUTBOUND_CHARS) add("TOO_LONG", `Keep the message under ${MAX_OUTBOUND_CHARS} characters.`);
   if (!template && PLACEHOLDER.test(text)) add("PLACEHOLDER", "Replace the placeholder text (in brackets or braces) with the real details.");
   if (/(javascript|data|vbscript):/i.test(text)) add("LINK_SCHEME", "Remove the script or data link.");
   if (facts.optedOut) add("OPTED_OUT", "The customer asked not to be contacted on this channel.");
