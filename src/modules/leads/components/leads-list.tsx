@@ -17,14 +17,16 @@ import { LeadsKanban } from "./leads-kanban";
 import { LeadChannelTag } from "./lead-source";
 import { formatLeadDate, LeadAvatar, LeadStatusBadge, leadStatusLabels } from "./lead-ui";
 import { useClientNow } from "./use-client-now";
+import { LeadAiCallBadges } from "@/modules/ai-calls/components/lead-ai-call-badges";
 
 export function LeadPriority({ priority = "NORMAL" }: { priority?: LeadRecord["priority"] }) {
   return <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap text-xs", priority === "URGENT" ? "font-medium text-red-600 dark:text-red-400" : priority === "HIGH" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}><span className={cn("size-1.5 rounded-full", priority === "URGENT" ? "bg-red-500" : priority === "HIGH" ? "bg-amber-500" : "bg-slate-400")} aria-hidden="true" />{leadPriorityLabels[priority]}</span>;
 }
 
-function LeadIdentity({ lead }: { lead: LeadRecord }) {
+function LeadIdentity({ lead, now }: { lead: LeadRecord; now: number }) {
   return <div className="flex min-w-0 items-center gap-2.5"><LeadAvatar name={lead.fullName} /><div className="min-w-0"><Link href={`/leads/${lead.id}`} className="block truncate text-sm font-medium text-foreground hover:underline">{lead.fullName}</Link>
-    <span className="block truncate text-xs text-muted-foreground">{lead.email || lead.phone || "No contact details"}</span></div></div>;
+    <span className="block truncate text-xs text-muted-foreground">{lead.email || lead.phone || "No contact details"}</span>
+    {lead.aiCall && <span className="mt-1 block"><LeadAiCallBadges aiCall={lead.aiCall} now={now} /></span>}</div></div>;
 }
 
 function agentName(lead: LeadRecord) {
@@ -56,7 +58,7 @@ export function LeadsList({ data }: { data: LeadListData }) {
   const [pending, startTransition] = useTransition();
   const now = useClientNow();
   const { organization, sources, filters, leads, hasNext, total, metrics } = data;
-  const hasFilters = Boolean(filters.search || filters.status || filters.branchId || filters.assignedMembershipId || filters.sourceId || filters.priority || filters.channel || filters.campaign || filters.followUp !== "ALL");
+  const hasFilters = Boolean(filters.search || filters.status || filters.branchId || filters.assignedMembershipId || filters.sourceId || filters.priority || filters.channel || filters.campaign || filters.aiCall || filters.followUp !== "ALL");
   const dated = filters.range !== "ALL";
   const pageCount = Math.max(1, Math.ceil(total / filters.pageSize));
   const navigate = (changes: Partial<LeadFilters>) => startTransition(() => router.push(leadsHref(filters, changes), { scroll: false }));
@@ -115,7 +117,7 @@ export function LeadsList({ data }: { data: LeadListData }) {
         <ul className="divide-y md:hidden">{leads.map(lead => <li key={lead.id}>
           <Link href={`/leads/${lead.id}`} className="block space-y-2 px-3 py-3 active:bg-muted/50">
             <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-2.5"><LeadAvatar name={lead.fullName} /><div className="min-w-0"><p className="truncate text-sm font-medium">{lead.fullName}</p><p className="truncate text-xs text-muted-foreground">{lead.email || lead.phone || "No contact details"}</p></div></div><LeadStatusBadge status={lead.status} /></div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-[42px] text-xs text-muted-foreground"><LeadPriority priority={lead.priority} /><span className="tabular-nums text-foreground/80">{leadBudget(lead)}</span><span>{agentName(lead) ?? "Unassigned"}</span>{lead.origin && lead.origin.channel !== "MANUAL" && <LeadChannelTag origin={lead.origin} compact />}{lead.followUpAt && <FollowUp value={lead.followUpAt} now={now} />}</div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-[42px] text-xs text-muted-foreground"><LeadPriority priority={lead.priority} /><span className="tabular-nums text-foreground/80">{leadBudget(lead)}</span><span>{agentName(lead) ?? "Unassigned"}</span>{lead.origin && lead.origin.channel !== "MANUAL" && <LeadChannelTag origin={lead.origin} compact />}{lead.followUpAt && <FollowUp value={lead.followUpAt} now={now} />}<LeadAiCallBadges aiCall={lead.aiCall} now={now} /></div>
           </Link>
         </li>)}</ul>
         <div className="hidden overflow-x-auto md:block"><table className="w-full text-left text-sm"><caption className="sr-only">Authorized leads for {organization.name}</caption>
@@ -131,7 +133,7 @@ export function LeadsList({ data }: { data: LeadListData }) {
             <th scope="col" className="px-3 py-2 font-medium"><SortHeader label="Created" sorts={["CREATED_DESC", "CREATED_ASC"]} filters={filters} onSort={sort => navigate({ sort, page: 1 })} /></th>
           </tr></thead>
           <tbody className="divide-y">{leads.map(lead => <tr key={lead.id} onClick={event => openRow(event, lead.id)} className="cursor-pointer transition-colors hover:bg-muted/40" data-testid="lead-row">
-            <th scope="row" className="max-w-80 px-3 py-2 font-normal"><LeadIdentity lead={lead} /></th>
+            <th scope="row" className="max-w-80 px-3 py-2 font-normal"><LeadIdentity lead={lead} now={now} /></th>
             <td className="px-3 py-2"><LeadStatusBadge status={lead.status} />{lead.pipelineStage && lead.pipelineStage.name !== leadStatusLabels[lead.status] && <p className="mt-0.5 text-[11px] text-muted-foreground">{lead.pipelineStage.name}</p>}</td>
             <td className="px-3 py-2"><LeadPriority priority={lead.priority} /></td>
             <td className="max-w-44 truncate px-3 py-2 text-xs">{agentName(lead) ?? <span className="text-muted-foreground">Unassigned</span>}</td>

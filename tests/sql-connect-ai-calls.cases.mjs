@@ -202,6 +202,43 @@ export function registerAiCallCases({ sdk, run, forbidden, dc }) {
       assert.equal(jobs[0].status, "SCHEDULED");
     });
 
+    it("the leads list filters by AI call result and shows the latest result, within the member's own leads", async () => {
+      const finished = async (extra) => {
+        const lead = await newLead();
+        const jobId = await newJob(lead.leadId);
+        await start(jobId, await claim(jobId), lead.number);
+        await complete(jobId, extra);
+        return lead.leadId;
+      };
+      const callbackAt = inMinutes(24 * 60);
+      const callback = await finished({outcome: sdk.AiCallOutcome.CALLBACK_REQUESTED, callbackAt});
+      const captured = await finished({requirementsJson: JSON.stringify({propertyType: "VILLA"})});
+      const nothing = await finished({outcome: sdk.AiCallOutcome.NOT_INTERESTED});
+      const {leadId: untouched} = await newLead();
+      const list = (uid, extra) => run(sdk.listLeads, uid, {organizationId: f.orgA, limit: 100, offset: 0, ...extra});
+      const ids = (data) => data.leads.map(lead => uuid(lead.id));
+
+      const callbacks = await list("owner-a", {aiFiltered: true, aiOutcome: sdk.AiCallOutcome.CALLBACK_REQUESTED});
+      assert.ok(ids(callbacks).includes(uuid(callback)));
+      assert.ok(!ids(callbacks).includes(uuid(captured)) && !ids(callbacks).includes(uuid(untouched)));
+      const row = callbacks.leads.find(lead => uuid(lead.id) === uuid(callback));
+      assert.equal(row.aiCalls[0].outcome, "CALLBACK_REQUESTED");
+      assert.equal(Date.parse(row.aiCalls[0].callbackAt), Date.parse(callbackAt));
+
+      const requirements = await list("owner-a", {aiFiltered: true, aiRequirementsMissing: false});
+      assert.ok(ids(requirements).includes(uuid(captured)));
+      assert.ok(!ids(requirements).includes(uuid(nothing)) && !ids(requirements).includes(uuid(untouched)));
+
+      // Without the filter nothing is hidden, and a lead never called has no AI result.
+      const all = await list("owner-a", {});
+      assert.ok(ids(all).includes(uuid(untouched)) && ids(all).includes(uuid(nothing)));
+      assert.deepEqual(all.leads.find(lead => uuid(lead.id) === uuid(untouched)).aiCalls, []);
+      // The filter only narrows the member's own leads; the server refuses a filter with nothing to filter by.
+      assert.ok(ids(await list("agent-a", {aiFiltered: true, aiOutcome: sdk.AiCallOutcome.CALLBACK_REQUESTED})).includes(uuid(callback)));
+      assert.equal((await list("owner-b", {organizationId: f.orgB, aiFiltered: true, aiOutcome: sdk.AiCallOutcome.CALLBACK_REQUESTED})).leads.length, 0);
+      await forbidden(sdk.listLeads, "owner-a", {organizationId: f.orgA, limit: 10, offset: 0, aiFiltered: true});
+    });
+
     it("suggestions are decided by people who may edit the lead, once, without breaking the budget order", async () => {
       const {leadId, number} = await newLead({budgetMax: 2_000_000});
       const jobId = await newJob(leadId);

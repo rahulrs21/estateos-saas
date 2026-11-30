@@ -60,6 +60,7 @@ export const leadListInputSchema = z.strictObject({
   createdFrom: calendarDate.optional(), createdTo: calendarDate.optional(),
   // Phase 7E.3: the lead's recorded source.
   channel: z.enum(LEAD_CHANNELS).optional(), campaign: z.string().trim().max(200).optional(),
+  aiCall: z.enum(["CALLBACK", "REQUIREMENTS"]).optional(),
   sort: z.enum(leadSorts).default("CREATED_DESC"),
   limit: z.number().int().min(1).max(100).default(50),
   offset: z.number().int().min(0).max(10000).default(0),
@@ -73,6 +74,7 @@ export const leadPageFiltersSchema = z.strictObject({
   priority: z.union([z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]), z.literal("")]).default(""),
   channel: z.union([z.enum(LEAD_CHANNELS), z.literal("")]).default(""),
   campaign: z.string().trim().max(200).default(""),
+  aiCall: z.union([z.enum(["CALLBACK", "REQUIREMENTS"]), z.literal("")]).default(""),
   createdFrom: z.union([calendarDate, z.literal("")]).default(""),
   createdTo: z.union([calendarDate, z.literal("")]).default(""),
   range: z.enum(leadDateRanges).default("30D"),

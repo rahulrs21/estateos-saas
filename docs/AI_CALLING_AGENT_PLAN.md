@@ -11,7 +11,8 @@
 | AC.3 Outcomes: callback follow-up, empty lead fields filled, suggestions, opt-out suppression, one retry | Built |
 | AC.4 Retell: `placeAiCall`, `call_analyzed` read for AI calls only | Built, not tried against a real account |
 | AC.5 Calling settings section; lead card with countdown, result, suggestions and the developer simulator | Built |
-| Leads list badges and filters; dashboard speed to lead | Not built yet |
+| Leads list: "Call back <time>" (red when overdue) and "Requirements captured" badges, and an **AI call** filter | Built |
+| Dashboard speed to lead; browser test of the AI call screens | Not built yet |
 | AC.7 Retell sandbox on staging, AC.8 pilot | Needs a Retell account, a number and approval ([RETELL_SETUP.md](RETELL_SETUP.md)) |
 
 v1 differs from the plan below in three places: there is **no live meeting booking** (and so no mid-call function endpoints): results come only from Retell's post-call analysis. The default delay is **30 minutes**. AI calls keep to the stricter of the calling hours and the marketing hours (09:00 to 18:00 by default).

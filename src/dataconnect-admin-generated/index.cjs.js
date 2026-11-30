@@ -146,6 +146,20 @@ const AgentAvailabilityStatus = {
 }
 exports.AgentAvailabilityStatus = AgentAvailabilityStatus;
 
+const AiCallOutcome = {
+  REQUIREMENTS_CAPTURED: "REQUIREMENTS_CAPTURED",
+  CALLBACK_REQUESTED: "CALLBACK_REQUESTED",
+  NOT_INTERESTED: "NOT_INTERESTED",
+  OPTED_OUT: "OPTED_OUT",
+  WRONG_NUMBER: "WRONG_NUMBER",
+  WANTS_PERSON: "WANTS_PERSON",
+  NO_ANSWER: "NO_ANSWER",
+  VOICEMAIL: "VOICEMAIL",
+  BUSY: "BUSY",
+  FAILED: "FAILED",
+}
+exports.AiCallOutcome = AiCallOutcome;
+
 const AiContentDraftStatus = {
   DRAFT: "DRAFT",
   IN_REVIEW: "IN_REVIEW",
