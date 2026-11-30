@@ -67,49 +67,64 @@ function DetailsCard({details, inbound}: {details: MessageDetails; inbound: bool
   </li>)}</ul>;
 }
 
-/** A chat message (WhatsApp, website, simulator) as a bubble. Text only: messages are never rendered as HTML, so markup or scripts in them are inert. */
-function MessageBubble({message, conversationId}: {message: Message; conversationId: string}) {
+/**
+ * A chat message (WhatsApp, website, simulator) as a bubble, laid out like WhatsApp Web: a tail only on the first of a
+ * run from the same side, the time tucked into the last line of text, and photos and videos large enough to read.
+ * Text only: messages are never rendered as HTML, so markup or scripts in them are inert.
+ */
+function MessageBubble({message, conversationId, continued}: {message: Message; conversationId: string; /** The previous message came from the same side. */ continued: boolean}) {
   const inbound = message.direction === "INBOUND";
   const details = message.contentRedactedAt ? null : readDetails(message.detailsJson);
-  return <li className={cn("flex", inbound ? "justify-start" : "justify-end")} data-direction={message.direction}>
-    <div className={cn("relative max-w-[min(85%,36rem)] space-y-1 px-3 py-2 text-sm shadow-xs",
-      inbound ? "rounded-2xl rounded-tl-sm border bg-card text-card-foreground" : "rounded-2xl rounded-tr-sm bg-primary text-primary-foreground")}>
-      {!inbound && message.author?.displayName && <p className="text-[11px] font-medium opacity-80">{message.author.displayName}</p>}
-      {message.contentRedactedAt ? <p className="italic opacity-80">Removed under the company&apos;s retention period.</p>
-        : details ? <DetailsCard details={details} inbound={inbound} />
-        : <p dir="auto" className="whitespace-pre-wrap wrap-break-word leading-relaxed">{message.content ?? `[${message.messageType.toLowerCase()} message]`}</p>}
+  const failed = !inbound && message.deliveryStatus === "FAILED";
+  const visual = message.attachments.some(item => item.available && (isType(INLINE_TYPES.image, item.mimeType) || isType(INLINE_TYPES.video, item.mimeType)));
+  const plain = !details && !message.attachments.length && !failed && !message.simulated;
+  const text = message.contentRedactedAt ? null : message.content ?? (details || message.attachments.length ? null : `[${message.messageType.toLowerCase()} message]`);
+  const meta = <span className={cn("inline-flex items-center gap-1 text-[10px] leading-none tabular-nums", inbound ? "text-muted-foreground" : "text-primary-foreground/75")}>
+    {message.simulated && <Badge variant="destructive" className="h-4 px-1 text-[9px]">SIMULATED</Badge>}
+    {message.deliveryStatus === "UNKNOWN" && message.providerStatusRaw && <span>({message.providerStatusRaw})</span>}
+    <time dateTime={message.providerTimestamp ?? message.createdAt} title={formatLeadDate(message.providerTimestamp ?? message.createdAt, true)}>{clockTime(message.providerTimestamp ?? message.createdAt)}</time>
+    {!inbound && <DeliveryMark status={message.deliveryStatus} inverted />}
+  </span>;
+  return <li className={cn("flex", inbound ? "justify-start" : "justify-end", continued ? "mt-0.5" : "mt-2.5 first:mt-0")} data-direction={message.direction}>
+    <div className={cn("relative max-w-[min(78%,40rem)] text-sm shadow-xs", visual ? "p-1" : "px-2.5 py-1.5",
+      inbound ? "rounded-xl border bg-card text-card-foreground" : "rounded-xl bg-primary text-primary-foreground",
+      !continued && (inbound ? "rounded-tl-sm" : "rounded-tr-sm"))}>
+      {!inbound && !continued && message.author?.displayName && <p className={cn("text-[11px] font-medium opacity-80", visual && "px-1.5 pt-0.5")}>{message.author.displayName}</p>}
       {message.attachments.length > 0 && <ul className={cn("space-y-1 text-xs", inbound ? "text-foreground" : "opacity-95")} aria-label="Attachments">{message.attachments.map(item => {
         const href = `/api/inbox/conversations/${conversationId}/attachments/${item.id}`;
         const state = attachmentState(item);
         const preview = item.available && isType(INLINE_TYPES.image, item.mimeType);
         // Phase 7G.1: voice notes, audio and video play in the chat, through the same authorized, audited route.
         const player = item.available ? isType(INLINE_TYPES.audio, item.mimeType) ? "audio" : isType(INLINE_TYPES.video, item.mimeType) ? "video" : null : null;
-        if (player) return <li key={item.id} className={cn("space-y-1 rounded-lg px-2 py-1.5", inbound ? "bg-muted" : "bg-black/10")} data-testid="inbox-attachment">
-          {player === "audio" ? <audio controls preload="none" src={`${href}?inline=1`} className="h-9 w-64 max-w-full" data-testid="attachment-audio" aria-label={item.fileName} />
-            : <video controls preload="none" src={`${href}?inline=1`} className="max-h-64 w-full max-w-xs rounded-md bg-black" data-testid="attachment-video" aria-label={item.fileName} />}
-          <a className="flex items-center gap-1 opacity-80 underline-offset-2 hover:underline" href={href} download><Paperclip aria-hidden className="size-3" />{item.fileName}{item.sizeBytes > 0 && <span className="opacity-75">({Math.max(1, Math.ceil(item.sizeBytes / 1024))} KB)</span>}</a>
+        const size = item.sizeBytes > 0 ? <span className="opacity-75">({item.sizeBytes >= 1_048_576 ? `${(item.sizeBytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.ceil(item.sizeBytes / 1024))} KB`})</span> : null;
+        if (player) return <li key={item.id} className={cn("space-y-1", player === "audio" && cn("rounded-lg px-2 py-1.5", inbound ? "bg-muted" : "bg-black/10"))} data-testid="inbox-attachment">
+          {player === "audio" ? <audio controls preload="none" src={`${href}?inline=1`} className="h-9 w-72 max-w-full" data-testid="attachment-audio" aria-label={item.fileName} />
+            : <video controls preload="metadata" src={`${href}?inline=1`} className="max-h-[22rem] w-[min(100%,22rem)] rounded-lg bg-black" data-testid="attachment-video" aria-label={item.fileName} />}
+          <a className={cn("flex items-center gap-1 opacity-80 underline-offset-2 hover:underline", player === "video" && "px-1.5")} href={href} download><Paperclip aria-hidden className="size-3" />
+            <span className="min-w-0 truncate">{item.fileName}</span>{size}</a>
         </li>;
         return <li key={item.id} className={cn("rounded-lg", preview ? "overflow-hidden" : cn("flex flex-wrap items-center gap-1 px-2 py-1.5", inbound ? "bg-muted" : "bg-black/10"))} data-testid="inbox-attachment">
           {/* A checked photo is previewed through the same authorized, audited route; other files only download. */}
           {preview ? <a href={`${href}?inline=1`} target="_blank" rel="noopener noreferrer" className="block" aria-label={`Open ${item.fileName}`}>
             {/* eslint-disable-next-line @next/next/no-img-element -- a private, authorized file: never through the public image optimizer */}
-            <img src={`${href}?inline=1`} alt={item.fileName} loading="lazy" className="max-h-64 w-full max-w-xs rounded-lg object-cover" data-testid="attachment-preview" />
+            <img src={`${href}?inline=1`} alt={item.fileName} loading="lazy" className="max-h-[22rem] w-auto max-w-[min(100%,22rem)] min-w-32 rounded-lg object-cover" data-testid="attachment-preview" />
           </a> : <>
             <Paperclip aria-hidden className="size-3" />
             {item.available ? <a className="font-medium underline underline-offset-2" href={href} download>{item.fileName}</a> : <span className="font-medium">{item.fileName}</span>}
-            {item.sizeBytes > 0 && <span className="opacity-75">({Math.max(1, Math.ceil(item.sizeBytes / 1024))} KB)</span>}
+            {size}
             {state && <span className="opacity-75">· {state}</span>}
           </>}
         </li>;
       })}</ul>}
-      <div className={cn("flex flex-wrap items-center justify-end gap-1.5 text-[10px] tabular-nums", inbound ? "text-muted-foreground" : "text-primary-foreground/75")}>
-        {message.simulated && <Badge variant="destructive" className="h-4 px-1 text-[9px]">SIMULATED</Badge>}
-        {message.deliveryStatus === "UNKNOWN" && message.providerStatusRaw && <span>({message.providerStatusRaw})</span>}
-        <time dateTime={message.providerTimestamp ?? message.createdAt} title={formatLeadDate(message.providerTimestamp ?? message.createdAt, true)}>{clockTime(message.providerTimestamp ?? message.createdAt)}</time>
-        {!inbound && <DeliveryMark status={message.deliveryStatus} inverted />}
-      </div>
+      {message.contentRedactedAt ? <p className="italic opacity-80">Removed under the company&apos;s retention period.</p>
+        : details ? <DetailsCard details={details} inbound={inbound} /> : null}
+      {text && <p dir="auto" className={cn("whitespace-pre-wrap wrap-break-word leading-5", visual && "px-1.5 pt-1")}>{text}
+        {/* Room for the time on the last line, like a chat app. */}
+        {plain && <span aria-hidden className={cn("inline-block", inbound ? "w-10" : "w-14")} />}</p>}
+      {plain && text ? <span className="absolute bottom-1 right-2">{meta}</span>
+        : <div className={cn("flex justify-end pt-0.5", visual && "px-1.5 pb-0.5")}>{meta}</div>}
       {/* Phase 7B.2: why WhatsApp did not deliver it, in Meta's words made plain. */}
-      {!inbound && message.deliveryStatus === "FAILED" && <p className="flex items-start gap-1.5 rounded-md bg-black/20 px-2 py-1.5 text-[11px] leading-4 text-primary-foreground" data-testid="delivery-failure">
+      {failed && <p className="mt-1 flex items-start gap-1.5 rounded-md bg-black/20 px-2 py-1.5 text-[11px] leading-4 text-primary-foreground" data-testid="delivery-failure">
         <CircleAlert aria-hidden className="mt-px size-3.5 shrink-0 text-red-200" />
         <span>Not delivered. {whatsappFailureReason(message.providerStatusRaw) ?? "WhatsApp did not say why. Messages sent from now on show Meta's reason here."}</span></p>}
     </div>
@@ -117,7 +132,7 @@ function MessageBubble({message, conversationId}: {message: Message; conversatio
 }
 
 function DaySeparator({value}: {value: string}) {
-  return <li aria-hidden className="flex justify-center py-1"><span className="rounded-full border bg-card px-3 py-0.5 text-[11px] font-medium text-muted-foreground shadow-xs">{dayLabel(value)}</span></li>;
+  return <li aria-hidden className="my-2 flex justify-center"><span className="rounded-md bg-card/90 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground shadow-xs">{dayLabel(value)}</span></li>;
 }
 
 function LinkDialog({conversation, organizationId, onDone}: {conversation: ConversationView; organizationId: string; onDone: () => void}) {
@@ -303,7 +318,7 @@ export function ConversationPane({conversationId, organizationId, refreshKey, ex
   return <div className="flex min-h-0 flex-1 flex-col">
     {/* The contact and the conversation's controls */}
     <header className="border-b">
-      <div className="flex items-center gap-2.5 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-1.5">
         <Button size="icon-sm" variant="ghost" className="lg:hidden" aria-label="Back to the conversation list" onClick={onBack}><ArrowLeft aria-hidden /></Button>
         <ContactAvatar name={name} channel={channel} />
         <div className="min-w-0 flex-1">
@@ -314,15 +329,14 @@ export function ConversationPane({conversationId, organizationId, refreshKey, ex
             {conversation.identityVerified && <Badge variant="secondary" className="h-5 gap-1 text-[10px]"><ShieldCheck aria-hidden className="size-3" />Matches the customer record</Badge>}
             {conversation.simulated && <Badge variant="destructive" className="h-5 text-[10px]">SIMULATED</Badge>}{conversation.optedOut && <Badge variant="destructive" className="h-5 text-[10px]">Opted out</Badge>}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1 2xl:order-last">
           <LinkDialog conversation={conversation} organizationId={organizationId} onDone={() => { void load(); onChanged(); }} />
           <Button size="icon-sm" variant={expanded ? "secondary" : "ghost"} className="hidden lg:inline-flex" aria-label={expanded ? "Show the conversation list (Esc)" : "Expand the conversation"} title={expanded ? "Show the conversation list (Esc)" : "Expand the conversation"}
             aria-pressed={expanded} onClick={() => onExpand(!expanded)}>{expanded ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}</Button>
           <Button size="icon-sm" variant={detailsOpen ? "secondary" : "ghost"} title={detailsOpen ? "Hide customer details" : "Show customer details"} aria-label={detailsOpen ? "Hide customer details" : "Show customer details"} aria-pressed={detailsOpen}
             onClick={() => setDetails(!detailsOpen)}><PanelRight aria-hidden /></Button>
         </div>
-      </div>
-      <div className="flex items-center gap-x-3 gap-y-2 overflow-x-auto border-t bg-muted/25 px-3 py-1.5 text-xs sm:flex-wrap sm:px-4 [&>*]:shrink-0">
+      <div className="flex w-full items-center gap-x-3 gap-y-1 overflow-x-auto pb-0.5 pl-0 text-xs sm:pl-[2.875rem] 2xl:w-auto 2xl:pb-0 2xl:pl-0 [&>*]:shrink-0">
         <label className="flex items-center gap-1.5 font-medium text-muted-foreground">Status<select className={TOOLBAR_SELECT} value={conversation.status} disabled={busy !== null} aria-label="Status"
           onChange={event => void state(event.target.value as ConversationStatus, conversation.priority as Priority)}>
           <option value={conversation.status}>{STATUS_LABELS[conversation.status as ConversationStatus]}</option>
@@ -338,6 +352,7 @@ export function ConversationPane({conversationId, organizationId, refreshKey, ex
           onClick={() => void act("take", `/api/inbox/conversations/${conversation.id}/assign`, {expectedRevision: conversation.revision, toMembershipId: conversation.permissions.me}, "Assigned to you.")}><UserPlus aria-hidden />Assign to me</Button>}
         {busy && <Loader2 aria-label="Saving" className="size-3.5 animate-spin text-muted-foreground" />}
       </div>
+      </div>
       <AdStrip conversation={conversation} />
     </header>
 
@@ -345,16 +360,17 @@ export function ConversationPane({conversationId, organizationId, refreshKey, ex
       {/* The thread and the composer */}
       <div className="flex min-w-0 flex-1 flex-col">
         <div ref={scroller} className={cn("min-h-0 flex-1 overflow-y-auto", email ? "bg-muted/20" : "bg-muted/30 bg-[radial-gradient(circle_at_1px_1px,var(--color-border)_1px,transparent_0)] bg-size-[20px_20px]")}>
-          <div className={cn("mx-auto w-full px-2 py-4 sm:px-4", email ? (expanded ? "max-w-6xl space-y-4" : "max-w-5xl space-y-4") : expanded ? "max-w-4xl space-y-3" : "max-w-3xl space-y-3")}>
+          <div className={cn("mx-auto w-full", email ? cn("space-y-4 px-2 py-4 sm:px-4", expanded ? "max-w-6xl" : "max-w-5xl") : cn("space-y-2 px-3 py-3 sm:px-6 lg:px-10", expanded ? "max-w-7xl" : "max-w-6xl"))}>
             {email && conversation.subject && <h3 dir="auto" className="px-1 text-xl font-normal leading-snug">{conversation.subject}</h3>}
             {earlier && <div className="flex justify-center"><Button size="sm" variant="outline" className="rounded-full bg-card" onClick={() => void loadEarlier()}>Load earlier messages</Button></div>}
-            {messages.length ? <ol className={email ? "space-y-4" : "space-y-1.5"} aria-label="Messages">{messages.map((message, index) => {
+            {messages.length ? <ol className={email ? "space-y-4" : undefined} aria-label="Messages">{messages.map((message, index) => {
               const at = message.providerTimestamp ?? message.createdAt;
               const newDay = !email && (index === 0 || messageDay(at) !== messageDay(messages[index - 1].providerTimestamp ?? messages[index - 1].createdAt));
+              const continued = !newDay && index > 0 && messages[index - 1].direction === message.direction;
               return <Fragment key={message.id}>
                 {newDay && <DaySeparator value={at} />}
                 {email ? <EmailMessage message={message} conversation={conversation} defaultOpen={message.id === lastEmail} />
-                  : <MessageBubble message={message} conversationId={conversation.id} />}
+                  : <MessageBubble message={message} conversationId={conversation.id} continued={continued} />}
               </Fragment>;
             })}</ol>
               : <p className="py-10 text-center text-sm text-muted-foreground">No messages.</p>}

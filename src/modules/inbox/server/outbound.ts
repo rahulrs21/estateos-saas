@@ -26,7 +26,7 @@ import { gmailFindByMessageId, gmailSend } from "./google";
 import { confirmSent, uncertainSend } from "../sent-confirmation";
 import { emailRecipientAllowed, emailSendingConfigured, mailboxAccessToken, providerLabel } from "./mailboxes";
 import { outlookFindSentReply, outlookReply, outlookReplyReference } from "./microsoft";
-import { renderTemplate, templateComponents, templateValueProblems, templateValues } from "../whatsapp-templates";
+import { HEADER_MEDIA_TYPES, headerFileProblem, renderTemplate, templateComponents, templateValueProblems, templateValues } from "../whatsapp-templates";
 import { approvedTemplate } from "./whatsapp-templates";
 import { uploadWhatsAppMedia } from "./whatsapp-cloud";
 import { createMediaReply, deleteOutboundFile, readOutboundFile, type MediaInput } from "./outbound-media";
@@ -151,7 +151,7 @@ const templateSchema = z.strictObject({name: z.string().trim().regex(/^[a-z0-9_]
  * Phase 7B.2: an approved template of the conversation's channel (read from Meta), its blanks checked, and the
  * exact text the customer will receive. Throws with the reason a member can act on.
  */
-async function preparedTemplate(organizationId: string, connectionId: string, input: {name: string; language: string; values: Record<string, unknown>}, fresh = false) {
+export async function preparedTemplate(organizationId: string, connectionId: string, input: {name: string; language: string; values: Record<string, unknown>}, fresh = false) {
   const template = await approvedTemplate(organizationId, connectionId, input.name, input.language, fresh);
   const values = templateValues(template, input.values);
   const problems = Object.values(templateValueProblems(template, values));
@@ -173,6 +173,8 @@ export async function createReply(context: Context, rawConversationId: string, b
   if (templateName && !TEMPLATE_NAME.test(templateName)) throw new WorkspaceError("VALIDATION_ERROR", 400, "Give a valid template name and language.");
   // A template draft holds the text the customer will receive, and its blanks.
   const prepared = input.template ? await preparedTemplate(context.organizationId, conversation.channelConnectionId!, input.template) : null;
+  // Phase 7G.3: a template with a photo, video or document header is drafted with its file (the media reply route).
+  if (prepared?.template.headerMedia) throw new WorkspaceError("VALIDATION_ERROR", 400, `This template's header needs ${HEADER_MEDIA_TYPES[prepared.template.headerMedia].formats}. Choose it in the template picker of the conversation.`);
   const content = prepared ? prepared.rendered : input.content!;
   const templateParamsJson = prepared && Object.keys(prepared.values).length ? JSON.stringify(prepared.values).slice(0, 4000) : null;
   const replyId = randomUUID();
@@ -320,10 +322,14 @@ export async function sendReply(context: Context, rawConversationId: string, raw
   // Phase 7B.2: a template is read fresh from Meta before anything is queued. Paused, rejected, or changed since it
   // was drafted (it would no longer read as the approved text) means nothing is sent.
   let components: ReturnType<typeof templateComponents> | undefined;
+  let preparedForSend: Awaited<ReturnType<typeof preparedTemplate>> | null = null;
   if (delivery.mode === "WHATSAPP" && template) {
     const values = parseJson<Record<string, string>>(job.templateParamsJson, {});
     const prepared = await preparedTemplate(context.organizationId, canonicalUuid(target.channelConnectionId), {...template, values}, true);
     if (prepared.rendered !== job.content) throw new WorkspaceError("INBOX_TEMPLATE_CHANGED", 409, "This template changed in Meta after the reply was drafted, so it was not sent. Draft it again from the template list.");
+    // Phase 7G.3: the header file still fits the template as it is in Meta now (a header changed to another kind is not sent).
+    if (headerFileProblem(prepared.template, job.attachmentMimeType ?? null)) throw new WorkspaceError("INBOX_TEMPLATE_CHANGED", 409, "This template's header changed in Meta after the reply was drafted, so it was not sent. Draft it again from the template list.");
+    preparedForSend = prepared;
     components = templateComponents(prepared.template, prepared.values);
   }
   // Phase 7B.2: safety limits per WhatsApp channel, counted in the database: a slip or a runaway can flood neither the
@@ -343,6 +349,8 @@ export async function sendReply(context: Context, rawConversationId: string, raw
     console.info(JSON.stringify({event: "inbox.whatsapp.media_upload", replyId: facts.replyId, ok: uploaded.ok, code: uploaded.ok ? null : uploaded.code, kind: job.attachmentKind}));
     if (!uploaded.ok) throw new WorkspaceError("INBOX_MEDIA_REFUSED", 409, uploaded.code === "TIMEOUT" || uploaded.code === "NETWORK" ? `${uploaded.message} Nothing was sent; try again.` : `Meta refused the file (${uploaded.code}): ${uploaded.message} Nothing was sent.`);
     media = {kind: job.attachmentKind as MediaKind, mediaId: uploaded.mediaId};
+    // Phase 7G.3: a template's photo, video or document header is the file just uploaded.
+    if (preparedForSend) components = templateComponents(preparedForSend.template, preparedForSend.values, {mediaId: uploaded.mediaId, fileName: job.attachmentFileName});
   }
   const messageId = randomUUID();
   const simulated = target.simulated;
@@ -373,14 +381,14 @@ export async function sendReply(context: Context, rawConversationId: string, raw
   const variables = {organizationId: context.organizationId, id: facts.replyId, conversationId: facts.conversation.id, messageId, actorUid: uid(context)};
   await asServer("QueueInboxReply", dc => sdk.queueInboxReply(dc, {...variables, expectedRevision, channelConnectionId: canonicalUuid(target.channelConnectionId!), content: job.content,
     pendingExternalId: `pending:${facts.replyId}`, recipientIdentity: target.customerIdentity, simulated, template: Boolean(template),
-    preview: preview(media ? mediaPreviewText(media.kind, job.attachmentFileName ?? "file", job.content.trim()) : job.content),
+    preview: preview(media && !template ? mediaPreviewText(media.kind, job.attachmentFileName ?? "file", job.content.trim()) : job.content),
     mediaKind: media?.kind ?? null, attachmentId: media ? randomUUID() : null, hasAttachment: Boolean(media)}));
 
   let ack: {accepted: true; providerMessageId: string} | {accepted: false; reason: string};
   if (delivery.mode === "WHATSAPP") {
     const sent = await sendWhatsAppMessage(token!, connection.externalAccountReference!, target.customerIdentity,
       template ? {kind: "TEMPLATE", name: template.name, language: template.language, components}
-        : media ? {kind: "MEDIA", type: media.kind === "IMAGE" ? "image" : media.kind === "VIDEO" ? "video" : "document", mediaId: media.mediaId, caption: job.content.trim(), fileName: job.attachmentFileName ?? undefined}
+        : media && !template ? {kind: "MEDIA", type: media.kind === "IMAGE" ? "image" : media.kind === "VIDEO" ? "video" : "document", mediaId: media.mediaId, caption: job.content.trim(), fileName: job.attachmentFileName ?? undefined}
         : {kind: "TEXT", text: job.content});
     console.info(JSON.stringify({event: "inbox.whatsapp.send", replyId: facts.replyId, ok: sent.ok, code: sent.ok ? null : sent.code, template: Boolean(template), media: media?.kind ?? null}));
     ack = sent.ok ? {accepted: true, providerMessageId: sent.providerMessageId}
@@ -439,8 +447,8 @@ export async function sendNow(context: Context, rawConversationId: string, body:
  * Phase 7G.2: a reply with one file (from the computer or a property), drafted and, with sendNow, taken through the same
  * steps as the message box's Send. Without sendNow it waits in Replies as a draft.
  */
-export async function sendMedia(context: Context, rawConversationId: string, input: MediaInput, caption: unknown, now: boolean): Promise<SendNowOutcome | {id: string; outcome: "DRAFTED"}> {
-  const {id} = await createMediaReply(context, rawConversationId, input, caption);
+export async function sendMedia(context: Context, rawConversationId: string, input: MediaInput, caption: unknown, now: boolean, template?: unknown): Promise<SendNowOutcome | {id: string; outcome: "DRAFTED"}> {
+  const {id} = await createMediaReply(context, rawConversationId, input, caption, template === undefined || template === null ? null : parseInput(templateSchema, template));
   return now ? sendCreated(context, rawConversationId, id) : {id, outcome: "DRAFTED"};
 }
 

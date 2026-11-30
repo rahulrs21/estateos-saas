@@ -1124,6 +1124,12 @@ export function registerInboxCases({sdk, run, forbidden, dc}) {
       }
       await rejectsWith(run(sdk.createInboxMediaReplyDraft, "shared-agent", draft(randomUUID())), "INBOX_CONVERSATION_NOT_FOUND");
       await assert.rejects(run(sdk.createInboxMediaReplyDraft, "owner-b", draft(randomUUID())), "another company");
+      // Phase 7G.3: an approved template whose photo header is the file: its text is the filled template (longer than a caption allowed).
+      const templated = randomUUID();
+      await run(sdk.createInboxMediaReplyDraft, "agent-a", draft(templated, {caption: "x".repeat(1500), templateName: "launch_offer:en_US", templateParamsJson: JSON.stringify({"BODY:1": "Omar"})}));
+      assert.deepEqual(await job("agent-a", templated).then(row => [row.templateName, row.attachmentKind, row.content.length]), ["launch_offer:en_US", "IMAGE", 1500]);
+      await forbidden(sdk.createInboxMediaReplyDraft, "agent-a", draft(randomUUID(), {templateName: "Not A Template"}));
+      await forbidden(sdk.createInboxMediaReplyDraft, "agent-a", draft(randomUUID(), {templateParamsJson: "{}"}));
       // A file reply's caption is not edited in place.
       await rejectsWith(run(sdk.updateInboxReplyDraft, "agent-a", {organizationId: f.orgA, id, expectedRevision: 1, content: "Edited", versionsJson: "[]"}), "INBOX_REPLY_CHANGED");
     });

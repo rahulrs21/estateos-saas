@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Bot, Check, CheckCircle2, ChevronDown, CircleAlert, Download, FileText, Film, ImageIcon, Info, Loader2, Maximize2, Paperclip, PenLine, Send, ShieldAlert, Sparkles, Trash2, XCircle } from "lucide-react";
+import { Bot, Check, CheckCircle2, CircleAlert, Download, FileText, Film, History, ImageIcon, Info, Loader2, Maximize2, Paperclip, PenLine, Send, ShieldAlert, Sparkles, Trash2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,8 @@ export function useReplies({conversationId, organizationId, onSent}: {conversati
   const [view, setView] = useState<RepliesView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  /** Sent and cancelled replies are shown only when asked for (the History button in the message box). */
+  const [historyOpen, setHistoryOpen] = useState(false);
   const path = `/api/inbox/conversations/${conversationId}`;
   const load = useCallback(() => communicationsGet<RepliesView>(`${path}/replies`, "Replies could not be loaded.").then(data => { setView(data); setError(null); }, problem => setError(errorMessage(problem, "Replies could not be loaded."))), [path]);
   useEffect(() => { void load(); }, [load]);
@@ -93,20 +95,39 @@ export function useReplies({conversationId, organizationId, onSent}: {conversati
     finally { setBusy(null); void load(); }
   }
   /**
-   * Phase 7G.2: a reply with one file and its caption. With send it takes the message box's Send steps; otherwise it is
-   * saved in Replies. The file is checked again on the server (content, Meta's limits).
+   * Phase 7G.2: files, each its own reply (WhatsApp sends one file per message), in order; the caption goes with the first.
+   * With send each takes the message box's Send steps; otherwise they are saved in Replies. The server checks every file
+   * again (content, Meta's limits). Returns the files that were not taken, so they stay in the box.
    */
-  async function sendMedia(media: ChosenMedia, caption: string, send: boolean) {
+  async function sendMediaList(list: ChosenMedia[], caption: string, send: boolean, template?: ChosenTemplate | null): Promise<ChosenMedia[]> {
+    // Phase 7G.3: a template whose photo, video or document header is the (single) file.
+    const templateBody = template ? {name: template.name, language: template.language, values: template.values} : null;
     setBusy(send ? "send-now" : "new");
+    const failed: ChosenMedia[] = [];
+    const outcomes: SendNowResult[] = [];
+    const reasons: string[] = [];
     try {
-      report(media.source === "UPLOAD"
-        ? await communicationsUpload<SendNowResult>(`${path}/replies/media`, organizationId, media.file,
-          {"X-File-Name": encodeURIComponent(media.fileName), "X-Caption": encodeURIComponent(caption), "X-Send": send ? "1" : "0"}, "The file could not be attached.")
-        : await communicationsSend<SendNowResult>(`${path}/replies/media`, organizationId, "POST", {propertyMediaId: media.mediaId, caption, send}, "The file could not be attached."));
-      onSent();
-      return true;
-    } catch (problem) { toast.error(errorMessage(problem, "The file could not be attached.")); return false; }
-    finally { setBusy(null); void load(); }
+      for (const [index, media] of list.entries()) {
+        const text = index === 0 ? caption : "";
+        try {
+          outcomes.push(media.source === "UPLOAD"
+            ? await communicationsUpload<SendNowResult>(`${path}/replies/media`, organizationId, media.file,
+              {"X-File-Name": encodeURIComponent(media.fileName), "X-Caption": encodeURIComponent(text), "X-Send": send ? "1" : "0",
+                ...(templateBody ? {"X-Template": encodeURIComponent(JSON.stringify(templateBody))} : {})}, "The file could not be attached.")
+            : await communicationsSend<SendNowResult>(`${path}/replies/media`, organizationId, "POST", {propertyMediaId: media.mediaId, caption: text, send, ...(templateBody ? {template: templateBody} : {})}, "The file could not be attached."));
+        } catch (problem) { failed.push(media); reasons.push(`${media.fileName}: ${errorMessage(problem, "it could not be attached.")}`); }
+      }
+      if (outcomes.length === 1) report(outcomes[0]);
+      else if (outcomes.length > 1) {
+        const count = (outcome: SendNowResult["outcome"]) => outcomes.filter(item => item.outcome === outcome).length;
+        const sent = count("SENT"), pending = count("PENDING_APPROVAL"), drafted = count("DRAFTED"), other = outcomes.length - sent - pending - drafted;
+        const parts = [sent && `${sent} sent`, pending && `${pending} sent for approval`, drafted && `${drafted} saved as drafts`, other && `${other} not sent (kept in Replies)`].filter(Boolean).join(", ");
+        (other ? toast.warning : toast.success)(`${outcomes.length} files: ${parts}.`);
+      }
+      if (reasons.length) toast.error(`Not attached: ${reasons.join(" · ")}`);
+      if (outcomes.length) onSent();
+      return failed;
+    } finally { setBusy(null); void load(); }
   }
   /** Claude's analysis. For the composer, the suggested reply comes back to be edited in the message box. */
   async function analyse(target: "panel" | "composer" = "panel"): Promise<{insightId: string; draft: string | null} | null> {
@@ -130,7 +151,7 @@ export function useReplies({conversationId, organizationId, onSent}: {conversati
     } catch (problem) { toast.error(errorMessage(problem, "The lead could not be updated.")); return false; }
     finally { setBusy(null); }
   }
-  return {view, error, busy, load, act, receipt, save, sendNow, sendMedia, analyse, apply, path};
+  return {view, error, busy, load, act, receipt, save, sendNow, sendMediaList, analyse, apply, path, historyOpen, setHistoryOpen};
 }
 export type RepliesState = ReturnType<typeof useReplies>;
 
@@ -253,12 +274,12 @@ function ReplyRow({reply, view, busy, act, onOpen}: {reply: Reply; view: Replies
 }
 
 /**
- * The replies strip, docked above the composer and kept small, so the conversation stays readable:
- * one row per reply in progress, sent and cancelled ones folded into a history line, and each reply
- * in full in a pop-up.
+ * Replies in progress, docked above the message box and kept small, so the conversation keeps its height: one row per
+ * reply still moving, and the sent or cancelled ones only when History is opened (from the message box). Each reply
+ * opens in full in a pop-up.
  */
 export function ReplyTray({replies}: {replies: RepliesState}) {
-  const {view, busy, act, receipt, error, path} = replies;
+  const {view, busy, act, receipt, error, path, historyOpen} = replies;
   const [openId, setOpenId] = useState<string | null>(null);
   if (error) return <p role="alert" className="shrink-0 border-t px-4 py-2 text-sm text-destructive">{error}</p>;
   if (!view || !view.replies.length) return null;
@@ -266,16 +287,15 @@ export function ReplyTray({replies}: {replies: RepliesState}) {
   const finished = view.replies.filter(reply => FINISHED.includes(reply.stage));
   const opened = view.replies.find(reply => reply.id === openId) ?? null;
   const row = (reply: Reply) => <ReplyRow key={`${reply.id}:${reply.revision}`} reply={reply} view={view} busy={busy} act={act} onOpen={() => setOpenId(reply.id)} />;
-  return <section aria-label="Replies" className="shrink-0 space-y-1.5 border-t bg-muted/25 px-3 py-2 sm:px-4">
+  return <section aria-label="Replies" className={cn("shrink-0 space-y-1 border-t bg-muted/25 px-2.5 py-1.5 sm:px-3", !active.length && !historyOpen && "hidden")}>
     {active.length > 0 && <>
-      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Replies in progress ({active.length})</p>
+      <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Replies in progress ({active.length})</p>
       <ul className="max-h-28 space-y-1 overflow-y-auto">{active.map(row)}</ul>
     </>}
-    {finished.length > 0 && <details className="group">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground">
-        <ChevronDown aria-hidden className="size-3.5 -rotate-90 transition-transform group-open:rotate-0" />History · {finished.length} sent or cancelled</summary>
-      <ul className="mt-1.5 max-h-28 space-y-1 overflow-y-auto">{finished.map(row)}</ul>
-    </details>}
+    {finished.length > 0 && <div className={cn(!historyOpen && "hidden")} data-testid="reply-history">
+      <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">History · {finished.length} sent or cancelled</p>
+      <ul className="mt-1 max-h-40 space-y-1 overflow-y-auto">{finished.map(row)}</ul>
+    </div>}
     <Dialog open={opened !== null} onOpenChange={value => { if (!value) setOpenId(null); }}>
       <DialogContent className="max-h-[90svh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-2xl">
         <DialogHeader><DialogTitle>Reply</DialogTitle>
@@ -287,40 +307,54 @@ export function ReplyTray({replies}: {replies: RepliesState}) {
   </section>;
 }
 
+/** At most this many files are attached at once (each becomes its own message; a conversation holds ten open replies). */
+const MAX_FILES = 10;
+
 /**
- * The message box, docked under the thread like a chat or mail composer. Send goes straight to the customer when the
- * company does not require approval (otherwise it goes for approval); every server check still runs. Outside WhatsApp's
- * 24-hour window an approved template is chosen in a pop-up and waits in the box, ready to send.
+ * The message box, docked under the thread like WhatsApp Web: the tools on the left, the text in a rounded field that
+ * grows with it, and Send on the right. Send goes straight to the customer when the company does not require approval
+ * (otherwise it goes for approval); every server check still runs. Outside WhatsApp's 24-hour window an approved template
+ * is chosen in a pop-up and waits in the box. Files (7G.2) wait as chips above the field, each sent as its own message.
  */
 export function Composer({replies, conversationId, channel, recipient, notice, templates}: {replies: RepliesState; conversationId: string; channel: InboxChannel; recipient: string;
   /** Why this channel cannot send at all, when it cannot. */ notice: string | null;
   /** Phase 7B.2: approved WhatsApp templates (a real WhatsApp conversation), with quick fills for their blanks. */ templates: {source: string; quickFills: QuickFill[]} | null}) {
-  const {view, busy, save, sendNow, sendMedia, analyse} = replies;
+  const {view, busy, save, sendNow, sendMediaList, analyse, historyOpen, setHistoryOpen} = replies;
   const [draft, setDraft] = useState("");
-  /** Phase 7G.2: a file waiting in the box (the text is then its caption). */
-  const [media, setMedia] = useState<ChosenMedia | null>(null);
+  /** Phase 7G.2: files waiting in the box (the text is the first file's caption). */
+  const [media, setMedia] = useState<ChosenMedia[]>([]);
   const [attachOpen, setAttachOpen] = useState(false);
   /** The analysis the text in the box came from (Draft with Claude), so it is saved as Claude's draft. */
   const [fromInsight, setFromInsight] = useState<string | null>(null);
   /** An approved template waiting in the box, with the exact text the customer will receive. */
   const [template, setTemplate] = useState<{choice: ChosenTemplate; text: string} | null>(null);
   const [templateOpen, setTemplateOpen] = useState(false);
-  if (!view) return <div role="status" className="border-t px-4 py-4 text-sm text-muted-foreground">Loading replies…</div>;
+  if (!view) return <div role="status" className="border-t px-4 py-3 text-sm text-muted-foreground">Loading replies…</div>;
   /** Send goes to the customer now; with approval required it goes for approval; with no way to send, only drafts. */
   const mode = view.approvalRequired ? "APPROVAL" : view.sendMode ? "DIRECT" : "DRAFT";
   const chat = channel !== "EMAIL";
   const working = busy !== null;
-  const hasContent = template !== null || media !== null || draft.trim().length > 0;
-  const body = () => template ? {template: template.choice} : {content: draft, ...(fromInsight ? {fromInsightId: fromInsight} : {})};
-  const clear = () => { setDraft(""); setFromInsight(null); setTemplate(null); setMedia(null); };
+  const hasContent = template !== null || media.length > 0 || draft.trim().length > 0;
+  const finished = view.replies.filter(reply => FINISHED.includes(reply.stage)).length;
+  const body = () => template ? {template: {name: template.choice.name, language: template.choice.language, values: template.choice.values}} : {content: draft, ...(fromInsight ? {fromInsightId: fromInsight} : {})};
+  /** Phase 7G.3: a template with a photo, video or document header goes with its file. */
+  const headerFile = template?.choice.header ?? null;
+  const clear = () => { setDraft(""); setFromInsight(null); setTemplate(null); setMedia([]); };
+  async function sendFiles(send: boolean) {
+    const failed = await sendMediaList(media, draft, send);
+    if (failed.length < media.length) { setDraft(""); setFromInsight(null); }
+    setMedia(failed);
+  }
   async function primary() {
     if (!hasContent || working) return;
-    if (media) { if (await sendMedia(media, draft, mode !== "DRAFT")) clear(); return; }
+    if (template && headerFile) { if (!(await sendMediaList([headerFile], "", mode !== "DRAFT", template.choice)).length) clear(); return; }
+    if (media.length) return sendFiles(mode !== "DRAFT");
     if (await (mode === "DRAFT" ? save(body()) : sendNow(body()))) clear();
   }
   async function saveDraft() {
     if (!hasContent || working) return;
-    if (media) { if (await sendMedia(media, draft, false)) clear(); return; }
+    if (template && headerFile) { if (!(await sendMediaList([headerFile], "", false, template.choice)).length) clear(); return; }
+    if (media.length) return sendFiles(false);
     if (await save(body())) clear();
   }
   async function draftWithClaude() {
@@ -330,66 +364,76 @@ export function Composer({replies, conversationId, channel, recipient, notice, t
     if (result.draft) { setTemplate(null); setDraft(result.draft); setFromInsight(result.insightId); toast.success("Claude's draft is in the message box. Read and edit it before sending."); }
     else toast.info("Claude had no reply to suggest for this conversation. Its analysis is in the details panel.");
   }
-  const sendingNote = `${view.sendingNote} ${view.approvalRequired ? "Replies need an owner, administrator or manager to approve them." : ""}`;
-  const primaryLabel = mode === "DIRECT" ? (view.sendMode === "WHATSAPP" ? "Send" : view.sendMode === "EMAIL" ? "Send email" : "Send") : mode === "APPROVAL" ? "Send for approval" : "Save draft";
+  const sendingNote = `${view.sendingNote} ${view.approvalRequired ? "Replies need an owner, administrator or manager to approve them." : ""}`.trim();
+  const primaryLabel = mode === "DIRECT" ? (view.sendMode === "EMAIL" ? "Send email" : "Send") : mode === "APPROVAL" ? "Send for approval" : "Save draft";
   const keyHint = chat ? "Enter to send · Shift + Enter for a new line" : "Ctrl + Enter to send";
-  return <div className="shrink-0 border-t bg-card/95 px-2.5 py-2 sm:px-3">
-    <div title={`${notice ? `${notice} ` : ""}${sendingNote}`} className={cn("mb-1.5 flex items-start gap-1.5 text-[11px] leading-4", view.sendMode ? "text-muted-foreground" : "text-amber-700 dark:text-amber-300")}>
-      {view.sendMode ? <Send aria-hidden className="mt-px size-3 shrink-0" /> : <Info aria-hidden className="mt-px size-3 shrink-0" />}
-      <p className="line-clamp-1">{notice && <span className="text-muted-foreground" data-testid="sending-disabled">{notice} </span>}
-        <span data-testid="reply-sending-note">{sendingNote}</span></p></div>
-    <form className="rounded-xl border bg-background shadow-xs transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30"
-      onSubmit={event => { event.preventDefault(); void primary(); }}>
-      {template ? <div className="px-3 pt-2.5" data-testid="composer-template">
-        <div className="mb-1.5 flex items-center gap-2 text-xs">
-          <FileText aria-hidden className="size-3.5 text-muted-foreground" />
-          <span className="min-w-0 truncate font-medium">Template · {template.choice.name} <span className="font-normal text-muted-foreground">({template.choice.language})</span></span>
-          <Button type="button" size="xs" variant="ghost" className="ml-auto" disabled={working} onClick={() => setTemplateOpen(true)}>Change</Button>
-          <Button type="button" size="icon-xs" variant="ghost" aria-label="Remove the template" title="Remove the template" disabled={working} onClick={() => setTemplate(null)}><XCircle aria-hidden /></Button>
-        </div>
-        <p dir="auto" className="max-h-36 overflow-y-auto whitespace-pre-wrap wrap-break-word rounded-lg bg-muted/50 px-3 py-2 text-sm leading-6">{template.text}</p>
+  const canAttach = view.mediaAllowed && !view.templateOnly && !template;
+  const tool = "size-9 shrink-0 rounded-full text-muted-foreground hover:text-foreground";
+  return <div className="shrink-0 border-t bg-card/95 px-2 py-1.5 sm:px-3">
+    {/* The sending rule: shown when this channel cannot send; otherwise behind the info mark, so the box stays one line. */}
+    {view.sendMode ? <p className="sr-only">{notice && <span data-testid="sending-disabled">{notice} </span>}<span data-testid="reply-sending-note">{sendingNote}</span></p>
+      : <div title={`${notice ? `${notice} ` : ""}${sendingNote}`} className="mb-1 flex items-start gap-1.5 px-1 text-[11px] leading-4 text-amber-700 dark:text-amber-300">
+        <Info aria-hidden className="mt-px size-3 shrink-0" />
+        <p className="line-clamp-1">{notice && <span className="text-muted-foreground" data-testid="sending-disabled">{notice} </span>}<span data-testid="reply-sending-note">{sendingNote}</span></p></div>}
+    {template && <div className="mb-1.5 rounded-xl border bg-background px-3 py-2" data-testid="composer-template">
+      <div className="mb-1 flex items-center gap-2 text-xs">
+        <FileText aria-hidden className="size-3.5 text-muted-foreground" />
+        <span className="min-w-0 truncate font-medium">Template · {template.choice.name} <span className="font-normal text-muted-foreground">({template.choice.language})</span></span>
+        <Button type="button" size="xs" variant="ghost" className="ml-auto" disabled={working} onClick={() => setTemplateOpen(true)}>Change</Button>
+        <Button type="button" size="icon-xs" variant="ghost" aria-label="Remove the template" title="Remove the template" disabled={working} onClick={() => setTemplate(null)}><XCircle aria-hidden /></Button>
       </div>
-      : view.templateOnly ? <div className="flex flex-wrap items-center gap-3 px-3 py-3" data-testid="template-composer">
+      {headerFile && <div className="mb-1.5"><ChosenMediaChip media={headerFile} disabled={working} onRemove={() => setTemplate(null)} /></div>}
+      <p dir="auto" className="max-h-36 overflow-y-auto whitespace-pre-wrap wrap-break-word rounded-lg bg-muted/50 px-3 py-2 text-sm leading-6">{template.text}</p>
+    </div>}
+    {media.length > 0 && <div className="mb-1.5 flex gap-1.5 overflow-x-auto pb-0.5" aria-label="Files to send">
+      {media.map((item, index) => <ChosenMediaChip key={`${item.fileName}:${index}`} media={item} disabled={working} onRemove={() => setMedia(current => current.filter((_, position) => position !== index))} />)}
+    </div>}
+    <form className="flex items-end gap-1" onSubmit={event => { event.preventDefault(); void primary(); }}>
+      <div className="flex shrink-0 items-center">
+        {canAttach && <Button type="button" variant="ghost" className={tool} disabled={working || media.length >= MAX_FILES} onClick={() => setAttachOpen(true)} data-testid="composer-attach"
+          title={`Attach photos, videos or documents (up to ${MAX_FILES})`}><Paperclip aria-hidden className="size-[18px]" /><span className="sr-only">Attach</span></Button>}
+        {templates && !view.templateOnly && <Button type="button" variant="ghost" className={tool} disabled={working} onClick={() => setTemplateOpen(true)} title="Send an approved WhatsApp template">
+          <FileText aria-hidden className="size-[18px]" /><span className="sr-only">Template</span></Button>}
+        {view.aiEnabled && !view.templateOnly && <Button type="button" variant="ghost" className={tool} disabled={working} onClick={() => void draftWithClaude()} title="Draft a reply with Claude">
+          {busy === "compose" ? <Loader2 aria-hidden className="size-[18px] animate-spin" /> : <Sparkles aria-hidden className="size-[18px]" />}<span className="sr-only">Draft with Claude</span></Button>}
+      </div>
+      {view.templateOnly && !template ? <div className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-2 rounded-2xl border border-dashed bg-background px-3 py-1.5" data-testid="template-composer">
         <p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground">The customer has not written in the last 24 hours, so WhatsApp allows only an approved template. Meta may charge for template messages.</p>
         {templates ? <Button type="button" size="sm" variant="outline" disabled={working} onClick={() => setTemplateOpen(true)}><FileText aria-hidden />Choose a template</Button>
           : <span className="text-xs text-muted-foreground">Templates are only for real WhatsApp conversations.</span>}
       </div>
-      : <>
-        {media && <div className="px-2.5 pt-2.5"><ChosenMediaChip media={media} disabled={working} onRemove={() => setMedia(null)} /></div>}
-        <label htmlFor={`draft-${conversationId}`} className="sr-only">{media ? "Caption" : "Write a reply"}</label>
+      : <div className={cn("min-w-0 flex-1 rounded-2xl border bg-background transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30", template && "opacity-60")}>
+        <label htmlFor={`draft-${conversationId}`} className="sr-only">{media.length ? "Caption" : "Write a reply"}</label>
         <textarea id={`draft-${conversationId}`} value={draft} onChange={event => { setDraft(event.target.value); if (!event.target.value.trim()) setFromInsight(null); }}
-          rows={draft ? Math.min(8, Math.max(2, draft.split("\n").length + 1)) : 2} maxLength={media ? MAX_CAPTION_CHARS : 4000} dir="auto" disabled={busy === "compose" || busy === "send-now"}
+          rows={1} maxLength={media.length ? MAX_CAPTION_CHARS : 4000} dir="auto" disabled={busy === "compose" || busy === "send-now" || template !== null} title={keyHint}
           onKeyDown={event => {
             if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
             if (chat ? !event.shiftKey : event.ctrlKey || event.metaKey) { event.preventDefault(); void primary(); }
           }}
-          className="block max-h-56 min-h-12 w-full resize-y rounded-t-xl bg-transparent px-3 pt-2 text-sm leading-6 outline-none placeholder:text-muted-foreground disabled:opacity-60"
-          placeholder={busy === "compose" ? "Claude is drafting a reply…" : media ? "Add a caption (optional)" : channel === "EMAIL" ? `Reply to ${recipient}` : channel === "WHATSAPP" ? "Type a message" : "Write a reply"} />
-      </>}
-      <div className="flex items-center gap-1 px-1.5 pb-1.5 pt-1">
-        {view.aiEnabled && !view.templateOnly && <Button type="button" size="sm" variant="ghost" className="text-muted-foreground" disabled={working} onClick={() => void draftWithClaude()}>
-          {busy === "compose" ? <Loader2 aria-hidden className="animate-spin" /> : <Sparkles aria-hidden />}Draft with Claude</Button>}
-        {view.mediaAllowed && !view.templateOnly && <Button type="button" size="sm" variant="ghost" className="text-muted-foreground" disabled={working} onClick={() => setAttachOpen(true)} data-testid="composer-attach">
-          <Paperclip aria-hidden />Attach</Button>}
-        {templates && !view.templateOnly && <Button type="button" size="sm" variant="ghost" className="text-muted-foreground" disabled={working} onClick={() => setTemplateOpen(true)}><FileText aria-hidden />Template</Button>}
-        {fromInsight && !template && <span className="hidden truncate text-[11px] text-muted-foreground xl:inline">Claude&apos;s draft: check it before sending</span>}
-        <span className="ml-auto hidden truncate text-[11px] text-muted-foreground 2xl:inline">{template || view.templateOnly ? "" : keyHint}</span>
-        {mode !== "DRAFT" && <Button type="button" size="sm" variant="ghost" className="ml-auto text-muted-foreground 2xl:ml-0" disabled={working || !hasContent} title="Save it in Replies without sending" onClick={() => void saveDraft()}>
-          {busy === "new" ? <Loader2 aria-hidden className="animate-spin" /> : <PenLine aria-hidden />}<span className="sr-only xl:not-sr-only">Save draft</span></Button>}
-        <Button type="submit" size="sm" className={cn("shrink-0", mode === "DRAFT" && "ml-auto 2xl:ml-0")} disabled={working || !hasContent} data-testid="composer-send">
+          className="block max-h-40 min-h-9 w-full resize-none bg-transparent px-3.5 py-2 text-sm leading-5 outline-none field-sizing-content placeholder:text-muted-foreground disabled:opacity-60"
+          placeholder={busy === "compose" ? "Claude is drafting a reply…" : template ? "The template above is ready to send" : media.length ? (media.length > 1 ? "Add a caption to the first file (optional)" : "Add a caption (optional)")
+            : channel === "EMAIL" ? `Reply to ${recipient}` : channel === "WHATSAPP" ? "Type a message" : "Write a reply"} />
+      </div>}
+      <div className="flex shrink-0 items-center gap-0.5">
+        {finished > 0 && <Button type="button" variant={historyOpen ? "secondary" : "ghost"} className={tool} aria-pressed={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}
+          title={historyOpen ? "Hide sent and cancelled replies" : `Show sent and cancelled replies (${finished})`}><History aria-hidden className="size-[18px]" /><span className="sr-only">History ({finished})</span></Button>}
+        {mode !== "DRAFT" && <Button type="button" variant="ghost" className={tool} disabled={working || !hasContent} title="Save it in Replies without sending" onClick={() => void saveDraft()}>
+          {busy === "new" ? <Loader2 aria-hidden className="size-[18px] animate-spin" /> : <PenLine aria-hidden className="size-[18px]" />}<span className="sr-only">Save draft</span></Button>}
+        <Button type="submit" className="h-9 shrink-0 rounded-full px-3.5" disabled={working || !hasContent} data-testid="composer-send">
           {busy === "send-now" || (mode === "DRAFT" && busy === "new") ? <Loader2 aria-hidden className="animate-spin" /> : mode === "DRAFT" ? <PenLine aria-hidden /> : <Send aria-hidden />}{primaryLabel}</Button>
       </div>
     </form>
+    {fromInsight && !template && <p className="mt-1 px-12 text-[11px] text-muted-foreground">Claude&apos;s draft: check it before sending.</p>}
     {templates && <Dialog open={templateOpen} onOpenChange={setTemplateOpen}>
       <DialogContent className="max-h-[92svh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-4xl">
         <DialogHeader><DialogTitle>Choose a WhatsApp template</DialogTitle>
           <DialogDescription>Approved templates from your WhatsApp account. Fill in the blanks and check the preview; it goes into the message box, ready to send. Meta may charge for template messages.</DialogDescription></DialogHeader>
-        <TemplatePicker source={templates.source} quickFills={templates.quickFills} submitLabel="Use this template" busy={false}
-          onCancel={() => setTemplateOpen(false)} onSubmit={(choice, text) => { setTemplate({choice, text}); setMedia(null); setDraft(""); setFromInsight(null); setTemplateOpen(false); }} />
+        <TemplatePicker source={templates.source} quickFills={templates.quickFills} submitLabel="Use this template" busy={false} conversationId={conversationId}
+          onCancel={() => setTemplateOpen(false)} onSubmit={(choice, text) => { setTemplate({choice, text}); setMedia([]); setDraft(""); setFromInsight(null); setTemplateOpen(false); }} />
       </DialogContent>
     </Dialog>}
-    {view.mediaAllowed && <AttachDialog open={attachOpen} onOpenChange={setAttachOpen} conversationId={conversationId}
-      onChosen={chosen => { setMedia(chosen); setTemplate(null); setAttachOpen(false); }} />}
+    {view.mediaAllowed && <AttachDialog open={attachOpen} onOpenChange={setAttachOpen} conversationId={conversationId} remaining={MAX_FILES - media.length}
+      onChosen={chosen => { setMedia(current => [...current, ...chosen].slice(0, MAX_FILES)); setTemplate(null); }} />}
   </div>;
 }
 

@@ -2,7 +2,8 @@
 
 Status:
 - **7G.1** (seeing media) is on staging.
-- **7G.2** (sending photos, documents and video) is built locally and not yet deployed. Decisions taken (2026-11-27), as recommended:
+- **7G.2** (sending photos, documents and video) is on staging.
+- **Several files per send, a roomier inbox, and 7G.3** (templates with a photo, video or document header) are built locally and not yet deployed. Decisions taken (2026-11-27), as recommended:
 - attach from the property's media as well as from the computer;
 - a 25 MB document cap;
 - MP4 video up to 16 MB;
@@ -57,6 +58,27 @@ It builds on the WhatsApp inbox ([WHATSAPP_INTEGRATION_PLAN.md](WHATSAPP_INTEGRA
   - the operations `CreateInboxMediaReplyDraft`, `InboxPropertyMedia` and `InboxPropertyMediaFile`;
   - `QueueInboxReply` takes the file's kind and creates the attachment.
 - **Limits:** attaching counts against the member's inbox limit, plus 30 files per 10 minutes. The per-minute WhatsApp limit applies to sending.
+
+## After 7G.2 (asked for on staging, 2026-11-30)
+
+- **Several files in one send.** Attach takes up to 10 files at once, from the computer (choose several or drop them) or several property files. Each is sent as its own message in the order chosen, since WhatsApp carries one file per message. The text is the first file's caption. Files that could not be attached stay in the box with the reason.
+- **A roomier inbox, laid out like WhatsApp Web:**
+  - the inbox fills more of the screen, with a slim title row (the description is the title's tooltip);
+  - one header row, with the status, priority and assignee controls inline on wide screens;
+  - bubbles grouped by sender, the time tucked into the last line, and photos and videos shown larger;
+  - the message box is one line that grows with the text, with Attach, Template and Draft with Claude on the left and Send on the right;
+  - sent and cancelled replies appear only when History is opened, and the sending rule sits behind an info mark unless the channel cannot send.
+
+## Built in 7G.3
+
+- **Templates with a photo, video or document header** are listed and sendable in a conversation's template picker.
+  - The picker asks for the header file, from this computer or a property, and previews it above the template's text, as WhatsApp will show it.
+  - Meta's rules: JPEG or PNG photos, MP4 video, and **PDF** documents.
+- **Where no file can be attached** (Start WhatsApp conversation), these templates are not offered, and the server refuses to draft one without its file.
+- **The reply holds the filled template's text and the header file** (the same file columns as 7G.2, plus the template name).
+  - It goes through the same checks, approval and daily template limit.
+  - When sending, the template is read fresh from Meta; a header that changed kind is not sent. The file is uploaded to Meta, then passed as the header parameter.
+  - The sent message shows the header file in the thread.
 
 ## Goal
 

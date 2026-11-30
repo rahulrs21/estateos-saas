@@ -46,10 +46,11 @@ mutation CreateInboxReplyDraft($organizationId: UUID!, $id: UUID!, $conversation
 # Phase 7G.2 (docs/WHATSAPP_MEDIA_PLAN.md): a reply with one file (a photo, video or document) for a real WhatsApp
 # conversation, the content being its caption (may be empty). The server checked the file's content and Meta's limits
 # and stored it privately under the company's inbox path before this runs; it then goes through the same checks and
-# approval as any reply. Its caption is not edited in place: delete it and attach the file again.
+# approval as any reply. Its caption is not edited in place: delete it and attach the file again. Phase 7G.3: with a
+# templateName it is an approved template whose photo, video or document header is the file; the content is the filled template.
 mutation CreateInboxMediaReplyDraft($organizationId: UUID!, $id: UUID!, $conversationId: UUID!, $caption: String!, $attachmentPath: String!, $attachmentFileName: String!,
-  $attachmentMimeType: String!, $attachmentSizeBytes: Int!, $attachmentKind: String!, $attachmentSource: String!, $attachmentInventoryMediaId: UUID)
-  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.caption.size() <= 1024 && vars.attachmentKind in ['IMAGE', 'VIDEO', 'DOCUMENT'] && vars.attachmentSource in ['UPLOAD', 'PROPERTY'] && vars.attachmentSizeBytes >= 1 && vars.attachmentSizeBytes <= 26214400 && vars.attachmentFileName.size() >= 1 && vars.attachmentFileName.size() <= 200 && vars.attachmentMimeType.size() <= 100 && vars.attachmentPath.matches('^organizations/[0-9a-f-]{32,36}/inbox/outbound/[0-9a-f-]{32,36}[.][a-z0-9]{2,5}$') && ((vars.attachmentSource == 'PROPERTY') == (has(vars.attachmentInventoryMediaId) && vars.attachmentInventoryMediaId != null))") @transaction {
+  $attachmentMimeType: String!, $attachmentSizeBytes: Int!, $attachmentKind: String!, $attachmentSource: String!, $attachmentInventoryMediaId: UUID, $templateName: String, $templateParamsJson: String)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.caption.size() <= ((has(vars.templateName) && vars.templateName != null) ? 4000 : 1024) && (!has(vars.templateName) || vars.templateName == null || vars.templateName.matches('^[a-z0-9_]{1,100}:[a-z]{2,3}(_[A-Z]{2})?$')) && (!has(vars.templateParamsJson) || vars.templateParamsJson == null || (vars.templateParamsJson.size() <= 4000 && has(vars.templateName) && vars.templateName != null)) && vars.attachmentKind in ['IMAGE', 'VIDEO', 'DOCUMENT'] && vars.attachmentSource in ['UPLOAD', 'PROPERTY'] && vars.attachmentSizeBytes >= 1 && vars.attachmentSizeBytes <= 26214400 && vars.attachmentFileName.size() >= 1 && vars.attachmentFileName.size() <= 200 && vars.attachmentMimeType.size() <= 100 && vars.attachmentPath.matches('^organizations/[0-9a-f-]{32,36}/inbox/outbound/[0-9a-f-]{32,36}[.][a-z0-9]{2,5}$') && ((vars.attachmentSource == 'PROPERTY') == (has(vars.attachmentInventoryMediaId) && vars.attachmentInventoryMediaId != null))") @transaction {
   authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
   current: query @redact {
     conversation: inboxConversation(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $conversationId}, channel: {eq: WHATSAPP}, simulated: {eq: false}, channelConnectionId: {isNull: false}}, {_or: [
@@ -63,7 +64,7 @@ mutation CreateInboxMediaReplyDraft($organizationId: UUID!, $id: UUID!, $convers
   }
   outboundMessageJob_insert(data: {organizationId: $organizationId, id: $id, conversationId: $conversationId, stage: DRAFT, source: "AGENT", content: $caption, attachmentPath: $attachmentPath,
     attachmentFileName: $attachmentFileName, attachmentMimeType: $attachmentMimeType, attachmentSizeBytes: $attachmentSizeBytes, attachmentKind: $attachmentKind, attachmentSource: $attachmentSource,
-    attachmentInventoryMediaId: $attachmentInventoryMediaId, createdByUid_expr: "auth.uid", lastEditedByUid_expr: "auth.uid"})
+    attachmentInventoryMediaId: $attachmentInventoryMediaId, templateName: $templateName, templateParamsJson: $templateParamsJson, createdByUid_expr: "auth.uid", lastEditedByUid_expr: "auth.uid"})
   auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: INBOX_OUTBOUND_CHANGED, targetType: OUTBOUND_MESSAGE, targetId: $id,
     metadata_expr: "{'event': 'DRAFTED', 'conversationId': vars.conversationId, 'source': 'AGENT', 'attachment': vars.attachmentKind, 'attachmentSource': vars.attachmentSource}"})
 }

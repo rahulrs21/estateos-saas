@@ -1850,6 +1850,8 @@ try {
   // The dialog fits its content: long template texts are cut with an ellipsis, nothing hides past the right edge.
   await clickText("Start WhatsApp conversation", "button");
   await waitFor("document.querySelectorAll('[role=dialog] [data-testid=template-option]').length > 0", "the templates in the start dialog");
+  assert.equal(await evaluate("[...document.querySelectorAll('[role=dialog] [data-testid=template-option]')].some(e=>e.innerText.includes('brochure_image'))"), false,
+    "a template with a photo header is not offered where no file can be attached (7G.3)");
   assert.equal(await evaluate("(()=>{const d=document.querySelector('[role=dialog]');return d.scrollWidth<=d.clientWidth+1;})()"), true, "no content hidden sideways in the start dialog");
   await screenshot("whatsapp-start-dialog");
   await command("Input.dispatchKeyEvent", {type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27});
@@ -1905,11 +1907,11 @@ try {
 
   // ------------------------------------------------------------ 7B.2a: templates from Meta, chosen from a list, blanks filled, preview, sent exactly
   const listedTemplates = (await api(`/api/inbox/conversations/${liveConversation}/templates`)).body.data;
-  assert.deepEqual(listedTemplates.templates.map(item => item.name), ["hello_world", "viewing_followup"], "only approved templates EstateOS can send are offered");
-  assert.deepEqual(listedTemplates.others.map(item => [item.name, item.status]).sort(), [["brochure_image", "APPROVED"], ["spring_offer", "PAUSED"]]);
+  assert.deepEqual(listedTemplates.templates.map(item => item.name), ["brochure_image", "hello_world", "viewing_followup"], "only approved templates EstateOS can send are offered (7G.3: photo headers too)");
+  assert.deepEqual(listedTemplates.others.map(item => [item.name, item.status]).sort(), [["spring_offer", "PAUSED"]]);
   await load(`/inbox/${liveConversation}`, "[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Template')");
   await clickText("Template", "button");
-  await waitFor("document.querySelectorAll('[data-testid=template-option]').length === 2", "the template list");
+  await waitFor("document.querySelectorAll('[data-testid=template-option]').length === 3", "the template list");
   await evaluate("[...document.querySelectorAll('[data-testid=template-option]')].find(b=>b.textContent.includes('viewing_followup')).click()");
   await waitFor("Boolean(document.querySelector('[name=\"template-BODY:1\"]'))", "the blanks");
   const typeInto = (name, value) => evaluate(`(()=>{const e=document.querySelector('[name="${name}"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
@@ -1942,7 +1944,9 @@ try {
   // Missing blanks, an unsupported template and one changed in Meta after drafting are refused; nothing reaches Meta.
   const postsBeforeTemplates = graphRequests.filter(item => item.method === "POST").length;
   assert.equal((await post(`/api/inbox/conversations/${liveConversation}/replies`, {template: {name: "viewing_followup", language: "en_US", values: {"BODY:1": "Villa 12"}}})).status, 400, "every blank must be filled");
-  assert.equal((await post(`/api/inbox/conversations/${liveConversation}/replies`, {template: {name: "brochure_image", language: "en_US"}})).status, 409, "an image header is not supported yet");
+  const headerless = await post(`/api/inbox/conversations/${liveConversation}/replies`, {template: {name: "brochure_image", language: "en_US"}});
+  assert.equal(headerless.status, 400, "a photo-header template is never drafted without its photo");
+  assert.match(headerless.body.error.message, /header needs a JPEG or PNG photo/);
   assert.equal((await post(`/api/inbox/conversations/${liveConversation}/replies`, {template: {name: "spring_offer", language: "en_US"}})).status, 409, "a paused template cannot be drafted");
   const changing = await post(`/api/inbox/conversations/${liveConversation}/replies`, {template: {name: "viewing_followup", language: "en_US", values: {"HEADER:1": "Layla", "BODY:1": "Villa 12", "BODY:2": "Monday"}}});
   assert.equal(changing.status, 201, JSON.stringify(changing.body));
@@ -2025,10 +2029,10 @@ try {
   // Phase 7G.2: a photo from the computer is attached in the message box, goes for approval, the approver sees the file
   // itself, and sending uploads it to Meta first; a property's brochure is copied into the reply; refused files store nothing.
   const PNG64 = graphMedia.get("MEDIA-PHOTO-1").bytes.toString("base64");
-  const upload = (conversationId, base64, name, {caption = "", send = false} = {}) => evaluate(`(async()=>{const c=await (await fetch('/api/auth/csrf')).json();
+  const upload = (conversationId, base64, name, {caption = "", send = false, template = null} = {}) => evaluate(`(async()=>{const c=await (await fetch('/api/auth/csrf')).json();
     const bytes=Uint8Array.from(atob(${JSON.stringify(base64)}),ch=>ch.charCodeAt(0));
     const r=await fetch(${JSON.stringify(`/api/inbox/conversations/${conversationId}/replies/media`)},{method:'POST',body:bytes,headers:{'Content-Type':'application/octet-stream','X-CSRF-Token':c.csrfToken,
-      'X-EstateOS-Organization':${JSON.stringify(f.orgA)},'X-File-Name':encodeURIComponent(${JSON.stringify(name)}),'X-Caption':encodeURIComponent(${JSON.stringify(caption)}),'X-Send':${JSON.stringify(send ? "1" : "0")}}});
+      'X-EstateOS-Organization':${JSON.stringify(f.orgA)},'X-File-Name':encodeURIComponent(${JSON.stringify(name)}),'X-Caption':encodeURIComponent(${JSON.stringify(caption)}),'X-Send':${JSON.stringify(send ? "1" : "0")}${template ? `,'X-Template':encodeURIComponent(${JSON.stringify(JSON.stringify(template))})` : ""}}});
     let body=null;const text=await r.text();try{body=JSON.parse(text)}catch{body=text}return {status:r.status,body};})()`, 240000);
   const outboundJobs = async () => (await sql(`query J($org: UUID!, $id: UUID!) { outboundMessageJobs(where: {organizationId: {eq: $org}, conversationId: {eq: $id}, attachmentPath: {isNull: false}}) { id attachmentPath attachmentFileName stage } }`,
     {org: f.orgA, id: liveConversation})).outboundMessageJobs;
@@ -2040,14 +2044,17 @@ try {
   await evaluate("document.querySelector('[data-testid=composer-attach]').click()");
   await waitFor("Boolean(document.querySelector('[data-testid=attach-file-input]'))", "the attach dialog");
   await evaluate(`(()=>{const i=document.querySelector('[data-testid=attach-file-input]');const bytes=Uint8Array.from(atob(${JSON.stringify(PNG64)}),c=>c.charCodeAt(0));
-    const t=new DataTransfer();t.items.add(new File([bytes],'floor-plan.png',{type:'image/png'}));i.files=t.files;i.dispatchEvent(new Event('change',{bubbles:true}));})()`);
-  await waitFor("document.querySelector('[data-testid=composer-attachment]')?.innerText.includes('floor-plan.png') && !document.querySelector('[role=dialog]')", "the chosen file in the message box");
+    const t=new DataTransfer();t.items.add(new File([bytes],'floor-plan.png',{type:'image/png'}));t.items.add(new File([new TextEncoder().encode('%PDF-1.4 E2E payment plan %%EOF')],'payment-plan.pdf',{type:'application/pdf'}));i.files=t.files;i.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await waitFor("document.querySelectorAll('[data-testid=composer-attachment]').length === 2 && !document.querySelector('[role=dialog]')", "both chosen files in the message box");
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-testid=composer-attachment]')].map(e=>e.innerText.split('\\n')[0])"), ["floor-plan.png", "payment-plan.pdf"], "several files, in the order chosen");
   await evaluate(`(()=>{const e=document.querySelector('form textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'Floor plan for unit 1204');e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   await pause(200);
-  assert.equal(await evaluate("document.querySelector('form textarea').placeholder"), "Add a caption (optional)");
+  assert.equal(await evaluate("document.querySelector('form textarea').placeholder"), "Add a caption to the first file (optional)");
   await screenshot("whatsapp-attach-composer");
   await evaluate("document.querySelector('[data-testid=composer-send]').click()");
-  await waitFor("Boolean(document.querySelector('[data-testid=reply-row-attachment]')) && !document.querySelector('[data-testid=composer-attachment]')", "the file reply waiting for approval");
+  await waitFor("document.querySelectorAll('[data-testid=reply-row-attachment]').length === 2 && !document.querySelector('[data-testid=composer-attachment]')", "both file replies waiting for approval");
+  const planReply = (await repliesNow()).find(item => item.attachment?.fileName === "payment-plan.pdf");
+  assert.deepEqual({stage: planReply.stage, kind: planReply.attachment.kind, caption: planReply.content}, {stage: "PENDING_APPROVAL", kind: "DOCUMENT", caption: ""}, "each file is its own message; the caption goes with the first");
   const photoReply = (await repliesNow()).find(item => item.attachment?.fileName === "floor-plan.png");
   assert.deepEqual({stage: photoReply.stage, kind: photoReply.attachment.kind, mime: photoReply.attachment.mimeType, caption: photoReply.content, edit: photoReply.can.edit, property: photoReply.attachment.fromProperty},
     {stage: "PENDING_APPROVAL", kind: "IMAGE", mime: "image/png", caption: "Floor plan for unit 1204", edit: false, property: false}, "approval is required, as for text");
@@ -2061,7 +2068,7 @@ try {
   // The approver sees the file itself, then approves; the author sends it.
   await signIn("admin-a");
   await load(`/inbox/${liveConversation}`, "Boolean(document.querySelector('[data-testid=reply-row-attachment]'))");
-  await evaluate("[...document.querySelectorAll('[data-testid=inbox-reply]')].find(r=>r.querySelector('[data-testid=reply-row-attachment]')).querySelector('[aria-label=\"Open the reply\"]').click()");
+  await evaluate("[...document.querySelectorAll('[data-testid=inbox-reply]')].find(r=>r.querySelector('[data-testid=reply-row-attachment]')?.innerText.includes('floor-plan.png')).querySelector('[aria-label=\"Open the reply\"]').click()");
   await waitFor("document.querySelector('[data-testid=reply-attachment-preview]')?.complete && document.querySelector('[data-testid=reply-attachment-preview]').naturalWidth > 0", "the approver's preview of the photo");
   const previewUrl = await evaluate("document.querySelector('[data-testid=reply-attachment-preview]').getAttribute('src')");
   const previewHead = await evaluate(`fetch(${JSON.stringify(previewUrl)}).then(r=>({type: r.headers.get('content-type'), disposition: r.headers.get('content-disposition'), csp: r.headers.get('content-security-policy'), cache: r.headers.get('cache-control')}))`);
@@ -2126,6 +2133,37 @@ try {
   assert.match(disguisedUpload.body.error.message, /not a photo, video or document/);
   assert.equal((await upload(randomUUID(), PNG64, "x.png")).status, 404, "an unknown conversation");
   assert.equal((await outboundJobs()).length, jobsBefore, "nothing was drafted");
+  // Phase 7G.3: a template with a photo header, the photo uploaded from this computer; sent as the template with the photo as its header.
+  const wrongHeader = await upload(liveConversation, Buffer.from("%PDF-1.4 E2E").toString("base64"), "brochure.pdf", {template: {name: "brochure_image", language: "en_US", values: {}}});
+  assert.equal(wrongHeader.status, 400);
+  assert.match(wrongHeader.body.error.message, /JPEG or PNG photo/, "a PDF cannot fill a photo header");
+  const headerDraft = await upload(liveConversation, PNG64, "launch.png", {template: {name: "brochure_image", language: "en_US", values: {}}});
+  assert.equal(headerDraft.status, 201, JSON.stringify(headerDraft.body));
+  const headerReply = (await repliesNow()).find(item => item.id === headerDraft.body.data.id);
+  assert.deepEqual({template: headerReply.template, kind: headerReply.attachment.kind, content: headerReply.content, stage: headerReply.stage},
+    {template: {name: "brochure_image", language: "en_US"}, kind: "IMAGE", content: "Here is the brochure", stage: "DRAFT"}, "the reply holds the template's text and its header photo");
+  const uploadsBeforeHeader = graphUploads.length;
+  const headerSent = await approveAndSend(liveConversation, headerReply.id);
+  assert.equal(headerSent.status, 200, JSON.stringify(headerSent.body));
+  assert.equal(headerSent.body.data.stage, "SENT");
+  assert.equal(graphUploads.length, uploadsBeforeHeader + 1, "the header photo was uploaded to Meta first");
+  const headerMessage = graphRequests.filter(item => item.method === "POST" && item.url.endsWith("/messages")).at(-1);
+  assert.deepEqual(headerMessage.body, {messaging_product: "whatsapp", recipient_type: "individual", to: "447700900703", type: "template",
+    template: {name: "brochure_image", language: {code: "en_US"}, components: [{type: "header", parameters: [{type: "image", image: {id: `E2E-UPLOADED-${graphUploads.length}`}}]}]}});
+  const headerRow = (await liveRows()).filter(row => row.direction === "OUTBOUND").at(-1);
+  assert.deepEqual([headerRow.messageType, headerRow.deliveryStatus], ["TEMPLATE", "SENT"]);
+  // The picker in the message box asks for the photo and previews it above the template's text.
+  await load(`/inbox/${liveConversation}`, "[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Template')");
+  await clickText("Template", "button");
+  await waitFor("[...document.querySelectorAll('[data-testid=template-option]')].some(e=>e.innerText.includes('brochure_image'))", "the photo-header template in the list");
+  await evaluate("[...document.querySelectorAll('[data-testid=template-option]')].find(e=>e.innerText.includes('brochure_image')).click()");
+  await waitFor("Boolean(document.querySelector('[data-testid=template-header-file]')) && Boolean(document.querySelector('[data-testid=template-header-preview]'))", "the header photo field and preview");
+  assert.match(await evaluate("document.querySelector('[data-testid=template-header-file]').innerText"), /Header photo[\s\S]*JPEG or PNG photo/);
+  await screenshot("whatsapp-template-photo-header");
+  await command("Input.dispatchKeyEvent", {type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27});
+  await waitFor("!document.querySelector('[role=dialog]')", "the closed template picker");
+  pass("Phase 7G.3: a template with a photo header takes a JPEG or PNG photo (a PDF is refused), is approved like any reply, and is sent with the photo uploaded to Meta as its header; the picker asks for the photo and previews it; it is not offered where no file can be attached");
+
   pass("Phase 7G.2: a photo is attached in the message box with a caption, goes for approval, the approver sees the file, and sending uploads it to Meta with the channel's token before an image message; a property's brochure is copied into the reply and deleted with it; WebP photos and disguised programs are refused");
 
   // ------------------------------------------------------------ 7B.1: refusals and the test-recipient rule

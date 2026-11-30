@@ -10,6 +10,9 @@ import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { attachmentFileName, isInlineType, sniffAttachment } from "../attachments";
 import { MAX_MEDIA_BYTES, mediaCaption, outboundMediaPath, whatsappMediaKind, type MediaKind } from "../outbound-media";
 import { getConversation } from "./conversations";
+import { preparedTemplate } from "./outbound";
+import { TEMPLATE_NAME } from "../outbound";
+import { headerFileProblem } from "../whatsapp-templates";
 
 /*
  * Phase 7G.2 (docs/WHATSAPP_MEDIA_PLAN.md): files sent with WhatsApp replies. A file comes from the member's computer
@@ -38,20 +41,28 @@ async function propertyFile(context: Context, mediaId: string) {
 }
 
 /**
- * Drafts a WhatsApp reply carrying one file (the caption may be empty). Returns the reply's ID; the caller then checks,
- * submits and sends it like any reply. Nothing is stored when a check fails.
+ * Drafts a WhatsApp reply carrying one file (the caption may be empty), or (Phase 7G.3) an approved template whose photo,
+ * video or document header is that file; the reply's text is then the template's, filled in. Returns the reply's ID; the
+ * caller then checks, submits and sends it like any reply. Nothing is stored when a check fails.
  */
-export async function createMediaReply(context: Context, rawConversationId: string, input: MediaInput, rawCaption: unknown) {
+export async function createMediaReply(context: Context, rawConversationId: string, input: MediaInput, rawCaption: unknown,
+  template: {name: string; language: string; values: Record<string, unknown>} | null = null) {
   const conversation = await getConversation(context, rawConversationId);
   if (conversation.channel !== "WHATSAPP" || conversation.simulated || !conversation.channelConnectionId) {
     throw new WorkspaceError("VALIDATION_ERROR", 400, "Files can be sent only in real WhatsApp conversations.");
   }
   const caption = mediaCaption(rawCaption);
   if (!caption.ok) throw new WorkspaceError("VALIDATION_ERROR", 400, caption.message);
+  const prepared = template ? await preparedTemplate(context.organizationId, conversation.channelConnectionId, template) : null;
+  const templateName = template ? `${template.name}:${template.language}` : null;
+  if (templateName && !TEMPLATE_NAME.test(templateName)) throw new WorkspaceError("VALIDATION_ERROR", 400, "Give a valid template name and language.");
+  if (prepared && !prepared.template.headerMedia) throw new WorkspaceError("VALIDATION_ERROR", 400, "This template has no photo, video or document header. Send it without a file.");
   const file = input.source === "UPLOAD" ? {bytes: input.bytes, fileName: input.fileName, inventoryMediaId: null} : await propertyFile(context, input.mediaId);
   const type = sniffAttachment(file.bytes, file.fileName ?? "");
   const kind = whatsappMediaKind(type, file.bytes.byteLength);
   if (!kind.ok || !type) throw new WorkspaceError("VALIDATION_ERROR", 400, kind.ok ? "This file can't be sent on WhatsApp." : kind.message);
+  const headerProblem = prepared ? headerFileProblem(prepared.template, type.mimeType) : null;
+  if (headerProblem) throw new WorkspaceError("VALIDATION_ERROR", 400, headerProblem);
   const replyId = randomUUID();
   const organizationId = canonicalUuid(context.organizationId);
   const storagePath = outboundMediaPath(organizationId, replyId, type.extension);
@@ -60,13 +71,14 @@ export async function createMediaReply(context: Context, rawConversationId: stri
   await stored.save(Buffer.from(file.bytes), {resumable: false, metadata: {contentType: type.mimeType, cacheControl: "private, no-store", metadata: {estateosOutboundReplyId: replyId}}});
   try {
     await asMember(context, "CreateInboxMediaReplyDraft", (dc, options) => sdk.createInboxMediaReplyDraft(dc, {organizationId: context.organizationId, id: replyId, conversationId: conversation.id,
-      caption: caption.caption, attachmentPath: storagePath, attachmentFileName: fileName, attachmentMimeType: type.mimeType, attachmentSizeBytes: file.bytes.byteLength,
+      caption: prepared ? prepared.rendered : caption.caption, attachmentPath: storagePath,
+      templateName, templateParamsJson: prepared && Object.keys(prepared.values).length ? JSON.stringify(prepared.values).slice(0, 4000) : null, attachmentFileName: fileName, attachmentMimeType: type.mimeType, attachmentSizeBytes: file.bytes.byteLength,
       attachmentKind: kind.kind, attachmentSource: input.source, attachmentInventoryMediaId: file.inventoryMediaId}, options));
   } catch (error) {
     await stored.delete({ignoreNotFound: true}).catch(() => undefined);
     throw error;
   }
-  console.info(JSON.stringify({event: "inbox.reply.media_attached", replyId, kind: kind.kind, source: input.source, bytes: file.bytes.byteLength}));
+  console.info(JSON.stringify({event: "inbox.reply.media_attached", replyId, kind: kind.kind, source: input.source, bytes: file.bytes.byteLength, template: Boolean(prepared)}));
   return {id: replyId, kind: kind.kind as MediaKind};
 }
 

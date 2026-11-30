@@ -113,7 +113,7 @@ export function validateOutbound(facts: ValidationFacts): ValidationResult {
   const attachment = Boolean(facts.attachmentKind);
   if (attachment && facts.channel !== "WHATSAPP") add("ATTACHMENT_CHANNEL", "Files can only be sent on WhatsApp.");
   if (!text && !attachment) add("EMPTY", "Write the message first.");
-  if (attachment && facts.content.length > MAX_CAPTION_CHARS) add("TOO_LONG", `Keep the caption under ${MAX_CAPTION_CHARS.toLocaleString("en")} characters.`);
+  if (attachment && !template && facts.content.length > MAX_CAPTION_CHARS) add("TOO_LONG", `Keep the caption under ${MAX_CAPTION_CHARS.toLocaleString("en")} characters.`);
   else if (facts.content.length > MAX_OUTBOUND_CHARS) add("TOO_LONG", `Keep the message under ${MAX_OUTBOUND_CHARS} characters.`);
   if (!template && PLACEHOLDER.test(text)) add("PLACEHOLDER", "Replace the placeholder text (in brackets or braces) with the real details.");
   if (/(javascript|data|vbscript):/i.test(text)) add("LINK_SCHEME", "Remove the script or data link.");

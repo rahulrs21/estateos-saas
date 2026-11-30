@@ -75,7 +75,8 @@ export function replyActionResponse(request: Request, id: string, replyId: strin
 const MEDIA_LIMIT = {scope: "inbox.media.member", limit: 30, windowSeconds: 600};
 const mediaLimit = (context: Context) => enforceRateLimit([{rule: WRITE_LIMIT, subject: context.membership.id}, {rule: MEDIA_LIMIT, subject: context.membership.id}],
   "You are attaching files too quickly. Wait a few minutes and try again.");
-const propertyMediaSchema = z.strictObject({propertyMediaId: z.string().max(64), caption: z.string().max(1100).optional(), send: z.boolean().default(false)});
+const propertyMediaSchema = z.strictObject({propertyMediaId: z.string().max(64), caption: z.string().max(1100).optional(), send: z.boolean().default(false),
+  /** Phase 7G.3: an approved template whose photo, video or document header is this file (checked on the server). */ template: z.unknown().optional()});
 /**
  * A reply with a file: a property's file (JSON naming it) or one from the member's computer (the raw file as the body,
  * its name, caption and whether to send in percent-encoded headers). With send, the reply takes the message box's Send
@@ -87,7 +88,7 @@ export function mediaReplyResponse(request: Request, id: string) {
       await mediaLimit(context);
       const input = propertyMediaSchema.safeParse(body);
       if (!input.success) throw new WorkspaceError("VALIDATION_ERROR", 400, "Choose a property file to attach.");
-      return sendMedia(context, id, {source: "PROPERTY", mediaId: input.data.propertyMediaId}, input.data.caption ?? "", input.data.send);
+      return sendMedia(context, id, {source: "PROPERTY", mediaId: input.data.propertyMediaId}, input.data.caption ?? "", input.data.send, input.data.template ?? null);
     }, 201);
   }
   return binaryWrite(request, "inbox.replies.media", {maxBytes: MAX_MEDIA_BYTES, tooLarge: "Files can be at most 25 MB (photos 5 MB, videos 16 MB) on WhatsApp.", empty: "Choose a file to attach."},
@@ -95,7 +96,14 @@ export function mediaReplyResponse(request: Request, id: string) {
       await mediaLimit(context);
       let caption = "";
       try { caption = decodeURIComponent(request.headers.get("x-caption") ?? ""); } catch { throw new WorkspaceError("VALIDATION_ERROR", 400, "The caption could not be read. Try again."); }
-      return sendMedia(context, id, {source: "UPLOAD", bytes, fileName: decodeFileNameHeader(request.headers.get("x-file-name"))}, caption, request.headers.get("x-send") === "1");
+      // Phase 7G.3: the template whose header this file fills, as percent-encoded JSON (checked on the server).
+      let template: unknown = null;
+      const templateHeader = request.headers.get("x-template");
+      if (templateHeader) {
+        if (templateHeader.length > 6000) throw new WorkspaceError("VALIDATION_ERROR", 400, "The template details are too long.");
+        try { template = JSON.parse(decodeURIComponent(templateHeader)); } catch { throw new WorkspaceError("VALIDATION_ERROR", 400, "The template details could not be read. Try again."); }
+      }
+      return sendMedia(context, id, {source: "UPLOAD", bytes, fileName: decodeFileNameHeader(request.headers.get("x-file-name"))}, caption, request.headers.get("x-send") === "1", template);
     }, 201);
 }
 export const propertyMediaResponse = (request: Request, id: string) => read(request, "inbox.property-media", (context, query) => propertyMediaOptions(context, id, query));

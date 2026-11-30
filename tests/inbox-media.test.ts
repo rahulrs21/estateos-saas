@@ -81,3 +81,10 @@ test("Phase 7G.2: stored paths come from IDs only; names and previews are displa
   assert.equal(mediaPreviewText("IMAGE", "view.png", ""), "Photo");
   assert.equal(mediaPreviewText("DOCUMENT", "brochure.pdf", "As promised"), "Document: brochure.pdf · As promised");
 });
+
+test("Phase 7G.3: a template with a header file is checked as a template, not as a caption", () => {
+  const facts: ValidationFacts = {channel: "WHATSAPP", provider: "WHATSAPP_CLOUD", connectionStatus: "VERIFIED", deliverable: true, optedOut: false, suppressed: false,
+    lastInboundAt: null, content: "w".repeat(1500), source: "AGENT", edited: false, unsupportedNumbers: [], now: NOW, attachmentKind: "IMAGE", templateName: "launch_offer:en_US"};
+  assert.deepEqual(validateOutbound(facts).problems.map(problem => problem.code), [], "longer than a caption, and outside the 24-hour window: allowed for an approved template");
+  assert.deepEqual(validateOutbound({...facts, templateName: null}).problems.map(problem => problem.code), ["TOO_LONG", "WINDOW_CLOSED"]);
+});

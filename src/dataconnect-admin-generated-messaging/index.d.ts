@@ -1375,6 +1375,8 @@ export interface CreateInboxMediaReplyDraftVariables {
   attachmentKind: string;
   attachmentSource: string;
   attachmentInventoryMediaId?: UUIDString | null;
+  templateName?: string | null;
+  templateParamsJson?: string | null;
 }
 
 export interface CreateInboxReplyDraftData {

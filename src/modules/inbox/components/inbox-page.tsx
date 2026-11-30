@@ -12,10 +12,10 @@ export async function InboxPageBody({ conversationId }: { conversationId: string
   const user = await requireSession();
   // For filling template blanks quickly (the member's own name and the company's).
   const me = {name: user.name ?? "", company: activeCompany.name};
-  return <div className="-mt-3 space-y-3">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="min-w-0"><h1 className="text-xl font-semibold tracking-tight">Inbox</h1>
-        <p className="text-xs text-muted-foreground">WhatsApp, email and website enquiries in one place.</p></div>
+  // A slim title row, so the conversation gets the height (like a chat app); the description is the title's tooltip.
+  return <div className="-mt-3 space-y-2 md:-mt-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h1 className="text-lg font-semibold tracking-tight" title="WhatsApp, email and website enquiries in one place.">Inbox</h1>
       <div className="flex flex-wrap items-center gap-2"><StartWhatsAppConversation organizationId={activeCompany.id} me={me} />
         <Link href="/inbox/settings" className={buttonVariants({variant: "outline", size: "sm"})}><Settings aria-hidden="true" />Inbox settings</Link></div>
     </div>

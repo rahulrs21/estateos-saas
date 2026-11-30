@@ -6,8 +6,8 @@
 # Node.js runtime: choose "nodejs24" in the backend's settings (package.json requires Node 24.12 or later).
 
 runConfig:
-  minInstances: 0     # scale to zero when idle
-  maxInstances: 2     # a cost ceiling; raise for production
+  minInstances: 0 # scale to zero when idle
+  maxInstances: 2 # a cost ceiling; raise for production
   concurrency: 80
   cpu: 1
   memoryMiB: 1024
@@ -36,3 +36,5 @@ env:
     value: "100"
     availability:
       - RUNTIME
+  - variable: NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY
+    secret: NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY

@@ -12,8 +12,8 @@ import type { PropertyMediaView } from "../server/outbound-media";
 
 /** A file waiting in the message box (Phase 7G.2): from this computer, or a property's file (copied on the server). */
 export type ChosenMedia =
-  | {source: "UPLOAD"; file: File; kind: MediaKind | null; fileName: string; sizeBytes: number}
-  | {source: "PROPERTY"; mediaId: string; kind: MediaKind; fileName: string; sizeBytes: number; property: string};
+  | {source: "UPLOAD"; file: File; kind: MediaKind | null; fileName: string; sizeBytes: number; /** The browser's type: a hint only (the server checks the content). */ mimeType: string}
+  | {source: "PROPERTY"; mediaId: string; kind: MediaKind; fileName: string; sizeBytes: number; property: string; mimeType: string};
 
 const KIND_ICON = {IMAGE: ImageIcon, VIDEO: Film, DOCUMENT: FileText} as const;
 const MEDIA_KIND_LABEL: Record<string, string> = {PROPERTY_PHOTO: "Photo", FLOOR_PLAN: "Floor plan", BROCHURE: "Brochure", DOCUMENT: "Document"};
@@ -36,34 +36,52 @@ export function ChosenMediaChip({media, onRemove, disabled}: {media: ChosenMedia
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   const Icon = media.kind ? KIND_ICON[media.kind] : Paperclip;
   const src = media.source === "PROPERTY" && media.kind === "IMAGE" ? `/api/inventory/media/${media.mediaId}/content` : preview;
-  return <div className="flex items-center gap-2.5 rounded-lg border bg-muted/40 p-1.5 pr-2" data-testid="composer-attachment">
+  return <div className="flex w-60 shrink-0 items-center gap-2 rounded-lg border bg-muted/40 p-1 pr-1.5" data-testid="composer-attachment">
     {src ? <>
       {/* eslint-disable-next-line @next/next/no-img-element -- a private, authorized file: never through the public image optimizer */}
-      <img src={src} alt="" className="size-11 shrink-0 rounded-md object-cover" /></> : <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-background"><Icon aria-hidden className="size-5 text-muted-foreground" /></span>}
+      <img src={src} alt="" className="size-10 shrink-0 rounded-md object-cover" /></> : <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-background"><Icon aria-hidden className="size-5 text-muted-foreground" /></span>}
     <div className="min-w-0 flex-1">
-      <p className="truncate text-sm font-medium" title={media.fileName}>{media.fileName}</p>
-      <p className="truncate text-xs text-muted-foreground">{media.kind ? MEDIA_LIMITS[media.kind].label : "File"} · {formatSize(media.sizeBytes)}{media.source === "PROPERTY" ? ` · from ${media.property}` : ""}</p>
+      <p className="truncate text-xs font-medium" title={media.fileName}>{media.fileName}</p>
+      <p className="truncate text-[11px] text-muted-foreground">{media.kind ? MEDIA_LIMITS[media.kind].label : "File"} · {formatSize(media.sizeBytes)}{media.source === "PROPERTY" ? ` · from ${media.property}` : ""}</p>
     </div>
     <Button type="button" size="icon-xs" variant="ghost" aria-label="Remove the file" title="Remove the file" disabled={disabled} onClick={onRemove}><XCircle aria-hidden /></Button>
   </div>;
 }
 
-/** Attach: one file per message, from this computer or a property this member may open. */
-export function AttachDialog({open, onOpenChange, conversationId, onChosen}: {open: boolean; onOpenChange: (open: boolean) => void; conversationId: string; onChosen: (media: ChosenMedia) => void}) {
+/**
+ * Attach: photos, videos and documents from this computer or a property this member may open. Several can be chosen;
+ * each is sent as its own message (WhatsApp carries one file per message), in the order chosen.
+ */
+export function AttachDialog({open, onOpenChange, conversationId, onChosen, remaining}: {open: boolean; onOpenChange: (open: boolean) => void; conversationId: string;
+  onChosen: (media: ChosenMedia[]) => void; /** How many more files the message box takes. */ remaining: number}) {
   const [tab, setTab] = useState<"computer" | "property">("computer");
   const [problem, setProblem] = useState<string | null>(null);
+  const [added, setAdded] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
-  function chooseFile(file: File | undefined) {
-    if (!file) return;
-    const check = localCheck(file);
-    if (!check.ok) { setProblem(check.message); return; }
-    setProblem(null);
-    onChosen({source: "UPLOAD", file, kind: check.kind, fileName: file.name, sizeBytes: file.size});
+  function chooseFiles(list: FileList | null | undefined) {
+    const files = [...(list ?? [])];
+    if (!files.length) return;
+    const chosen: ChosenMedia[] = [];
+    const problems: string[] = [];
+    for (const file of files) {
+      const check = localCheck(file);
+      if (!check.ok) problems.push(`${file.name}: ${check.message}`);
+      else chosen.push({source: "UPLOAD", file, kind: check.kind, fileName: file.name, sizeBytes: file.size, mimeType: file.type});
+    }
+    if (chosen.length > remaining) problems.push(`Only ${remaining} more file${remaining === 1 ? "" : "s"} can be attached to one send.`);
+    setProblem(problems.length ? problems.join(" ") : null);
+    if (chosen.length && remaining > 0) onChosen(chosen.slice(0, remaining));
+    if (!problems.length) onOpenChange(false);
   }
-  return <Dialog open={open} onOpenChange={value => { onOpenChange(value); if (!value) setProblem(null); }}>
+  function addProperty(media: ChosenMedia & {source: "PROPERTY"}) {
+    if (remaining <= 0) { setProblem("The message box already has the most files one send takes."); return; }
+    onChosen([media]);
+    setAdded(current => [...current, media.mediaId]);
+  }
+  return <Dialog open={open} onOpenChange={value => { onOpenChange(value); if (!value) { setProblem(null); setAdded([]); } }}>
     <DialogContent className="max-h-[90svh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-2xl">
-      <DialogHeader><DialogTitle>Attach a file</DialogTitle>
-        <DialogDescription>One photo, video or document per message, with an optional caption. It goes through the same checks and approval as any reply.</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>Attach files</DialogTitle>
+        <DialogDescription>Photos, videos and documents, sent one per message in the order you choose them; your text is the first file&apos;s caption. They go through the same checks and approval as any reply.</DialogDescription></DialogHeader>
       <div role="tablist" aria-label="Where the file comes from" className="inline-flex w-fit rounded-lg border bg-muted/40 p-0.5 text-sm">
         {(["computer", "property"] as const).map(value => <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
           className={cn("flex items-center gap-1.5 rounded-md px-3 py-1.5", tab === value ? "bg-background font-medium shadow-xs" : "text-muted-foreground hover:text-foreground")}>
@@ -71,21 +89,24 @@ export function AttachDialog({open, onOpenChange, conversationId, onChosen}: {op
       </div>
       {tab === "computer" ? <div className="space-y-3">
         <button type="button" onClick={() => input.current?.click()} onDragOver={event => event.preventDefault()}
-          onDrop={event => { event.preventDefault(); chooseFile(event.dataTransfer.files[0]); }}
+          onDrop={event => { event.preventDefault(); chooseFiles(event.dataTransfer.files); }}
           className="flex w-full flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center text-sm hover:border-ring hover:bg-muted/30">
           <Upload aria-hidden className="size-6 text-muted-foreground" />
-          <span className="font-medium">Choose a file, or drop it here</span>
+          <span className="font-medium">Choose files, or drop them here</span>
           <span className="text-xs text-muted-foreground">Photos JPEG or PNG up to 5 MB · Videos MP4 up to 16 MB · PDF, Word, Excel or PowerPoint up to 25 MB</span>
         </button>
-        <input ref={input} type="file" accept={MEDIA_ACCEPT} className="sr-only" data-testid="attach-file-input" aria-label="File to attach"
-          onChange={event => { chooseFile(event.target.files?.[0]); event.target.value = ""; }} />
-        {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
-      </div> : <PropertyMedia conversationId={conversationId} onChosen={onChosen} />}
+        <input ref={input} type="file" multiple accept={MEDIA_ACCEPT} className="sr-only" data-testid="attach-file-input" aria-label="Files to attach"
+          onChange={event => { chooseFiles(event.target.files); event.target.value = ""; }} />
+      </div> : <PropertyMedia conversationId={conversationId} onChosen={addProperty} added={added} />}
+      {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
+      {tab === "property" && added.length > 0 && <div className="flex items-center justify-between gap-2 border-t pt-3 text-sm">
+        <span className="text-muted-foreground">{added.length} file{added.length === 1 ? "" : "s"} added to the message box</span>
+        <Button type="button" size="sm" onClick={() => onOpenChange(false)}>Done</Button></div>}
     </DialogContent>
   </Dialog>;
 }
 
-function PropertyMedia({conversationId, onChosen}: {conversationId: string; onChosen: (media: ChosenMedia) => void}) {
+function PropertyMedia({conversationId, onChosen, added}: {conversationId: string; onChosen: (media: ChosenMedia & {source: "PROPERTY"}) => void; added: string[]}) {
   const [query, setQuery] = useState("");
   const [view, setView] = useState<PropertyMediaView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -131,8 +152,8 @@ function PropertyMedia({conversationId, onChosen}: {conversationId: string; onCh
                 <p className={cn("truncate text-xs", item.sendable ? "text-muted-foreground" : "text-amber-700 dark:text-amber-300")} title={item.reason ?? undefined}>
                   {MEDIA_KIND_LABEL[item.mediaKind] ?? "File"} · {formatSize(item.sizeBytes)}{item.reason ? ` · ${item.reason}` : ""}</p>
               </div>
-              <Button type="button" size="xs" variant="outline" disabled={!item.sendable || !item.kind} data-testid="attach-property-file"
-                onClick={() => item.kind && onChosen({source: "PROPERTY", mediaId: item.id, kind: item.kind, fileName: item.fileName, sizeBytes: item.sizeBytes, property: property.reference})}>Attach</Button>
+              <Button type="button" size="xs" variant={added.includes(item.id) ? "secondary" : "outline"} disabled={!item.sendable || !item.kind || added.includes(item.id)} data-testid="attach-property-file"
+                onClick={() => item.kind && onChosen({source: "PROPERTY", mediaId: item.id, kind: item.kind, fileName: item.fileName, sizeBytes: item.sizeBytes, property: property.reference, mimeType: item.contentType})}>{added.includes(item.id) ? "Added" : "Attach"}</Button>
             </li>;
           })}</ul> : <p className="px-3 py-2 text-xs text-muted-foreground">This property has no photos or documents yet.</p>}
         </li>)}</ul>}

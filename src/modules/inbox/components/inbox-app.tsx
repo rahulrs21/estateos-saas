@@ -131,7 +131,7 @@ export function InboxApp({organizationId, conversationId: initialConversation, m
     </button></li>;
   };
 
-  return <div className="flex h-[calc(100svh-6rem)] min-h-[520px] lg:h-[calc(100svh-15.5rem)] lg:min-h-[560px] min-w-0 overflow-hidden rounded-xl border bg-card shadow-xs">
+  return <div className="flex h-[calc(100svh-6.5rem)] min-h-[520px] md:h-[calc(100svh-11rem)] lg:min-h-[560px] min-w-0 overflow-hidden rounded-xl border bg-card shadow-xs">
     {/* Folders: queues, status and channels */}
     <nav aria-label="Inbox views" className={cn("hidden shrink-0 flex-col border-r bg-muted/25 lg:flex", compact ? "w-14" : "w-14 xl:w-56", reading && "lg:hidden")}>
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-2 py-3">
@@ -161,7 +161,7 @@ export function InboxApp({organizationId, conversationId: initialConversation, m
 
     {/* Conversation list */}
     <section aria-label="Conversations" className={cn("flex min-h-0 w-full min-w-0 shrink-0 flex-col border-r lg:w-80 2xl:w-96", !showList && "hidden lg:flex", reading && "lg:hidden")}>
-      <div className="space-y-2.5 border-b px-3 pb-3 pt-3">
+      <div className="space-y-2 border-b px-3 pb-2.5 pt-2.5">
         <div className="flex items-center gap-2">
           <h2 className="truncate text-sm font-semibold">{VIEW_LABELS[view]}</h2>
           {channel && <Badge variant="secondary" className="shrink-0">{CHANNEL_LABELS[channel]}</Badge>}
@@ -178,7 +178,7 @@ export function InboxApp({organizationId, conversationId: initialConversation, m
         </div>
         <div className="relative"><Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <label htmlFor="inbox-search" className="sr-only">Search conversations</label>
-          <Input id="inbox-search" type="search" value={search} onChange={event => onSearch(event.target.value)} placeholder="Search name, number, email or text" className="h-9 bg-background pl-8" maxLength={100} /></div>
+          <Input id="inbox-search" type="search" value={search} onChange={event => onSearch(event.target.value)} placeholder="Search name, number, email or text" className="h-8 bg-background pl-8" maxLength={100} /></div>
       </div>
       {error && <p role="alert" className="border-b bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p>}
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -212,7 +212,7 @@ function ConversationRow({row, selected}: {row: Row; selected: boolean}) {
   const urgent = row.priority === "HIGH" || row.priority === "URGENT";
   return <li className="border-b last:border-b-0"><Link href={`/inbox/${row.id}`} prefetch={false} aria-current={selected ? "page" : undefined}
     onClick={event => { if (inPlace(event)) { event.preventDefault(); if (!selected) openConversation(row.id); } }}
-    className={cn("relative flex gap-3 px-3 py-3 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none", selected && "bg-primary/[0.07] hover:bg-primary/10")}>
+    className={cn("relative flex gap-3 px-3 py-2.5 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none", selected && "bg-primary/[0.07] hover:bg-primary/10")}>
     {selected && <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-primary" />}
     <ContactAvatar name={name} channel={row.channel as InboxChannel} />
     <div className="min-w-0 flex-1">

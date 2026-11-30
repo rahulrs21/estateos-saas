@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { normalizeTemplate, renderTemplate, selectable, templateComponents, templateValueProblems, templateValues, type MetaTemplate } from "../src/modules/inbox/whatsapp-templates";
+import { headerFileProblem, normalizeTemplate, renderTemplate, selectable, templateComponents, templateValueProblems, templateValues, type MetaTemplate } from "../src/modules/inbox/whatsapp-templates";
 import { MEDIA_MAX_ATTEMPTS, mediaBackoffMs, mediaUrlAllowed } from "../src/modules/inbox/whatsapp-media";
 import { whatsappDelivery } from "../src/modules/inbox/outbound";
 import { whatsappErrorCode, whatsappFailureReason } from "../src/modules/inbox/whatsapp-errors";
@@ -67,9 +67,10 @@ test("Meta's templates are reduced to what can be chosen: blanks in order, examp
   const namedTemplate = normalizeTemplate(named)!;
   assert.deepEqual(namedTemplate.variables.map(item => [item.id, item.example]), [["BODY:first_name", "Omar"], ["BODY:agent_name", "Sara"]], "a repeated blank is asked once");
 
-  const media = normalizeTemplate({...positional, components: [{type: "HEADER", format: "IMAGE"}, {type: "BODY", text: "See the photos"}]})!;
+  // Phase 7G.3: photo, video and document headers are sendable (tested below); a location header is not.
+  const media = normalizeTemplate({...positional, components: [{type: "HEADER", format: "LOCATION"}, {type: "BODY", text: "See the place"}]})!;
   assert.equal(media.supported, false);
-  assert.match(media.unsupportedReason!, /image header/);
+  assert.match(media.unsupportedReason!, /location header/);
   const dynamicLink = normalizeTemplate({...positional, components: [{type: "BODY", text: "Hi"}, {type: "BUTTONS", buttons: [{type: "URL", text: "Open", url: "https://example.test/{{1}}"}]}]})!;
   assert.match(dynamicLink.unsupportedReason!, /link button with a blank/);
   assert.equal(normalizeTemplate({...positional, components: [{type: "BODY", text: "Hi"}, {type: "CAROUSEL"}]})!.supported, false);
@@ -105,4 +106,28 @@ test("the preview is exactly the text sent, and the components match Meta's send
     [{type: "body", parameters: [{type: "text", parameter_name: "first_name", text: "Omar"}, {type: "text", parameter_name: "agent_name", text: "Sara"}]}], "named blanks are sent by name");
   assert.equal(renderTemplate(namedTemplate, {"BODY:first_name": "Omar", "BODY:agent_name": "Sara"}).text, "Hi Omar, Sara from our team will call you about Omar's enquiry.");
   assert.deepEqual(templateComponents(normalizeTemplate({name: "hello_world", language: "en_US", status: "APPROVED", components: [{type: "BODY", text: "Hello World"}]})!, {}), [], "no blanks, no components");
+});
+
+test("Phase 7G.3: photo, video and document headers are sendable; the header takes the file uploaded for this message", () => {
+  const base = {name: "launch_offer", language: "en_US", status: "APPROVED", category: "MARKETING"};
+  const image = normalizeTemplate({...base, components: [{type: "HEADER", format: "IMAGE"}, {type: "BODY", text: "Hi {{1}}, the launch is here"}]})!;
+  assert.deepEqual({supported: image.supported, headerMedia: image.headerMedia, header: image.header, selectable: selectable(image)}, {supported: true, headerMedia: "IMAGE", header: null, selectable: true});
+  assert.equal(normalizeTemplate({...base, components: [{type: "HEADER", format: "VIDEO"}, {type: "BODY", text: "Tour"}]})!.headerMedia, "VIDEO");
+  assert.equal(normalizeTemplate({...base, components: [{type: "HEADER", format: "DOCUMENT"}, {type: "BODY", text: "Brochure"}]})!.headerMedia, "DOCUMENT");
+  const location = normalizeTemplate({...base, components: [{type: "HEADER", format: "LOCATION"}, {type: "BODY", text: "Here"}]})!;
+  assert.equal(location.supported, false, "a location header is not supported yet");
+  assert.match(location.unsupportedReason!, /location header/);
+  assert.deepEqual(templateComponents(image, {"BODY:1": "Omar"}, {mediaId: "MEDIA-1"}), [
+    {type: "header", parameters: [{type: "image", image: {id: "MEDIA-1"}}]},
+    {type: "body", parameters: [{type: "text", text: "Omar"}]},
+  ]);
+  const document = normalizeTemplate({...base, components: [{type: "HEADER", format: "DOCUMENT"}, {type: "BODY", text: "Brochure"}]})!;
+  assert.deepEqual(templateComponents(document, {}, {mediaId: "MEDIA-2", fileName: "brochure.pdf"}), [{type: "header", parameters: [{type: "document", document: {id: "MEDIA-2", filename: "brochure.pdf"}}]}]);
+  // The file must be what Meta takes for that header: JPEG or PNG photos, MP4 video, PDF documents.
+  assert.equal(headerFileProblem(image, "image/png"), null);
+  assert.match(headerFileProblem(image, "application/pdf")!, /JPEG or PNG/);
+  assert.match(headerFileProblem(image, null)!, /Choose the file/);
+  assert.match(headerFileProblem(document, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")!, /a PDF/);
+  assert.equal(headerFileProblem(normalizeTemplate({...base, components: [{type: "BODY", text: "Plain"}]})!, null), null, "a text template needs no file");
+  assert.match(headerFileProblem(normalizeTemplate({...base, components: [{type: "BODY", text: "Plain"}]})!, "image/png")!, /no photo, video or document header/);
 });
