@@ -78,7 +78,8 @@ function MessageBubble({message, conversationId, continued}: {message: Message; 
   const failed = !inbound && message.deliveryStatus === "FAILED";
   const visual = message.attachments.some(item => item.available && (isType(INLINE_TYPES.image, item.mimeType) || isType(INLINE_TYPES.video, item.mimeType)));
   const plain = !details && !message.attachments.length && !failed && !message.simulated;
-  const text = message.contentRedactedAt ? null : message.content ?? (details || message.attachments.length ? null : `[${message.messageType.toLowerCase()} message]`);
+  // A shared location or contact is shown as its card; its text form (kept for search and previews) is not repeated.
+  const text = message.contentRedactedAt || details ? null : message.content ?? (message.attachments.length ? null : `[${message.messageType.toLowerCase()} message]`);
   const meta = <span className={cn("inline-flex items-center gap-1 text-[10px] leading-none tabular-nums", inbound ? "text-muted-foreground" : "text-primary-foreground/75")}>
     {message.simulated && <Badge variant="destructive" className="h-4 px-1 text-[9px]">SIMULATED</Badge>}
     {message.deliveryStatus === "UNKNOWN" && message.providerStatusRaw && <span>({message.providerStatusRaw})</span>}
@@ -336,7 +337,7 @@ export function ConversationPane({conversationId, organizationId, refreshKey, ex
           <Button size="icon-sm" variant={detailsOpen ? "secondary" : "ghost"} title={detailsOpen ? "Hide customer details" : "Show customer details"} aria-label={detailsOpen ? "Hide customer details" : "Show customer details"} aria-pressed={detailsOpen}
             onClick={() => setDetails(!detailsOpen)}><PanelRight aria-hidden /></Button>
         </div>
-      <div className="flex w-full items-center gap-x-3 gap-y-1 overflow-x-auto pb-0.5 pl-0 text-xs sm:pl-[2.875rem] 2xl:w-auto 2xl:pb-0 2xl:pl-0 [&>*]:shrink-0">
+      <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 pb-0.5 pl-0 text-xs sm:pl-[2.875rem] 2xl:w-auto 2xl:pb-0 2xl:pl-0 [&>*]:shrink-0">
         <label className="flex items-center gap-1.5 font-medium text-muted-foreground">Status<select className={TOOLBAR_SELECT} value={conversation.status} disabled={busy !== null} aria-label="Status"
           onChange={event => void state(event.target.value as ConversationStatus, conversation.priority as Priority)}>
           <option value={conversation.status}>{STATUS_LABELS[conversation.status as ConversationStatus]}</option>
