@@ -131,6 +131,18 @@ export const ActivityKind = {
   CAMPAIGN_SPEND_CHANGED: "CAMPAIGN_SPEND_CHANGED",
   META_AD_ACCOUNT_CONNECTED: "META_AD_ACCOUNT_CONNECTED",
   META_AD_ACCOUNT_DISCONNECTED: "META_AD_ACCOUNT_DISCONNECTED",
+  AD_PLATFORM_ACCOUNT_CONNECTED: "AD_PLATFORM_ACCOUNT_CONNECTED",
+  AD_PLATFORM_ACCOUNT_DISCONNECTED: "AD_PLATFORM_ACCOUNT_DISCONNECTED",
+}
+
+export const AdPlatform = {
+  GOOGLE: "GOOGLE",
+  TIKTOK: "TIKTOK",
+}
+
+export const AdPlatformAccountStatus = {
+  CONNECTED: "CONNECTED",
+  NEEDS_RECONNECT: "NEEDS_RECONNECT",
 }
 
 export const AgentAvailabilityStatus = {
@@ -266,6 +278,7 @@ export const AuditTargetType = {
   META_LEAD_FORM: "META_LEAD_FORM",
   CAMPAIGN: "CAMPAIGN",
   META_AD_ACCOUNT: "META_AD_ACCOUNT",
+  AD_PLATFORM_ACCOUNT: "AD_PLATFORM_ACCOUNT",
 }
 
 export const AutomationApprovalStatus = {
@@ -1499,6 +1512,84 @@ export function renameMetaAttributions(dcOrVarsOrOptions, varsOrOptions, options
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
   dcInstance.useGen(true);
   return dcInstance.executeMutation('RenameMetaAttributions', inputVars, inputOpts);
+}
+
+export function adPlatformAccountsOverview(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('AdPlatformAccountsOverview', inputVars, inputOpts);
+}
+
+export function adPlatformAccountsByExternalIds(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('AdPlatformAccountsByExternalIds', inputVars, inputOpts);
+}
+
+export function adPlatformAccountSecret(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('AdPlatformAccountSecret', inputVars, inputOpts);
+}
+
+export function adPlatformAccountsDue(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('AdPlatformAccountsDue', inputVars, inputOpts);
+}
+
+export function saveAdPlatformAccount(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SaveAdPlatformAccount', inputVars, inputOpts);
+}
+
+export function disconnectAdPlatformAccount(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('DisconnectAdPlatformAccount', inputVars, inputOpts);
+}
+
+export function requestAdPlatformAccountSync(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('RequestAdPlatformAccountSync', inputVars, inputOpts);
+}
+
+export function markAdPlatformAccountSynced(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('MarkAdPlatformAccountSynced', inputVars, inputOpts);
+}
+
+export function googleCampaignsForSync(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('GoogleCampaignsForSync', inputVars, inputOpts);
+}
+
+export function createSyncedGoogleCampaign(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CreateSyncedGoogleCampaign', inputVars, inputOpts);
+}
+
+export function linkCampaignToGoogle(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('LinkCampaignToGoogle', inputVars, inputOpts);
+}
+
+export function saveAdPlatformSpend(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SaveAdPlatformSpend', inputVars, inputOpts);
+}
+
+export function renameGoogleAttributions(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('RenameGoogleAttributions', inputVars, inputOpts);
 }
 
 export function campaignPerformance(dcOrVarsOrOptions, varsOrOptions, options) {

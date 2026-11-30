@@ -530,4 +530,83 @@ export function registerCaptureCases({ sdk, run, forbidden, dc }) {
       for (const leadId of leads) await run(sdk.archiveLead, "owner-a", { organizationId: f.orgA, leadId });
     });
   });
+
+  // Phase 7F.4a (docs/CAMPAIGNS_PLAN.md): Google Ads accounts and their synced spend.
+  describe("Phase 7F.4a Google Ads accounts and synced spend", { concurrency: false }, () => {
+    const gql = async (query, variables = {}) => (await dc.executeGraphql(query, { variables })).data;
+    const server = async (operation, variables) => (await operation(dc, variables)).data;
+    const rejectsWith = (promise, token) => assert.rejects(promise, (error) => String(error?.message ?? error).includes(token), token);
+    const tag = String(Date.now()).slice(-9);
+    const CUSTOMER = `7${tag}`, GOOGLE_CAMPAIGN = `21${tag}`;
+    const account = randomUUID();
+    const save = (extra = {}) => server(sdk.saveAdPlatformAccount, { organizationId: f.orgA, id: account, actorUid: "owner-a", platform: sdk.AdPlatform.GOOGLE, externalAccountId: CUSTOMER,
+      loginAccountId: null, name: "E2E Google Ads", currency: "AED", timeZone: "Asia/Dubai", tokenCiphertext: "v1:sealed-test-value", tokenKeyId: "k1", ...extra });
+    const leads = [];
+
+    it("connects a Google Ads account for owners and administrators of one company only, and lists it without its token", async () => {
+      await rejectsWith(save({ actorUid: "agent-a" }), "AD_ACCOUNTS_CONNECT_NOT_ALLOWED");
+      await rejectsWith(save({ actorUid: "manager-a" }), "AD_ACCOUNTS_CONNECT_NOT_ALLOWED");
+      await save();
+      await rejectsWith(server(sdk.saveAdPlatformAccount, { organizationId: f.orgB, id: randomUUID(), actorUid: "owner-b", platform: sdk.AdPlatform.GOOGLE, externalAccountId: CUSTOMER, name: "Taken",
+        currency: "AED", tokenCiphertext: "v1:x", tokenKeyId: "k1" }), "AD_PLATFORM_ACCOUNT_TAKEN");
+      const overview = await server(sdk.adPlatformAccountsOverview, { organizationId: f.orgA, actorUid: "admin-a", platform: sdk.AdPlatform.GOOGLE });
+      assert.deepEqual(overview.accounts.map((row) => [row.externalAccountId, row.status, row.firstSyncDone]), [[CUSTOMER, "CONNECTED", false]]);
+      assert.ok(!("tokenCiphertext" in overview.accounts[0]), "the overview never carries the token");
+      assert.deepEqual((await server(sdk.adPlatformAccountsOverview, { organizationId: f.orgA, actorUid: "agent-a", platform: sdk.AdPlatform.GOOGLE })).accounts, [], "agents see no ad accounts");
+      assert.deepEqual((await server(sdk.adPlatformAccountsOverview, { organizationId: f.orgA, actorUid: "owner-a", platform: sdk.AdPlatform.TIKTOK })).accounts, [], "per platform");
+      assert.deepEqual((await server(sdk.adPlatformAccountsByExternalIds, { platform: sdk.AdPlatform.GOOGLE, externalAccountIds: [CUSTOMER] })).accounts.map((row) => uuid(row.organizationId)), [uuid(f.orgA)]);
+      assert.ok((await server(sdk.adPlatformAccountsDue, { now: new Date(Date.now() + 1000).toISOString(), limit: 50, platform: sdk.AdPlatform.GOOGLE })).accounts.some((row) => uuid(row.id) === uuid(account)), "due for its first sync");
+      for (const op of [sdk.adPlatformAccountsOverview, sdk.saveAdPlatformSpend, sdk.renameGoogleAttributions, sdk.disconnectAdPlatformAccount, sdk.adPlatformAccountSecret]) {
+        await forbidden(op, "owner-a", { organizationId: f.orgA, actorUid: "owner-a", id: account, platform: sdk.AdPlatform.GOOGLE, externalAccountId: CUSTOMER, source: "GOOGLE", rows: [], campaigns: [] });
+      }
+    });
+
+    it("writes Google spend once per campaign and day, never to another company's campaign, and only as GOOGLE or TIKTOK", async () => {
+      const campaign = randomUUID();
+      await server(sdk.createSyncedGoogleCampaign, { organizationId: f.orgA, id: campaign, campaignKey: `google sync ${tag}`, name: "Google Sync", googleCampaignId: GOOGLE_CAMPAIGN, currency: "AED", createdByUid: "owner-a" });
+      const found = await server(sdk.googleCampaignsForSync, { organizationId: f.orgA, googleCampaignIds: [GOOGLE_CAMPAIGN], keys: [`google sync ${tag}`] });
+      assert.deepEqual([found.byId.length, found.byKey.length], [1, 1]);
+      const foreign = randomUUID();
+      await server(sdk.createSyncedGoogleCampaign, { organizationId: f.orgB, id: foreign, campaignKey: `google sync ${tag}`, name: "Company B", googleCampaignId: `9${GOOGLE_CAMPAIGN}`, currency: "AED", createdByUid: "owner-b" });
+      const day = (id, date, amount) => ({ id, campaign_id: campaign, day: date, amount_minor: String(amount), currency: "AED", impressions: "200", clicks: "9" });
+      const [d1, d2] = [randomUUID(), randomUUID()];
+      assert.equal(Number((await server(sdk.saveAdPlatformSpend, { organizationId: f.orgA, externalAccountId: CUSTOMER, source: "GOOGLE", rows: [day(d1, "2026-11-01", 2976), day(d2, "2026-11-02", 1000),
+        { ...day(randomUUID(), "2026-11-02", 999), campaign_id: foreign }] })).saved), 2, "the other company's campaign is ignored");
+      await server(sdk.saveAdPlatformSpend, { organizationId: f.orgA, externalAccountId: CUSTOMER, source: "GOOGLE", rows: [day(d2, "2026-11-02", 4000)] });
+      assert.equal(Number((await server(sdk.saveAdPlatformSpend, { organizationId: f.orgA, externalAccountId: CUSTOMER, source: "MANUAL", rows: [day(randomUUID(), "2026-11-03", 1)] })).saved), 0,
+        "a sync never writes manual spend");
+      const rows = (await gql(`query R($org: UUID!, $c: UUID!) { campaignSpends(where: {organizationId: {eq: $org}, campaignId: {eq: $c}}, orderBy: [{spentFrom: ASC}]) { source spentFrom amountMinor externalAccountId } }`, { org: f.orgA, c: campaign })).campaignSpends;
+      assert.deepEqual(rows.map((row) => [row.source, row.spentFrom, row.amountMinor, row.externalAccountId]), [["GOOGLE", "2026-11-01", "2976", CUSTOMER], ["GOOGLE", "2026-11-02", "4000", CUSTOMER]]);
+      await rejectsWith(run(sdk.deleteCampaignSpend, "owner-a", { organizationId: f.orgA, id: d1 }), "CAMPAIGN_SPEND_NOT_FOUND");
+    });
+
+    it("names Google leads tagged with the campaign's ID, only for the company's own Google leads", async () => {
+      const tagged = (await run(sdk.createLead, "owner-a", { organizationId: f.orgA, fullName: `Google ID ${tag}`, assignedMembershipId: f.memberAgentA })).lead.id;
+      const metaLead = (await run(sdk.createLead, "owner-a", { organizationId: f.orgA, fullName: `Meta same digits ${tag}`, assignedMembershipId: f.memberAgentA })).lead.id;
+      leads.push(tagged, metaLead);
+      await gql(`mutation U($org: UUID!, $a: UUID!, $b: UUID!, $cid: String!) {
+        a: leadAttribution_updateMany(where: {organizationId: {eq: $org}, leadId: {eq: $a}}, data: {platform: "google", campaignKey: $cid, utmCampaign: $cid})
+        b: leadAttribution_updateMany(where: {organizationId: {eq: $org}, leadId: {eq: $b}}, data: {platform: "meta", campaignKey: $cid})
+      }`, { org: f.orgA, a: tagged, b: metaLead, cid: GOOGLE_CAMPAIGN });
+      const keyOf = async (lead) => (await gql(`query S($lead: UUID!) { leadAttributions(where: {leadId: {eq: $lead}}) { campaignKey } }`, { lead })).leadAttributions[0].campaignKey;
+      assert.equal(Number((await server(sdk.renameGoogleAttributions, { organizationId: f.orgB, campaigns: [{ campaign_id: GOOGLE_CAMPAIGN, key: "b" }] })).campaigns), 0, "only the company's own leads");
+      assert.equal(Number((await server(sdk.renameGoogleAttributions, { organizationId: f.orgA, campaigns: [{ campaign_id: GOOGLE_CAMPAIGN, key: "dubai hills launch" }] })).campaigns), 1);
+      assert.equal(await keyOf(tagged), "dubai hills launch");
+      assert.equal(await keyOf(metaLead), GOOGLE_CAMPAIGN, "a lead from another platform is never moved");
+      assert.equal(Number((await server(sdk.renameGoogleAttributions, { organizationId: f.orgA, campaigns: [{ campaign_id: GOOGLE_CAMPAIGN, key: "renamed" }] })).campaigns), 0, "named once");
+    });
+
+    it("disconnects for owners and administrators: the grant is deleted, the spend stays", async () => {
+      await rejectsWith(server(sdk.disconnectAdPlatformAccount, { organizationId: f.orgA, id: account, actorUid: "agent-a" }), "AD_ACCOUNTS_CONNECT_NOT_ALLOWED");
+      await server(sdk.markAdPlatformAccountSynced, { organizationId: f.orgA, id: account, status: sdk.AdPlatformAccountStatus.CONNECTED, errorCode: null, nextSyncAt: new Date(Date.now() + 3_600_000).toISOString(), synced: true, firstSyncDone: true });
+      assert.equal((await server(sdk.adPlatformAccountSecret, { organizationId: f.orgA, id: account })).account.firstSyncDone, true);
+      await rejectsWith(server(sdk.disconnectAdPlatformAccount, { organizationId: f.orgB, id: account, actorUid: "owner-b" }), "AD_PLATFORM_ACCOUNT_NOT_FOUND");
+      await server(sdk.disconnectAdPlatformAccount, { organizationId: f.orgA, id: account, actorUid: "admin-a" });
+      assert.equal((await server(sdk.adPlatformAccountSecret, { organizationId: f.orgA, id: account })).account, null);
+      assert.ok((await gql(`query R($org: UUID!, $a: String!) { campaignSpends(where: {organizationId: {eq: $org}, externalAccountId: {eq: $a}}) { id } }`, { org: f.orgA, a: CUSTOMER })).campaignSpends.length >= 2, "spend already read stays");
+      const audit = (await gql(`query A($org: UUID!, $id: UUID!) { auditLogs(where: {organizationId: {eq: $org}, targetId: {eq: $id}}) { action } }`, { org: f.orgA, id: account })).auditLogs;
+      assert.deepEqual(audit.map((row) => row.action).sort(), ["AD_PLATFORM_ACCOUNT_CONNECTED", "AD_PLATFORM_ACCOUNT_DISCONNECTED"]);
+      for (const leadId of leads) await run(sdk.archiveLead, "owner-a", { organizationId: f.orgA, leadId });
+    });
+  });
 }

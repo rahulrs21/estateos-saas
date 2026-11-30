@@ -1,0 +1,106 @@
+# Phase 7F.4: ad accounts on other platforms (Google Ads in 7F.4a) and their spend (docs/CAMPAIGNS_PLAN.md). Server only
+# (NO_ACCESS): the server resolves the member and company first, and each change a member starts re-checks here that the
+# actor is an active OWNER or ADMIN of the company. The worker's sync names no member; it only touches rows of the
+# account's company.
+
+query AdPlatformAccountsOverview($organizationId: UUID!, $actorUid: String!, $platform: AdPlatform!) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}) {role}
+  accounts: adPlatformAccounts(where: {organizationId: {eq: $organizationId}, platform: {eq: $platform},
+    organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}},
+    orderBy: [{connectedAt: ASC}], limit: 50) {
+    id externalAccountId loginAccountId name currency timeZone status connectedAt lastSyncedAt lastErrorCode nextSyncAt firstSyncDone connectedByUid
+  }
+}
+
+# Which of these accounts are connected already, and to which company (to say "already connected" before choosing).
+query AdPlatformAccountsByExternalIds($platform: AdPlatform!, $externalAccountIds: [String!]!) @auth(level: NO_ACCESS) {
+  accounts: adPlatformAccounts(where: {platform: {eq: $platform}, externalAccountId: {in: $externalAccountIds}}, limit: 100) {id organizationId externalAccountId}
+}
+
+query AdPlatformAccountSecret($organizationId: UUID!, $id: UUID!) @auth(level: NO_ACCESS) {
+  account: adPlatformAccount(key: {organizationId: $organizationId, id: $id}) {id platform externalAccountId loginAccountId name currency timeZone status tokenCiphertext tokenKeyId connectedByUid firstSyncDone}
+}
+
+query AdPlatformAccountsDue($now: Timestamp!, $limit: Int! = 5, $platform: AdPlatform!) @auth(level: NO_ACCESS) {
+  accounts: adPlatformAccounts(where: {platform: {eq: $platform}, status: {eq: CONNECTED}, nextSyncAt: {le: $now}}, orderBy: [{nextSyncAt: ASC}], limit: $limit) {id organizationId}
+}
+
+# Connects (or reconnects) an account the person chose after signing in.
+mutation SaveAdPlatformAccount($organizationId: UUID!, $id: UUID!, $actorUid: String!, $platform: AdPlatform!, $externalAccountId: String!, $loginAccountId: String, $name: String!,
+  $currency: String!, $timeZone: String, $tokenCiphertext: String!, $tokenKeyId: String!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}})
+      @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "AD_ACCOUNTS_CONNECT_NOT_ALLOWED") {role}
+    # An account belongs to one company at a time.
+    taken: adPlatformAccount(first: {where: {platform: {eq: $platform}, externalAccountId: {eq: $externalAccountId}, organizationId: {ne: $organizationId}}})
+      @check(expr: "this == null", message: "AD_PLATFORM_ACCOUNT_TAKEN") {id}
+  }
+  adPlatformAccount_upsert(data: {organizationId: $organizationId, id: $id, platform: $platform, externalAccountId: $externalAccountId, loginAccountId: $loginAccountId, name: $name,
+    currency: $currency, timeZone: $timeZone, status: CONNECTED, tokenCiphertext: $tokenCiphertext, tokenKeyId: $tokenKeyId, connectedByUid: $actorUid, connectedAt_expr: "request.time",
+    nextSyncAt_expr: "request.time", lastErrorCode: null, updatedAt_expr: "request.time"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: AD_PLATFORM_ACCOUNT_CONNECTED, targetType: AD_PLATFORM_ACCOUNT, targetId: $id,
+    metadata_expr: "{'platform': vars.platform, 'externalAccountId': vars.externalAccountId}"})
+}
+
+mutation DisconnectAdPlatformAccount($organizationId: UUID!, $id: UUID!, $actorUid: String!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}})
+      @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "AD_ACCOUNTS_CONNECT_NOT_ALLOWED") {role}
+    account: adPlatformAccount(key: {organizationId: $organizationId, id: $id}) @check(expr: "this != null", message: "AD_PLATFORM_ACCOUNT_NOT_FOUND") {platform externalAccountId}
+  }
+  adPlatformAccount_delete(key: {organizationId: $organizationId, id: $id})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: AD_PLATFORM_ACCOUNT_DISCONNECTED, targetType: AD_PLATFORM_ACCOUNT, targetId: $id,
+    metadata_expr: "{'platform': response.before.account.platform, 'externalAccountId': response.before.account.externalAccountId}"})
+}
+
+# Lets an owner or administrator ask for a sync now.
+mutation RequestAdPlatformAccountSync($organizationId: UUID!, $id: UUID!, $actorUid: String!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}})
+      @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "AD_ACCOUNTS_CONNECT_NOT_ALLOWED") {role}
+  }
+  adPlatformAccount_update(key: {organizationId: $organizationId, id: $id}, data: {nextSyncAt_expr: "request.time", updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "AD_PLATFORM_ACCOUNT_NOT_FOUND")
+}
+
+mutation MarkAdPlatformAccountSynced($organizationId: UUID!, $id: UUID!, $status: AdPlatformAccountStatus!, $errorCode: String, $nextSyncAt: Timestamp!, $synced: Boolean!, $firstSyncDone: Boolean!) @auth(level: NO_ACCESS) {
+  adPlatformAccount_update(key: {organizationId: $organizationId, id: $id}, data: {status: $status, lastErrorCode: $errorCode, nextSyncAt: $nextSyncAt, firstSyncDone: $firstSyncDone,
+    lastSyncedAt_expr: "vars.synced ? request.time : dyn(null)", updatedAt_expr: "request.time"})
+}
+
+# The company's campaigns a Google sync may write spend to: by Google campaign ID, or by key (a campaign added by hand
+# or found in leads under the same name).
+query GoogleCampaignsForSync($organizationId: UUID!, $googleCampaignIds: [String!]!, $keys: [String!]!) @auth(level: NO_ACCESS) {
+  byId: campaigns(where: {organizationId: {eq: $organizationId}, googleCampaignId: {in: $googleCampaignIds}}, limit: 500) {id campaignKey googleCampaignId}
+  byKey: campaigns(where: {organizationId: {eq: $organizationId}, campaignKey: {in: $keys}}, limit: 500) {id campaignKey googleCampaignId}
+}
+
+mutation CreateSyncedGoogleCampaign($organizationId: UUID!, $id: UUID!, $campaignKey: String!, $name: String!, $googleCampaignId: String!, $currency: String!, $createdByUid: String!) @auth(level: NO_ACCESS) {
+  campaign_insert(data: {organizationId: $organizationId, id: $id, campaignKey: $campaignKey, name: $name, platform: "google", status: ACTIVE, currency: $currency, googleCampaignId: $googleCampaignId, createdByUid: $createdByUid})
+}
+
+mutation LinkCampaignToGoogle($organizationId: UUID!, $id: UUID!, $googleCampaignId: String!) @auth(level: NO_ACCESS) {
+  campaign_update(key: {organizationId: $organizationId, id: $id}, data: {googleCampaignId: $googleCampaignId, updatedAt_expr: "request.time"})
+}
+
+# One day's spend per campaign and account, written in one statement (the platform's own source). Row IDs are derived
+# from the company, account, platform campaign and day, so a later sync replaces a day instead of adding to it. Rows
+# for campaigns of another company are ignored.
+mutation SaveAdPlatformSpend($organizationId: UUID!, $externalAccountId: String!, $source: String!, $rows: Any!) @auth(level: NO_ACCESS) {
+  saved: _execute(sql: """
+   INSERT INTO campaign_spend (organization_id, id, campaign_id, source, spent_from, spent_to, amount_minor, currency, impressions, clicks, external_account_id, created_at, updated_at)
+   SELECT $1, r.id::uuid, r.campaign_id::uuid, $3::campaign_spend_source, r.day::date, r.day::date, r.amount_minor::numeric, r.currency, r.impressions::numeric, r.clicks::numeric, $2, now(), now()
+   FROM jsonb_to_recordset($4::jsonb) AS r(id text, campaign_id text, day text, amount_minor text, currency text, impressions text, clicks text)
+   WHERE $3 IN ('GOOGLE', 'TIKTOK') AND EXISTS (SELECT 1 FROM campaign c WHERE c.organization_id = $1 AND c.id = r.campaign_id::uuid)
+   ON CONFLICT (organization_id, id) DO UPDATE SET amount_minor = EXCLUDED.amount_minor, currency = EXCLUDED.currency, impressions = EXCLUDED.impressions, clicks = EXCLUDED.clicks, updated_at = now()
+  """, params: [$organizationId, $externalAccountId, $source, $rows])
+}
+
+# Google leads tagged with the campaign's ID (utm_campaign={campaignid} in the account's Final URL suffix) are grouped
+# under the campaign's name. Only Google leads of this company whose campaign is still that bare ID are changed.
+mutation RenameGoogleAttributions($organizationId: UUID!, $campaigns: Any!) @auth(level: NO_ACCESS) {
+  campaigns: _execute(sql: """
+   UPDATE lead_attribution a SET campaign_key = r.key
+   FROM jsonb_to_recordset($2::jsonb) AS r(campaign_id text, key text)
+   WHERE a.organization_id = $1 AND a.platform = 'google' AND a.campaign_key = r.campaign_id AND r.key <> r.campaign_id
+  """, params: [$organizationId, $campaigns])
+}

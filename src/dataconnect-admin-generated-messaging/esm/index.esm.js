@@ -62,6 +62,7 @@ export const AuditTargetType = {
   META_LEAD_FORM: "META_LEAD_FORM",
   CAMPAIGN: "CAMPAIGN",
   META_AD_ACCOUNT: "META_AD_ACCOUNT",
+  AD_PLATFORM_ACCOUNT: "AD_PLATFORM_ACCOUNT",
 }
 
 export const CallConsentStatus = {

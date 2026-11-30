@@ -172,13 +172,13 @@ export function mapWorkspaceDataError(error: unknown): WorkspaceError {
     if (/\b(?:CAMPAIGNS_FORBIDDEN|CAMPAIGNS_ADMIN_REQUIRED|LEAD_SOURCE_BACKFILL_FORBIDDEN)\b/.test(message)) {
       return new WorkspaceError("PERMISSION_DENIED", 403, message.includes("CAMPAIGNS_FORBIDDEN") ? "Campaigns and spend are for owners, administrators and managers." : "Only owners and administrators can change this.");
     }
-    if (message.includes("META_ADS_CONNECT_NOT_ALLOWED")) {
+    if (/(?:META_ADS_CONNECT_NOT_ALLOWED|AD_ACCOUNTS_CONNECT_NOT_ALLOWED)/.test(message)) {
       return new WorkspaceError("PERMISSION_DENIED", 403, "Only company owners and administrators can connect or change ad accounts.");
     }
-    if (message.includes("META_AD_ACCOUNT_TAKEN")) {
+    if (/(?:META_AD_ACCOUNT_TAKEN|AD_PLATFORM_ACCOUNT_TAKEN)/.test(message)) {
       return new WorkspaceError("CONFLICT", 409, "This ad account is already connected to another EstateOS company.");
     }
-    if (message.includes("META_AD_ACCOUNT_NOT_FOUND")) {
+    if (/(?:META_AD_ACCOUNT_NOT_FOUND|AD_PLATFORM_ACCOUNT_NOT_FOUND)/.test(message)) {
       return new WorkspaceError("NOT_FOUND", 404, "This ad account is not connected. Reload and try again.");
     }
     if (message.includes("CAMPAIGN_SPEND_OVERLAP")) {

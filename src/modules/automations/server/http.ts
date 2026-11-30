@@ -21,6 +21,7 @@ import { fetchPendingWhatsAppMedia } from "@/modules/inbox/server/whatsapp-media
 import { retryMetaLeadEvents } from "@/modules/lead-ads/server/process";
 import { pollDueConnections } from "@/modules/lead-ads/server/poll";
 import { syncDueMetaAdAccounts } from "@/modules/campaigns/server/meta-ads";
+import { syncDueGoogleAdsAccounts } from "@/modules/campaigns/server/google-ads";
 import { generateWorkflowDraft } from "./generate";
 import { completeWorkTask, listMyTasks } from "./tasks";
 import {
@@ -193,7 +194,12 @@ export async function tickResponse(request: Request) {
       console.error(JSON.stringify({event: "campaigns.meta.sync_due_failed", name: error instanceof Error ? error.name : typeof error}));
       return null;
     });
-    return Response.json({data: {...result, errors: result.errors.length, communications, inbox, inboxRetention, mailboxes, media, metaLeads, metaPolls, metaSpend}}, {headers: {"Cache-Control": "no-store"}});
+    // Phase 7F.4a: connected Google Ads accounts' spend, on the same rhythm; its failure never fails the tick.
+    const googleSpend = await syncDueGoogleAdsAccounts().catch(error => {
+      console.error(JSON.stringify({event: "campaigns.google.sync_due_failed", name: error instanceof Error ? error.name : typeof error}));
+      return null;
+    });
+    return Response.json({data: {...result, errors: result.errors.length, communications, inbox, inboxRetention, mailboxes, media, metaLeads, metaPolls, metaSpend, googleSpend}}, {headers: {"Cache-Control": "no-store"}});
   } catch (error) {
     console.error(JSON.stringify({event: "automations.tick_failed", name: error instanceof Error ? error.name : typeof error, detail: error instanceof Error ? error.message.slice(0, 200) : undefined}));
     return Response.json({error: {code: "TICK_FAILED", message: "The automation tick failed; it will be retried."}}, {status: 503});

@@ -138,6 +138,16 @@ export enum ActivityKind {
   CAMPAIGN_SPEND_CHANGED = "CAMPAIGN_SPEND_CHANGED",
   META_AD_ACCOUNT_CONNECTED = "META_AD_ACCOUNT_CONNECTED",
   META_AD_ACCOUNT_DISCONNECTED = "META_AD_ACCOUNT_DISCONNECTED",
+  AD_PLATFORM_ACCOUNT_CONNECTED = "AD_PLATFORM_ACCOUNT_CONNECTED",
+  AD_PLATFORM_ACCOUNT_DISCONNECTED = "AD_PLATFORM_ACCOUNT_DISCONNECTED",
+}
+export enum AdPlatform {
+  GOOGLE = "GOOGLE",
+  TIKTOK = "TIKTOK",
+}
+export enum AdPlatformAccountStatus {
+  CONNECTED = "CONNECTED",
+  NEEDS_RECONNECT = "NEEDS_RECONNECT",
 }
 export enum AgentAvailabilityStatus {
   AVAILABLE = "AVAILABLE",
@@ -261,6 +271,7 @@ export enum AuditTargetType {
   META_LEAD_FORM = "META_LEAD_FORM",
   CAMPAIGN = "CAMPAIGN",
   META_AD_ACCOUNT = "META_AD_ACCOUNT",
+  AD_PLATFORM_ACCOUNT = "AD_PLATFORM_ACCOUNT",
 }
 export enum AutomationApprovalStatus {
   PENDING = "PENDING",
@@ -788,6 +799,87 @@ export interface Activity_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'Activity_Key';
+}
+
+export interface AdPlatformAccountSecretData {
+  account?: {
+    id: UUIDString;
+    platform: AdPlatform;
+    externalAccountId: string;
+    loginAccountId?: string | null;
+    name: string;
+    currency: string;
+    timeZone?: string | null;
+    status: AdPlatformAccountStatus;
+    tokenCiphertext?: string | null;
+    tokenKeyId?: string | null;
+    connectedByUid: string;
+    firstSyncDone: boolean;
+  };
+}
+
+export interface AdPlatformAccountSecretVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+}
+
+export interface AdPlatformAccount_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'AdPlatformAccount_Key';
+}
+
+export interface AdPlatformAccountsByExternalIdsData {
+  accounts: ({
+    id: UUIDString;
+    organizationId: UUIDString;
+    externalAccountId: string;
+  } & AdPlatformAccount_Key)[];
+}
+
+export interface AdPlatformAccountsByExternalIdsVariables {
+  platform: AdPlatform;
+  externalAccountIds: string[];
+}
+
+export interface AdPlatformAccountsDueData {
+  accounts: ({
+    id: UUIDString;
+    organizationId: UUIDString;
+  } & AdPlatformAccount_Key)[];
+}
+
+export interface AdPlatformAccountsDueVariables {
+  now: TimestampString;
+  limit?: number;
+  platform: AdPlatform;
+}
+
+export interface AdPlatformAccountsOverviewData {
+  actor?: {
+    role: MembershipRole;
+  };
+  accounts: ({
+    id: UUIDString;
+    externalAccountId: string;
+    loginAccountId?: string | null;
+    name: string;
+    currency: string;
+    timeZone?: string | null;
+    status: AdPlatformAccountStatus;
+    connectedAt: TimestampString;
+    lastSyncedAt?: TimestampString | null;
+    lastErrorCode?: string | null;
+    nextSyncAt: TimestampString;
+    firstSyncDone: boolean;
+    connectedByUid: string;
+  })[];
+}
+
+export interface AdPlatformAccountsOverviewVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  platform: AdPlatform;
 }
 
 export interface AddAiContentAlternativeData {
@@ -2560,6 +2652,20 @@ export interface CreateSyncedCampaignVariables {
   createdByUid: string;
 }
 
+export interface CreateSyncedGoogleCampaignData {
+  campaign_insert: Campaign_Key;
+}
+
+export interface CreateSyncedGoogleCampaignVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  campaignKey: string;
+  name: string;
+  googleCampaignId: string;
+  currency: string;
+  createdByUid: string;
+}
+
 export interface CreateWebsiteMediaData {
   media: WebsiteMedia_Key;
 }
@@ -2718,6 +2824,17 @@ export interface Developer_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'Developer_Key';
+}
+
+export interface DisconnectAdPlatformAccountData {
+  adPlatformAccount_delete?: AdPlatformAccount_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface DisconnectAdPlatformAccountVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  actorUid: string;
 }
 
 export interface DisconnectMetaAdAccountData {
@@ -5216,6 +5333,25 @@ export interface GetWebsitePageVariables {
   createdByUid?: string | null;
 }
 
+export interface GoogleCampaignsForSyncData {
+  byId: ({
+    id: UUIDString;
+    campaignKey: string;
+    googleCampaignId?: string | null;
+  })[];
+  byKey: ({
+    id: UUIDString;
+    campaignKey: string;
+    googleCampaignId?: string | null;
+  })[];
+}
+
+export interface GoogleCampaignsForSyncVariables {
+  organizationId: UUIDString;
+  googleCampaignIds: string[];
+  keys: string[];
+}
+
 export interface HitRateLimitCounterData {
   counter?: unknown | null;
 }
@@ -5459,6 +5595,16 @@ export interface Lead_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'Lead_Key';
+}
+
+export interface LinkCampaignToGoogleData {
+  campaign_update?: Campaign_Key | null;
+}
+
+export interface LinkCampaignToGoogleVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  googleCampaignId: string;
 }
 
 export interface LinkCampaignToMetaData {
@@ -8344,6 +8490,20 @@ export interface ListingStatusCountsVariables {
   organizationId: UUIDString;
 }
 
+export interface MarkAdPlatformAccountSyncedData {
+  adPlatformAccount_update?: AdPlatformAccount_Key | null;
+}
+
+export interface MarkAdPlatformAccountSyncedVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  status: AdPlatformAccountStatus;
+  errorCode?: string | null;
+  nextSyncAt: TimestampString;
+  synced: boolean;
+  firstSyncDone: boolean;
+}
+
 export interface MarkAutomationScanData {
   automationOrgState_update?: AutomationOrgState_Key | null;
 }
@@ -9237,6 +9397,15 @@ export interface RemovePortalFieldMappingVariables {
   id: UUIDString;
 }
 
+export interface RenameGoogleAttributionsData {
+  campaigns?: number | null;
+}
+
+export interface RenameGoogleAttributionsVariables {
+  organizationId: UUIDString;
+  campaigns: unknown;
+}
+
 export interface RenameMetaAttributionsData {
   campaigns?: number | null;
   ads?: number | null;
@@ -9246,6 +9415,16 @@ export interface RenameMetaAttributionsVariables {
   organizationId: UUIDString;
   campaigns: unknown;
   ads: unknown;
+}
+
+export interface RequestAdPlatformAccountSyncData {
+  adPlatformAccount_update?: AdPlatformAccount_Key | null;
+}
+
+export interface RequestAdPlatformAccountSyncVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  actorUid: string;
 }
 
 export interface RequestAutomationApprovalData {
@@ -9400,6 +9579,36 @@ export interface RevokeInvitationData {
 export interface RevokeInvitationVariables {
   organizationId: UUIDString;
   membershipId: UUIDString;
+}
+
+export interface SaveAdPlatformAccountData {
+  adPlatformAccount_upsert: AdPlatformAccount_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface SaveAdPlatformAccountVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  actorUid: string;
+  platform: AdPlatform;
+  externalAccountId: string;
+  loginAccountId?: string | null;
+  name: string;
+  currency: string;
+  timeZone?: string | null;
+  tokenCiphertext: string;
+  tokenKeyId: string;
+}
+
+export interface SaveAdPlatformSpendData {
+  saved?: number | null;
+}
+
+export interface SaveAdPlatformSpendVariables {
+  organizationId: UUIDString;
+  externalAccountId: string;
+  source: string;
+  rows: unknown;
 }
 
 export interface SaveAiContentDraftData {
@@ -11141,6 +11350,71 @@ export function saveMetaSpend(vars: SaveMetaSpendVariables, options?: OperationO
 export function renameMetaAttributions(dc: DataConnect, vars: RenameMetaAttributionsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RenameMetaAttributionsData>>;
 /** Generated Node Admin SDK operation action function for the 'RenameMetaAttributions' Mutation. Allow users to pass in custom DataConnect instances. */
 export function renameMetaAttributions(vars: RenameMetaAttributionsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RenameMetaAttributionsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'AdPlatformAccountsOverview' Query. Allow users to execute without passing in DataConnect. */
+export function adPlatformAccountsOverview(dc: DataConnect, vars: AdPlatformAccountsOverviewVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AdPlatformAccountsOverviewData>>;
+/** Generated Node Admin SDK operation action function for the 'AdPlatformAccountsOverview' Query. Allow users to pass in custom DataConnect instances. */
+export function adPlatformAccountsOverview(vars: AdPlatformAccountsOverviewVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AdPlatformAccountsOverviewData>>;
+
+/** Generated Node Admin SDK operation action function for the 'AdPlatformAccountsByExternalIds' Query. Allow users to execute without passing in DataConnect. */
+export function adPlatformAccountsByExternalIds(dc: DataConnect, vars: AdPlatformAccountsByExternalIdsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AdPlatformAccountsByExternalIdsData>>;
+/** Generated Node Admin SDK operation action function for the 'AdPlatformAccountsByExternalIds' Query. Allow users to pass in custom DataConnect instances. */
+export function adPlatformAccountsByExternalIds(vars: AdPlatformAccountsByExternalIdsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AdPlatformAccountsByExternalIdsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'AdPlatformAccountSecret' Query. Allow users to execute without passing in DataConnect. */
+export function adPlatformAccountSecret(dc: DataConnect, vars: AdPlatformAccountSecretVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AdPlatformAccountSecretData>>;
+/** Generated Node Admin SDK operation action function for the 'AdPlatformAccountSecret' Query. Allow users to pass in custom DataConnect instances. */
+export function adPlatformAccountSecret(vars: AdPlatformAccountSecretVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AdPlatformAccountSecretData>>;
+
+/** Generated Node Admin SDK operation action function for the 'AdPlatformAccountsDue' Query. Allow users to execute without passing in DataConnect. */
+export function adPlatformAccountsDue(dc: DataConnect, vars: AdPlatformAccountsDueVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AdPlatformAccountsDueData>>;
+/** Generated Node Admin SDK operation action function for the 'AdPlatformAccountsDue' Query. Allow users to pass in custom DataConnect instances. */
+export function adPlatformAccountsDue(vars: AdPlatformAccountsDueVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AdPlatformAccountsDueData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SaveAdPlatformAccount' Mutation. Allow users to execute without passing in DataConnect. */
+export function saveAdPlatformAccount(dc: DataConnect, vars: SaveAdPlatformAccountVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveAdPlatformAccountData>>;
+/** Generated Node Admin SDK operation action function for the 'SaveAdPlatformAccount' Mutation. Allow users to pass in custom DataConnect instances. */
+export function saveAdPlatformAccount(vars: SaveAdPlatformAccountVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveAdPlatformAccountData>>;
+
+/** Generated Node Admin SDK operation action function for the 'DisconnectAdPlatformAccount' Mutation. Allow users to execute without passing in DataConnect. */
+export function disconnectAdPlatformAccount(dc: DataConnect, vars: DisconnectAdPlatformAccountVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DisconnectAdPlatformAccountData>>;
+/** Generated Node Admin SDK operation action function for the 'DisconnectAdPlatformAccount' Mutation. Allow users to pass in custom DataConnect instances. */
+export function disconnectAdPlatformAccount(vars: DisconnectAdPlatformAccountVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DisconnectAdPlatformAccountData>>;
+
+/** Generated Node Admin SDK operation action function for the 'RequestAdPlatformAccountSync' Mutation. Allow users to execute without passing in DataConnect. */
+export function requestAdPlatformAccountSync(dc: DataConnect, vars: RequestAdPlatformAccountSyncVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RequestAdPlatformAccountSyncData>>;
+/** Generated Node Admin SDK operation action function for the 'RequestAdPlatformAccountSync' Mutation. Allow users to pass in custom DataConnect instances. */
+export function requestAdPlatformAccountSync(vars: RequestAdPlatformAccountSyncVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RequestAdPlatformAccountSyncData>>;
+
+/** Generated Node Admin SDK operation action function for the 'MarkAdPlatformAccountSynced' Mutation. Allow users to execute without passing in DataConnect. */
+export function markAdPlatformAccountSynced(dc: DataConnect, vars: MarkAdPlatformAccountSyncedVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MarkAdPlatformAccountSyncedData>>;
+/** Generated Node Admin SDK operation action function for the 'MarkAdPlatformAccountSynced' Mutation. Allow users to pass in custom DataConnect instances. */
+export function markAdPlatformAccountSynced(vars: MarkAdPlatformAccountSyncedVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MarkAdPlatformAccountSyncedData>>;
+
+/** Generated Node Admin SDK operation action function for the 'GoogleCampaignsForSync' Query. Allow users to execute without passing in DataConnect. */
+export function googleCampaignsForSync(dc: DataConnect, vars: GoogleCampaignsForSyncVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<GoogleCampaignsForSyncData>>;
+/** Generated Node Admin SDK operation action function for the 'GoogleCampaignsForSync' Query. Allow users to pass in custom DataConnect instances. */
+export function googleCampaignsForSync(vars: GoogleCampaignsForSyncVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<GoogleCampaignsForSyncData>>;
+
+/** Generated Node Admin SDK operation action function for the 'CreateSyncedGoogleCampaign' Mutation. Allow users to execute without passing in DataConnect. */
+export function createSyncedGoogleCampaign(dc: DataConnect, vars: CreateSyncedGoogleCampaignVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateSyncedGoogleCampaignData>>;
+/** Generated Node Admin SDK operation action function for the 'CreateSyncedGoogleCampaign' Mutation. Allow users to pass in custom DataConnect instances. */
+export function createSyncedGoogleCampaign(vars: CreateSyncedGoogleCampaignVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateSyncedGoogleCampaignData>>;
+
+/** Generated Node Admin SDK operation action function for the 'LinkCampaignToGoogle' Mutation. Allow users to execute without passing in DataConnect. */
+export function linkCampaignToGoogle(dc: DataConnect, vars: LinkCampaignToGoogleVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<LinkCampaignToGoogleData>>;
+/** Generated Node Admin SDK operation action function for the 'LinkCampaignToGoogle' Mutation. Allow users to pass in custom DataConnect instances. */
+export function linkCampaignToGoogle(vars: LinkCampaignToGoogleVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<LinkCampaignToGoogleData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SaveAdPlatformSpend' Mutation. Allow users to execute without passing in DataConnect. */
+export function saveAdPlatformSpend(dc: DataConnect, vars: SaveAdPlatformSpendVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveAdPlatformSpendData>>;
+/** Generated Node Admin SDK operation action function for the 'SaveAdPlatformSpend' Mutation. Allow users to pass in custom DataConnect instances. */
+export function saveAdPlatformSpend(vars: SaveAdPlatformSpendVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveAdPlatformSpendData>>;
+
+/** Generated Node Admin SDK operation action function for the 'RenameGoogleAttributions' Mutation. Allow users to execute without passing in DataConnect. */
+export function renameGoogleAttributions(dc: DataConnect, vars: RenameGoogleAttributionsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RenameGoogleAttributionsData>>;
+/** Generated Node Admin SDK operation action function for the 'RenameGoogleAttributions' Mutation. Allow users to pass in custom DataConnect instances. */
+export function renameGoogleAttributions(vars: RenameGoogleAttributionsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RenameGoogleAttributionsData>>;
 
 /** Generated Node Admin SDK operation action function for the 'CampaignPerformance' Query. Allow users to execute without passing in DataConnect. */
 export function campaignPerformance(dc: DataConnect, vars: CampaignPerformanceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CampaignPerformanceData>>;

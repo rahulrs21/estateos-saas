@@ -176,12 +176,91 @@ Spend is checked in the database, like every other read.
 4. **7F.4 Google Ads and TikTok spend (optional, decision 2):** read-only API syncs, once their access is approved. Until then, their spend is entered by hand.
 5. **7F.5 Staging:** the deploy and a live test with manual spend and your Meta ad account.
 
+## 7F.4 Google Ads and TikTok spend (plan, 2026-11-30)
+
+The same idea as Meta in 7F.2:
+- an owner or administrator connects the company's ad account once, read-only;
+- EstateOS reads each campaign's spend per day, 90 days back the first time and then the last 3 days every 6 hours, because platforms revise recent days;
+- cost per lead then covers Google and TikTok campaigns without typing.
+
+Manual spend stays available for any platform.
+
+### What changed at Google (September 2026)
+- **Developer tokens and manager accounts are no longer needed.** API access now belongs to the Google Cloud project that owns EstateOS's Google sign-in client.
+- **Enabling the Google Ads API gives Test access** (test accounts only).
+- **Explorer access is applied for on the Google Ads API Overview page in Cloud Console, and is usually approved automatically.** It reaches real accounts with **2,880 operations a day**. A paid billing account is needed, which the Blaze project has.
+- **Explorer is enough for spend:** one read per account per sync, so about 700 connected accounts at 4 syncs a day.
+- **Basic access** (15,000 a day) needs brand verification of the project and is applied for later, only if needed.
+
+### Google Ads (7F.4a)
+- **Connect:**
+  - Settings → Marketing → **Connect Google Ads**: Google sign-in with the `adwords` scope only, PKCE and a sealed state, like the mailboxes. Google has no read-only Google Ads scope, so EstateOS enforces reading itself: it sends only `listAccessibleCustomers` and `googleAds:search` queries, never a change.
+  - EstateOS lists the Google Ads accounts the person can open; the owner picks which to connect. A manager account's client accounts are listed too, read through the manager.
+  - The refresh token is stored encrypted (vault), never shown or logged.
+- **Sync:** one `searchStream` query per account:
+  - `campaign.id`, `campaign.name`, `segments.date`, `metrics.cost_micros`, `metrics.impressions`, `metrics.clicks`;
+  - over a date range, in the account's own currency and time zone.
+- **Matching spend to leads:** Google has no tag for the campaign *name* in links, so two ways are supported:
+  - `utm_campaign` set to the campaign name, by hand or in the campaign's URL options. It's matched like Meta's names.
+  - `utm_campaign={campaignid}` in the account's **Final URL suffix**, which Google fills in automatically. A lead whose campaign is a Google campaign ID is counted under that campaign. **Recommended**, because it needs no typing per campaign.
+
+  The Ad accounts page shows the exact suffix to paste.
+
+### TikTok (7F.4b)
+- **Connect:** TikTok for Business's advertiser authorization page, then EstateOS exchanges the code on the server for an access token, stored encrypted. The advertisers the person authorized are listed to connect.
+- **Sync:** the integrated report (`report/integrated/get`), with campaign and day:
+  - campaign ID and name, spend, impressions and clicks;
+  - in the advertiser's currency and time zone.
+- **Matching:** TikTok fills in the campaign name in links (`utm_campaign=__CAMPAIGN_NAME__`), so it's matched like Meta. The Ad accounts page shows the parameters to paste.
+
+### Shared
+- **One Ad accounts page with three sections**: Meta, Google Ads, TikTok. Each shows status, last read and errors, with Read now and Disconnect.
+- **The same permissions as 7F.2:** owners and administrators connect; owners, administrators and managers see spend; agents never.
+- **Data, additive:** one `AdPlatformAccount` table for Google and TikTok (platform, account ID, name, currency, time zone, the encrypted token, sync state), so later platforms need no new table. Meta keeps its own table.
+- **Spend rows** use the existing sources `GOOGLE` and `TIKTOK`; synced rows replace only their own platform's rows for the days read.
+- **Tests:** unit tests for the parsing and matching; database tests for permissions and tenant isolation; browser tests with fake Google and TikTok servers. The live test runs on staging with your own accounts.
+
+### What you set up (only you can; the code is built and tested with fakes meanwhile)
+1. **Google, about 15 minutes:**
+   1. In Google Cloud Console, open the **estateos-staging** project, which holds the Google sign-in client. Enable the **Google Ads API**.
+   2. On the **Google Ads API Overview** page, click **Apply for access** for **Explorer**.
+   3. Add the `https://www.googleapis.com/auth/adwords` scope to the OAuth consent screen, and keep yourself as a test user.
+   4. Add the redirect URI `https://estateos-staging--estateos-staging.us-east4.hosted.app/api/campaigns/google/callback` to the existing OAuth web client.
+2. **TikTok, approval time varies:**
+   1. Create a developer account on **TikTok for Business Developers** (business-api.tiktok.com), then an app with the ad account and reporting permissions.
+   2. Set the redirect URI to `https://estateos-staging--estateos-staging.us-east4.hosted.app/api/campaigns/tiktok/callback` and submit it for review.
+   3. Once approved, the App ID and secret are set as server secrets (I'll give the commands; you enter the values).
+3. **For the live test:** a Google Ads account and a TikTok ad account with some spend, or with the test accounts each platform provides.
+
+### Built in 7F.4a (2026-11-30)
+- **Connect Google Ads** on Marketing → Ad accounts (owners and administrators), reusing EstateOS's Google sign-in client.
+  - After Google's sign-in, the owner **chooses** the accounts to connect from those the person can open, client accounts of managers included. The grant waits for the choice in a sealed cookie, never in the page.
+  - An account already connected to another company can't be chosen.
+- **Sync** every 6 hours, 90 days back the first time, and with **Sync now**:
+  - cost per campaign and day, in micros converted to minor units of the account's currency;
+  - campaigns are created or linked by Google campaign ID, or by name;
+  - leads tagged `utm_campaign={campaignid}` join the campaign.
+- **Disconnect** deletes the account and, when it was the company's last Google account, withdraws the grant at Google. Spend already read stays.
+- **Data:** `AdPlatformAccount` (platform GOOGLE or TIKTOK) and audit actions `AD_PLATFORM_ACCOUNT_CONNECTED` / `_DISCONNECTED`, both additive.
+- **Server settings:** none new. The existing `INBOX_GOOGLE_CLIENT_ID` / `INBOX_GOOGLE_CLIENT_SECRET` and the vault key are reused. `GOOGLE_ADS_API_VERSION` is optional and defaults to `v26`.
+
+### Build steps
+1. **7F.4a Google Ads:** connect, account list, sync, ID matching, the page, tests. It can be built now and tested against a fake Google server. The live test on staging needs Explorer access.
+2. **7F.4b TikTok:** the same, once the TikTok app is approved (built and tested with fakes before that).
+3. **7F.4c Staging:** deploy and a live test with your accounts; spend compared with each platform's own report, as for Meta.
+
+### Decisions for you (7F.4)
+1. **Order:** recommended: **Google first (7F.4a), then TikTok (7F.4b)**. Google's access is now quick; TikTok's app review takes longer, so apply for it now.
+2. **Google campaign matching:** recommended: **support both**, and show the `{campaignid}` Final URL suffix as the easy way.
+3. **Sync rhythm:** recommended: **the same as Meta**: 90 days the first time, then the last 3 days every 6 hours.
+4. **Google sign-in client:** recommended: **reuse the staging project's existing OAuth client** (add the scope and redirect URI) instead of a second client. Access is granted per project anyway.
+
 ## Approvals to plan for
 
 | Platform | What is needed | Notes |
 | --- | --- | --- |
 | **Meta `ads_read`** | Advanced Access through App Review | Needed to read **other businesses'** ad accounts. Standard access is enough for ad accounts of people with a role on the app, so 7F.2 can be built and tested first. Meta requires Business Verification (EstateOS RE is verified) and at least one successful call with the permission within 30 days before submitting. **Recommended:** add `ads_read` to the Lead Ads review that is waiting for the WhatsApp review, so one submission covers both, once 7F.2 has made its first call. |
-| **Google Ads API** | A developer token on a Google Ads manager account, then a **Basic access** application | A new token only reaches test accounts. Basic access (15,000 operations a day) is needed for real accounts and is reviewed by Google, which can take weeks; Google is moving this process into Google Cloud Console. The `adwords` OAuth scope also needs the consent screen verified. Apply early if Google spend matters. |
+| **Google Ads API** | Since September 2026: the **Google Ads API enabled in EstateOS's Google Cloud project**, then **Explorer access** applied for on its Overview page | No developer token or manager account any more. Explorer (2,880 operations a day on real accounts) is usually approved automatically and is enough for spend; Basic (15,000 a day) needs brand verification. See 7F.4 above. |
 | **TikTok Marketing API** | A developer app approved by TikTok, then each advertiser authorizing it | Spend comes from the integrated report. Approval timing varies. |
 
 ## Not in 7F
@@ -200,5 +279,5 @@ Spend is checked in the database, like every other read.
 
 ## Sources
 - Meta: [Marketing API authorization](https://developers.facebook.com/docs/marketing-api/get-started/authorization), [access levels](https://developers.facebook.com/docs/marketing-api/access/), [permissions reference](https://developers.facebook.com/docs/permissions)
-- Google: [Google Ads API access levels](https://developers.google.com/google-ads/api/docs/access-levels), [developer token](https://developers.google.com/google-ads/api/docs/first-call/dev-token)
+- Google: [Google Ads API access levels](https://developers.google.com/google-ads/api/docs/access-levels), [developer token sunset](https://developers.google.com/google-ads/api/docs/first-call/dev-token), [new onboarding (Sept 2026)](https://developers.google.com/ads/blog/posts/2026/09/new-onboarding-experience-for-google-ads-api), [v26 release](https://developers.google.com/ads/blog/posts/2026/10/announcing-v26-of-google-ads-api)
 - TikTok: [Marketing API developer application guide](https://docs.treasuredata.com/int/guides-for-creating-tiktok-marketing-api-developer-account-and-application) (third-party; confirm on developers.tiktok.com)

@@ -69,6 +69,7 @@ export enum AuditTargetType {
   META_LEAD_FORM = "META_LEAD_FORM",
   CAMPAIGN = "CAMPAIGN",
   META_AD_ACCOUNT = "META_AD_ACCOUNT",
+  AD_PLATFORM_ACCOUNT = "AD_PLATFORM_ACCOUNT",
 }
 export enum CallConsentStatus {
   NOTICE_GIVEN = "NOTICE_GIVEN",
@@ -336,6 +337,12 @@ export interface Activity_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'Activity_Key';
+}
+
+export interface AdPlatformAccount_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'AdPlatformAccount_Key';
 }
 
 export interface AddCommunicationSuppressionData {

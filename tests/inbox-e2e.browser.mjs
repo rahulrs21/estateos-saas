@@ -115,6 +115,10 @@ const metaLoginCode = "e2e-meta-login-code-" + randomBytes(10).toString("hex"), 
 const metaUserToken = "e2e-meta-long-user-token-" + randomBytes(12).toString("hex"), connectPageToken = "e2e-meta-connect-page-token-" + randomBytes(12).toString("hex");
 const metaConnect = {deny: false, subscribed: [], unsubscribed: [], formLeads: new Map(), failOnce: new Map(), refuseNames: false};
 // Phase 7F.2: a second Facebook sign-in, for ad accounts (ads_read only), and the account's daily ad insights in two pages.
+// Phase 7F.4a: fictional Google Ads accounts (one direct, one manager with a client) and two campaigns.
+const GADS_CUSTOMER = "5" + String(Date.now()).slice(-9), GADS_MANAGER = "6" + String(Date.now()).slice(-9), GADS_CLIENT = "4" + String(Date.now()).slice(-9);
+const GADS_CAMPAIGN = "31" + String(Date.now()).slice(-8), GADS_CAMPAIGN_2 = "32" + String(Date.now()).slice(-8);
+const GOOGLE_ADS_SCOPE = "https://www.googleapis.com/auth/adwords";
 const META_AD_ACCOUNT = "8" + String(Date.now()).slice(-12) + "1", META_AD_CAMPAIGN = "12021" + String(Date.now()).slice(-9) + "1", META_WA_CAMPAIGN = "12021" + String(Date.now()).slice(-9) + "2";
 const metaAdsLoginCode = "e2e-meta-ads-login-code-" + randomBytes(10).toString("hex"), metaAdsShortToken = "e2e-meta-ads-short-token-" + randomBytes(12).toString("hex");
 const metaAdsUserToken = "e2e-meta-ads-long-token-" + randomBytes(12).toString("hex");
@@ -314,6 +318,32 @@ const google = createHttpServer((request, response) => {
     if (request.method === "POST" && url.pathname === "/revoke") { fakeGoogle.revoked.push(form.token); return reply(200, {}); }
     const accessToken = (request.headers.authorization ?? "").replace(/^Bearer /, "");
     const account = fakeGoogle.access.get(accessToken);
+    // Phase 7F.4a: the Google Ads API (read-only queries), with the access tokens the fake OAuth gave.
+    if (url.pathname.startsWith("/v26/customers")) {
+      const token = (request.headers.authorization ?? "").replace(/^Bearer /, "");
+      if (!fakeGoogle.access.has(token)) return reply(401, {error: {code: 401, status: "UNAUTHENTICATED", message: "Request had invalid authentication credentials."}});
+      if (request.method === "GET" && url.pathname === "/v26/customers:listAccessibleCustomers") return reply(200, {resourceNames: [`customers/${GADS_CUSTOMER}`, `customers/${GADS_MANAGER}`]});
+      const searchOf = /^\/v26\/customers\/(\d+)\/googleAds:search$/.exec(url.pathname)?.[1];
+      if (request.method !== "POST" || !searchOf) return reply(404, {error: {code: 404, status: "NOT_FOUND", message: "Unknown path"}});
+      const query = String(json?.query ?? "");
+      (fakeGoogle.adsQueries ??= []).push({customer: searchOf, query, login: request.headers["login-customer-id"] ?? null});
+      if (/FROM customer LIMIT 1$/.test(query)) {
+        if (searchOf === GADS_CUSTOMER) return reply(200, {results: [{customer: {id: GADS_CUSTOMER, descriptiveName: "E2E Google Ads", currencyCode: "AED", timeZone: "Asia/Dubai", manager: false, testAccount: false}}]});
+        if (searchOf === GADS_MANAGER) return reply(200, {results: [{customer: {id: GADS_MANAGER, descriptiveName: "E2E Agency Manager", currencyCode: "AED", timeZone: "Asia/Dubai", manager: true}}]});
+      }
+      if (/FROM customer_client/.test(query) && searchOf === GADS_MANAGER && request.headers["login-customer-id"] === GADS_MANAGER) {
+        return reply(200, {results: [{customerClient: {id: GADS_CLIENT, descriptiveName: "E2E Client Account", currencyCode: "USD", timeZone: "Asia/Dubai", manager: false, level: "1", status: "ENABLED"}}]});
+      }
+      if (/FROM campaign WHERE segments\.date BETWEEN '\d{4}-\d{2}-\d{2}' AND '\d{4}-\d{2}-\d{2}'$/.test(query) && searchOf === GADS_CUSTOMER) {
+        // Like Google, one row per campaign and day, over two pages.
+        if (json?.pageToken === "gads-page-2") return reply(200, {results: [{campaign: {id: GADS_CAMPAIGN_2, name: "E2E Google Search"}, metrics: {costMicros: "7500000", impressions: "300", clicks: "12"}, segments: {date: dubaiDate(0)}}]});
+        return reply(200, {results: [
+          {campaign: {id: GADS_CAMPAIGN, name: "E2E Dubai Hills Launch"}, metrics: {costMicros: "29760000", impressions: "1200", clicks: "40"}, segments: {date: dubaiDate(-1)}},
+          {campaign: {id: GADS_CAMPAIGN, name: "E2E Dubai Hills Launch"}, metrics: {costMicros: "10000000", impressions: "500", clicks: "15"}, segments: {date: dubaiDate(0)}},
+        ], nextPageToken: "gads-page-2"});
+      }
+      return reply(400, {error: {code: 400, status: "INVALID_ARGUMENT", message: "Unexpected query."}});
+    }
     if (url.pathname.startsWith("/gmail/v1/users/me/")) {
       const grantRevoked = [...fakeGoogle.refresh.entries()].some(([token, owner]) => owner === account && fakeGoogle.revoked.includes(token)) && ![...fakeGoogle.refresh.entries()].some(([token, owner]) => owner === account && !fakeGoogle.revoked.includes(token));
       if (!account || grantRevoked) return reply(401, {error: {code: 401, status: "UNAUTHENTICATED", message: "Request had invalid authentication credentials."}});
@@ -527,7 +557,7 @@ function startNext() {
       // Phase 7B.2: this isolated server allows channels an owner switches to real customers (the fake Graph only), with a small daily cost guard.
       INBOX_WHATSAPP_LIVE_SENDING: "enabled", INBOX_WHATSAPP_DAILY_TEMPLATE_LIMIT: "8",
       // Phase 7C.1: the fake Google (OAuth on localhost, so the return is cross-site), a per-run client and encryption key, and fictional test addresses.
-      INBOX_GOOGLE_OAUTH_BASE: `http://localhost:${googlePort}`, INBOX_GOOGLE_API_BASE: `http://127.0.0.1:${googlePort}`,
+      INBOX_GOOGLE_OAUTH_BASE: `http://localhost:${googlePort}`, INBOX_GOOGLE_API_BASE: `http://127.0.0.1:${googlePort}`, GOOGLE_ADS_API_BASE: `http://127.0.0.1:${googlePort}`,
       INBOX_GOOGLE_CLIENT_ID: googleClient.id, INBOX_GOOGLE_CLIENT_SECRET: googleClient.secret, INBOX_TOKEN_ENCRYPTION_KEY: vaultKey.toString("base64"),
       INBOX_EMAIL_TEST_RECIPIENTS: "layla.customer@example.test, refused@example.test",
       // Phase 7C.2: the fake Microsoft (sign-in on localhost, Graph on 127.0.0.1) and a per-run app registration.
@@ -1376,6 +1406,63 @@ try {
   assert.equal((await adAccountOf()).length, 0, "the account and its token are deleted");
   assert.equal((await spendOf()).length, 3, "spend already read stays");
   pass("Phase 7F.2: an owner connects a Meta ad account (ads_read, encrypted token); daily spend is read into campaigns across pages and never doubled; a WhatsApp ad lead joins its real campaign; disconnecting keeps the spend; agents cannot connect");
+
+  // Phase 7F.4a: an owner signs in with Google (the Google Ads scope only), chooses the account to connect, and its daily cost per campaign is read.
+  await signIn("agent-a");
+  assert.equal((await api("/api/campaigns/google/accounts")).status, 403, "agents cannot see Google Ads accounts");
+  assert.equal((await post("/api/campaigns/google/connect", {})).status, 403, "or connect them");
+  await signIn("owner-a");
+  // A Google lead tagged with the campaign's ID (the Final URL suffix): it joins the campaign once its spend is read.
+  const [taggedSource] = (await sql(`query S($org: UUID!) { leadAttributions(where: {organizationId: {eq: $org}}, orderBy: [{capturedAt: DESC}], limit: 1) { id platform campaignKey utmCampaign } }`, {org: f.orgA})).leadAttributions;
+  await sql(`mutation U($org: UUID!, $id: UUID!, $c: String!) { leadAttribution_update(key: {organizationId: $org, id: $id}, data: {platform: "google", campaignKey: $c, utmCampaign: $c}) }`, {org: f.orgA, id: taggedSource.id, c: GADS_CAMPAIGN});
+  fakeGoogle.adsQueries = [];
+  fakeGoogle.next = {...fakeGoogle.next, scope: GOOGLE_ADS_SCOPE, account: null};
+  await load("/workspace/marketing/ad-accounts", "Boolean(document.querySelector('[data-testid=google-ad-accounts]')) && document.body.innerText.includes('No Google Ads accounts connected')");
+  assert.match(await evaluate("document.querySelector('[data-testid=google-final-url-suffix]').innerText"), /utm_source=google&utm_medium=cpc&utm_campaign=\{campaignid\}/);
+  await clickText("Connect Google Ads", "button");
+  await waitFor("Boolean(document.querySelector('[data-testid=google-ads-connect-result]'))", "the Google callback page for Google Ads");
+  assert.match(await evaluate("document.querySelector('[data-testid=google-ads-connect-result]').innerText"), /2 Google Ads accounts found/, "its own account and a manager's client account");
+  await waitFor("Boolean(document.querySelector('[data-testid=google-ads-choose]')) && document.querySelector('[data-testid=google-ads-choose]').innerText.includes('E2E Client Account')", "the accounts to choose from", 900);
+  const authorize = fakeGoogle.requests.filter(item => item.path === "/o/oauth2/v2/auth").at(-1);
+  assert.deepEqual({scope: authorize.query.scope, pkce: authorize.query.code_challenge_method, offline: authorize.query.access_type}, {scope: GOOGLE_ADS_SCOPE, pkce: "S256", offline: "offline"}, "only the Google Ads scope, with PKCE");
+  assert.ok(fakeGoogle.adsQueries.some(item => item.customer === GADS_MANAGER && item.login === GADS_MANAGER && /customer_client/.test(item.query)), "a manager's clients are read through the manager");
+  // Connect only the company's own account.
+  await evaluate("[...document.querySelectorAll('[data-testid=google-ads-choose] label')].find(l=>l.innerText.includes('E2E Client Account')).querySelector('input').click()");
+  await clickText("Connect 1 selected", "button");
+  await waitFor("Boolean(document.querySelector('[data-testid=google-ad-account]')) && !document.querySelector('[data-testid=google-ads-choose]')", "the connected Google Ads account");
+  const googleAccountOf = async () => (await sql(`query A($id: String!) { adPlatformAccounts(where: {externalAccountId: {eq: $id}}) { id organizationId platform status firstSyncDone tokenCiphertext currency lastSyncedAt } }`, {id: GADS_CUSTOMER})).adPlatformAccounts;
+  const [googleAccount] = await googleAccountOf();
+  assert.deepEqual({org: googleAccount.organizationId.replaceAll("-", ""), platform: googleAccount.platform, status: googleAccount.status, first: googleAccount.firstSyncDone, currency: googleAccount.currency},
+    {org: f.orgA.replaceAll("-", ""), platform: "GOOGLE", status: "CONNECTED", first: true, currency: "AED"});
+  assert.ok(googleAccount.tokenCiphertext.startsWith("v1:") && ![...fakeGoogle.refresh.keys()].some(token => googleAccount.tokenCiphertext.includes(token)), "the refresh token is stored encrypted");
+  assert.equal((await sql(`query A($id: String!) { adPlatformAccounts(where: {externalAccountId: {eq: $id}}) { id } }`, {id: GADS_CLIENT})).adPlatformAccounts.length, 0, "an account not chosen is not connected");
+  const googleSpendOf = async () => (await sql(`query S($a: String!) { campaignSpends(where: {externalAccountId: {eq: $a}}, orderBy: [{spentFrom: ASC}]) { source spentFrom amountMinor currency clicks campaign { name platform campaignKey googleCampaignId } } }`, {a: GADS_CUSTOMER})).campaignSpends;
+  assert.deepEqual((await googleSpendOf()).map(row => [row.source, row.spentFrom, row.amountMinor, row.campaign.name, row.campaign.platform]).sort(),
+    [["GOOGLE", dubaiDate(-1), "2976", "E2E Dubai Hills Launch", "google"], ["GOOGLE", dubaiDate(0), "1000", "E2E Dubai Hills Launch", "google"], ["GOOGLE", dubaiDate(0), "750", "E2E Google Search", "google"]].sort(),
+    "one row per campaign and day, across both pages, in minor units of the account's currency");
+  const spendQueries = fakeGoogle.adsQueries.filter(item => /FROM campaign WHERE/.test(item.query));
+  assert.ok(spendQueries.length >= 2 && spendQueries.every(item => item.customer === GADS_CUSTOMER && item.login === null), "read directly from the account");
+  assert.ok(fakeGoogle.requests.filter(item => item.path.startsWith("/v26/")).every(item => item.path.endsWith("googleAds:search") || item.path.endsWith(":listAccessibleCustomers")), "nothing but read-only calls reach Google Ads");
+  const [renamedSource] = (await sql(`query S($org: UUID!, $id: UUID!) { leadAttributions(where: {organizationId: {eq: $org}, id: {eq: $id}}) { campaignKey } }`, {org: f.orgA, id: taggedSource.id})).leadAttributions;
+  assert.equal(renamedSource.campaignKey, "e2e dubai hills launch", "the lead tagged with the campaign ID joins the campaign");
+  await sql(`mutation U($org: UUID!, $id: UUID!, $p: String!, $c: String, $u: String) { leadAttribution_update(key: {organizationId: $org, id: $id}, data: {platform: $p, campaignKey: $c, utmCampaign: $u}) }`,
+    {org: f.orgA, id: taggedSource.id, p: taggedSource.platform, c: taggedSource.campaignKey, u: taggedSource.utmCampaign});
+  // Sync now reads the same days again: nothing is added twice.
+  await load("/workspace/marketing/ad-accounts", "Boolean(document.querySelector('[data-testid=google-ad-account]'))");
+  await clickText("Sync now", "[data-testid=google-ad-account] button");
+  await waitFor("document.body.innerText.includes('Synced:')", "the Google sync's result");
+  assert.equal((await googleSpendOf()).length, 3, "a re-read replaces each day");
+  await screenshot("google-ads-accounts");
+  const revokedBefore = fakeGoogle.revoked.length;
+  await clickText("Disconnect", "[data-testid=google-ad-account] button");
+  await waitFor("Boolean(document.querySelector('[role=dialog]'))", "the Google disconnect dialog");
+  await clickText("Disconnect", "[role=dialog] button");
+  await waitFor("document.body.innerText.includes('No Google Ads accounts connected')", "the Google account removed");
+  assert.equal((await googleAccountOf()).length, 0, "the account and its grant are deleted");
+  assert.equal(fakeGoogle.revoked.length, revokedBefore + 1, "the grant is withdrawn at Google");
+  assert.equal((await googleSpendOf()).length, 3, "spend already read stays");
+  fakeGoogle.next = {...fakeGoogle.next, scope: FULL_SCOPE};
+  pass("Phase 7F.4a: an owner signs in with Google (the Google Ads scope only, PKCE), chooses which accounts to connect (managers' clients included), and daily cost per campaign is read across pages, never doubled; a lead tagged with the campaign ID joins the campaign; only read-only calls reach Google; disconnecting withdraws the grant and keeps the spend; agents cannot connect");
 
   // Durable retries: an event recorded but not applied (as after a crash) is applied by the worker tick.
   const retryId = randomUUID();
@@ -2331,10 +2418,11 @@ try {
     assert.equal(await evaluate("Boolean(document.querySelector('[data-testid=mailbox-setup]'))"), false, "the server is ready to connect mailboxes");
     const connectedNotice = await connectThroughPage("Connect company Gmail", COMPANY_MAILBOX, "Sales mailbox");
     assert.match(connectedNotice, /Mailbox connected/);
-    const authorize = fakeGoogle.requests.find(item => item.path === "/o/oauth2/v2/auth");
+    // The mailbox sign-in (the Google Ads one in 7F.4a uses the same client, with its own return address).
+    const authorize = fakeGoogle.requests.find(item => item.path === "/o/oauth2/v2/auth" && String(item.query.redirect_uri ?? "").includes("/api/inbox/"));
     assert.deepEqual({method: authorize.query.code_challenge_method, offline: authorize.query.access_type, prompt: authorize.query.prompt, scope: authorize.query.scope, redirect: authorize.query.redirect_uri},
       {method: "S256", offline: "offline", prompt: "consent", scope: FULL_SCOPE, redirect: `${origin}/api/inbox/oauth/google/callback`}, "the narrowest Gmail scopes, PKCE and an offline grant");
-    const exchange = fakeGoogle.requests.find(item => item.path === "/token" && item.form.grant_type === "authorization_code");
+    const exchange = fakeGoogle.requests.find(item => item.path === "/token" && item.form.grant_type === "authorization_code" && String(item.form.redirect_uri ?? "").includes("/api/inbox/"));
     assert.ok(exchange.form.code_verifier && exchange.form.client_secret === googleClient.secret, "the code is exchanged on the server with the verifier and the client secret");
     let rows = await mailboxRows();
     const company = rows.find(row => row.externalAccountReference === COMPANY_MAILBOX);

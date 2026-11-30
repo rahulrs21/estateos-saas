@@ -91,3 +91,39 @@ type MetaAdAccount @table(key: ["organization", "id"])
   lastErrorCode: String @col(dataType: "varchar(64)")
   updatedAt: Timestamp! @default(expr: "request.time")
 }
+
+# Phase 7F.4 (docs/CAMPAIGNS_PLAN.md#7f4-google-ads-and-tiktok-spend-plan-2026-11-30): an ad account on another platform
+# (Google Ads in 7F.4a, TikTok in 7F.4b) an owner or administrator connected, so its campaigns' spend is read every few
+# hours. EstateOS only reads. An account belongs to one company at a time. The grant (Google: the refresh token) is the
+# connecting person's, encrypted for this row (vault purpose "google-ads-token"); disconnecting deletes the row and the
+# grant, and spend already read stays.
+enum AdPlatform { GOOGLE TIKTOK }
+enum AdPlatformAccountStatus { CONNECTED NEEDS_RECONNECT }
+
+type AdPlatformAccount @table(key: ["organization", "id"])
+  @unique(fields: ["platform", "externalAccountId"])
+  @index(fields: ["status", "nextSyncAt"])
+  @index(fields: ["organizationId", "platform"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  platform: AdPlatform!
+  # Google: the customer ID, digits only. TikTok: the advertiser ID.
+  externalAccountId: String! @col(dataType: "varchar(40)")
+  # Google: the manager account the person reached it through (sent as login-customer-id), when not reached directly.
+  loginAccountId: String @col(dataType: "varchar(40)")
+  name: String! @col(dataType: "varchar(200)")
+  currency: String! @col(dataType: "varchar(3)")
+  timeZone: String @col(dataType: "varchar(64)")
+  status: AdPlatformAccountStatus! @default(value: CONNECTED)
+  tokenCiphertext: String @col(dataType: "varchar(4096)")
+  tokenKeyId: String @col(dataType: "varchar(16)")
+  connectedByUid: String!
+  connectedAt: Timestamp! @default(expr: "request.time")
+  # The first sync reads the last 90 days; later syncs the last 3 (platforms revise recent days).
+  firstSyncDone: Boolean! @default(value: false)
+  nextSyncAt: Timestamp! @default(expr: "request.time")
+  lastSyncedAt: Timestamp
+  lastErrorCode: String @col(dataType: "varchar(64)")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
