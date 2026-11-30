@@ -1,0 +1,285 @@
+# AI calling agent (docs/AI_CALLING_AGENT_PLAN.md). Settings are read and changed by an OWNER or
+# ADMIN; a lead's AI call card is read by anyone who may see the lead. The worker's bookkeeping is
+# server-only (NO_ACCESS): the company always comes from EstateOS, never from the provider. Actions
+# the AI takes are recorded under the administrator who last saved the AI calling settings, with
+# source AI_CALL in the metadata (activity and audit rows need a real member).
+
+# --- Settings (OWNER / ADMIN) ------------------------------------------------------------------
+
+query GetAiCallSettings($organizationId: UUID!) @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") {
+  admin: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}})
+    @check(expr: "this != null", message: "COMMUNICATION_ADMIN_REQUIRED") {id}
+  settings: aiCallSettings(key: {organizationId: $organizationId}) {
+    revision enabled delayMinutes maxAttempts retryDelayMinutes leadSourceIds membershipIds dailyCallCap monthlyMinuteCap disclosureText
+    providerConnectionId phoneLineId liveAttestedAt liveAttestationVersion updatedAt
+  }
+  connections: communicationProviderConnections(where: {organizationId: {eq: $organizationId}, providerType: {eq: RETELL}}, orderBy: [{createdAt: ASC}], limit: 10) {
+    id displayName connectionStatus externalAccountId secretRef
+  }
+  lines: communicationPhoneLines(where: {organizationId: {eq: $organizationId}, linePurpose: {eq: VOICE_ASSISTANT}}, orderBy: [{createdAt: ASC}], limit: 10) {
+    id phoneNumber status registrationConfirmedAt providerConnectionId
+  }
+  sources: leadSources(where: {organizationId: {eq: $organizationId}}, orderBy: [{name: ASC}], limit: 100) {id name}
+  members: memberships(where: {organizationId: {eq: $organizationId}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN, MANAGER, AGENT]}}, orderBy: [{email: ASC}], limit: 200) {id email role}
+  jobs: aiCallJobs(where: {organizationId: {eq: $organizationId}}, orderBy: [{createdAt: DESC}], limit: 20) {
+    id leadId attempt status dueAt skipReason outcome simulated durationSeconds completedAt createdAt lead {fullName}
+  }
+}
+
+# The first save creates the row ($create); later saves compare the revision.
+mutation SaveAiCallSettings($organizationId: UUID!, $create: Boolean!, $expectedRevision: Int!, $enabled: Boolean!, $delayMinutes: Int!, $maxAttempts: Int!, $retryDelayMinutes: Int!,
+  $leadSourceIds: String!, $membershipIds: String!, $dailyCallCap: Int!, $monthlyMinuteCap: Int!, $disclosureText: String!, $hasConnection: Boolean!, $providerConnectionId: UUID,
+  $hasLine: Boolean!, $phoneLineId: UUID)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.delayMinutes >= 5 && vars.delayMinutes <= 120 && vars.maxAttempts >= 1 && vars.maxAttempts <= 2 && vars.retryDelayMinutes >= 15 && vars.retryDelayMinutes <= 240 && vars.dailyCallCap >= 1 && vars.dailyCallCap <= 500 && vars.monthlyMinuteCap >= 10 && vars.monthlyMinuteCap <= 20000 && vars.disclosureText.size() >= 20 && vars.disclosureText.size() <= 500 && vars.disclosureText.matches('(?i).*(\\\\bAI\\\\b|artificial intelligence|virtual assistant|automated assistant|ذكاء اصطناعي|مساعد افتراضي).*') && vars.leadSourceIds.size() <= 2000 && vars.membershipIds.size() <= 2000 && vars.hasConnection == (has(vars.providerConnectionId) && vars.providerConnectionId != null) && vars.hasLine == (has(vars.phoneLineId) && vars.phoneLineId != null)") @transaction {
+  admin: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "COMMUNICATION_ADMIN_REQUIRED")
+  # Checked on the block: a check on a field skipped by @include is never invoked.
+  targets: query @redact @check(expr: "(!vars.hasConnection || (has(this.connection) && this.connection != null)) && (!vars.hasLine || (has(this.line) && this.line != null))", message: "AI_CALL_LINE_INVALID") {
+    connection: communicationProviderConnection(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $providerConnectionId}, providerType: {eq: RETELL}}}) @include(if: $hasConnection) {id}
+    line: communicationPhoneLine(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $phoneLineId}, linePurpose: {eq: VOICE_ASSISTANT}}}) @include(if: $hasLine) {id}
+  }
+  created: aiCallSettings_insert(data: {organizationId: $organizationId, enabled: $enabled, delayMinutes: $delayMinutes, maxAttempts: $maxAttempts, retryDelayMinutes: $retryDelayMinutes,
+    leadSourceIds: $leadSourceIds, membershipIds: $membershipIds, dailyCallCap: $dailyCallCap, monthlyMinuteCap: $monthlyMinuteCap, disclosureText: $disclosureText,
+    providerConnectionId: $providerConnectionId, phoneLineId: $phoneLineId, updatedByUid_expr: "auth.uid"}) @include(if: $create)
+  updated: aiCallSettings_update(first: {where: {organizationId: {eq: $organizationId}, revision: {eq: $expectedRevision}}}, data: {enabled: $enabled, delayMinutes: $delayMinutes, maxAttempts: $maxAttempts,
+    retryDelayMinutes: $retryDelayMinutes, leadSourceIds: $leadSourceIds, membershipIds: $membershipIds, dailyCallCap: $dailyCallCap, monthlyMinuteCap: $monthlyMinuteCap, disclosureText: $disclosureText,
+    providerConnectionId: $providerConnectionId, phoneLineId: $phoneLineId, revision_update: {inc: 1}, updatedByUid_expr: "auth.uid", updatedAt_expr: "request.time"})
+    @skip(if: $create) @check(expr: "this != null", message: "AI_CALL_SETTINGS_CHANGED")
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: AI_CALL_SETTINGS_UPDATED, targetType: AI_CALL_SETTINGS, targetId: $organizationId,
+    metadata_expr: "{'enabled': vars.enabled, 'delayMinutes': vars.delayMinutes, 'maxAttempts': vars.maxAttempts, 'dailyCallCap': vars.dailyCallCap, 'monthlyMinuteCap': vars.monthlyMinuteCap}"})
+}
+
+# The live statement (legal review done, UAE line registered); real calls need its current version.
+mutation SetAiCallLiveAttestation($organizationId: UUID!, $confirm: Boolean!, $version: String!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.version.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')") @transaction {
+  admin: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "COMMUNICATION_ADMIN_REQUIRED")
+  confirmed: aiCallSettings_update(first: {where: {organizationId: {eq: $organizationId}}}, data: {liveAttestedByUid_expr: "auth.uid", liveAttestedAt_expr: "request.time", liveAttestationVersion: $version,
+    revision_update: {inc: 1}, updatedByUid_expr: "auth.uid", updatedAt_expr: "request.time"}) @include(if: $confirm) @check(expr: "this != null", message: "AI_CALL_SETTINGS_REQUIRED")
+  revoked: aiCallSettings_update(first: {where: {organizationId: {eq: $organizationId}}}, data: {liveAttestedByUid: null, liveAttestedAt: null, liveAttestationVersion: null,
+    revision_update: {inc: 1}, updatedByUid_expr: "auth.uid", updatedAt_expr: "request.time"}) @skip(if: $confirm) @check(expr: "this != null", message: "AI_CALL_SETTINGS_REQUIRED")
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: AI_CALL_SETTINGS_UPDATED, targetType: AI_CALL_SETTINGS, targetId: $organizationId,
+    metadata_expr: "{'event': vars.confirm ? 'LIVE_CONFIRMED' : 'LIVE_REVOKED', 'version': vars.version}"})
+}
+
+# --- The lead's AI call card (anyone who may see the lead) --------------------------------------
+
+query GetLeadAiCall($organizationId: UUID!, $leadId: UUID!) @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") {
+  me: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+  lead: lead(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $leadId}}, {_or: [
+    {assignedMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}},
+    {organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}
+  ]}]}}) @check(expr: "this != null", message: "LEAD_NOT_FOUND_OR_FORBIDDEN") {
+    id status createdAt archivedAt firstResponseAt firstResponseKind assignedMembershipId sourceId
+    jobs: aiCallJobs_on_lead(orderBy: [{attempt: DESC}], limit: 4) {
+      id attempt status dueAt skipReason outcome callbackAt requirementsJson appliedFields summary durationSeconds simulated completedAt createdAt callRecordId
+    }
+    suggestions: leadRequirementSuggestions_on_lead(where: {status: {eq: PENDING}}, orderBy: [{createdAt: ASC}], limit: 12) {id field currentValue suggestedValue createdAt}
+  }
+  settings: aiCallSettings(key: {organizationId: $organizationId}) {enabled delayMinutes}
+}
+
+# "I'm handling this": the member's response counts (if none is recorded yet) and pending AI calls stop.
+mutation MarkLeadHandling($organizationId: UUID!, $leadId: UUID!) @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") @transaction {
+  authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
+  before: query @redact {
+    lead: lead(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $leadId}, archivedAt: {isNull: true}}, {_or: [
+      {assignedMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}},
+      {organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}
+    ]}]}}) @check(expr: "this != null", message: "LEAD_NOT_FOUND_OR_FORBIDDEN") {id}
+  }
+  firstResponse: lead_updateMany(where: {organizationId: {eq: $organizationId}, id: {eq: $leadId}, firstResponseAt: {isNull: true}}, data: {firstResponseAt_expr: "request.time", firstResponseKind: "HANDLING"})
+  cancelled: aiCallJob_updateMany(where: {organizationId: {eq: $organizationId}, leadId: {eq: $leadId}, status: {in: [SCHEDULED, CLAIMED]}}, data: {status: CANCELLED, skipReason: "RESPONDED", claimToken: null, leaseUntil: null, updatedAt_expr: "request.time"})
+  activity_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", kind: LEAD_RESPONSE_MARKED, leadId: $leadId, targetId: $leadId, metadata_expr: "{'kind': 'HANDLING'}"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: LEAD_RESPONSE_MARKED, targetType: LEAD, targetId: $leadId, metadata_expr: "{'kind': 'HANDLING'}"})
+}
+
+# Accepts or discards an AI-captured answer. Accepting writes the one field the server validated again;
+# the lead's updatedAt is compared so a concurrent edit is never overwritten.
+mutation DecideLeadRequirementSuggestion($organizationId: UUID!, $id: UUID!, $accept: Boolean!, $field: String!,
+  $setLocation: Boolean!, $setPropertyType: Boolean!, $setBedrooms: Boolean!, $setBudgetMin: Boolean!, $setBudgetMax: Boolean!, $setTransactionType: Boolean!,
+  $textValue: String, $numberValue: Float, $transactionType: TransactionType)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && (!has(vars.textValue) || vars.textValue == null || vars.textValue.size() <= 160) && (!has(vars.numberValue) || vars.numberValue == null || (vars.numberValue >= 1000 && vars.numberValue <= 1000000000)) && (vars.accept ? ((vars.setLocation ? 1 : 0) + (vars.setPropertyType ? 1 : 0) + (vars.setBedrooms ? 1 : 0) + (vars.setBudgetMin ? 1 : 0) + (vars.setBudgetMax ? 1 : 0) + (vars.setTransactionType ? 1 : 0)) == 1 : !(vars.setLocation || vars.setPropertyType || vars.setBedrooms || vars.setBudgetMin || vars.setBudgetMax || vars.setTransactionType))") @transaction {
+  authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN, MANAGER, AGENT]}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
+  before: query @redact {
+    suggestion: leadRequirementSuggestion(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: PENDING}, field: {eq: $field}}, {lead: {_and: [{archivedAt: {isNull: true}}, {_or: [
+      {assignedMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}},
+      {organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}
+    ]}]}}]}}) @check(expr: "this != null", message: "AI_CALL_SUGGESTION_CHANGED") {id leadId lead {updatedAt budgetMin budgetMax}}
+  }
+  # A budget may never go out of order.
+  budgetCheck: query @redact @check(expr: "!(vars.setBudgetMin || vars.setBudgetMax) || (vars.setBudgetMin ? (response.before.suggestion.lead.budgetMax == null || vars.numberValue <= response.before.suggestion.lead.budgetMax) : (response.before.suggestion.lead.budgetMin == null || vars.numberValue >= response.before.suggestion.lead.budgetMin))", message: "INVALID_BUDGET_RANGE") {
+    lead(key: {organizationId: $organizationId, id_expr: "response.before.suggestion.leadId"}) {id}
+  }
+  decided: leadRequirementSuggestion_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: PENDING}}}, data: {status_expr: "vars.accept ? 'ACCEPTED' : 'DISCARDED'", decidedByUid_expr: "auth.uid", decidedAt_expr: "request.time"})
+    @check(expr: "this != null", message: "AI_CALL_SUGGESTION_CHANGED")
+  location: lead_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq_expr: "response.before.suggestion.leadId"}, updatedAt: {eq_expr: "response.before.suggestion.lead.updatedAt"}}}, data: {preferredLocation: $textValue, updatedByUid_expr: "auth.uid", updatedAt_expr: "request.time"}) @include(if: $setLocation) @check(expr: "this != null", message: "LEAD_CHANGED_RELOAD")
+  propertyType: lead_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq_expr: "response.before.suggestion.leadId"}, updatedAt: {eq_expr: "response.before.suggestion.lead.updatedAt"}}}, data: {propertyType: $textValue, updatedByUid_expr: "auth.uid", updatedAt_expr: "request.time"}) @include(if: $setPropertyType) @check(expr: "this != null", message: "LEAD_CHANGED_RELOAD")
+  bedrooms: lead_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq_expr: "response.before.suggestion.leadId"}, updatedAt: {eq_expr: "response.before.suggestion.lead.updatedAt"}}}, data: {bedroomPreference: $textValue, updatedByUid_expr: "auth.uid", updatedAt_expr: "request.time"}) @include(if: $setBedrooms) @check(expr: "this != null", message: "LEAD_CHANGED_RELOAD")
+  budgetMin: lead_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq_expr: "response.before.suggestion.leadId"}, updatedAt: {eq_expr: "response.before.suggestion.lead.updatedAt"}}}, data: {budgetMin: $numberValue, updatedByUid_expr: "auth.uid", updatedAt_expr: "request.time"}) @include(if: $setBudgetMin) @check(expr: "this != null", message: "LEAD_CHANGED_RELOAD")
+  budgetMax: lead_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq_expr: "response.before.suggestion.leadId"}, updatedAt: {eq_expr: "response.before.suggestion.lead.updatedAt"}}}, data: {budgetMax: $numberValue, updatedByUid_expr: "auth.uid", updatedAt_expr: "request.time"}) @include(if: $setBudgetMax) @check(expr: "this != null", message: "LEAD_CHANGED_RELOAD")
+  transaction: lead_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq_expr: "response.before.suggestion.leadId"}, updatedAt: {eq_expr: "response.before.suggestion.lead.updatedAt"}}}, data: {transactionType: $transactionType, updatedByUid_expr: "auth.uid", updatedAt_expr: "request.time"}) @include(if: $setTransactionType) @check(expr: "this != null", message: "LEAD_CHANGED_RELOAD")
+  activity_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", kind: LEAD_REQUIREMENT_SUGGESTION_DECIDED, leadId_expr: "response.before.suggestion.leadId", targetId: $id,
+    metadata_expr: "{'field': vars.field, 'accepted': vars.accept, 'source': 'AI_CALL'}"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: LEAD_REQUIREMENT_SUGGESTION_DECIDED, targetType: LEAD, targetId_expr: "response.before.suggestion.leadId",
+    metadata_expr: "{'field': vars.field, 'accepted': vars.accept, 'suggestionId': vars.id}"})
+}
+
+# --- Worker (server only) ------------------------------------------------------------------------
+
+query ListAiCallOrganizations @auth(level: NO_ACCESS) {
+  settings: aiCallSettingss(where: {enabled: {eq: true}}, orderBy: [{updatedAt: ASC}], limit: 100) {organizationId}
+}
+
+# Everything the worker needs for one company in one read.
+query AiCallWorkerState($organizationId: UUID!, $createdFrom: Timestamp!, $createdTo: Timestamp!, $now: Timestamp!, $dayStart: Timestamp!, $monthStart: Timestamp!, $staleBefore: Timestamp!) @auth(level: NO_ACCESS) {
+  settings: aiCallSettings(key: {organizationId: $organizationId}) {
+    revision enabled delayMinutes maxAttempts retryDelayMinutes leadSourceIds membershipIds dailyCallCap monthlyMinuteCap disclosureText providerConnectionId phoneLineId
+    liveAttestedAt liveAttestationVersion updatedByUid
+    providerConnection {id providerType connectionStatus secretRef externalAccountId}
+    phoneLine {id phoneNumber status registrationConfirmedAt linePurpose providerConnectionId}
+  }
+  communication: communicationSettings(key: {organizationId: $organizationId}) {
+    revision timeZone callingWindowStart callingWindowEnd maxCallsPerContactPerDay telemarketingEnabled telemarketingApprovalReference marketingWindowStart marketingWindowEnd
+    marketingMaxCallsPerDay marketingMaxUnansweredPerWeek allowedCallingCodes liveCallingAttestedAt liveCallingAttestationVersion maxConcurrentLiveCalls maxLiveCallsPerAgentPerDay
+    recordingEnabled retentionDays aiAnalysisEnabled
+  }
+  organization: organization(key: {id: $organizationId}) {name}
+  # New leads nobody responded to, without an AI call job yet.
+  dueLeads: leads(where: {organizationId: {eq: $organizationId}, status: {eq: NEW}, archivedAt: {isNull: true}, firstResponseAt: {isNull: true}, assignedMembershipId: {isNull: false},
+    createdAt: {ge: $createdFrom, le: $createdTo}, aiCallJobs_on_lead: {count: {eq: 0}}}, orderBy: [{createdAt: ASC}], limit: 25) {id createdAt}
+  dueJobs: aiCallJobs(where: {_or: [{organizationId: {eq: $organizationId}, status: {eq: SCHEDULED}, dueAt: {le: $now}}, {organizationId: {eq: $organizationId}, status: {eq: CLAIMED}, leaseUntil: {le: $now}}]},
+    orderBy: [{dueAt: ASC}], limit: 10) {id leadId attempt status}
+  # Real calls whose result never arrived (a lost webhook): closed so the agent is asked to call.
+  staleCalls: aiCallJobs(where: {organizationId: {eq: $organizationId}, status: {eq: CALLING}, simulated: {eq: false}, updatedAt: {le: $staleBefore}}, limit: 10) {id}
+  today: aiCallJobs(where: {organizationId: {eq: $organizationId}, callRecordId: {isNull: false}, simulated: {eq: false}, createdAt: {ge: $dayStart}}) {count: _count}
+  month: aiCallJobs(where: {organizationId: {eq: $organizationId}, simulated: {eq: false}, createdAt: {ge: $monthStart}}) {seconds: durationSeconds_sum}
+}
+
+mutation CreateAiCallJob($organizationId: UUID!, $id: UUID!, $leadId: UUID!, $attempt: Int!, $dueAt: Timestamp!) @auth(level: NO_ACCESS) {
+  aiCallJob_insert(data: {organizationId: $organizationId, id: $id, leadId: $leadId, attempt: $attempt, dueAt: $dueAt})
+}
+
+mutation ClaimAiCallJob($organizationId: UUID!, $id: UUID!, $claimToken: UUID!, $now: Timestamp!, $leaseUntil: Timestamp!) @auth(level: NO_ACCESS) @transaction {
+  job: aiCallJob_update(first: {where: {_or: [
+    {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: SCHEDULED}, dueAt: {le: $now}},
+    {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: CLAIMED}, leaseUntil: {le: $now}}
+  ]}}, data: {status: CLAIMED, claimToken: $claimToken, leaseUntil: $leaseUntil, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "AI_CALL_JOB_TAKEN")
+}
+
+# What the eligibility check needs about one claimed job's lead (src/modules/ai-calls/eligibility.ts).
+query AiCallJobFacts($organizationId: UUID!, $id: UUID!, $since: Timestamp!) @auth(level: NO_ACCESS) {
+  job: aiCallJob(key: {organizationId: $organizationId, id: $id}) {
+    id leadId attempt status claimToken
+    lead {
+      id fullName status createdAt archivedAt firstResponseAt assignedMembershipId sourceId phone
+      transactionType preferredLocation propertyType bedroomPreference budgetMin budgetMax propertyInterest
+      contact {fullName normalizedPhone normalizedAlternatePhone}
+      assignedMembership {email userProfile {displayName}}
+      project {projectName}
+    }
+  }
+  recent: aiCallJobs(where: {organizationId: {eq: $organizationId}, callRecordId: {isNull: false}, createdAt: {ge: $since}}, limit: 200) {leadId counterpartyNumber}
+}
+
+mutation DeferAiCallJob($organizationId: UUID!, $id: UUID!, $claimToken: UUID!, $dueAt: Timestamp!) @auth(level: NO_ACCESS) @transaction {
+  aiCallJob_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: CLAIMED}, claimToken: {eq: $claimToken}}},
+    data: {status: SCHEDULED, dueAt: $dueAt, claimToken: null, leaseUntil: null, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "AI_CALL_LEASE_LOST")
+}
+
+mutation SkipAiCallJob($organizationId: UUID!, $id: UUID!, $claimToken: UUID!, $reason: String!, $actorUid: String!) @auth(level: NO_ACCESS) @transaction {
+  job: aiCallJob_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: CLAIMED}, claimToken: {eq: $claimToken}}},
+    data: {status: SKIPPED, skipReason: $reason, claimToken: null, leaseUntil: null, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "AI_CALL_LEASE_LOST")
+  read: query @redact {job: aiCallJob(key: {organizationId: $organizationId, id: $id}) {leadId}}
+  activity_insert(data: {organizationId: $organizationId, actorUid: $actorUid, kind: AI_CALL_SKIPPED, leadId_expr: "response.read.job.leadId", targetId: $id, metadata_expr: "{'reason': vars.reason, 'source': 'AI_CALL'}"})
+}
+
+# Places the call record (source AI_AGENT, on behalf of the lead's assigned agent) and moves the job to CALLING
+# in one transaction, re-checking that nobody responded and the lead is still NEW.
+mutation StartAiCallJob($organizationId: UUID!, $id: UUID!, $claimToken: UUID!, $callId: UUID!, $number: String!, $simulated: Boolean!, $providerConnectionId: UUID, $phoneLineId: UUID,
+  $callerNumber: String, $actorUid: String!)
+  @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    job: aiCallJob(key: {organizationId: $organizationId, id: $id}) @check(expr: "this != null && this.status == 'CLAIMED' && this.claimToken == vars.claimToken", message: "AI_CALL_LEASE_LOST") {
+      status claimToken leadId attempt
+      lead @check(expr: "this != null && this.archivedAt == null && this.firstResponseAt == null && this.status == 'NEW' && this.assignedMembershipId != null", message: "AI_CALL_LEAD_RESPONDED") {
+        status archivedAt firstResponseAt assignedMembershipId contactId
+      }
+    }
+  }
+  call: callRecord_insert(data: {organizationId: $organizationId, id: $callId, leadId_expr: "response.before.job.leadId", contactId_expr: "response.before.job.lead.contactId",
+    agentMembershipId_expr: "response.before.job.lead.assignedMembershipId", providerConnectionId: $providerConnectionId, phoneLineId: $phoneLineId, direction: OUTBOUND, source_expr: "vars.simulated ? 'SIMULATED' : 'AI_AGENT'",
+    callType: FOLLOW_UP, callStatus: INITIATED, callerNumber: $callerNumber, recipientNumber: $number, counterpartyNumber: $number, startedAt_expr: "request.time", createdByUid: $actorUid, updatedByUid: $actorUid})
+  job: aiCallJob_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: CLAIMED}, claimToken: {eq: $claimToken}}},
+    data: {status: CALLING, callRecordId: $callId, counterpartyNumber: $number, simulated: $simulated, leaseUntil: null, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "AI_CALL_LEASE_LOST")
+  activity_insert(data: {organizationId: $organizationId, actorUid: $actorUid, kind: AI_CALL_STARTED, leadId_expr: "response.before.job.leadId", targetId: $callId,
+    metadata_expr: "{'jobId': vars.id, 'attempt': response.before.job.attempt, 'simulated': vars.simulated, 'source': 'AI_CALL'}"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: AI_CALL_STARTED, targetType: AI_CALL_JOB, targetId: $id, metadata_expr: "{'callId': vars.callId, 'simulated': vars.simulated, 'source': 'AI_CALL'}"})
+}
+
+# The job a provider call belongs to (the webhook found the call by the connection and the provider's call ID).
+query AiCallJobForCall($organizationId: UUID!, $callRecordId: UUID!) @auth(level: NO_ACCESS) {
+  jobs: aiCallJobs(where: {organizationId: {eq: $organizationId}, callRecordId: {eq: $callRecordId}}, limit: 1) {id status simulated}
+}
+
+# What recording a finished call needs: the job, the lead's current requirement fields and the company's rules.
+query AiCallOutcomeState($organizationId: UUID!, $id: UUID!) @auth(level: NO_ACCESS) {
+  job: aiCallJob(key: {organizationId: $organizationId, id: $id}) {
+    id leadId attempt status simulated counterpartyNumber callRecordId
+    lead {id assignedMembershipId transactionType preferredLocation propertyType bedroomPreference budgetMin budgetMax}
+  }
+  settings: aiCallSettings(key: {organizationId: $organizationId}) {maxAttempts retryDelayMinutes updatedByUid}
+  communication: communicationSettings(key: {organizationId: $organizationId}) {
+    revision timeZone callingWindowStart callingWindowEnd maxCallsPerContactPerDay telemarketingEnabled telemarketingApprovalReference marketingWindowStart marketingWindowEnd
+    marketingMaxCallsPerDay marketingMaxUnansweredPerWeek allowedCallingCodes liveCallingAttestedAt liveCallingAttestationVersion maxConcurrentLiveCalls maxLiveCallsPerAgentPerDay
+    recordingEnabled retentionDays aiAnalysisEnabled
+  }
+}
+
+# Records a finished call's result: fills empty lead fields only (each update matches only while the field is
+# still empty), stores suggestions for the rest, and creates the follow-up, notification, suppression or retry.
+mutation CompleteAiCallJob($organizationId: UUID!, $id: UUID!, $outcome: AiCallOutcome!, $callbackAt: Timestamp, $requirementsJson: String, $appliedFields: String, $summary: String,
+  $durationSeconds: Int, $note: String!, $actorUid: String!,
+  $fillLocation: Boolean!, $location: String, $fillPropertyType: Boolean!, $propertyType: String, $fillBedrooms: Boolean!, $bedrooms: String,
+  $fillBudgetMin: Boolean!, $budgetMin: Float, $fillBudgetMax: Boolean!, $budgetMax: Float,
+  $s1: Boolean!, $s1Field: String!, $s1Current: String, $s1Value: String!,
+  $s2: Boolean!, $s2Field: String!, $s2Current: String, $s2Value: String!,
+  $s3: Boolean!, $s3Field: String!, $s3Current: String, $s3Value: String!,
+  $s4: Boolean!, $s4Field: String!, $s4Current: String, $s4Value: String!,
+  $s5: Boolean!, $s5Field: String!, $s5Current: String, $s5Value: String!,
+  $s6: Boolean!, $s6Field: String!, $s6Current: String, $s6Value: String!,
+  $hasFollowUp: Boolean!, $followUpId: UUID!, $followUpTitle: String!, $followUpAt: Timestamp!,
+  $notificationId: UUID!, $notificationTitle: String!, $notificationBody: String!,
+  $hasSuppression: Boolean!, $suppressionId: UUID!, $suppressionNumber: String!, $suppressionScope: CommunicationSuppressionScope!, $suppressionReason: CommunicationSuppressionReason!,
+  $hasRetry: Boolean!, $retryId: UUID!, $retryAt: Timestamp!,
+  $setCallStatus: Boolean!, $callStatus: CallStatus!)
+  @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    job: aiCallJob(key: {organizationId: $organizationId, id: $id}) @check(expr: "this != null && this.status == 'CALLING'", message: "AI_CALL_JOB_CHANGED") {status leadId attempt callRecordId lead {assignedMembershipId}}
+  }
+  job: aiCallJob_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: CALLING}}}, data: {status: DONE, outcome: $outcome, callbackAt: $callbackAt,
+    requirementsJson: $requirementsJson, appliedFields: $appliedFields, summary: $summary, durationSeconds: $durationSeconds, completedAt_expr: "request.time", updatedAt_expr: "request.time"})
+    @check(expr: "this != null", message: "AI_CALL_JOB_CHANGED")
+  location: lead_updateMany(where: {organizationId: {eq: $organizationId}, id: {eq_expr: "response.before.job.leadId"}, preferredLocation: {isNull: true}}, data: {preferredLocation: $location, updatedAt_expr: "request.time"}) @include(if: $fillLocation)
+  propertyType: lead_updateMany(where: {organizationId: {eq: $organizationId}, id: {eq_expr: "response.before.job.leadId"}, propertyType: {isNull: true}}, data: {propertyType: $propertyType, updatedAt_expr: "request.time"}) @include(if: $fillPropertyType)
+  bedrooms: lead_updateMany(where: {organizationId: {eq: $organizationId}, id: {eq_expr: "response.before.job.leadId"}, bedroomPreference: {isNull: true}}, data: {bedroomPreference: $bedrooms, updatedAt_expr: "request.time"}) @include(if: $fillBedrooms)
+  budgetMin: lead_updateMany(where: {organizationId: {eq: $organizationId}, id: {eq_expr: "response.before.job.leadId"}, budgetMin: {isNull: true}}, data: {budgetMin: $budgetMin, updatedAt_expr: "request.time"}) @include(if: $fillBudgetMin)
+  budgetMax: lead_updateMany(where: {organizationId: {eq: $organizationId}, id: {eq_expr: "response.before.job.leadId"}, budgetMax: {isNull: true}}, data: {budgetMax: $budgetMax, updatedAt_expr: "request.time"}) @include(if: $fillBudgetMax)
+  suggestion1: leadRequirementSuggestion_insert(data: {organizationId: $organizationId, leadId_expr: "response.before.job.leadId", jobId: $id, field: $s1Field, currentValue: $s1Current, suggestedValue: $s1Value}) @include(if: $s1)
+  suggestion2: leadRequirementSuggestion_insert(data: {organizationId: $organizationId, leadId_expr: "response.before.job.leadId", jobId: $id, field: $s2Field, currentValue: $s2Current, suggestedValue: $s2Value}) @include(if: $s2)
+  suggestion3: leadRequirementSuggestion_insert(data: {organizationId: $organizationId, leadId_expr: "response.before.job.leadId", jobId: $id, field: $s3Field, currentValue: $s3Current, suggestedValue: $s3Value}) @include(if: $s3)
+  suggestion4: leadRequirementSuggestion_insert(data: {organizationId: $organizationId, leadId_expr: "response.before.job.leadId", jobId: $id, field: $s4Field, currentValue: $s4Current, suggestedValue: $s4Value}) @include(if: $s4)
+  suggestion5: leadRequirementSuggestion_insert(data: {organizationId: $organizationId, leadId_expr: "response.before.job.leadId", jobId: $id, field: $s5Field, currentValue: $s5Current, suggestedValue: $s5Value}) @include(if: $s5)
+  suggestion6: leadRequirementSuggestion_insert(data: {organizationId: $organizationId, leadId_expr: "response.before.job.leadId", jobId: $id, field: $s6Field, currentValue: $s6Current, suggestedValue: $s6Value}) @include(if: $s6)
+  followUp: leadFollowUp_insert(data: {organizationId: $organizationId, id: $followUpId, leadId_expr: "response.before.job.leadId", assignedUserId_expr: "response.before.job.lead.assignedMembershipId",
+    title: $followUpTitle, dueAt: $followUpAt, createdByUid: $actorUid}) @include(if: $hasFollowUp)
+  notification: inAppNotification_insert(data: {organizationId: $organizationId, id: $notificationId, audience: MEMBER, recipientMembershipId_expr: "response.before.job.lead.assignedMembershipId",
+    leadId_expr: "response.before.job.leadId", type: AI_CALL, title: $notificationTitle, body: $notificationBody, actorUid: $actorUid})
+  suppression: communicationSuppression_insert(data: {organizationId: $organizationId, id: $suppressionId, normalizedNumber: $suppressionNumber, scope: $suppressionScope, reason: $suppressionReason,
+    source: "AI_CALL", callId_expr: "response.before.job.callRecordId", createdByUid: $actorUid}) @include(if: $hasSuppression)
+  retry: aiCallJob_insert(data: {organizationId: $organizationId, id: $retryId, leadId_expr: "response.before.job.leadId", attempt_expr: "response.before.job.attempt + 1", dueAt: $retryAt}) @include(if: $hasRetry)
+  callStatus: callRecord_updateMany(where: {organizationId: {eq: $organizationId}, id: {eq_expr: "response.before.job.callRecordId"}}, data: {callStatus: $callStatus, endedAt_expr: "request.time", durationSeconds: $durationSeconds,
+    updatedAt_expr: "request.time"}) @include(if: $setCallStatus)
+  activity_insert(data: {organizationId: $organizationId, actorUid: $actorUid, kind: AI_CALL_COMPLETED, leadId_expr: "response.before.job.leadId", targetId: $id, note: $note,
+    metadata_expr: "{'outcome': vars.outcome, 'appliedFields': vars.appliedFields, 'source': 'AI_CALL'}"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: AI_CALL_COMPLETED, targetType: AI_CALL_JOB, targetId: $id,
+    metadata_expr: "{'outcome': vars.outcome, 'appliedFields': vars.appliedFields, 'suppressed': vars.hasSuppression, 'retry': vars.hasRetry, 'source': 'AI_CALL'}"})
+}

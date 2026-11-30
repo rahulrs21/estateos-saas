@@ -138,6 +138,12 @@ export enum ActivityKind {
   CAMPAIGN_SPEND_CHANGED = "CAMPAIGN_SPEND_CHANGED",
   META_AD_ACCOUNT_CONNECTED = "META_AD_ACCOUNT_CONNECTED",
   META_AD_ACCOUNT_DISCONNECTED = "META_AD_ACCOUNT_DISCONNECTED",
+  LEAD_RESPONSE_MARKED = "LEAD_RESPONSE_MARKED",
+  AI_CALL_SETTINGS_UPDATED = "AI_CALL_SETTINGS_UPDATED",
+  AI_CALL_STARTED = "AI_CALL_STARTED",
+  AI_CALL_COMPLETED = "AI_CALL_COMPLETED",
+  AI_CALL_SKIPPED = "AI_CALL_SKIPPED",
+  LEAD_REQUIREMENT_SUGGESTION_DECIDED = "LEAD_REQUIREMENT_SUGGESTION_DECIDED",
 }
 export enum AgentAvailabilityStatus {
   AVAILABLE = "AVAILABLE",
@@ -261,6 +267,8 @@ export enum AuditTargetType {
   META_LEAD_FORM = "META_LEAD_FORM",
   CAMPAIGN = "CAMPAIGN",
   META_AD_ACCOUNT = "META_AD_ACCOUNT",
+  AI_CALL_SETTINGS = "AI_CALL_SETTINGS",
+  AI_CALL_JOB = "AI_CALL_JOB",
 }
 export enum AutomationApprovalStatus {
   PENDING = "PENDING",
@@ -339,6 +347,7 @@ export enum CallSource {
   MANUAL = "MANUAL",
   PROVIDER = "PROVIDER",
   SIMULATED = "SIMULATED",
+  AI_AGENT = "AI_AGENT",
 }
 export enum CallStatus {
   INITIATED = "INITIATED",
@@ -422,6 +431,7 @@ export enum InAppNotificationType {
   APPROVAL_REQUESTED = "APPROVAL_REQUESTED",
   INBOX_MESSAGE = "INBOX_MESSAGE",
   INBOX_ASSIGNED = "INBOX_ASSIGNED",
+  AI_CALL = "AI_CALL",
 }
 export enum InboxChannel {
   WHATSAPP = "WHATSAPP",
@@ -889,6 +899,17 @@ export interface AgentAvailability_Key {
 export interface AiBrandProfile_Key {
   organizationId: UUIDString;
   __typename?: 'AiBrandProfile_Key';
+}
+
+export interface AiCallJob_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'AiCallJob_Key';
+}
+
+export interface AiCallSettings_Key {
+  organizationId: UUIDString;
+  __typename?: 'AiCallSettings_Key';
 }
 
 export interface AiContentDraft_Key {
@@ -1745,6 +1766,7 @@ export interface CaptureMetaLeadAdVariables {
 
 export interface ChangeLeadStatusData {
   lead?: Lead_Key | null;
+  firstResponse: number;
   activity: Activity_Key;
   auditLog_insert: AuditLog_Key;
   statusEvent: AutomationEvent_Key;
@@ -5441,6 +5463,12 @@ export interface LeadQualificationDetails_Key {
   __typename?: 'LeadQualificationDetails_Key';
 }
 
+export interface LeadRequirementSuggestion_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'LeadRequirementSuggestion_Key';
+}
+
 export interface LeadSourceBackfillPreviewData {
   channels?: unknown[] | null;
 }
@@ -8655,6 +8683,7 @@ export interface MetaLeadOverviewVariables {
 
 export interface MoveLeadStageData {
   lead?: Lead_Key | null;
+  firstResponse: number;
   activity: Activity_Key;
   auditLog_insert: AuditLog_Key;
 }
@@ -9573,6 +9602,7 @@ export interface ScheduleLeadFollowUpVariables {
 
 export interface ScheduleLeadPropertyViewingData {
   lead?: Lead_Key | null;
+  firstResponse: number;
   viewing: LeadPropertyViewing_Key;
   activity_insert: Activity_Key;
   auditLog_insert: AuditLog_Key;

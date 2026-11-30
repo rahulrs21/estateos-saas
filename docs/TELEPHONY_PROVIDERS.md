@@ -27,7 +27,7 @@ How EstateOS connects to calling providers, accepts their webhooks and decides w
 | Provider | Dial | Webhooks | Use |
 | --- | --- | --- | --- |
 | Twilio Programmable Voice | Yes (click-to-call) | `X-Twilio-Signature` via the official `twilio` package | Agents' calls |
-| Retell AI | Never | `X-Retell-Signature` via the official `retell-sdk` package | The future voice assistant only ([AI_VOICE_ARCHITECTURE.md](AI_VOICE_ARCHITECTURE.md)) |
+| Retell AI | Never for agents' calls | `X-Retell-Signature` via the official `retell-sdk` package | The future voice assistant ([AI_VOICE_ARCHITECTURE.md](AI_VOICE_ARCHITECTURE.md)) and the AI calling agent ([AI_CALLING_AGENT_PLAN.md](AI_CALLING_AGENT_PLAN.md), setup in [RETELL_SETUP.md](RETELL_SETUP.md)) |
 | PBX / other approved provider | No | None | Placeholder until a specific UAE telecom or PBX is approved and its API and webhook contract are verified |
 
 Both SDKs are server-only dependencies. They are imported only from server code and the pure adapter files, never from client components.
@@ -72,7 +72,8 @@ Both SDKs are server-only dependencies. They are imported only from server code 
     - otherwise COMPLETED.
   - `call_analyzed` and `transcript_updated` are kept as received events for 6F.3 and 6F.4.
   - Web calls are ignored.
-- **Calls:** EstateOS never starts Retell calls (`initiateCall` refuses).
+- **Calls:** EstateOS never starts an agent's call through Retell (`initiateCall` refuses). The one outgoing use is `placeAiCall`, for the AI calling agent only: Retell's agent rings the lead directly, and the call record (source `AI_AGENT`) is created before anything is dialled.
+- **Analysis:** `call_analyzed` events carry the post-call analysis (outcome, callback time, requirements) to EstateOS for AI agent calls only; the transcript and recording URL are never passed on. Analysis of any other Retell call is still recorded as not eligible.
 
 ## Connections and secrets
 

@@ -144,6 +144,21 @@ export function mapWorkspaceDataError(error: unknown): WorkspaceError {
     if (message.includes("COMMUNICATION_SETTINGS_CHANGED")) {
       return new WorkspaceError("CONFLICT", 409, "These settings were changed by a colleague. Reload and try again.");
     }
+    if (message.includes("AI_CALL_SETTINGS_CHANGED")) {
+      return new WorkspaceError("CONFLICT", 409, "The AI calling settings were changed by a colleague. Reload and try again.");
+    }
+    if (message.includes("AI_CALL_SETTINGS_REQUIRED")) {
+      return new WorkspaceError("VALIDATION_ERROR", 400, "Save the AI calling settings first.");
+    }
+    if (message.includes("AI_CALL_LINE_INVALID")) {
+      return new WorkspaceError("VALIDATION_ERROR", 400, "Choose a Retell connection and a voice assistant line of this company.");
+    }
+    if (message.includes("INVALID_BUDGET_RANGE")) {
+      return new WorkspaceError("VALIDATION_ERROR", 400, "The budget would go out of order (the minimum above the maximum). Edit the budget on the lead instead.");
+    }
+    if (message.includes("AI_CALL_SUGGESTION_CHANGED")) {
+      return new WorkspaceError("CONFLICT", 409, "This suggestion was already decided, or you cannot change this lead. Reload the lead.");
+    }
     if (/\b(?:COMMUNICATION_PROVIDER_CHANGED|CALL_STATUS_CHANGED)\b/.test(message)) {
       return new WorkspaceError("CONFLICT", 409, "This record was changed in another window or by a colleague. Reload and try again.");
     }

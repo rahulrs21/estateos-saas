@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { formatLeadDate, LeadField, LeadFormMessage, selectClassName, textareaClassName } from "@/modules/leads/components/lead-ui";
+import { AiCallSettingsSection } from "@/modules/ai-calls/components/ai-call-settings";
 import { communicationsGet, communicationsSend, errorMessage } from "../client";
 import type { CommunicationRules } from "../compliance";
 import { SUPPRESSION_REASON_LABELS, SUPPRESSION_REASONS } from "../model";
@@ -23,7 +24,7 @@ type Send = (path: string, method: "POST" | "PUT", body: unknown, success: strin
 
 const STATUS_LABELS: Record<string, string> = {NOT_CONFIGURED: "Not configured", CONFIGURED: "Not verified", VERIFIED: "Verified", DISABLED: "Disabled", ERROR: "Verification failed"};
 const LINE_STATUS: Record<string, string> = {PENDING: "Pending", ACTIVE: "Active", DISABLED: "Disabled"};
-const PURPOSES: Record<string, string> = {SALES: "Sales calls", SUPPORT: "Customer service", MARKETING: "Marketing calls", VOICE_ASSISTANT: "Voice assistant (test only)"};
+const PURPOSES: Record<string, string> = {SALES: "Sales calls", SUPPORT: "Customer service", MARKETING: "Marketing calls", VOICE_ASSISTANT: "Voice assistant / AI calling agent"};
 
 function Section({title, description, action, children}: {title: string; description: ReactNode; action?: ReactNode; children: ReactNode}) {
   return <Card className="gap-4 py-5 shadow-xs ring-border"><CardHeader className="px-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 space-y-1"><CardTitle role="heading" aria-level={2}>{title}</CardTitle><CardDescription>{description}</CardDescription></div>{action}</div></CardHeader><CardContent className="px-5">{children}</CardContent></Card>;
@@ -264,5 +265,6 @@ export function CommunicationSettingsView({organizationId}: {organizationId: str
     {providers && <ProvidersSection view={providers} send={send} />}
     {providers && <LinesSection view={providers} send={send} />}
     {suppressions && <SuppressionsSection view={suppressions} send={send} />}
+    {settings.canManage && <AiCallSettingsSection organizationId={organizationId} />}
   </div>;
 }

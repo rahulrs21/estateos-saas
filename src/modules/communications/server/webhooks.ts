@@ -106,6 +106,9 @@ export async function processProviderEvent(connection: Connection, event: Provid
     await sdk.markCallProviderEvent(dc, {organizationId, id: eventId, result, callId});
     return result;
   };
+  // The one exception to "no provider analysis" below: the AI calling agent's own calls, whose
+  // structured result (outcome, callback time, requirements) is the purpose of the call (docs/AI_CALLING_AGENT_PLAN.md).
+  if (event.kind === "ANALYSIS" && event.analysis) return mark(...await applyAiCallAnalysis(organizationId, connection.id, event));
   // EstateOS does not ingest provider recordings, transcripts or analysis (docs/CALL_PRIVACY_COMPLIANCE.md#provider-recordings-and-transcripts).
   if (event.kind !== "CALL_STATUS") return mark("NOT_ELIGIBLE");
   if (!event.status) return mark("IGNORED");
@@ -131,7 +134,7 @@ export async function processProviderEvent(connection: Connection, event: Provid
         if (!isDuplicate(error)) throw error;
         continue; // created by a concurrent delivery for the same call: resolve it again
       }
-      call = {id: callId, callStatus: sdk.CallStatus.INITIATED, startedAt: event.occurredAt ?? new Date().toISOString(), answeredAt: null, revision: 1, direction: sdk.CallDirection.INBOUND, leadId: lead?.id ?? null, agentMembershipId: line.assignedMembershipId};
+      call = {id: callId, callStatus: sdk.CallStatus.INITIATED, startedAt: event.occurredAt ?? new Date().toISOString(), answeredAt: null, revision: 1, direction: sdk.CallDirection.INBOUND, leadId: lead?.id ?? null, agentMembershipId: line.assignedMembershipId, source: sdk.CallSource.PROVIDER};
     }
     const current = call.callStatus as CallStatus;
     let next: CallStatus = event.status;
@@ -156,4 +159,20 @@ export async function processProviderEvent(connection: Connection, event: Provid
     }
   }
   return mark("NO_CHANGE");
+}
+
+/** An AI agent call's post-call analysis: matched to its call and job by EstateOS's own records, never by the payload's metadata. */
+async function applyAiCallAnalysis(organizationId: string, connectionId: string, event: ProviderCallEvent): Promise<[EventResult, string | null]> {
+  const dc = serverDataConnect();
+  const call = (await sdk.resolveProviderCall(dc, {organizationId, providerConnectionId: connectionId, providerCallId: event.providerCallId, lineNumber: "", customerNumber: ""})).data.calls[0];
+  if (!call) return ["UNMATCHED", null];
+  if (call.source !== "AI_AGENT") return ["NOT_ELIGIBLE", call.id];
+  const job = (await sdk.aiCallJobForCall(dc, {organizationId, callRecordId: call.id})).data.jobs[0];
+  if (!job) return ["UNMATCHED", call.id];
+  const metadata = event.analysis?.metadata as {jobId?: unknown} | undefined;
+  if (metadata?.jobId !== undefined && typeof metadata.jobId === "string" && canonicalUuid(metadata.jobId) !== canonicalUuid(job.id)) return ["NOT_ALLOWED", call.id];
+  // Loaded here, not at the top: the AI calling module itself imports communications.
+  const [{analysisFromProvider}, {completeAiCall}] = await Promise.all([import("@/modules/ai-calls/analysis"), import("@/modules/ai-calls/server/outcomes")]);
+  const result = await completeAiCall(organizationId, canonicalUuid(job.id), analysisFromProvider(event.analysis ?? {}));
+  return [result.recorded ? "APPLIED" : "NO_CHANGE", call.id];
 }

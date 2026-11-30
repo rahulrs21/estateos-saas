@@ -7,6 +7,27 @@ export type UUIDString = string;
 export type Int64String = string;
 export type DateString = string;
 
+export enum AiCallJobStatus {
+  SCHEDULED = "SCHEDULED",
+  CLAIMED = "CLAIMED",
+  CALLING = "CALLING",
+  DONE = "DONE",
+  SKIPPED = "SKIPPED",
+  CANCELLED = "CANCELLED",
+  FAILED = "FAILED",
+}
+export enum AiCallOutcome {
+  REQUIREMENTS_CAPTURED = "REQUIREMENTS_CAPTURED",
+  CALLBACK_REQUESTED = "CALLBACK_REQUESTED",
+  NOT_INTERESTED = "NOT_INTERESTED",
+  OPTED_OUT = "OPTED_OUT",
+  WRONG_NUMBER = "WRONG_NUMBER",
+  WANTS_PERSON = "WANTS_PERSON",
+  NO_ANSWER = "NO_ANSWER",
+  VOICEMAIL = "VOICEMAIL",
+  BUSY = "BUSY",
+  FAILED = "FAILED",
+}
 export enum AuditTargetType {
   ORGANIZATION = "ORGANIZATION",
   MEMBERSHIP = "MEMBERSHIP",
@@ -69,6 +90,8 @@ export enum AuditTargetType {
   META_LEAD_FORM = "META_LEAD_FORM",
   CAMPAIGN = "CAMPAIGN",
   META_AD_ACCOUNT = "META_AD_ACCOUNT",
+  AI_CALL_SETTINGS = "AI_CALL_SETTINGS",
+  AI_CALL_JOB = "AI_CALL_JOB",
 }
 export enum CallConsentStatus {
   NOTICE_GIVEN = "NOTICE_GIVEN",
@@ -98,6 +121,7 @@ export enum CallSource {
   MANUAL = "MANUAL",
   PROVIDER = "PROVIDER",
   SIMULATED = "SIMULATED",
+  AI_AGENT = "AI_AGENT",
 }
 export enum CallStatus {
   INITIATED = "INITIATED",
@@ -320,6 +344,7 @@ export enum VoiceTestSessionStatus {
 export interface AcknowledgeInboxReplyData {
   job?: OutboundMessageJob_Key | null;
   message?: InboxMessage_Key | null;
+  firstResponse: number;
   auditLog_insert: AuditLog_Key;
 }
 
@@ -384,6 +409,223 @@ export interface AgentAvailability_Key {
 export interface AiBrandProfile_Key {
   organizationId: UUIDString;
   __typename?: 'AiBrandProfile_Key';
+}
+
+export interface AiCallJobFactsData {
+  job?: {
+    id: UUIDString;
+    leadId: UUIDString;
+    attempt: number;
+    status: AiCallJobStatus;
+    claimToken?: UUIDString | null;
+    lead: {
+      id: UUIDString;
+      fullName: string;
+      status: LeadStatus;
+      createdAt: TimestampString;
+      archivedAt?: TimestampString | null;
+      firstResponseAt?: TimestampString | null;
+      assignedMembershipId?: UUIDString | null;
+      sourceId?: UUIDString | null;
+      phone?: string | null;
+      transactionType: TransactionType;
+      preferredLocation?: string | null;
+      propertyType?: string | null;
+      bedroomPreference?: string | null;
+      budgetMin?: number | null;
+      budgetMax?: number | null;
+      propertyInterest?: string | null;
+      contact?: {
+        fullName: string;
+        normalizedPhone?: string | null;
+        normalizedAlternatePhone?: string | null;
+      };
+      assignedMembership?: {
+        email: string;
+        userProfile?: {
+          displayName: string;
+        };
+      };
+      project?: {
+        projectName: string;
+      };
+    };
+  };
+  recent: ({
+    leadId: UUIDString;
+    counterpartyNumber?: string | null;
+  })[];
+}
+
+export interface AiCallJobFactsVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  since: TimestampString;
+}
+
+export interface AiCallJobForCallData {
+  jobs: ({
+    id: UUIDString;
+    status: AiCallJobStatus;
+    simulated: boolean;
+  })[];
+}
+
+export interface AiCallJobForCallVariables {
+  organizationId: UUIDString;
+  callRecordId: UUIDString;
+}
+
+export interface AiCallJob_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'AiCallJob_Key';
+}
+
+export interface AiCallOutcomeStateData {
+  job?: {
+    id: UUIDString;
+    leadId: UUIDString;
+    attempt: number;
+    status: AiCallJobStatus;
+    simulated: boolean;
+    counterpartyNumber?: string | null;
+    callRecordId?: UUIDString | null;
+    lead: {
+      id: UUIDString;
+      assignedMembershipId?: UUIDString | null;
+      transactionType: TransactionType;
+      preferredLocation?: string | null;
+      propertyType?: string | null;
+      bedroomPreference?: string | null;
+      budgetMin?: number | null;
+      budgetMax?: number | null;
+    };
+  };
+  settings?: {
+    maxAttempts: number;
+    retryDelayMinutes: number;
+    updatedByUid?: string | null;
+  };
+  communication?: {
+    revision: number;
+    timeZone: string;
+    callingWindowStart: string;
+    callingWindowEnd: string;
+    maxCallsPerContactPerDay: number;
+    telemarketingEnabled: boolean;
+    telemarketingApprovalReference?: string | null;
+    marketingWindowStart: string;
+    marketingWindowEnd: string;
+    marketingMaxCallsPerDay: number;
+    marketingMaxUnansweredPerWeek: number;
+    allowedCallingCodes: string;
+    liveCallingAttestedAt?: TimestampString | null;
+    liveCallingAttestationVersion?: string | null;
+    maxConcurrentLiveCalls: number;
+    maxLiveCallsPerAgentPerDay: number;
+    recordingEnabled: boolean;
+    retentionDays: number;
+    aiAnalysisEnabled: boolean;
+  };
+}
+
+export interface AiCallOutcomeStateVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+}
+
+export interface AiCallSettings_Key {
+  organizationId: UUIDString;
+  __typename?: 'AiCallSettings_Key';
+}
+
+export interface AiCallWorkerStateData {
+  settings?: {
+    revision: number;
+    enabled: boolean;
+    delayMinutes: number;
+    maxAttempts: number;
+    retryDelayMinutes: number;
+    leadSourceIds: string;
+    membershipIds: string;
+    dailyCallCap: number;
+    monthlyMinuteCap: number;
+    disclosureText: string;
+    providerConnectionId?: UUIDString | null;
+    phoneLineId?: UUIDString | null;
+    liveAttestedAt?: TimestampString | null;
+    liveAttestationVersion?: string | null;
+    updatedByUid?: string | null;
+    providerConnection?: {
+      id: UUIDString;
+      providerType: CommunicationProviderType;
+      connectionStatus: CommunicationConnectionStatus;
+      secretRef?: string | null;
+      externalAccountId?: string | null;
+    };
+    phoneLine?: {
+      id: UUIDString;
+      phoneNumber: string;
+      status: PhoneLineStatus;
+      registrationConfirmedAt?: TimestampString | null;
+      linePurpose: PhoneLinePurpose;
+      providerConnectionId: UUIDString;
+    };
+  };
+  communication?: {
+    revision: number;
+    timeZone: string;
+    callingWindowStart: string;
+    callingWindowEnd: string;
+    maxCallsPerContactPerDay: number;
+    telemarketingEnabled: boolean;
+    telemarketingApprovalReference?: string | null;
+    marketingWindowStart: string;
+    marketingWindowEnd: string;
+    marketingMaxCallsPerDay: number;
+    marketingMaxUnansweredPerWeek: number;
+    allowedCallingCodes: string;
+    liveCallingAttestedAt?: TimestampString | null;
+    liveCallingAttestationVersion?: string | null;
+    maxConcurrentLiveCalls: number;
+    maxLiveCallsPerAgentPerDay: number;
+    recordingEnabled: boolean;
+    retentionDays: number;
+    aiAnalysisEnabled: boolean;
+  };
+  organization?: {
+    name: string;
+  };
+  dueLeads: ({
+    id: UUIDString;
+    createdAt: TimestampString;
+  })[];
+  dueJobs: ({
+    id: UUIDString;
+    leadId: UUIDString;
+    attempt: number;
+    status: AiCallJobStatus;
+  })[];
+  staleCalls: ({
+    id: UUIDString;
+  })[];
+  today: ({
+    count: number;
+  })[];
+  month: ({
+    seconds?: number | null;
+  })[];
+}
+
+export interface AiCallWorkerStateVariables {
+  organizationId: UUIDString;
+  createdFrom: TimestampString;
+  createdTo: TimestampString;
+  now: TimestampString;
+  dayStart: TimestampString;
+  monthStart: TimestampString;
+  staleBefore: TimestampString;
 }
 
 export interface AiContentDraft_Key {
@@ -849,6 +1091,18 @@ export interface ChannelCredential_Key {
   __typename?: 'ChannelCredential_Key';
 }
 
+export interface ClaimAiCallJobData {
+  job?: AiCallJob_Key | null;
+}
+
+export interface ClaimAiCallJobVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  claimToken: UUIDString;
+  now: TimestampString;
+  leaseUntil: TimestampString;
+}
+
 export interface ClaimInboxMediaFetchData {
   inboxAttachment_update?: InboxAttachment_Key | null;
 }
@@ -1075,6 +1329,92 @@ export interface CommunicationSuppression_Key {
   __typename?: 'CommunicationSuppression_Key';
 }
 
+export interface CompleteAiCallJobData {
+  job?: AiCallJob_Key | null;
+  location: number;
+  propertyType: number;
+  bedrooms: number;
+  budgetMin: number;
+  budgetMax: number;
+  suggestion1: LeadRequirementSuggestion_Key;
+  suggestion2: LeadRequirementSuggestion_Key;
+  suggestion3: LeadRequirementSuggestion_Key;
+  suggestion4: LeadRequirementSuggestion_Key;
+  suggestion5: LeadRequirementSuggestion_Key;
+  suggestion6: LeadRequirementSuggestion_Key;
+  followUp: LeadFollowUp_Key;
+  notification: InAppNotification_Key;
+  suppression: CommunicationSuppression_Key;
+  retry: AiCallJob_Key;
+  callStatus: number;
+  activity_insert: Activity_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface CompleteAiCallJobVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  outcome: AiCallOutcome;
+  callbackAt?: TimestampString | null;
+  requirementsJson?: string | null;
+  appliedFields?: string | null;
+  summary?: string | null;
+  durationSeconds?: number | null;
+  note: string;
+  actorUid: string;
+  fillLocation: boolean;
+  location?: string | null;
+  fillPropertyType: boolean;
+  propertyType?: string | null;
+  fillBedrooms: boolean;
+  bedrooms?: string | null;
+  fillBudgetMin: boolean;
+  budgetMin?: number | null;
+  fillBudgetMax: boolean;
+  budgetMax?: number | null;
+  s1: boolean;
+  s1Field: string;
+  s1Current?: string | null;
+  s1Value: string;
+  s2: boolean;
+  s2Field: string;
+  s2Current?: string | null;
+  s2Value: string;
+  s3: boolean;
+  s3Field: string;
+  s3Current?: string | null;
+  s3Value: string;
+  s4: boolean;
+  s4Field: string;
+  s4Current?: string | null;
+  s4Value: string;
+  s5: boolean;
+  s5Field: string;
+  s5Current?: string | null;
+  s5Value: string;
+  s6: boolean;
+  s6Field: string;
+  s6Current?: string | null;
+  s6Value: string;
+  hasFollowUp: boolean;
+  followUpId: UUIDString;
+  followUpTitle: string;
+  followUpAt: TimestampString;
+  notificationId: UUIDString;
+  notificationTitle: string;
+  notificationBody: string;
+  hasSuppression: boolean;
+  suppressionId: UUIDString;
+  suppressionNumber: string;
+  suppressionScope: CommunicationSuppressionScope;
+  suppressionReason: CommunicationSuppressionReason;
+  hasRetry: boolean;
+  retryId: UUIDString;
+  retryAt: TimestampString;
+  setCallStatus: boolean;
+  callStatus: CallStatus;
+}
+
 export interface CompleteInboxEventData {
   inboxEvent_update?: InboxEvent_Key | null;
 }
@@ -1119,6 +1459,18 @@ export interface Contact_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'Contact_Key';
+}
+
+export interface CreateAiCallJobData {
+  aiCallJob_insert: AiCallJob_Key;
+}
+
+export interface CreateAiCallJobVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  leadId: UUIDString;
+  attempt: number;
+  dueAt: TimestampString;
 }
 
 export interface CreateCallAiSuggestionData {
@@ -1429,6 +1781,7 @@ export interface CreateIncomingProviderCallVariables {
 
 export interface CreateMeetingData {
   meeting: CommunicationMeeting_Key;
+  firstResponse: number;
   activity: Activity_Key;
   auditLog_insert: AuditLog_Key;
   automationEvent_insert: AutomationEvent_Key;
@@ -1514,6 +1867,34 @@ export interface DecideInboxReplyVariables {
   note?: string | null;
 }
 
+export interface DecideLeadRequirementSuggestionData {
+  decided?: LeadRequirementSuggestion_Key | null;
+  location?: Lead_Key | null;
+  propertyType?: Lead_Key | null;
+  bedrooms?: Lead_Key | null;
+  budgetMin?: Lead_Key | null;
+  budgetMax?: Lead_Key | null;
+  transaction?: Lead_Key | null;
+  activity_insert: Activity_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface DecideLeadRequirementSuggestionVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  accept: boolean;
+  field: string;
+  setLocation: boolean;
+  setPropertyType: boolean;
+  setBedrooms: boolean;
+  setBudgetMin: boolean;
+  setBudgetMax: boolean;
+  setTransactionType: boolean;
+  textValue?: string | null;
+  numberValue?: number | null;
+  transactionType?: TransactionType | null;
+}
+
 export interface DecideMeetingSuggestionData {
   meeting?: CommunicationMeeting_Key | null;
   auditLog_insert: AuditLog_Key;
@@ -1524,6 +1905,17 @@ export interface DecideMeetingSuggestionVariables {
   id: UUIDString;
   expectedRevision: number;
   suggestionDecisionsJson: string;
+}
+
+export interface DeferAiCallJobData {
+  aiCallJob_update?: AiCallJob_Key | null;
+}
+
+export interface DeferAiCallJobVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  claimToken: UUIDString;
+  dueAt: TimestampString;
 }
 
 export interface DeleteCallRecordingData {
@@ -1809,6 +2201,72 @@ export interface FloorPlan_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'FloorPlan_Key';
+}
+
+export interface GetAiCallSettingsData {
+  admin?: {
+    id: UUIDString;
+  };
+  settings?: {
+    revision: number;
+    enabled: boolean;
+    delayMinutes: number;
+    maxAttempts: number;
+    retryDelayMinutes: number;
+    leadSourceIds: string;
+    membershipIds: string;
+    dailyCallCap: number;
+    monthlyMinuteCap: number;
+    disclosureText: string;
+    providerConnectionId?: UUIDString | null;
+    phoneLineId?: UUIDString | null;
+    liveAttestedAt?: TimestampString | null;
+    liveAttestationVersion?: string | null;
+    updatedAt: TimestampString;
+  };
+  connections: ({
+    id: UUIDString;
+    displayName: string;
+    connectionStatus: CommunicationConnectionStatus;
+    externalAccountId?: string | null;
+    secretRef?: string | null;
+  })[];
+  lines: ({
+    id: UUIDString;
+    phoneNumber: string;
+    status: PhoneLineStatus;
+    registrationConfirmedAt?: TimestampString | null;
+    providerConnectionId: UUIDString;
+  })[];
+  sources: ({
+    id: UUIDString;
+    name: string;
+  })[];
+  members: ({
+    id: UUIDString;
+    email: string;
+    role: MembershipRole;
+  })[];
+  jobs: ({
+    id: UUIDString;
+    leadId: UUIDString;
+    attempt: number;
+    status: AiCallJobStatus;
+    dueAt: TimestampString;
+    skipReason?: string | null;
+    outcome?: AiCallOutcome | null;
+    simulated: boolean;
+    durationSeconds?: number | null;
+    completedAt?: TimestampString | null;
+    createdAt: TimestampString;
+    lead: {
+      fullName: string;
+    };
+  })[];
+}
+
+export interface GetAiCallSettingsVariables {
+  organizationId: UUIDString;
 }
 
 export interface GetCallAiSuggestionData {
@@ -2215,6 +2673,56 @@ export interface GetInboxSettingsData {
 
 export interface GetInboxSettingsVariables {
   organizationId: UUIDString;
+}
+
+export interface GetLeadAiCallData {
+  me?: {
+    id: UUIDString;
+    role: MembershipRole;
+  };
+  lead?: {
+    id: UUIDString;
+    status: LeadStatus;
+    createdAt: TimestampString;
+    archivedAt?: TimestampString | null;
+    firstResponseAt?: TimestampString | null;
+    firstResponseKind?: string | null;
+    assignedMembershipId?: UUIDString | null;
+    sourceId?: UUIDString | null;
+    jobs: ({
+      id: UUIDString;
+      attempt: number;
+      status: AiCallJobStatus;
+      dueAt: TimestampString;
+      skipReason?: string | null;
+      outcome?: AiCallOutcome | null;
+      callbackAt?: TimestampString | null;
+      requirementsJson?: string | null;
+      appliedFields?: string | null;
+      summary?: string | null;
+      durationSeconds?: number | null;
+      simulated: boolean;
+      completedAt?: TimestampString | null;
+      createdAt: TimestampString;
+      callRecordId?: UUIDString | null;
+    })[];
+    suggestions: ({
+      id: UUIDString;
+      field: string;
+      currentValue?: string | null;
+      suggestedValue: string;
+      createdAt: TimestampString;
+    })[];
+  };
+  settings?: {
+    enabled: boolean;
+    delayMinutes: number;
+  };
+}
+
+export interface GetLeadAiCallVariables {
+  organizationId: UUIDString;
+  leadId: UUIDString;
 }
 
 export interface GetMeetingData {
@@ -2978,6 +3486,12 @@ export interface LeadQualificationDetails_Key {
   __typename?: 'LeadQualificationDetails_Key';
 }
 
+export interface LeadRequirementSuggestion_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'LeadRequirementSuggestion_Key';
+}
+
 export interface LeadSource_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -3019,6 +3533,12 @@ export interface LinkInboxConversationVariables {
   identityMatches: boolean;
   attribute?: boolean;
   replaceSource?: boolean;
+}
+
+export interface ListAiCallOrganizationsData {
+  settings: ({
+    organizationId: UUIDString;
+  } & AiCallSettings_Key)[];
 }
 
 export interface ListCallSummariesData {
@@ -3708,6 +4228,7 @@ export interface LogContactCallVariables {
 
 export interface LogLeadCallData {
   call: CallRecord_Key;
+  firstResponse: number;
   activity_insert: Activity_Key;
   auditLog_insert: AuditLog_Key;
   suppression: CommunicationSuppression_Key;
@@ -3935,6 +4456,18 @@ export interface MarkInboxLeadConversationsSimulatedData {
 export interface MarkInboxLeadConversationsSimulatedVariables {
   organizationId: UUIDString;
   actorUid: string;
+  leadId: UUIDString;
+}
+
+export interface MarkLeadHandlingData {
+  firstResponse: number;
+  cancelled: number;
+  activity_insert: Activity_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface MarkLeadHandlingVariables {
+  organizationId: UUIDString;
   leadId: UUIDString;
 }
 
@@ -4414,6 +4947,7 @@ export interface ResolveProviderCallData {
     direction: CallDirection;
     leadId?: UUIDString | null;
     agentMembershipId: UUIDString;
+    source: CallSource;
   })[];
   lines: ({
     id: UUIDString;
@@ -4468,6 +5002,31 @@ export interface RevokeLiveCallingAttestationData {
 
 export interface RevokeLiveCallingAttestationVariables {
   organizationId: UUIDString;
+}
+
+export interface SaveAiCallSettingsData {
+  created: AiCallSettings_Key;
+  updated?: AiCallSettings_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface SaveAiCallSettingsVariables {
+  organizationId: UUIDString;
+  create: boolean;
+  expectedRevision: number;
+  enabled: boolean;
+  delayMinutes: number;
+  maxAttempts: number;
+  retryDelayMinutes: number;
+  leadSourceIds: string;
+  membershipIds: string;
+  dailyCallCap: number;
+  monthlyMinuteCap: number;
+  disclosureText: string;
+  hasConnection: boolean;
+  providerConnectionId?: UUIDString | null;
+  hasLine: boolean;
+  phoneLineId?: UUIDString | null;
 }
 
 export interface SaveChannelAccessTokenData {
@@ -4582,6 +5141,18 @@ export interface ScheduledAutomationJob_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'ScheduledAutomationJob_Key';
+}
+
+export interface SetAiCallLiveAttestationData {
+  confirmed?: AiCallSettings_Key | null;
+  revoked?: AiCallSettings_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface SetAiCallLiveAttestationVariables {
+  organizationId: UUIDString;
+  confirm: boolean;
+  version: string;
 }
 
 export interface SetChannelConnectionEnabledData {
@@ -4724,8 +5295,42 @@ export interface SimulatedCallFilesVariables {
   actorUid: string;
 }
 
+export interface SkipAiCallJobData {
+  job?: AiCallJob_Key | null;
+  activity_insert: Activity_Key;
+}
+
+export interface SkipAiCallJobVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  claimToken: UUIDString;
+  reason: string;
+  actorUid: string;
+}
+
+export interface StartAiCallJobData {
+  call: CallRecord_Key;
+  job?: AiCallJob_Key | null;
+  activity_insert: Activity_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface StartAiCallJobVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  claimToken: UUIDString;
+  callId: UUIDString;
+  number: string;
+  simulated: boolean;
+  providerConnectionId?: UUIDString | null;
+  phoneLineId?: UUIDString | null;
+  callerNumber?: string | null;
+  actorUid: string;
+}
+
 export interface StartLeadCallData {
   call: CallRecord_Key;
+  firstResponse: number;
   activity_insert: Activity_Key;
   automationEvent_insert: AutomationEvent_Key;
   auditLog_insert: AuditLog_Key;
@@ -5068,6 +5673,91 @@ export interface WorkTask_Key {
   id: UUIDString;
   __typename?: 'WorkTask_Key';
 }
+
+/** Generated Node Admin SDK operation action function for the 'GetAiCallSettings' Query. Allow users to execute without passing in DataConnect. */
+export function getAiCallSettings(dc: DataConnect, vars: GetAiCallSettingsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<GetAiCallSettingsData>>;
+/** Generated Node Admin SDK operation action function for the 'GetAiCallSettings' Query. Allow users to pass in custom DataConnect instances. */
+export function getAiCallSettings(vars: GetAiCallSettingsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<GetAiCallSettingsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SaveAiCallSettings' Mutation. Allow users to execute without passing in DataConnect. */
+export function saveAiCallSettings(dc: DataConnect, vars: SaveAiCallSettingsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveAiCallSettingsData>>;
+/** Generated Node Admin SDK operation action function for the 'SaveAiCallSettings' Mutation. Allow users to pass in custom DataConnect instances. */
+export function saveAiCallSettings(vars: SaveAiCallSettingsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveAiCallSettingsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SetAiCallLiveAttestation' Mutation. Allow users to execute without passing in DataConnect. */
+export function setAiCallLiveAttestation(dc: DataConnect, vars: SetAiCallLiveAttestationVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetAiCallLiveAttestationData>>;
+/** Generated Node Admin SDK operation action function for the 'SetAiCallLiveAttestation' Mutation. Allow users to pass in custom DataConnect instances. */
+export function setAiCallLiveAttestation(vars: SetAiCallLiveAttestationVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetAiCallLiveAttestationData>>;
+
+/** Generated Node Admin SDK operation action function for the 'GetLeadAiCall' Query. Allow users to execute without passing in DataConnect. */
+export function getLeadAiCall(dc: DataConnect, vars: GetLeadAiCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<GetLeadAiCallData>>;
+/** Generated Node Admin SDK operation action function for the 'GetLeadAiCall' Query. Allow users to pass in custom DataConnect instances. */
+export function getLeadAiCall(vars: GetLeadAiCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<GetLeadAiCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'MarkLeadHandling' Mutation. Allow users to execute without passing in DataConnect. */
+export function markLeadHandling(dc: DataConnect, vars: MarkLeadHandlingVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MarkLeadHandlingData>>;
+/** Generated Node Admin SDK operation action function for the 'MarkLeadHandling' Mutation. Allow users to pass in custom DataConnect instances. */
+export function markLeadHandling(vars: MarkLeadHandlingVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MarkLeadHandlingData>>;
+
+/** Generated Node Admin SDK operation action function for the 'DecideLeadRequirementSuggestion' Mutation. Allow users to execute without passing in DataConnect. */
+export function decideLeadRequirementSuggestion(dc: DataConnect, vars: DecideLeadRequirementSuggestionVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DecideLeadRequirementSuggestionData>>;
+/** Generated Node Admin SDK operation action function for the 'DecideLeadRequirementSuggestion' Mutation. Allow users to pass in custom DataConnect instances. */
+export function decideLeadRequirementSuggestion(vars: DecideLeadRequirementSuggestionVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DecideLeadRequirementSuggestionData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ListAiCallOrganizations' Query. Allow users to execute without passing in DataConnect. */
+export function listAiCallOrganizations(dc: DataConnect, options?: OperationOptions): Promise<ExecuteOperationResponse<ListAiCallOrganizationsData>>;
+/** Generated Node Admin SDK operation action function for the 'ListAiCallOrganizations' Query. Allow users to pass in custom DataConnect instances. */
+export function listAiCallOrganizations(options?: OperationOptions): Promise<ExecuteOperationResponse<ListAiCallOrganizationsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'AiCallWorkerState' Query. Allow users to execute without passing in DataConnect. */
+export function aiCallWorkerState(dc: DataConnect, vars: AiCallWorkerStateVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AiCallWorkerStateData>>;
+/** Generated Node Admin SDK operation action function for the 'AiCallWorkerState' Query. Allow users to pass in custom DataConnect instances. */
+export function aiCallWorkerState(vars: AiCallWorkerStateVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AiCallWorkerStateData>>;
+
+/** Generated Node Admin SDK operation action function for the 'CreateAiCallJob' Mutation. Allow users to execute without passing in DataConnect. */
+export function createAiCallJob(dc: DataConnect, vars: CreateAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateAiCallJobData>>;
+/** Generated Node Admin SDK operation action function for the 'CreateAiCallJob' Mutation. Allow users to pass in custom DataConnect instances. */
+export function createAiCallJob(vars: CreateAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateAiCallJobData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ClaimAiCallJob' Mutation. Allow users to execute without passing in DataConnect. */
+export function claimAiCallJob(dc: DataConnect, vars: ClaimAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ClaimAiCallJobData>>;
+/** Generated Node Admin SDK operation action function for the 'ClaimAiCallJob' Mutation. Allow users to pass in custom DataConnect instances. */
+export function claimAiCallJob(vars: ClaimAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ClaimAiCallJobData>>;
+
+/** Generated Node Admin SDK operation action function for the 'AiCallJobFacts' Query. Allow users to execute without passing in DataConnect. */
+export function aiCallJobFacts(dc: DataConnect, vars: AiCallJobFactsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AiCallJobFactsData>>;
+/** Generated Node Admin SDK operation action function for the 'AiCallJobFacts' Query. Allow users to pass in custom DataConnect instances. */
+export function aiCallJobFacts(vars: AiCallJobFactsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AiCallJobFactsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'DeferAiCallJob' Mutation. Allow users to execute without passing in DataConnect. */
+export function deferAiCallJob(dc: DataConnect, vars: DeferAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DeferAiCallJobData>>;
+/** Generated Node Admin SDK operation action function for the 'DeferAiCallJob' Mutation. Allow users to pass in custom DataConnect instances. */
+export function deferAiCallJob(vars: DeferAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DeferAiCallJobData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SkipAiCallJob' Mutation. Allow users to execute without passing in DataConnect. */
+export function skipAiCallJob(dc: DataConnect, vars: SkipAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SkipAiCallJobData>>;
+/** Generated Node Admin SDK operation action function for the 'SkipAiCallJob' Mutation. Allow users to pass in custom DataConnect instances. */
+export function skipAiCallJob(vars: SkipAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SkipAiCallJobData>>;
+
+/** Generated Node Admin SDK operation action function for the 'StartAiCallJob' Mutation. Allow users to execute without passing in DataConnect. */
+export function startAiCallJob(dc: DataConnect, vars: StartAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<StartAiCallJobData>>;
+/** Generated Node Admin SDK operation action function for the 'StartAiCallJob' Mutation. Allow users to pass in custom DataConnect instances. */
+export function startAiCallJob(vars: StartAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<StartAiCallJobData>>;
+
+/** Generated Node Admin SDK operation action function for the 'AiCallJobForCall' Query. Allow users to execute without passing in DataConnect. */
+export function aiCallJobForCall(dc: DataConnect, vars: AiCallJobForCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AiCallJobForCallData>>;
+/** Generated Node Admin SDK operation action function for the 'AiCallJobForCall' Query. Allow users to pass in custom DataConnect instances. */
+export function aiCallJobForCall(vars: AiCallJobForCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AiCallJobForCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'AiCallOutcomeState' Query. Allow users to execute without passing in DataConnect. */
+export function aiCallOutcomeState(dc: DataConnect, vars: AiCallOutcomeStateVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AiCallOutcomeStateData>>;
+/** Generated Node Admin SDK operation action function for the 'AiCallOutcomeState' Query. Allow users to pass in custom DataConnect instances. */
+export function aiCallOutcomeState(vars: AiCallOutcomeStateVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AiCallOutcomeStateData>>;
+
+/** Generated Node Admin SDK operation action function for the 'CompleteAiCallJob' Mutation. Allow users to execute without passing in DataConnect. */
+export function completeAiCallJob(dc: DataConnect, vars: CompleteAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CompleteAiCallJobData>>;
+/** Generated Node Admin SDK operation action function for the 'CompleteAiCallJob' Mutation. Allow users to pass in custom DataConnect instances. */
+export function completeAiCallJob(vars: CompleteAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CompleteAiCallJobData>>;
 
 /** Generated Node Admin SDK operation action function for the 'ListCallSummaries' Query. Allow users to execute without passing in DataConnect. */
 export function listCallSummaries(dc: DataConnect, vars: ListCallSummariesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ListCallSummariesData>>;

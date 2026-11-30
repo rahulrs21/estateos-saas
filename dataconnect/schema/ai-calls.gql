@@ -1,0 +1,96 @@
+# AI calling agent (docs/AI_CALLING_AGENT_PLAN.md). When nobody has responded to a new
+# lead within the company's delay, the automation worker places one AI phone call
+# (Retell, or the simulated provider in development). The AI asks the lead's
+# requirements or a callback time; results come back after the call and fill only
+# empty lead fields. Every write is server-only; members read through checked queries.
+
+enum AiCallJobStatus { SCHEDULED CLAIMED CALLING DONE SKIPPED CANCELLED FAILED }
+enum AiCallOutcome { REQUIREMENTS_CAPTURED CALLBACK_REQUESTED NOT_INTERESTED OPTED_OUT WRONG_NUMBER WANTS_PERSON NO_ANSWER VOICEMAIL BUSY FAILED }
+enum LeadRequirementSuggestionStatus { PENDING ACCEPTED DISCARDED }
+
+# One per company. Off until an OWNER or ADMIN turns it on. Real (provider) calls also
+# need the versioned live attestation: legal review done and the line registered.
+type AiCallSettings @table(key: ["organization"]) {
+  organizationId: UUID!
+  organization: Organization!
+  revision: Int! @default(value: 1)
+  enabled: Boolean! @default(value: false)
+  delayMinutes: Int! @default(value: 30)
+  maxAttempts: Int! @default(value: 2)
+  retryDelayMinutes: Int! @default(value: 60)
+  # Comma-separated IDs; empty means every lead source / every assigned agent.
+  leadSourceIds: String! @default(value: "") @col(dataType: "varchar(2000)")
+  membershipIds: String! @default(value: "") @col(dataType: "varchar(2000)")
+  dailyCallCap: Int! @default(value: 20)
+  monthlyMinuteCap: Int! @default(value: 300)
+  # Spoken first; must say it is an AI / virtual assistant (checked by the server).
+  disclosureText: String! @col(dataType: "varchar(500)")
+    @default(value: "Hi, this is the virtual assistant, an AI, calling on behalf of the agency about your property enquiry.")
+  providerConnectionId: UUID
+  providerConnection: CommunicationProviderConnection @ref(fields: ["organizationId", "providerConnectionId"], references: ["organizationId", "id"])
+  phoneLineId: UUID
+  phoneLine: CommunicationPhoneLine @ref(fields: ["organizationId", "phoneLineId"], references: ["organizationId", "id"])
+  liveAttestedBy: UserProfile
+  liveAttestedAt: Timestamp
+  liveAttestationVersion: String @col(dataType: "varchar(20)")
+  updatedBy: UserProfile
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# One row per lead and attempt (the unique key stops a lead being called twice by mistake).
+# Claimed by the worker with a lease and a claim token, as ScheduledAutomationJob is.
+type AiCallJob @table(key: ["organization", "id"])
+  @unique(fields: ["organizationId", "leadId", "attempt"])
+  @index(fields: ["organizationId", "status", "dueAt"])
+  @index(fields: ["organizationId", "leadId"])
+  @index(fields: ["organizationId", "callRecordId"])
+  @index(fields: ["organizationId", "createdAt"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  leadId: UUID!
+  lead: Lead! @ref(fields: ["organizationId", "leadId"], references: ["organizationId", "id"])
+  attempt: Int! @default(value: 1)
+  status: AiCallJobStatus! @default(value: SCHEDULED)
+  dueAt: Timestamp!
+  claimToken: UUID
+  leaseUntil: Timestamp
+  simulated: Boolean! @default(value: false)
+  skipReason: String @col(dataType: "varchar(64)")
+  errorCode: String @col(dataType: "varchar(64)")
+  callRecordId: UUID
+  callRecord: CallRecord @ref(fields: ["organizationId", "callRecordId"], references: ["organizationId", "id"])
+  counterpartyNumber: String @col(dataType: "varchar(32)")
+  outcome: AiCallOutcome
+  callbackAt: Timestamp
+  # Validated requirement answers (src/modules/ai-calls/requirements.ts), and the lead fields they filled.
+  requirementsJson: String @col(dataType: "varchar(4000)")
+  appliedFields: String @col(dataType: "varchar(300)")
+  summary: String @col(dataType: "varchar(2000)")
+  durationSeconds: Int
+  completedAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# An AI-captured answer that differs from a value already on the lead. The lead keeps
+# its value until a member who may edit the lead accepts the suggestion.
+type LeadRequirementSuggestion @table(key: ["organization", "id"])
+  @unique(fields: ["organizationId", "jobId", "field"])
+  @index(fields: ["organizationId", "leadId", "status"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  leadId: UUID!
+  lead: Lead! @ref(fields: ["organizationId", "leadId"], references: ["organizationId", "id"])
+  jobId: UUID!
+  job: AiCallJob! @ref(fields: ["organizationId", "jobId"], references: ["organizationId", "id"])
+  field: String! @col(dataType: "varchar(32)")
+  currentValue: String @col(dataType: "varchar(500)")
+  suggestedValue: String! @col(dataType: "varchar(500)")
+  status: LeadRequirementSuggestionStatus! @default(value: PENDING)
+  decidedBy: UserProfile
+  decidedAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+}

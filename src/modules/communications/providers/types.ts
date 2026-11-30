@@ -54,6 +54,8 @@ export interface ProviderCallEvent {
   durationSeconds: number | null;
   /** Provider wording kept for diagnostics (for example a disconnection reason). */
   detail: string | null;
+  /** ANALYSIS events: the provider's post-call analysis, read only for AI agent calls (src/modules/ai-calls/analysis.ts). */
+  analysis?: Record<string, unknown> | null;
 }
 
 export class WebhookPayloadError extends Error {
@@ -69,6 +71,18 @@ export interface OutboundCallRequest {
   customerNumber: string;
   /** Where the provider sends signed status events. */
   statusCallbackUrl: string;
+}
+
+/** An AI agent call (docs/AI_CALLING_AGENT_PLAN.md): the provider's voice agent rings the lead directly. */
+export interface AiCallRequest {
+  /** The company line (caller ID), as registered with the provider. */
+  from: string;
+  /** The lead's number on record. */
+  to: string;
+  /** Echoed back on every webhook; never trusted for the company (that comes from the connection). */
+  metadata: {organizationId: string; jobId: string; callRecordId: string};
+  /** Values the agent's prompt uses ({{first_name}} and so on). Strings only. */
+  dynamicVariables: Record<string, string>;
 }
 
 export interface TelephonyAdapter {
@@ -89,6 +103,8 @@ export interface TelephonyAdapter {
   verifyCredentials(account: {externalAccountId: string | null}, secret: string): Promise<{ok: boolean; note: string}>;
   initiateCall(account: {externalAccountId: string | null}, secret: string, request: OutboundCallRequest): Promise<{providerCallId: string}>;
   endCall(account: {externalAccountId: string | null}, secret: string, providerCallId: string): Promise<void>;
+  /** Only voice agent platforms: start an AI agent call to a lead. */
+  placeAiCall?(account: {externalAccountId: string | null}, secret: string, request: AiCallRequest): Promise<{providerCallId: string}>;
 }
 
 export class ProviderNotSupportedError extends Error {

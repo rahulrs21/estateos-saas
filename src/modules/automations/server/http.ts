@@ -23,6 +23,7 @@ import { pollDueConnections } from "@/modules/lead-ads/server/poll";
 import { syncDueMetaAdAccounts } from "@/modules/campaigns/server/meta-ads";
 import { generateWorkflowDraft } from "./generate";
 import { completeWorkTask, listMyTasks } from "./tasks";
+import { runAiCallTick } from "@/modules/ai-calls/server/worker";
 import {
   WorkflowValidationError, automationMetrics, createWorkflow, getExecution, getWorkflow, listExecutions, listWorkflows, runWorkflow, saveWorkflow, transitionWorkflow,
 } from "./workflows";
@@ -193,7 +194,14 @@ export async function tickResponse(request: Request) {
       console.error(JSON.stringify({event: "campaigns.meta.sync_due_failed", name: error instanceof Error ? error.name : typeof error}));
       return null;
     });
-    return Response.json({data: {...result, errors: result.errors.length, communications, inbox, inboxRetention, mailboxes, media, metaLeads, metaPolls, metaSpend}}, {headers: {"Cache-Control": "no-store"}});
+    // AI calls to new leads nobody responded to in time (docs/AI_CALLING_AGENT_PLAN.md); its failure never fails the tick.
+    const aiCalls = await runAiCallTick().catch(error => {
+      console.error(JSON.stringify({event: "ai_calls.tick_failed", name: error instanceof Error ? error.name : typeof error}));
+      return null;
+    });
+    if (aiCalls?.errors.length) console.error(JSON.stringify({event: "ai_calls.tick_errors", count: aiCalls.errors.length, first: aiCalls.errors[0]?.slice(0, 300)}));
+    return Response.json({data: {...result, errors: result.errors.length, communications, inbox, inboxRetention, mailboxes, media, metaLeads, metaPolls, metaSpend,
+      aiCalls: aiCalls ? {...aiCalls, errors: aiCalls.errors.length} : null}}, {headers: {"Cache-Control": "no-store"}});
   } catch (error) {
     console.error(JSON.stringify({event: "automations.tick_failed", name: error instanceof Error ? error.name : typeof error, detail: error instanceof Error ? error.message.slice(0, 200) : undefined}));
     return Response.json({error: {code: "TICK_FAILED", message: "The automation tick failed; it will be retried."}}, {status: 503});

@@ -1,6 +1,20 @@
 # AI calling agent for new leads (plan)
 
-**Status: plan only. Nothing here is built.** Written 2026-11-27, revised 2026-11-30 to add requirement capture. Proposed to follow 7G (WhatsApp media) and 7F.4 (Google/TikTok campaigns); the phase number is still to be decided.
+**Status: v1 built on branch `feature/ai-calling` (2026-11-30), tested with the simulated provider; no real call has been placed.** Planned 2026-11-27, revised 2026-11-30.
+
+## Build status (v1)
+
+| Step | State |
+| --- | --- |
+| AC.1 First response: `Lead.firstResponseAt` set once by a call, a sent reply, a meeting, a viewing, a status or stage change past NEW, or **I'm handling this** | Built |
+| AC.2 Settings, jobs and the worker (`src/modules/ai-calls/server/worker.ts`, run by the automation tick) | Built |
+| AC.3 Outcomes: callback follow-up, empty lead fields filled, suggestions, opt-out suppression, one retry | Built |
+| AC.4 Retell: `placeAiCall`, `call_analyzed` read for AI calls only | Built, not tried against a real account |
+| AC.5 Calling settings section; lead card with countdown, result, suggestions and the developer simulator | Built |
+| Leads list badges and filters; dashboard speed to lead | Not built yet |
+| AC.7 Retell sandbox on staging, AC.8 pilot | Needs a Retell account, a number and approval ([RETELL_SETUP.md](RETELL_SETUP.md)) |
+
+v1 differs from the plan below in three places: there is **no live meeting booking** (and so no mid-call function endpoints): results come only from Retell's post-call analysis. The default delay is **30 minutes**. AI calls keep to the stricter of the calling hours and the marketing hours (09:00 to 18:00 by default).
 
 ## Goal
 
