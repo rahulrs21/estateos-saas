@@ -2120,6 +2120,15 @@ export interface EmailReplyThreadVariables {
   conversationId: UUIDString;
 }
 
+export interface ExpediteAiCallJobData {
+  aiCallJob_update?: AiCallJob_Key | null;
+}
+
+export interface ExpediteAiCallJobVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+}
+
 export interface ExpireCallRecordingData {
   recording?: CallRecording_Key | null;
 }
@@ -5860,6 +5869,11 @@ export function aiCallTestForProviderCall(vars: AiCallTestForProviderCallVariabl
 export function completeAiCallTestCall(dc: DataConnect, vars: CompleteAiCallTestCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CompleteAiCallTestCallData>>;
 /** Generated Node Admin SDK operation action function for the 'CompleteAiCallTestCall' Mutation. Allow users to pass in custom DataConnect instances. */
 export function completeAiCallTestCall(vars: CompleteAiCallTestCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CompleteAiCallTestCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ExpediteAiCallJob' Mutation. Allow users to execute without passing in DataConnect. */
+export function expediteAiCallJob(dc: DataConnect, vars: ExpediteAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ExpediteAiCallJobData>>;
+/** Generated Node Admin SDK operation action function for the 'ExpediteAiCallJob' Mutation. Allow users to pass in custom DataConnect instances. */
+export function expediteAiCallJob(vars: ExpediteAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ExpediteAiCallJobData>>;
 
 /** Generated Node Admin SDK operation action function for the 'ListCallSummaries' Query. Allow users to execute without passing in DataConnect. */
 export function listCallSummaries(dc: DataConnect, vars: ListCallSummariesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ListCallSummariesData>>;

@@ -127,6 +127,8 @@ export function LeadAiCallCard({leadId, organizationId}: {leadId: string; organi
         <div className="flex flex-wrap gap-2">
           <Button size="sm" disabled={pending} onClick={() => void act(`/api/communications/leads/${leadId}/ai-call/handling`, {}, "Marked as handling. The AI will not call.")}><Check aria-hidden="true" />I&apos;m handling this</Button>
           <a href="#calls" className={buttonVariants({variant: "outline", size: "sm"})}><PhoneCall aria-hidden="true" />Call now myself</a>
+          {view.canSimulate && <Button size="sm" variant="outline" className="border-dashed border-destructive/50 text-destructive" disabled={pending}
+            onClick={() => void act(`/api/communications/leads/${leadId}/ai-call/simulate/start`, {}, "Simulated AI call started. Choose its result below.")}>Start simulated call now</Button>}
         </div>
       </div>}
 

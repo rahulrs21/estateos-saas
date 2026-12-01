@@ -577,6 +577,13 @@ function completeAiCallTestCall(dcOrVarsOrOptions, varsOrOptions, options) {
 }
 exports.completeAiCallTestCall = completeAiCallTestCall;
 
+function expediteAiCallJob(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('ExpediteAiCallJob', inputVars, inputOpts);
+}
+exports.expediteAiCallJob = expediteAiCallJob;
+
 function listCallSummaries(dcOrVarsOrOptions, varsOrOptions, options) {
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
   dcInstance.useGen(true);

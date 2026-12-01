@@ -8,7 +8,7 @@ import { idSchema, parseInput } from "@/modules/communications/server/validation
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { analysisFromProvider } from "../analysis";
-import { AI_CALL_OUTCOMES, type AiCallJobStatus, type AiCallOutcome } from "../model";
+import { AI_CALL_OUTCOMES, AI_CALL_SKIP_MESSAGES, type AiCallJobStatus, type AiCallOutcome } from "../model";
 import { LEAD_REQUIREMENT_FIELDS, suggestionValue, type LeadRequirementField, type Requirements } from "../requirements";
 import { firstAttemptDue } from "../schedule";
 import { worker } from "./data";
@@ -131,4 +131,27 @@ export async function simulateAiCallResult(context: Context, rawLeadId: string, 
   });
   await completeAiCall(context.organizationId, job.id, analysis, {callStatus: simulatedCallStatus(analysis.outcome)});
   return getLeadAiCall(context, leadId);
+}
+
+/**
+ * Development only: "Start simulated call now" on a lead, so the simulator can be tried without waiting
+ * for the delay or calling hours. The lead is read with the member's access first; every other check
+ * (nobody responded, status NEW, an assigned agent, the do-not-call list) still applies.
+ */
+export async function startSimulatedCallNow(context: Context, rawLeadId: string) {
+  if (!devToolsEnabled() || !isAdministrator(context)) throw new WorkspaceError("NOT_FOUND", 404, "Not found.");
+  const leadId = parseInput(idSchema, rawLeadId);
+  const view = await getLeadAiCall(context, leadId);
+  if (!view.enabled) throw new WorkspaceError("VALIDATION_ERROR", 400, "Turn on AI calling in Calling settings first.");
+  if (view.firstResponseAt) throw new WorkspaceError("CONFLICT", 409, "Someone already responded to this lead, so the AI does not call it.");
+  const pending = view.jobs.find(job => job.status === "SCHEDULED" || job.status === "CLAIMED") ?? null;
+  if (!pending && view.jobs.length) throw new WorkspaceError("CONFLICT", 409, "This lead already had its AI call.");
+  const {startSimulatedAiCallNow} = await import("./worker");
+  const outcome = await startSimulatedAiCallNow(context.organizationId, leadId, pending ? {id: pending.id, status: pending.status} : null);
+  const next = await getLeadAiCall(context, leadId);
+  if (!outcome.started) {
+    const skipped = next.jobs[0]?.skipReason;
+    throw new WorkspaceError("CONFLICT", 409, skipped ? `The AI did not call: ${AI_CALL_SKIP_MESSAGES[skipped as keyof typeof AI_CALL_SKIP_MESSAGES] ?? skipped}` : "The simulated call could not start. Reload the lead and try again.");
+  }
+  return next;
 }

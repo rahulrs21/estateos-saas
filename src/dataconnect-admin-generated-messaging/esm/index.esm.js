@@ -513,6 +513,12 @@ export function completeAiCallTestCall(dcOrVarsOrOptions, varsOrOptions, options
   return dcInstance.executeMutation('CompleteAiCallTestCall', inputVars, inputOpts);
 }
 
+export function expediteAiCallJob(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('ExpediteAiCallJob', inputVars, inputOpts);
+}
+
 export function listCallSummaries(dcOrVarsOrOptions, varsOrOptions, options) {
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
   dcInstance.useGen(true);

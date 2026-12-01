@@ -1,7 +1,7 @@
 import "server-only";
 
 import { read, write } from "@/modules/communications/server/http";
-import { decideRequirementSuggestion, getLeadAiCall, markLeadHandling, simulateAiCallResult } from "./lead";
+import { decideRequirementSuggestion, getLeadAiCall, markLeadHandling, simulateAiCallResult, startSimulatedCallNow } from "./lead";
 import { getAiCallSettingsView, saveAiCallSettings, setAiCallLiveAttestation } from "./settings";
 import { checkRetellCall, placeAiTestCall } from "./test-call";
 
@@ -18,5 +18,6 @@ export const leadAiCallResponse = (request: Request, leadId: string) => read(req
 export const leadHandlingResponse = (request: Request, leadId: string) => write(request, "ai_calls.lead.handling", context => markLeadHandling(context, leadId));
 export const leadSuggestionResponse = (request: Request, leadId: string) => write(request, "ai_calls.lead.suggestion", (context, body) => decideRequirementSuggestion(context, leadId, body));
 export const leadSimulateResponse = (request: Request, leadId: string) => write(request, "ai_calls.lead.simulate", (context, body) => simulateAiCallResult(context, leadId, body));
+export const leadSimulateStartResponse = (request: Request, leadId: string) => write(request, "ai_calls.lead.simulate_start", context => startSimulatedCallNow(context, leadId));
 export const aiTestCallResponse = (request: Request) => write(request, "ai_calls.test_call", placeAiTestCall);
 export const aiCheckCallResponse = (request: Request) => write(request, "ai_calls.check_call", checkRetellCall);

@@ -136,7 +136,8 @@ async function processOrganization(organizationId: string, clock: () => Date, re
   }
 }
 
-async function runJob(organizationId: string, jobId: string, state: WorkerState, settings: AiCallSettings, rules: CommunicationRules, clock: () => Date, result: AiCallTickResult) {
+async function runJob(organizationId: string, jobId: string, state: WorkerState, settings: AiCallSettings, rules: CommunicationRules, clock: () => Date, result: AiCallTickResult,
+  options: {ignoreHoursWhenSimulated?: boolean} = {}) {
   const now = clock();
   const claimToken = randomUUID();
   try {
@@ -171,7 +172,9 @@ async function runJob(organizationId: string, jobId: string, state: WorkerState,
     aiMinutesThisMonth: Math.floor((state.month[0]?.seconds ?? 0) / 60),
     recentAiCallsToNumber: facts.recent.filter(row => row.counterpartyNumber === number && canonicalUuid(row.leadId) !== canonicalUuid(lead.id)).length,
   };
-  const decision = decideAiCall(aiFacts);
+  const decided = decideAiCall(aiFacts);
+  // Development only: "Start simulated call now" skips the calling-hours wait, never for a real call.
+  const decision = decided.action === "DEFER" && options.ignoreHoursWhenSimulated && mode === "SIMULATED" ? {action: "CALL" as const, mode: "SIMULATED" as const} : decided;
   if (decision.action === "SKIP") return skip(decision.reason);
   if (decision.action === "DEFER") {
     await worker(dc => sdk.deferAiCallJob(dc, {organizationId, id: jobId, claimToken, dueAt: decision.until.toISOString()}));
@@ -217,4 +220,29 @@ async function runJob(organizationId: string, jobId: string, state: WorkerState,
     // Nothing was dialled: the job ends FAILED and the agent gets a follow-up to call.
     await completeAiCall(organizationId, jobId, {...analysisFromProvider({call_status: "not_connected", disconnection_reason: "dial_failed"})}, {now, callStatus: "FAILED"});
   }
+}
+
+/**
+ * Development only (the caller checks devToolsEnabled): runs a lead's AI call now with the simulated provider,
+ * outside calling hours too, through the same checks and records as the worker. Returns what happened.
+ */
+export async function startSimulatedAiCallNow(organizationId: string, leadId: string, pending: {id: string; status: string} | null) {
+  if (!devToolsEnabled()) throw new Error("DEV_TOOLS_OFF");
+  const now = new Date();
+  let state = await readState(organizationId, now, 30, "Asia/Dubai");
+  if (!state.settings?.enabled) return {started: false as const, reason: "DISABLED"};
+  const settings = settingsFrom(state.settings);
+  const rules = rulesFrom(state.communication);
+  let jobId = pending?.id ?? null;
+  if (!jobId) {
+    jobId = stableUuid("ai-call-job", organizationId, leadId, 1);
+    try { await worker(dc => sdk.createAiCallJob(dc, {organizationId, id: jobId!, leadId, attempt: 1, dueAt: now.toISOString()})); }
+    catch (error) { if (!(error instanceof AiCallDbError && error.duplicate)) throw error; }
+  } else if (pending?.status === "SCHEDULED") {
+    await worker(dc => sdk.expediteAiCallJob(dc, {organizationId, id: jobId!}));
+  }
+  state = await readState(organizationId, new Date(), settings.delayMinutes, rules.timeZone);
+  const result: AiCallTickResult = {organizations: 1, created: 0, called: 0, skipped: 0, deferred: 0, errors: []};
+  await runJob(organizationId, jobId, state, settings, rules, () => new Date(), result, {ignoreHoursWhenSimulated: true});
+  return {started: result.called > 0, reason: result.skipped > 0 ? "SKIPPED" : result.called > 0 ? null : "NOT_DUE"};
 }

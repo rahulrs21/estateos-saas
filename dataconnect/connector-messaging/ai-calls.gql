@@ -316,3 +316,10 @@ query AiCallTestForProviderCall($organizationId: UUID!, $providerConnectionId: U
 mutation CompleteAiCallTestCall($organizationId: UUID!, $id: UUID!, $resultJson: String!) @auth(level: NO_ACCESS) {
   aiCallTestCall_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: "PLACED"}}}, data: {status: "DONE", resultJson: $resultJson, completedAt_expr: "request.time"})
 }
+
+# Development only (the server checks devToolsEnabled): bring a scheduled AI call forward to now, so the
+# simulator can be tried outside calling hours. Real calls never use it.
+mutation ExpediteAiCallJob($organizationId: UUID!, $id: UUID!) @auth(level: NO_ACCESS) @transaction {
+  aiCallJob_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: SCHEDULED}}}, data: {dueAt_expr: "request.time", updatedAt_expr: "request.time"})
+    @check(expr: "this != null", message: "AI_CALL_JOB_CHANGED")
+}
