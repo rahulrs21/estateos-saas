@@ -259,3 +259,12 @@ test("a test call keeps only the analysis fields EstateOS reads, and shows them 
   assert.equal(testResultView(null), null);
   assert.equal(testResultView("not json"), null);
 });
+
+test("stored settings IDs come back in the dashed form the rest of EstateOS compares with", () => {
+  const settings = settingsFrom({providerConnectionId: "A1B2C3D4E5F60718293A4B5C6D7E8F90", phoneLineId: "11112222333344445555666677778888",
+    leadSourceIds: "aaaabbbbccccddddeeeeffff00001111, 12345678-1234-4234-8234-123456789abc", membershipIds: ["99998888777766665555444433332222"]});
+  assert.equal(settings.providerConnectionId, "a1b2c3d4-e5f6-0718-293a-4b5c6d7e8f90");
+  assert.equal(settings.phoneLineId, "11112222-3333-4444-5555-666677778888");
+  assert.deepEqual(settings.leadSourceIds, ["aaaabbbb-cccc-dddd-eeee-ffff00001111", "12345678-1234-4234-8234-123456789abc"]);
+  assert.deepEqual(settings.membershipIds, ["99998888-7777-6666-5555-444433332222"]);
+});

@@ -104,7 +104,14 @@ export const DEFAULT_AI_CALL_SETTINGS: AiCallSettings = {
   providerConnectionId: null, phoneLineId: null, liveAttestedAt: null, liveAttestationVersion: null,
 };
 
-export const splitIds = (value: string | null | undefined) => (value ?? "").split(",").map(item => item.trim()).filter(Boolean);
+/** The database may return UUIDs as 32 hex characters; the rest of EstateOS uses the dashed form. */
+export function canonicalId(value: string): string {
+  const normalized = value.trim().toLowerCase();
+  if (!/^[a-f0-9]{32}$/.test(normalized)) return normalized;
+  return `${normalized.slice(0, 8)}-${normalized.slice(8, 12)}-${normalized.slice(12, 16)}-${normalized.slice(16, 20)}-${normalized.slice(20)}`;
+}
+
+export const splitIds = (value: string | null | undefined) => (value ?? "").split(",").map(item => item.trim()).filter(Boolean).map(canonicalId);
 export const joinIds = (ids: readonly string[]) => [...new Set(ids)].join(",");
 
 type SettingsRow = Partial<{[K in keyof AiCallSettings]: unknown}> & {leadSourceIds?: unknown; membershipIds?: unknown};
@@ -116,10 +123,10 @@ export function settingsFrom(row: SettingsRow | null | undefined): AiCallSetting
   return {
     revision: pick("revision"), enabled: pick("enabled"), delayMinutes: pick("delayMinutes"), maxAttempts: pick("maxAttempts"),
     retryDelayMinutes: pick("retryDelayMinutes"),
-    leadSourceIds: Array.isArray(row.leadSourceIds) ? row.leadSourceIds as string[] : splitIds(row.leadSourceIds as string | null | undefined),
-    membershipIds: Array.isArray(row.membershipIds) ? row.membershipIds as string[] : splitIds(row.membershipIds as string | null | undefined),
+    leadSourceIds: Array.isArray(row.leadSourceIds) ? (row.leadSourceIds as string[]).map(canonicalId) : splitIds(row.leadSourceIds as string | null | undefined),
+    membershipIds: Array.isArray(row.membershipIds) ? (row.membershipIds as string[]).map(canonicalId) : splitIds(row.membershipIds as string | null | undefined),
     dailyCallCap: pick("dailyCallCap"), monthlyMinuteCap: pick("monthlyMinuteCap"), disclosureText: pick("disclosureText"),
-    providerConnectionId: (row.providerConnectionId as string | null | undefined) ?? null, phoneLineId: (row.phoneLineId as string | null | undefined) ?? null,
+    providerConnectionId: row.providerConnectionId ? canonicalId(row.providerConnectionId as string) : null, phoneLineId: row.phoneLineId ? canonicalId(row.phoneLineId as string) : null,
     liveAttestedAt: (row.liveAttestedAt as string | null | undefined) ?? null, liveAttestationVersion: (row.liveAttestationVersion as string | null | undefined) ?? null,
   };
 }

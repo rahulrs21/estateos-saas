@@ -65,7 +65,7 @@ function callMode(settings: AiCallSettings, connection: Connection | null | unde
   const origin = getAppOrigin();
   const live = Boolean(connection && line)
     && connection!.providerType === "RETELL" && connection!.connectionStatus === "VERIFIED" && Boolean(readProviderSecret(connection!.secretRef)) && Boolean(connection!.externalAccountId)
-    && line!.status === "ACTIVE" && Boolean(line!.registrationConfirmedAt) && line!.linePurpose === "VOICE_ASSISTANT" && line!.providerConnectionId === connection!.id
+    && line!.status === "ACTIVE" && Boolean(line!.registrationConfirmedAt) && line!.linePurpose === "VOICE_ASSISTANT" && canonicalUuid(line!.providerConnectionId ?? "") === canonicalUuid(connection!.id)
     && isLiveAttested(settings) && origin.startsWith("https://");
   if (live) return "LIVE" as const;
   return devToolsEnabled() ? "SIMULATED" as const : null;
