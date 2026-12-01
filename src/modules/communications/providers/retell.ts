@@ -98,6 +98,15 @@ export const retellAdapter: TelephonyAdapter = {
   async initiateCall() { throw new ProviderNotSupportedError("starting calls"); },
   async endCall() { throw new ProviderNotSupportedError("ending calls"); },
 
+  async readAiCallAnalysis(account, apiKey, providerCallId) {
+    if (!/^[A-Za-z0-9_-]{6,80}$/.test(providerCallId)) return null;
+    let call: Record<string, unknown>;
+    try { call = await new Retell({apiKey}).call.retrieve(providerCallId) as unknown as Record<string, unknown>; } catch { return null; }
+    // Only calls of the company's own agent: another agent's calls on the same Retell account are never read.
+    if (!call || call.agent_id !== account.externalAccountId) return null;
+    return {callType: typeof call.call_type === "string" ? call.call_type : "unknown", analysis: retellAnalysis(call)};
+  },
+
   async placeAiCall(account, apiKey, request: AiCallRequest) {
     const agentId = account.externalAccountId ?? "";
     if (!AGENT_ID.test(agentId)) throw new ProviderNotSupportedError("AI calls without a Retell agent ID");

@@ -103,6 +103,8 @@ export interface TelephonyAdapter {
   verifyCredentials(account: {externalAccountId: string | null}, secret: string): Promise<{ok: boolean; note: string}>;
   initiateCall(account: {externalAccountId: string | null}, secret: string, request: OutboundCallRequest): Promise<{providerCallId: string}>;
   endCall(account: {externalAccountId: string | null}, secret: string, providerCallId: string): Promise<void>;
+  /** Only voice agent platforms: read one finished call of the account's own agent (its post-call analysis only). */
+  readAiCallAnalysis?(account: {externalAccountId: string | null}, secret: string, providerCallId: string): Promise<{callType: string; analysis: Record<string, unknown>} | null>;
   /** Only voice agent platforms: start an AI agent call to a lead. */
   placeAiCall?(account: {externalAccountId: string | null}, secret: string, request: AiCallRequest): Promise<{providerCallId: string}>;
 }

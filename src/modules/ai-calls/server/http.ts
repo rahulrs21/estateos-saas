@@ -3,7 +3,7 @@ import "server-only";
 import { read, write } from "@/modules/communications/server/http";
 import { decideRequirementSuggestion, getLeadAiCall, markLeadHandling, simulateAiCallResult } from "./lead";
 import { getAiCallSettingsView, saveAiCallSettings, setAiCallLiveAttestation } from "./settings";
-import { placeAiTestCall } from "./test-call";
+import { checkRetellCall, placeAiTestCall } from "./test-call";
 
 /*
  * AI calling endpoints (docs/AI_CALLING_AGENT_PLAN.md#interface), on the communication
@@ -19,3 +19,4 @@ export const leadHandlingResponse = (request: Request, leadId: string) => write(
 export const leadSuggestionResponse = (request: Request, leadId: string) => write(request, "ai_calls.lead.suggestion", (context, body) => decideRequirementSuggestion(context, leadId, body));
 export const leadSimulateResponse = (request: Request, leadId: string) => write(request, "ai_calls.lead.simulate", (context, body) => simulateAiCallResult(context, leadId, body));
 export const aiTestCallResponse = (request: Request) => write(request, "ai_calls.test_call", placeAiTestCall);
+export const aiCheckCallResponse = (request: Request) => write(request, "ai_calls.check_call", checkRetellCall);

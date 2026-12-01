@@ -15,6 +15,7 @@ import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { randomUUID } from "node:crypto";
 import { settingsFrom } from "../model";
 import { worker } from "./data";
+import { testResultJson, testResultView } from "./test-result";
 
 /*
  * "Test call to my phone" (docs/RETELL_SETUP.md): an OWNER or ADMIN hears the real Retell agent on a
@@ -80,4 +81,29 @@ export async function placeAiTestCall(context: Context, body: unknown) {
     throw new WorkspaceError("CONFLICT", 409, `Retell could not start the call.${detail ? ` Retell said: ${detail}` : ""}`);
   }
   return {id, placed: true};
+}
+
+const CHECK_RULE = {scope: "ai_calls.check_call", limit: 30, windowSeconds: 24 * 60 * 60};
+const checkSchema = z.strictObject({callId: z.string().trim().regex(/^[A-Za-z0-9_-]{6,80}$/, "Paste the call ID from Retell's Call History (it starts with call_).")});
+
+/**
+ * "Check a Retell test call": reads one finished call of the company's own Retell agent (for example a test
+ * call in the Retell dashboard) and shows what EstateOS would record from it. Nothing is saved, no lead is
+ * touched and no call is placed; only the post-call fields are read, never the transcript.
+ */
+export async function checkRetellCall(context: Context, body: unknown) {
+  if (!isAdministrator(context)) throw new WorkspaceError("PERMISSION_DENIED", 403, "Only company owners and administrators can check Retell calls.");
+  const input = parseInput(checkSchema, body);
+  const data = await asMember(context, "GetAiCallSettings", (dc, options) => sdk.getAiCallSettings(dc, {organizationId: context.organizationId}, options));
+  const settings = settingsFrom(data.settings);
+  const connection = data.connections.find(item => canonicalUuid(item.id) === settings.providerConnectionId);
+  if (!connection?.externalAccountId) throw new WorkspaceError("VALIDATION_ERROR", 400, "Choose the Retell connection below and save first.");
+  const secret = readProviderSecret(connection.secretRef);
+  if (!secret) throw new WorkspaceError("VALIDATION_ERROR", 400, "The Retell API key is not set on the server.");
+  await enforceRateLimit([{rule: CHECK_RULE, subject: context.organizationId}], "Too many checks today. Try again tomorrow.");
+  const call = await ADAPTERS.RETELL.readAiCallAnalysis!({externalAccountId: connection.externalAccountId}, secret, input.callId);
+  if (!call) throw new WorkspaceError("NOT_FOUND", 404, "Retell has no call with this ID for your EstateOS agent. Check the ID and that the call used this agent.");
+  const result = testResultView(testResultJson(call.analysis));
+  const analysed = Boolean((call.analysis.custom_analysis_data as Record<string, unknown> | undefined) && Object.keys(call.analysis.custom_analysis_data as Record<string, unknown>).length);
+  return {callId: input.callId, callType: call.callType, analysed, result};
 }

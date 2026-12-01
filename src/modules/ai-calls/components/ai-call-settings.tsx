@@ -21,6 +21,52 @@ const ANSWER_LABELS: Record<string, string> = {
   ...REQUIREMENT_FIELD_LABELS, purpose: "Purpose", timeline: "Timeline", financing: "Financing", projectMentioned: "Project or listing mentioned",
 };
 
+type Result = NonNullable<TestCall["result"]>;
+
+/** What EstateOS reads from a call's analysis: the same parsing a real AI call gets. */
+function ResultDetails({result}: {result: Result}) {
+  return <div className="space-y-2">
+    <p><span className="text-muted-foreground">Result:</span> {AI_CALL_OUTCOME_LABELS[result.outcome]}{result.durationSeconds ? ` · ${Math.max(1, Math.round(result.durationSeconds / 60))} min` : ""}</p>
+    {(result.callbackAt || result.callbackText) && <p><span className="text-muted-foreground">Callback:</span> {result.callbackAt ? formatLeadDate(result.callbackAt, true) : ""}{result.callbackText ? ` ("${result.callbackText}")` : ""}</p>}
+    {Object.keys(result.requirements).length > 0 && <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">{Object.entries(result.requirements).map(([key, value]) => <div key={key}>
+      <dt className="text-xs text-muted-foreground">{ANSWER_LABELS[key] ?? key}</dt><dd>{typeof value === "number" ? `AED ${value.toLocaleString("en-US")}` : String(value)}</dd></div>)}</dl>}
+    {result.summary && <p className="text-muted-foreground">{result.summary}</p>}
+    <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">Fields as Retell sent them</summary>
+      <pre className="mt-1 overflow-x-auto rounded bg-muted p-2">{JSON.stringify(result.raw, null, 2)}</pre></details>
+  </div>;
+}
+
+type CheckedCall = {callId: string; callType: string; analysed: boolean; result: Result | null};
+
+/** "Check a Retell test call": what EstateOS would record from a call made in the Retell dashboard. Free: no call is placed. */
+function CheckCallSection({organizationId, ready}: {organizationId: string; ready: boolean}) {
+  const prefix = useId();
+  const [callId, setCallId] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [checked, setChecked] = useState<CheckedCall | null>(null);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(""); setPending(true);
+    try { setChecked(await communicationsSend<CheckedCall>("/api/communications/ai-calls/check-call", organizationId, "POST", {callId}, "The call could not be checked.")); }
+    catch (problem) { setChecked(null); setError(errorMessage(problem, "The call could not be checked.")); }
+    finally { setPending(false); }
+  }
+  return <section aria-labelledby={`${prefix}-title`} className="space-y-3 border-t pt-5">
+    <div className="space-y-1"><h3 id={`${prefix}-title`} className="text-sm font-semibold">Check a Retell test call</h3>
+      <p className="text-sm text-muted-foreground">After a test in the Retell dashboard, copy the call ID from Retell&apos;s Call History and paste it here to see exactly what EstateOS would record from it. Nothing is saved and no call is placed.</p></div>
+    <form onSubmit={submit} className="flex flex-wrap items-end gap-2"><fieldset disabled={pending || !ready} className="contents">
+      <LeadField id={`${prefix}-call`} label="Retell call ID"><Input id={`${prefix}-call`} required value={callId} onChange={event => setCallId(event.target.value.trim())} placeholder="call_…" className="w-72 font-mono text-xs" /></LeadField>
+      <Button type="submit" variant="outline">{pending ? "Checking…" : "Check call"}</Button>
+    </fieldset></form>
+    <LeadFormMessage message={error} />
+    {checked && <div className="space-y-2 rounded-lg border p-3 text-sm">
+      <p className="text-xs text-muted-foreground"><span className="font-mono">{checked.callId}</span> · {checked.callType === "web_call" ? "web call (Retell dashboard)" : checked.callType.replace("_", " ")}</p>
+      {!checked.analysed && <p className="text-muted-foreground">Retell has no post-call analysis for this call yet. Wait a minute after the call ends, or check that the analysis fields are set on the agent.</p>}
+      {checked.result && <ResultDetails result={checked.result} />}
+    </div>}
+  </section>;
+}
+
 /** One test call and what Retell's analysis returned (the same parsing a real AI call gets). */
 function TestCallResult({test}: {test: TestCall}) {
   const status = test.status === "FAILED" ? <Badge variant="destructive">Not placed</Badge>
@@ -30,15 +76,7 @@ function TestCallResult({test}: {test: TestCall}) {
     <div className="flex flex-wrap items-center gap-2"><span className="font-medium tabular-nums">{displayNumber(test.toNumber)}</span>
       <span className="text-xs text-muted-foreground">{formatLeadDate(test.createdAt, true)}</span>{status}</div>
     {test.status === "FAILED" && <p className="text-xs text-muted-foreground">Retell refused to start the call. Check the number, the agent and the Retell balance.</p>}
-    {result && <div className="space-y-2">
-      <p><span className="text-muted-foreground">Result:</span> {AI_CALL_OUTCOME_LABELS[result.outcome]}{result.durationSeconds ? ` · ${Math.max(1, Math.round(result.durationSeconds / 60))} min` : ""}</p>
-      {(result.callbackAt || result.callbackText) && <p><span className="text-muted-foreground">Callback:</span> {result.callbackAt ? formatLeadDate(result.callbackAt, true) : ""}{result.callbackText ? ` ("${result.callbackText}")` : ""}</p>}
-      {Object.keys(result.requirements).length > 0 && <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">{Object.entries(result.requirements).map(([key, value]) => <div key={key}>
-        <dt className="text-xs text-muted-foreground">{ANSWER_LABELS[key] ?? key}</dt><dd>{typeof value === "number" ? `AED ${value.toLocaleString("en-US")}` : String(value)}</dd></div>)}</dl>}
-      {result.summary && <p className="text-muted-foreground">{result.summary}</p>}
-      <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">Fields as Retell sent them</summary>
-        <pre className="mt-1 overflow-x-auto rounded bg-muted p-2">{JSON.stringify(result.raw, null, 2)}</pre></details>
-    </div>}
+    {result && <ResultDetails result={result} />}
   </li>;
 }
 
@@ -189,6 +227,7 @@ export function AiCallSettingsSection({organizationId}: {organizationId: string}
     </fieldset><LeadFormMessage message={error} /></form>
 
     <TestCallSection view={view} organizationId={organizationId} onPlaced={() => void load()} />
+    <CheckCallSection organizationId={organizationId} ready={Boolean(view.settings.providerConnectionId)} />
 
     <section aria-labelledby={`${prefix}-live`} className="space-y-3 border-t pt-5">
       <h3 id={`${prefix}-live`} className="text-sm font-semibold">Real calls</h3>

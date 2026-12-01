@@ -268,3 +268,10 @@ test("stored settings IDs come back in the dashed form the rest of EstateOS comp
   assert.deepEqual(settings.leadSourceIds, ["aaaabbbb-cccc-dddd-eeee-ffff00001111", "12345678-1234-4234-8234-123456789abc"]);
   assert.deepEqual(settings.membershipIds, ["99998888-7777-6666-5555-444433332222"]);
 });
+
+test("reading a Retell call refuses a malformed call ID before any request", async () => {
+  const { retellAdapter } = await import("../src/modules/communications/providers/retell");
+  for (const id of ["", "call id with spaces", "../calls", "x".repeat(81)]) {
+    assert.equal(await retellAdapter.readAiCallAnalysis!({externalAccountId: "agent_test123"}, "test-key-not-used", id), null);
+  }
+});
