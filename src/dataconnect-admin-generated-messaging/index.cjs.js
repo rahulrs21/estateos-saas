@@ -1,5 +1,30 @@
 const { validateAdminArgs } = require('firebase-admin/data-connect');
 
+const AiCallJobStatus = {
+  SCHEDULED: "SCHEDULED",
+  CLAIMED: "CLAIMED",
+  CALLING: "CALLING",
+  DONE: "DONE",
+  SKIPPED: "SKIPPED",
+  CANCELLED: "CANCELLED",
+  FAILED: "FAILED",
+}
+exports.AiCallJobStatus = AiCallJobStatus;
+
+const AiCallOutcome = {
+  REQUIREMENTS_CAPTURED: "REQUIREMENTS_CAPTURED",
+  CALLBACK_REQUESTED: "CALLBACK_REQUESTED",
+  NOT_INTERESTED: "NOT_INTERESTED",
+  OPTED_OUT: "OPTED_OUT",
+  WRONG_NUMBER: "WRONG_NUMBER",
+  WANTS_PERSON: "WANTS_PERSON",
+  NO_ANSWER: "NO_ANSWER",
+  VOICEMAIL: "VOICEMAIL",
+  BUSY: "BUSY",
+  FAILED: "FAILED",
+}
+exports.AiCallOutcome = AiCallOutcome;
+
 const AuditTargetType = {
   ORGANIZATION: "ORGANIZATION",
   MEMBERSHIP: "MEMBERSHIP",
@@ -63,6 +88,8 @@ const AuditTargetType = {
   CAMPAIGN: "CAMPAIGN",
   META_AD_ACCOUNT: "META_AD_ACCOUNT",
   AD_PLATFORM_ACCOUNT: "AD_PLATFORM_ACCOUNT",
+  AI_CALL_SETTINGS: "AI_CALL_SETTINGS",
+  AI_CALL_JOB: "AI_CALL_JOB",
 }
 exports.AuditTargetType = AuditTargetType;
 
@@ -102,6 +129,7 @@ const CallSource = {
   MANUAL: "MANUAL",
   PROVIDER: "PROVIDER",
   SIMULATED: "SIMULATED",
+  AI_AGENT: "AI_AGENT",
 }
 exports.CallSource = CallSource;
 
@@ -394,6 +422,125 @@ const connectorConfig = {
   location: 'us-east4'
 };
 exports.connectorConfig = connectorConfig;
+
+function getAiCallSettings(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('GetAiCallSettings', inputVars, inputOpts);
+}
+exports.getAiCallSettings = getAiCallSettings;
+
+function saveAiCallSettings(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SaveAiCallSettings', inputVars, inputOpts);
+}
+exports.saveAiCallSettings = saveAiCallSettings;
+
+function setAiCallLiveAttestation(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SetAiCallLiveAttestation', inputVars, inputOpts);
+}
+exports.setAiCallLiveAttestation = setAiCallLiveAttestation;
+
+function getLeadAiCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('GetLeadAiCall', inputVars, inputOpts);
+}
+exports.getLeadAiCall = getLeadAiCall;
+
+function markLeadHandling(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('MarkLeadHandling', inputVars, inputOpts);
+}
+exports.markLeadHandling = markLeadHandling;
+
+function decideLeadRequirementSuggestion(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('DecideLeadRequirementSuggestion', inputVars, inputOpts);
+}
+exports.decideLeadRequirementSuggestion = decideLeadRequirementSuggestion;
+
+function listAiCallOrganizations(dcOrOptions, options) {
+  const { dc: dcInstance, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrOptions, options, undefined);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('ListAiCallOrganizations', undefined, inputOpts);
+}
+exports.listAiCallOrganizations = listAiCallOrganizations;
+
+function aiCallWorkerState(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('AiCallWorkerState', inputVars, inputOpts);
+}
+exports.aiCallWorkerState = aiCallWorkerState;
+
+function createAiCallJob(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CreateAiCallJob', inputVars, inputOpts);
+}
+exports.createAiCallJob = createAiCallJob;
+
+function claimAiCallJob(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('ClaimAiCallJob', inputVars, inputOpts);
+}
+exports.claimAiCallJob = claimAiCallJob;
+
+function aiCallJobFacts(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('AiCallJobFacts', inputVars, inputOpts);
+}
+exports.aiCallJobFacts = aiCallJobFacts;
+
+function deferAiCallJob(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('DeferAiCallJob', inputVars, inputOpts);
+}
+exports.deferAiCallJob = deferAiCallJob;
+
+function skipAiCallJob(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SkipAiCallJob', inputVars, inputOpts);
+}
+exports.skipAiCallJob = skipAiCallJob;
+
+function startAiCallJob(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('StartAiCallJob', inputVars, inputOpts);
+}
+exports.startAiCallJob = startAiCallJob;
+
+function aiCallJobForCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('AiCallJobForCall', inputVars, inputOpts);
+}
+exports.aiCallJobForCall = aiCallJobForCall;
+
+function aiCallOutcomeState(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('AiCallOutcomeState', inputVars, inputOpts);
+}
+exports.aiCallOutcomeState = aiCallOutcomeState;
+
+function completeAiCallJob(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CompleteAiCallJob', inputVars, inputOpts);
+}
+exports.completeAiCallJob = completeAiCallJob;
 
 function listCallSummaries(dcOrVarsOrOptions, varsOrOptions, options) {
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);

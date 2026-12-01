@@ -4,6 +4,10 @@
 # their own step: one mutation can hold at most 50 deletes (PostgreSQL allows
 # 100 function arguments for the combined result).
 mutation ResetEstateOSWebsites @transaction {
+  # AI calling (docs/AI_CALLING_AGENT_PLAN.md) references leads, call records, lines and connections.
+  leadRequirementSuggestion_deleteMany(all: true)
+  aiCallJob_deleteMany(all: true)
+  aiCallSettings_deleteMany(all: true)
   # Phase 6F communication records reference leads, contacts, follow-ups, viewings and memberships.
   # Phase 7A inbox records reference leads, contacts and memberships.
   inboxAttachment_deleteMany(all: true)

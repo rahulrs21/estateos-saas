@@ -58,6 +58,7 @@ mutation CreateMeeting($organizationId: UUID!, $id: UUID!, $hasLead: Boolean!, $
   }
   meeting: communicationMeeting_insert(data: {organizationId: $organizationId, id: $id, leadId: $leadId, contactId_expr: "vars.hasLead ? response.target.lead.contactId : vars.contactId",
     organizerMembershipId_expr: "response.before.actor.id", title: $title, provider: $provider, meetingUrl: $meetingUrl, location: $location, startsAt: $startsAt, endsAt: $endsAt, agenda: $agenda, createdByUid_expr: "auth.uid"})
+  firstResponse: lead_updateMany(where: {organizationId: {eq: $organizationId}, id: {eq: $leadId}, firstResponseAt: {isNull: true}}, data: {firstResponseAt_expr: "request.time", firstResponseKind: "MEETING"}) @include(if: $hasLead)
   activity: activity_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", kind: MEETING_SCHEDULED, leadId: $leadId, targetId: $id, metadata_expr: "{'meetingId': vars.id, 'provider': vars.provider}"}) @include(if: $hasLead)
   auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: MEETING_SCHEDULED, targetType: MEETING, targetId: $id, metadata_expr: "{'provider': vars.provider}"})
   automationEvent_insert(data: {organizationId: $organizationId, deduplicationKey_expr: "'meeting.scheduled:' + vars.id", triggerType: "meeting.scheduled", targetType: "MEETING", targetId: $id, actorUid_expr: "auth.uid", origin: "CRM",

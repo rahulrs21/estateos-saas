@@ -27,7 +27,9 @@ function leadOrigin(row: OriginRow | null | undefined): LeadOrigin | null {
   return row ? {channel: row.channel as LeadChannel, platform: row.platform, campaignKey: row.campaignKey ?? null, campaign: campaignLabel(row)} : null;
 }
 
-function leadRecord(row: NonNullable<GetLeadData["lead"]>, origin?: OriginRow | null): LeadRecord {
+type AiCallRow = {outcome?: string | null; callbackAt?: string | null; requirementsJson?: string | null};
+
+function leadRecord(row: NonNullable<GetLeadData["lead"]>, origin?: OriginRow | null, aiCall?: AiCallRow | null): LeadRecord {
   return {
     id: canonicalUuid(row.id), organizationId: canonicalUuid(row.organizationId),
     fullName: row.contact?.fullName ?? row.fullName,
@@ -51,6 +53,7 @@ function leadRecord(row: NonNullable<GetLeadData["lead"]>, origin?: OriginRow | 
     currency: row.currency, bedroomPreference: row.bedroomPreference, priority: row.priority,
     archivedAt: row.archivedAt, nextFollowUpAt: row.followUpAt,
     ...(origin !== undefined ? {origin: leadOrigin(origin)} : {}),
+    ...(aiCall !== undefined ? {aiCall: aiCall ? {outcome: aiCall.outcome ?? null, callbackAt: aiCall.callbackAt ?? null, hasRequirements: Boolean(aiCall.requirementsJson)} : null} : {}),
   };
 }
 
@@ -89,7 +92,7 @@ async function workspace(context: Context): Promise<LeadWorkspace> {
 
 function filterInput(params: LeadSearchParams) {
   const value: Record<string, unknown> = {};
-  for (const key of ["search", "status", "branchId", "assignedMembershipId", "sourceId", "priority", "channel", "campaign", "createdFrom", "createdTo", "range", "sort", "view", "followUp", "page", "pageSize"]) {
+  for (const key of ["search", "status", "branchId", "assignedMembershipId", "sourceId", "priority", "channel", "campaign", "aiCall", "createdFrom", "createdTo", "range", "sort", "view", "followUp", "page", "pageSize"]) {
     if (params[key] !== undefined) {
       if (Array.isArray(params[key])) throw new WorkspaceError("VALIDATION_ERROR", 400, "Each lead filter must have a single value.");
       value[key] = params[key];
@@ -108,7 +111,7 @@ export async function getLeadsPageData(params: LeadSearchParams = {}): Promise<L
     search: filters.search, status: filters.status || undefined,
     branchId: filters.branchId || undefined, assignedMembershipId: filters.assignedMembershipId || undefined,
     sourceId: filters.sourceId || undefined, priority: filters.priority || undefined,
-    channel: filters.channel || undefined, campaign: filters.campaign || undefined,
+    channel: filters.channel || undefined, campaign: filters.campaign || undefined, aiCall: filters.aiCall || undefined,
     createdFrom: filters.createdFrom || undefined, createdTo: filters.createdTo || undefined, sort: filters.sort,
     followUp: filters.followUp, limit: filters.pageSize, offset: (filters.page - 1) * filters.pageSize,
   });
@@ -118,7 +121,7 @@ export async function getLeadsPageData(params: LeadSearchParams = {}): Promise<L
     executeWorkspaceOperation(() => getLeadMetrics(context.request.dc, {organizationId: context.organizationId}, context.request.options), "GetLeadMetrics"),
   ]);
   const total = result.total[0]?.count ?? 0;
-  return { ...choices, filters, total, leads: result.leads.map(row => leadRecord(row as unknown as NonNullable<GetLeadData["lead"]>, row.leadAttribution_on_lead ?? null)), hasNext: filters.page * filters.pageSize < total,
+  return { ...choices, filters, total, leads: result.leads.map(row => leadRecord(row as unknown as NonNullable<GetLeadData["lead"]>, row.leadAttribution_on_lead ?? null, row.aiCalls[0] ?? null)), hasNext: filters.page * filters.pageSize < total,
     metrics: {total: metrics.total[0]?.count ?? 0, new: metrics.newLeads[0]?.count ?? 0, qualified: metrics.qualified[0]?.count ?? 0, won: metrics.won[0]?.count ?? 0},
   };
 }

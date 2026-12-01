@@ -1,0 +1,243 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DEFAULT_RULES, type CommunicationRules } from "../src/modules/communications/compliance";
+import { analysisFromProvider } from "../src/modules/ai-calls/analysis";
+import { aiCallBlocker, decideAiCall, type AiCallFacts } from "../src/modules/ai-calls/eligibility";
+import { AI_CALL_LIVE_ATTESTATION, DEFAULT_AI_CALL_SETTINGS, isLiveAttested, settingsFrom } from "../src/modules/ai-calls/model";
+import { planOutcome } from "../src/modules/ai-calls/outcomes";
+import {
+  normalizeBedrooms, normalizePropertyType, normalizeTransactionType, parseBudget, planRequirementWrites, requirementsFromAnalysis, suggestionValue,
+  type LeadRequirementValues,
+} from "../src/modules/ai-calls/requirements";
+import { aiCallWindow, checkCallbackTime, firstAttemptDue, isWithinAiCallHours, nextAiCallTime } from "../src/modules/ai-calls/schedule";
+
+// Asia/Dubai is UTC+4 with no daylight saving: 10:00 local is 06:00Z.
+const rules: CommunicationRules = {...DEFAULT_RULES};
+const dubai = (local: string) => new Date(`${local}+04:00`);
+
+test("AI calls keep to the stricter of calling and marketing hours", () => {
+  assert.deepEqual(aiCallWindow(rules), {start: "09:00", end: "18:00"});
+  assert.deepEqual(aiCallWindow({...rules, callingWindowStart: "10:00", callingWindowEnd: "17:00"}), {start: "10:00", end: "17:00"});
+  assert.equal(isWithinAiCallHours(dubai("2026-12-01T09:00:00"), rules), true);
+  assert.equal(isWithinAiCallHours(dubai("2026-12-01T17:59:00"), rules), true);
+  assert.equal(isWithinAiCallHours(dubai("2026-12-01T18:00:00"), rules), false);
+  assert.equal(isWithinAiCallHours(dubai("2026-12-01T08:59:00"), rules), false);
+});
+
+test("a late-night lead is called at the next morning's opening, not 30 minutes later", () => {
+  const due = firstAttemptDue(dubai("2026-12-01T23:40:00"), 30, rules);
+  assert.equal(due?.toISOString(), dubai("2026-12-02T09:00:00").toISOString());
+  const daytime = firstAttemptDue(dubai("2026-12-01T11:13:00"), 30, rules);
+  assert.equal(daytime?.toISOString(), dubai("2026-12-01T11:43:00").toISOString());
+  const nearClose = firstAttemptDue(dubai("2026-12-01T17:45:00"), 30, rules);
+  assert.equal(nearClose?.toISOString(), dubai("2026-12-02T09:00:00").toISOString());
+});
+
+test("another timezone and an empty window are handled", () => {
+  const london = {...rules, timeZone: "Europe/London"};
+  // 07:00Z in December is 07:00 London: before 09:00.
+  assert.equal(nextAiCallTime(new Date("2026-12-01T07:00:00Z"), london)?.toISOString(), "2026-12-01T09:00:00.000Z");
+  assert.equal(nextAiCallTime(new Date("2026-12-01T07:00:00Z"), {...rules, callingWindowStart: "19:00"}), null);
+});
+
+test("callback times must be in the future, within 30 days and inside calling hours", () => {
+  const now = dubai("2026-12-01T10:00:00");
+  assert.deepEqual(checkCallbackTime(dubai("2026-12-02T16:30:00").toISOString(), now, rules), {ok: true, at: dubai("2026-12-02T16:30:00")});
+  assert.deepEqual(checkCallbackTime(dubai("2026-12-01T09:00:00").toISOString(), now, rules), {ok: false, reason: "PAST"});
+  assert.deepEqual(checkCallbackTime(dubai("2027-01-15T10:00:00").toISOString(), now, rules), {ok: false, reason: "TOO_FAR"});
+  assert.deepEqual(checkCallbackTime(dubai("2026-12-02T22:00:00").toISOString(), now, rules), {ok: false, reason: "OUTSIDE_HOURS"});
+  assert.deepEqual(checkCallbackTime("tomorrow afternoon", now, rules), {ok: false, reason: "INVALID"});
+  assert.deepEqual(checkCallbackTime(null, now, rules), {ok: false, reason: "INVALID"});
+});
+
+test("spoken budgets become AED amounts", () => {
+  assert.deepEqual(parseBudget("1.5 million"), {min: 1_500_000, max: 1_500_000});
+  assert.deepEqual(parseBudget("2 to 3m"), {min: 2_000_000, max: 3_000_000});
+  assert.deepEqual(parseBudget("between 900 thousand and 1.2 million"), {min: 900_000, max: 1_200_000});
+  assert.deepEqual(parseBudget("800k"), {min: 800_000, max: 800_000});
+  assert.deepEqual(parseBudget("AED 120,000 a year"), {min: 120_000, max: 120_000});
+  assert.deepEqual(parseBudget("up to 2 million"), {max: 2_000_000});
+  assert.deepEqual(parseBudget("at least 3m"), {min: 3_000_000});
+  assert.deepEqual(parseBudget("not sure"), {});
+  assert.deepEqual(parseBudget("5"), {}, "an amount below AED 1,000 is a mishearing");
+  assert.deepEqual(parseBudget("50 billion"), {}, "an amount above the range is dropped");
+});
+
+test("property types, bedrooms and buy/rent are normalized or dropped", () => {
+  assert.equal(normalizePropertyType("a flat"), "APARTMENT");
+  assert.equal(normalizePropertyType("Townhouse"), "TOWNHOUSE");
+  assert.equal(normalizePropertyType("penthouse"), "PENTHOUSE");
+  assert.equal(normalizePropertyType("VILLA"), "VILLA");
+  assert.equal(normalizePropertyType("castle"), undefined);
+  assert.equal(normalizeBedrooms("studio"), "Studio");
+  assert.equal(normalizeBedrooms("two bedrooms"), "2");
+  assert.equal(normalizeBedrooms("2 or 3"), "2-3");
+  assert.equal(normalizeBedrooms("5 or more"), "5+");
+  assert.equal(normalizeBedrooms("not sure"), undefined);
+  assert.equal(normalizeTransactionType("looking to rent"), "RENT");
+  assert.equal(normalizeTransactionType("purchase"), "BUY");
+  assert.equal(normalizeTransactionType("as an investment"), "INVEST");
+});
+
+test("each analysis field is validated on its own", () => {
+  const requirements = requirementsFromAnalysis({
+    transaction_type: "buy", preferred_location: "Dubai Marina", property_type: "apartment", bedrooms: "2", budget_text: "2 to 3 million",
+    purpose: "investment", timeline: "within 3 months", financing: "mortgage", project_mentioned: "N/A", unknown_field: "ignored",
+    budget_min: "abc",
+  });
+  assert.deepEqual(requirements, {
+    transactionType: "BUY", preferredLocation: "Dubai Marina", propertyType: "APARTMENT", bedroomPreference: "2", budgetMin: 2_000_000, budgetMax: 3_000_000,
+    purpose: "INVEST", timeline: "within 3 months", financing: "MORTGAGE",
+  });
+  assert.deepEqual(requirementsFromAnalysis({budget_min: 3_000_000, budget_max: 1_000_000, preferred_location: "x"}), {}, "a reversed budget and a one-letter area are both dropped");
+  assert.deepEqual(requirementsFromAnalysis({preferred_location: "<script>".repeat(40)}).preferredLocation?.length, 160);
+});
+
+const emptyLead: LeadRequirementValues = {transactionType: "BUY", preferredLocation: null, propertyType: null, bedroomPreference: null, budgetMin: null, budgetMax: null};
+
+test("only empty lead fields are filled; different answers become suggestions", () => {
+  const plan = planRequirementWrites(
+    {...emptyLead, preferredLocation: "JVC", budgetMax: 2_500_000},
+    {transactionType: "RENT", preferredLocation: "Dubai Marina", propertyType: "VILLA", budgetMin: 1_000_000, budgetMax: 3_000_000, timeline: "soon"},
+  );
+  assert.deepEqual(plan.fill, {propertyType: "VILLA", budgetMin: 1_000_000});
+  assert.deepEqual(plan.suggestions, [
+    {field: "preferredLocation", currentValue: "JVC", suggestedValue: "Dubai Marina"},
+    {field: "transactionType", currentValue: "BUY", suggestedValue: "RENT"},
+    {field: "budgetMax", currentValue: "2500000", suggestedValue: "3000000"},
+  ]);
+  assert.deepEqual(plan.extras, [["Timeline", "soon"]]);
+});
+
+test("the same answer is neither filled nor suggested, and a budget pair never goes out of order", () => {
+  const same = planRequirementWrites({...emptyLead, preferredLocation: "dubai marina"}, {preferredLocation: "Dubai Marina", transactionType: "BUY"});
+  assert.deepEqual(same, {fill: {}, suggestions: [], extras: []});
+  const disorder = planRequirementWrites({...emptyLead, budgetMax: 500_000}, {budgetMin: 900_000});
+  assert.deepEqual(disorder.fill, {});
+  assert.deepEqual(disorder.suggestions, [{field: "budgetMin", currentValue: null, suggestedValue: "900000"}]);
+});
+
+test("suggestion values are re-validated when accepted", () => {
+  assert.equal(suggestionValue("budgetMin", "900000"), 900_000);
+  assert.equal(suggestionValue("budgetMin", "-5"), null);
+  assert.equal(suggestionValue("transactionType", "RENT"), "RENT");
+  assert.equal(suggestionValue("transactionType", "SELL"), null);
+  assert.equal(suggestionValue("propertyType", "villa"), "VILLA");
+  assert.equal(suggestionValue("bedroomPreference", "x".repeat(41)), null);
+});
+
+test("provider analysis maps to an outcome", () => {
+  const base = {call_status: "ended", duration_ms: 95_000};
+  assert.equal(analysisFromProvider({...base, disconnection_reason: "dial_no_answer"}).outcome, "NO_ANSWER");
+  assert.equal(analysisFromProvider({...base, disconnection_reason: "dial_busy"}).outcome, "BUSY");
+  assert.equal(analysisFromProvider({...base, disconnection_reason: "voicemail_reached"}).outcome, "VOICEMAIL");
+  assert.equal(analysisFromProvider({...base, disconnection_reason: "user_hangup", in_voicemail: true}).outcome, "VOICEMAIL");
+  assert.equal(analysisFromProvider({call_status: "not_connected", disconnection_reason: "dial_failed"}).outcome, "FAILED");
+  const callback = analysisFromProvider({...base, disconnection_reason: "user_hangup", custom_analysis_data: {outcome: "callback_requested", callback_time: "2026-12-02T16:30:00+04:00", callback_time_text: "tomorrow 4:30"}});
+  assert.equal(callback.outcome, "CALLBACK_REQUESTED");
+  assert.equal(callback.callbackAt, "2026-12-02T12:30:00.000Z");
+  assert.equal(callback.durationSeconds, 95);
+  assert.equal(analysisFromProvider({...base, custom_analysis_data: {callback_time: "tomorrow at four"}}).callbackAt, null, "a time without a date and offset is never guessed");
+  assert.equal(analysisFromProvider({...base, custom_analysis_data: {property_type: "villa"}}).outcome, "REQUIREMENTS_CAPTURED");
+  assert.equal(analysisFromProvider({...base, custom_analysis_data: {outcome: "Opted_Out"}}).outcome, "OPTED_OUT");
+  assert.equal(analysisFromProvider({...base, custom_analysis_data: {}}).outcome, "WANTS_PERSON");
+});
+
+const settings = {...DEFAULT_AI_CALL_SETTINGS, enabled: true};
+const now = dubai("2026-12-01T11:00:00");
+const facts = (overrides: Partial<AiCallFacts> = {}, lead: Partial<AiCallFacts["lead"]> = {}): AiCallFacts => ({
+  now, settings, rules, mode: "SIMULATED", suppressions: [], priorCalls: [], aiCallsToday: 0, aiMinutesThisMonth: 0, recentAiCallsToNumber: 0,
+  lead: {createdAt: dubai("2026-12-01T10:20:00").toISOString(), status: "NEW", archived: false, firstResponseAt: null, assignedMembershipId: "m1", sourceId: "s1", number: "+971501234567", ...lead},
+  ...overrides,
+});
+
+test("the AI never calls when a person responded, the lead moved on or the company said no", () => {
+  assert.equal(aiCallBlocker(facts()), null);
+  assert.equal(aiCallBlocker(facts({}, {firstResponseAt: now.toISOString()})), "RESPONDED");
+  assert.equal(aiCallBlocker(facts({}, {status: "CONTACTED"})), "LEAD_CLOSED");
+  assert.equal(aiCallBlocker(facts({}, {archived: true})), "LEAD_ARCHIVED");
+  assert.equal(aiCallBlocker(facts({}, {assignedMembershipId: null})), "NO_ASSIGNEE");
+  assert.equal(aiCallBlocker(facts({settings: {...settings, enabled: false}})), "DISABLED");
+  assert.equal(aiCallBlocker(facts({settings: {...settings, membershipIds: ["m2"]}})), "AGENT_NOT_INCLUDED");
+  assert.equal(aiCallBlocker(facts({settings: {...settings, leadSourceIds: ["s2"]}})), "SOURCE_NOT_ALLOWED");
+  assert.equal(aiCallBlocker(facts({}, {createdAt: dubai("2026-11-30T09:00:00").toISOString()})), "TOO_OLD");
+  assert.equal(aiCallBlocker(facts({}, {number: null})), "NO_NUMBER");
+  assert.equal(aiCallBlocker(facts({mode: null})), "NOT_LIVE");
+  assert.equal(aiCallBlocker(facts({recentAiCallsToNumber: 1})), "RECENTLY_CALLED");
+  assert.equal(aiCallBlocker(facts({aiCallsToday: 20})), "DAILY_CAP");
+  assert.equal(aiCallBlocker(facts({aiMinutesThisMonth: 300})), "MINUTE_CAP");
+  assert.equal(aiCallBlocker(facts({suppressions: [{scope: "ALL", reason: "OPT_OUT", createdAt: "2026-11-01T00:00:00Z"}]})), "COMPLIANCE");
+  assert.equal(aiCallBlocker(facts({}, {number: "+447700900123"})), "COMPLIANCE", "a country outside the allowed calling codes");
+});
+
+test("outside the calling hours the call waits instead of being skipped", () => {
+  assert.deepEqual(decideAiCall(facts()), {action: "CALL", mode: "SIMULATED"});
+  const evening = decideAiCall(facts({now: dubai("2026-12-01T19:00:00")}));
+  assert.deepEqual(evening, {action: "DEFER", until: dubai("2026-12-02T09:00:00")});
+});
+
+const analysis = (overrides: Partial<ReturnType<typeof analysisFromProvider>>) => ({...analysisFromProvider({}), ...overrides});
+
+test("a callback request becomes a follow-up at the lead's time, or soon when the time is unclear", () => {
+  const plan = planOutcome({now, attempt: 1, settings, rules, lead: emptyLead, analysis: analysis({outcome: "CALLBACK_REQUESTED", callbackAt: dubai("2026-12-02T16:30:00").toISOString()})});
+  assert.equal(plan.followUp?.dueAt.toISOString(), dubai("2026-12-02T16:30:00").toISOString());
+  assert.match(plan.note, /Callback: 2026-12-02 16:30/);
+  const unclear = planOutcome({now, attempt: 1, settings, rules, lead: emptyLead, analysis: analysis({outcome: "CALLBACK_REQUESTED", callbackAt: null, callbackText: "after Eid"})});
+  assert.equal(unclear.callbackAt, null);
+  assert.equal(unclear.followUp?.dueAt.getTime(), now.getTime() + 60_000);
+  assert.match(unclear.notification.body, /after Eid/);
+});
+
+test("requirements are planned with the follow-up, and opt-outs suppress without a follow-up", () => {
+  const captured = planOutcome({now, attempt: 1, settings, rules, lead: emptyLead, analysis: analysis({outcome: "REQUIREMENTS_CAPTURED", requirements: {propertyType: "VILLA", bedroomPreference: "4"}})});
+  assert.deepEqual(captured.requirements?.fill, {propertyType: "VILLA", bedroomPreference: "4"});
+  assert.ok(captured.followUp);
+  assert.match(captured.note, /Property type: Villa \(filled\)/);
+  const optOut = planOutcome({now, attempt: 1, settings, rules, lead: emptyLead, analysis: analysis({outcome: "OPTED_OUT", requirements: {propertyType: "VILLA"}})});
+  assert.deepEqual(optOut.suppression, {scope: "ALL", reason: "OPT_OUT"});
+  assert.equal(optOut.followUp, null);
+  assert.equal(optOut.requirements, null, "nothing is written from a call where the lead asked not to be called");
+  assert.deepEqual(planOutcome({now, attempt: 1, settings, rules, lead: emptyLead, analysis: analysis({outcome: "NOT_INTERESTED"})}).suppression, {scope: "MARKETING", reason: "OFFER_REJECTED"});
+});
+
+test("an unanswered first attempt is retried once, then the agent is asked to call", () => {
+  const first = planOutcome({now, attempt: 1, settings, rules, lead: emptyLead, analysis: analysis({outcome: "NO_ANSWER"})});
+  assert.equal(first.retryAt?.toISOString(), dubai("2026-12-01T12:00:00").toISOString());
+  assert.equal(first.followUp, null);
+  const late = planOutcome({now: dubai("2026-12-01T17:30:00"), attempt: 1, settings, rules, lead: emptyLead, analysis: analysis({outcome: "BUSY"})});
+  assert.equal(late.retryAt?.toISOString(), dubai("2026-12-02T09:00:00").toISOString());
+  const second = planOutcome({now, attempt: 2, settings, rules, lead: emptyLead, analysis: analysis({outcome: "VOICEMAIL"})});
+  assert.equal(second.retryAt, null);
+  assert.ok(second.followUp);
+});
+
+test("stored settings parse with defaults, and the live attestation must be the current version", () => {
+  assert.deepEqual(settingsFrom(null), DEFAULT_AI_CALL_SETTINGS);
+  const parsed = settingsFrom({enabled: true, delayMinutes: 45, leadSourceIds: "a, b,,c", membershipIds: "", liveAttestedAt: "2026-12-01T00:00:00Z", liveAttestationVersion: "old"});
+  assert.deepEqual(parsed.leadSourceIds, ["a", "b", "c"]);
+  assert.deepEqual(parsed.membershipIds, []);
+  assert.equal(parsed.delayMinutes, 45);
+  assert.equal(isLiveAttested(parsed), false);
+  assert.equal(isLiveAttested({...parsed, liveAttestationVersion: AI_CALL_LIVE_ATTESTATION.version}), true);
+});
+
+test("Retell call_analyzed events carry the analysis for AI calls, never the transcript", async () => {
+  const { retellAdapter } = await import("../src/modules/communications/providers/retell");
+  const body = JSON.stringify({event: "call_analyzed", call: {
+    call_id: "call_abc123", call_type: "phone_call", agent_id: "agent_xyz789", direction: "outbound", from_number: "+97142000000", to_number: "+971501234567",
+    call_status: "ended", disconnection_reason: "user_hangup", start_timestamp: 1_764_590_000_000, end_timestamp: 1_764_590_095_000, duration_ms: 95_000,
+    transcript: "Agent: Hello ... User: my email is private@example.test", recording_url: "https://example.test/recording.wav",
+    metadata: {jobId: "00000000-0000-4000-8000-000000000001"},
+    call_analysis: {call_summary: "Wants a villa.", in_voicemail: false, custom_analysis_data: {outcome: "requirements_captured", property_type: "villa"}},
+  }});
+  const [event] = retellAdapter.parseWebhook({rawBody: body, contentType: "application/json", signature: null, url: "https://app.example.test/x"});
+  assert.equal(event.kind, "ANALYSIS");
+  assert.equal(event.status, null);
+  assert.deepEqual(event.analysis?.custom_analysis_data, {outcome: "requirements_captured", property_type: "villa"});
+  assert.equal(JSON.stringify(event.analysis).includes("private@example.test"), false, "the transcript is never passed on");
+  assert.equal(JSON.stringify(event.analysis).includes("recording"), false, "nor the recording URL");
+  assert.equal(analysisFromProvider(event.analysis ?? {}).outcome, "REQUIREMENTS_CAPTURED");
+  const [ended] = retellAdapter.parseWebhook({rawBody: body.replace("call_analyzed", "call_ended"), contentType: "application/json", signature: null, url: "https://app.example.test/x"});
+  assert.equal(ended.analysis, null);
+  assert.equal(ended.status, "COMPLETED");
+});

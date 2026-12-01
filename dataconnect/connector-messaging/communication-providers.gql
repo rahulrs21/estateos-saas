@@ -160,7 +160,7 @@ mutation MarkCallProviderEvent($organizationId: UUID!, $id: UUID!, $result: Stri
 
 query ResolveProviderCall($organizationId: UUID!, $providerConnectionId: UUID!, $providerCallId: String!, $lineNumber: String!, $customerNumber: String!) @auth(level: NO_ACCESS) {
   calls: callRecords(where: {organizationId: {eq: $organizationId}, providerConnectionId: {eq: $providerConnectionId}, providerCallId: {eq: $providerCallId}}, limit: 1) {
-    id callStatus startedAt answeredAt revision direction leadId agentMembershipId
+    id callStatus startedAt answeredAt revision direction leadId agentMembershipId source
   }
   lines: communicationPhoneLines(where: {organizationId: {eq: $organizationId}, providerConnectionId: {eq: $providerConnectionId}, phoneNumber: {eq: $lineNumber}, status: {eq: ACTIVE}}, limit: 1) {
     id phoneNumber assignedMembershipId assignedMembership {status userProfileUid}
@@ -238,6 +238,7 @@ mutation StartLeadCall($organizationId: UUID!, $id: UUID!, $leadId: UUID!, $phon
   call: callRecord_insert(data: {organizationId: $organizationId, id: $id, leadId: $leadId, contactId_expr: "response.before.lead.contactId", agentMembershipId_expr: "response.before.actor.id",
     providerConnectionId_expr: "response.before.line.providerConnectionId", phoneLineId: $phoneLineId, direction: OUTBOUND, source: PROVIDER, callType: $callType, callStatus: INITIATED,
     callerNumber_expr: "response.before.line.phoneNumber", recipientNumber: $counterpartyNumber, counterpartyNumber: $counterpartyNumber, startedAt_expr: "request.time", createdByUid_expr: "auth.uid", updatedByUid_expr: "auth.uid"})
+  firstResponse: lead_updateMany(where: {organizationId: {eq: $organizationId}, id: {eq: $leadId}, firstResponseAt: {isNull: true}}, data: {firstResponseAt_expr: "request.time", firstResponseKind: "CALL_STARTED"})
   activity_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", kind: CALL_STARTED, leadId: $leadId, targetId: $id, metadata_expr: "{'callId': vars.id, 'direction': 'OUTBOUND', 'callType': vars.callType, 'source': 'PROVIDER'}"})
   automationEvent_insert(data: {organizationId: $organizationId, deduplicationKey_expr: "'call:' + vars.id + ':started'", triggerType: "call.started", targetType: "CALL", targetId: $id, actorUid_expr: "auth.uid", origin: "CRM", payload_expr: "{'leadId': vars.leadId}"})
   auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: CALL_STARTED, targetType: CALL, targetId: $id, metadata_expr: "{'leadId': vars.leadId, 'callType': vars.callType, 'source': 'PROVIDER'}"})

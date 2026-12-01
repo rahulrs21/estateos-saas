@@ -39,12 +39,13 @@ query ListMemberships($organizationId: UUID!) @auth(expr: "auth != null && auth.
 
 # search is a bounded LIKE pattern; server UI escapes %, _ and backslash in the
 # literal search term. Pagination counts use the identical tenant/access filter.
-query ListLeads($organizationId: UUID!, $pipelineId: UUID, $pipelineStageId: UUID, $sourceId: UUID, $contactId: UUID, $priority: LeadPriority, $transactionType: TransactionType, $activeOnly: Boolean = true, $limit: Int! = 50, $offset: Int! = 0, $search: String, $status: LeadStatus, $assignedMembershipId: UUID, $branchId: UUID, $followUpBefore: Timestamp, $followUpAfter: Timestamp, $createdFrom: Timestamp, $createdBefore: Timestamp, $channel: LeadChannel, $campaignKey: String, $sourceFiltered: Boolean! = false)
- @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.limit >= 1 && vars.limit <= 100 && vars.offset >= 0 && vars.offset <= 10000 && (!has(vars.search) || vars.search == null || vars.search.size() <= 242) && (!has(vars.campaignKey) || vars.campaignKey == null || vars.campaignKey.size() <= 200) && (!vars.sourceFiltered || (has(vars.channel) && vars.channel != null) || (has(vars.campaignKey) && vars.campaignKey != null))") {
+query ListLeads($organizationId: UUID!, $pipelineId: UUID, $pipelineStageId: UUID, $sourceId: UUID, $contactId: UUID, $priority: LeadPriority, $transactionType: TransactionType, $activeOnly: Boolean = true, $limit: Int! = 50, $offset: Int! = 0, $search: String, $status: LeadStatus, $assignedMembershipId: UUID, $branchId: UUID, $followUpBefore: Timestamp, $followUpAfter: Timestamp, $createdFrom: Timestamp, $createdBefore: Timestamp, $channel: LeadChannel, $campaignKey: String, $sourceFiltered: Boolean! = false, $aiOutcome: AiCallOutcome, $aiRequirementsMissing: Boolean, $aiFiltered: Boolean! = false)
+ @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.limit >= 1 && vars.limit <= 100 && vars.offset >= 0 && vars.offset <= 10000 && (!has(vars.search) || vars.search == null || vars.search.size() <= 242) && (!has(vars.campaignKey) || vars.campaignKey == null || vars.campaignKey.size() <= 200) && (!vars.sourceFiltered || (has(vars.channel) && vars.channel != null) || (has(vars.campaignKey) && vars.campaignKey != null)) && (!vars.aiFiltered || (has(vars.aiOutcome) && vars.aiOutcome != null) || (has(vars.aiRequirementsMissing) && vars.aiRequirementsMissing == false))") {
  ownMembership: membership(first: { where: { organizationId: { eq: $organizationId }, userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } }) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") @redact { id organizationId userProfileUid email role status }
  leads(where: { _and: [
   { organizationId: { eq: $organizationId }, archivedAt: { isNull: $activeOnly }, pipelineId: { eq: $pipelineId }, pipelineStageId: { eq: $pipelineStageId }, sourceId: { eq: $sourceId }, contactId: { eq: $contactId }, priority: { eq: $priority }, transactionType: { eq: $transactionType }, status: { eq: $status }, assignedMembershipId: { eq: $assignedMembershipId }, branchId: { eq: $branchId }, followUpAt: { lt: $followUpBefore, ge: $followUpAfter }, createdAt: {ge: $createdFrom, lt: $createdBefore} },
   { _or: [{ id: { isNull: $sourceFiltered } }, { leadAttribution_on_lead: { channel: { eq: $channel }, campaignKey: { eq: $campaignKey } } }] },
+  { _or: [{ id: { isNull: $aiFiltered } }, { aiCallJobs_on_lead: { exist: { status: { eq: DONE }, outcome: { eq: $aiOutcome }, requirementsJson: { isNull: $aiRequirementsMissing } } } }] },
   { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }, { source: { pattern: { like: $search, ignoreCase: true } } }, { contact: { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }] } }] },
   { _or: [
   { assignedMembership: { userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } },
@@ -56,6 +57,7 @@ query ListLeads($organizationId: UUID!, $pipelineId: UUID, $pipelineStageId: UUI
  pipelineStage { id name position stageType status }
  leadSource { id name sourceType }
  leadAttribution_on_lead { channel platform campaignKey utmCampaign metaCampaignName metaAdName }
+ aiCalls: aiCallJobs_on_lead(where: { status: { eq: DONE } }, orderBy: [{ completedAt: DESC }], limit: 1) { outcome callbackAt requirementsJson }
 
   branch { id name }
   assignedMembership { id email role userProfile { uid displayName } }
@@ -63,6 +65,7 @@ query ListLeads($organizationId: UUID!, $pipelineId: UUID, $pipelineStageId: UUI
  total: leads(where: { _and: [
   { organizationId: { eq: $organizationId }, archivedAt: { isNull: $activeOnly }, pipelineId: { eq: $pipelineId }, pipelineStageId: { eq: $pipelineStageId }, sourceId: { eq: $sourceId }, contactId: { eq: $contactId }, priority: { eq: $priority }, transactionType: { eq: $transactionType }, status: { eq: $status }, assignedMembershipId: { eq: $assignedMembershipId }, branchId: { eq: $branchId }, followUpAt: { lt: $followUpBefore, ge: $followUpAfter }, createdAt: {ge: $createdFrom, lt: $createdBefore} },
   { _or: [{ id: { isNull: $sourceFiltered } }, { leadAttribution_on_lead: { channel: { eq: $channel }, campaignKey: { eq: $campaignKey } } }] },
+  { _or: [{ id: { isNull: $aiFiltered } }, { aiCallJobs_on_lead: { exist: { status: { eq: DONE }, outcome: { eq: $aiOutcome }, requirementsJson: { isNull: $aiRequirementsMissing } } } }] },
   { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }, { source: { pattern: { like: $search, ignoreCase: true } } }, { contact: { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }] } }] },
   { _or: [
    { assignedMembership: { userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } },
@@ -71,12 +74,13 @@ query ListLeads($organizationId: UUID!, $pipelineId: UUID, $pipelineStageId: UUI
  ] }) { count: _count }
 }
 
-query ListLeadsCreatedAsc($organizationId: UUID!, $pipelineId: UUID, $pipelineStageId: UUID, $sourceId: UUID, $contactId: UUID, $priority: LeadPriority, $transactionType: TransactionType, $activeOnly: Boolean = true, $limit: Int! = 50, $offset: Int! = 0, $search: String, $status: LeadStatus, $assignedMembershipId: UUID, $branchId: UUID, $followUpBefore: Timestamp, $followUpAfter: Timestamp, $createdFrom: Timestamp, $createdBefore: Timestamp, $channel: LeadChannel, $campaignKey: String, $sourceFiltered: Boolean! = false)
- @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.limit >= 1 && vars.limit <= 100 && vars.offset >= 0 && vars.offset <= 10000 && (!has(vars.search) || vars.search == null || vars.search.size() <= 242) && (!has(vars.campaignKey) || vars.campaignKey == null || vars.campaignKey.size() <= 200) && (!vars.sourceFiltered || (has(vars.channel) && vars.channel != null) || (has(vars.campaignKey) && vars.campaignKey != null))") {
+query ListLeadsCreatedAsc($organizationId: UUID!, $pipelineId: UUID, $pipelineStageId: UUID, $sourceId: UUID, $contactId: UUID, $priority: LeadPriority, $transactionType: TransactionType, $activeOnly: Boolean = true, $limit: Int! = 50, $offset: Int! = 0, $search: String, $status: LeadStatus, $assignedMembershipId: UUID, $branchId: UUID, $followUpBefore: Timestamp, $followUpAfter: Timestamp, $createdFrom: Timestamp, $createdBefore: Timestamp, $channel: LeadChannel, $campaignKey: String, $sourceFiltered: Boolean! = false, $aiOutcome: AiCallOutcome, $aiRequirementsMissing: Boolean, $aiFiltered: Boolean! = false)
+ @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.limit >= 1 && vars.limit <= 100 && vars.offset >= 0 && vars.offset <= 10000 && (!has(vars.search) || vars.search == null || vars.search.size() <= 242) && (!has(vars.campaignKey) || vars.campaignKey == null || vars.campaignKey.size() <= 200) && (!vars.sourceFiltered || (has(vars.channel) && vars.channel != null) || (has(vars.campaignKey) && vars.campaignKey != null)) && (!vars.aiFiltered || (has(vars.aiOutcome) && vars.aiOutcome != null) || (has(vars.aiRequirementsMissing) && vars.aiRequirementsMissing == false))") {
  ownMembership: membership(first: { where: { organizationId: { eq: $organizationId }, userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } }) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") @redact { id organizationId userProfileUid email role status }
  leads(where: { _and: [
   { organizationId: { eq: $organizationId }, archivedAt: { isNull: $activeOnly }, pipelineId: { eq: $pipelineId }, pipelineStageId: { eq: $pipelineStageId }, sourceId: { eq: $sourceId }, contactId: { eq: $contactId }, priority: { eq: $priority }, transactionType: { eq: $transactionType }, status: { eq: $status }, assignedMembershipId: { eq: $assignedMembershipId }, branchId: { eq: $branchId }, followUpAt: { lt: $followUpBefore, ge: $followUpAfter }, createdAt: {ge: $createdFrom, lt: $createdBefore} },
   { _or: [{ id: { isNull: $sourceFiltered } }, { leadAttribution_on_lead: { channel: { eq: $channel }, campaignKey: { eq: $campaignKey } } }] },
+  { _or: [{ id: { isNull: $aiFiltered } }, { aiCallJobs_on_lead: { exist: { status: { eq: DONE }, outcome: { eq: $aiOutcome }, requirementsJson: { isNull: $aiRequirementsMissing } } } }] },
   { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }, { source: { pattern: { like: $search, ignoreCase: true } } }, { contact: { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }] } }] },
   { _or: [
   { assignedMembership: { userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } },
@@ -88,6 +92,7 @@ query ListLeadsCreatedAsc($organizationId: UUID!, $pipelineId: UUID, $pipelineSt
  pipelineStage { id name position stageType status }
  leadSource { id name sourceType }
  leadAttribution_on_lead { channel platform campaignKey utmCampaign metaCampaignName metaAdName }
+ aiCalls: aiCallJobs_on_lead(where: { status: { eq: DONE } }, orderBy: [{ completedAt: DESC }], limit: 1) { outcome callbackAt requirementsJson }
 
   branch { id name }
   assignedMembership { id email role userProfile { uid displayName } }
@@ -95,6 +100,7 @@ query ListLeadsCreatedAsc($organizationId: UUID!, $pipelineId: UUID, $pipelineSt
  total: leads(where: { _and: [
   { organizationId: { eq: $organizationId }, archivedAt: { isNull: $activeOnly }, pipelineId: { eq: $pipelineId }, pipelineStageId: { eq: $pipelineStageId }, sourceId: { eq: $sourceId }, contactId: { eq: $contactId }, priority: { eq: $priority }, transactionType: { eq: $transactionType }, status: { eq: $status }, assignedMembershipId: { eq: $assignedMembershipId }, branchId: { eq: $branchId }, followUpAt: { lt: $followUpBefore, ge: $followUpAfter }, createdAt: {ge: $createdFrom, lt: $createdBefore} },
   { _or: [{ id: { isNull: $sourceFiltered } }, { leadAttribution_on_lead: { channel: { eq: $channel }, campaignKey: { eq: $campaignKey } } }] },
+  { _or: [{ id: { isNull: $aiFiltered } }, { aiCallJobs_on_lead: { exist: { status: { eq: DONE }, outcome: { eq: $aiOutcome }, requirementsJson: { isNull: $aiRequirementsMissing } } } }] },
   { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }, { source: { pattern: { like: $search, ignoreCase: true } } }, { contact: { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }] } }] },
   { _or: [
    { assignedMembership: { userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } },
@@ -103,12 +109,13 @@ query ListLeadsCreatedAsc($organizationId: UUID!, $pipelineId: UUID, $pipelineSt
  ] }) { count: _count }
 }
 
-query ListLeadsUpdatedDesc($organizationId: UUID!, $pipelineId: UUID, $pipelineStageId: UUID, $sourceId: UUID, $contactId: UUID, $priority: LeadPriority, $transactionType: TransactionType, $activeOnly: Boolean = true, $limit: Int! = 50, $offset: Int! = 0, $search: String, $status: LeadStatus, $assignedMembershipId: UUID, $branchId: UUID, $followUpBefore: Timestamp, $followUpAfter: Timestamp, $createdFrom: Timestamp, $createdBefore: Timestamp, $channel: LeadChannel, $campaignKey: String, $sourceFiltered: Boolean! = false)
- @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.limit >= 1 && vars.limit <= 100 && vars.offset >= 0 && vars.offset <= 10000 && (!has(vars.search) || vars.search == null || vars.search.size() <= 242) && (!has(vars.campaignKey) || vars.campaignKey == null || vars.campaignKey.size() <= 200) && (!vars.sourceFiltered || (has(vars.channel) && vars.channel != null) || (has(vars.campaignKey) && vars.campaignKey != null))") {
+query ListLeadsUpdatedDesc($organizationId: UUID!, $pipelineId: UUID, $pipelineStageId: UUID, $sourceId: UUID, $contactId: UUID, $priority: LeadPriority, $transactionType: TransactionType, $activeOnly: Boolean = true, $limit: Int! = 50, $offset: Int! = 0, $search: String, $status: LeadStatus, $assignedMembershipId: UUID, $branchId: UUID, $followUpBefore: Timestamp, $followUpAfter: Timestamp, $createdFrom: Timestamp, $createdBefore: Timestamp, $channel: LeadChannel, $campaignKey: String, $sourceFiltered: Boolean! = false, $aiOutcome: AiCallOutcome, $aiRequirementsMissing: Boolean, $aiFiltered: Boolean! = false)
+ @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.limit >= 1 && vars.limit <= 100 && vars.offset >= 0 && vars.offset <= 10000 && (!has(vars.search) || vars.search == null || vars.search.size() <= 242) && (!has(vars.campaignKey) || vars.campaignKey == null || vars.campaignKey.size() <= 200) && (!vars.sourceFiltered || (has(vars.channel) && vars.channel != null) || (has(vars.campaignKey) && vars.campaignKey != null)) && (!vars.aiFiltered || (has(vars.aiOutcome) && vars.aiOutcome != null) || (has(vars.aiRequirementsMissing) && vars.aiRequirementsMissing == false))") {
  ownMembership: membership(first: { where: { organizationId: { eq: $organizationId }, userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } }) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") @redact { id organizationId userProfileUid email role status }
  leads(where: { _and: [
   { organizationId: { eq: $organizationId }, archivedAt: { isNull: $activeOnly }, pipelineId: { eq: $pipelineId }, pipelineStageId: { eq: $pipelineStageId }, sourceId: { eq: $sourceId }, contactId: { eq: $contactId }, priority: { eq: $priority }, transactionType: { eq: $transactionType }, status: { eq: $status }, assignedMembershipId: { eq: $assignedMembershipId }, branchId: { eq: $branchId }, followUpAt: { lt: $followUpBefore, ge: $followUpAfter }, createdAt: {ge: $createdFrom, lt: $createdBefore} },
   { _or: [{ id: { isNull: $sourceFiltered } }, { leadAttribution_on_lead: { channel: { eq: $channel }, campaignKey: { eq: $campaignKey } } }] },
+  { _or: [{ id: { isNull: $aiFiltered } }, { aiCallJobs_on_lead: { exist: { status: { eq: DONE }, outcome: { eq: $aiOutcome }, requirementsJson: { isNull: $aiRequirementsMissing } } } }] },
   { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }, { source: { pattern: { like: $search, ignoreCase: true } } }, { contact: { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }] } }] },
   { _or: [
   { assignedMembership: { userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } },
@@ -120,6 +127,7 @@ query ListLeadsUpdatedDesc($organizationId: UUID!, $pipelineId: UUID, $pipelineS
  pipelineStage { id name position stageType status }
  leadSource { id name sourceType }
  leadAttribution_on_lead { channel platform campaignKey utmCampaign metaCampaignName metaAdName }
+ aiCalls: aiCallJobs_on_lead(where: { status: { eq: DONE } }, orderBy: [{ completedAt: DESC }], limit: 1) { outcome callbackAt requirementsJson }
 
   branch { id name }
   assignedMembership { id email role userProfile { uid displayName } }
@@ -127,6 +135,7 @@ query ListLeadsUpdatedDesc($organizationId: UUID!, $pipelineId: UUID, $pipelineS
  total: leads(where: { _and: [
   { organizationId: { eq: $organizationId }, archivedAt: { isNull: $activeOnly }, pipelineId: { eq: $pipelineId }, pipelineStageId: { eq: $pipelineStageId }, sourceId: { eq: $sourceId }, contactId: { eq: $contactId }, priority: { eq: $priority }, transactionType: { eq: $transactionType }, status: { eq: $status }, assignedMembershipId: { eq: $assignedMembershipId }, branchId: { eq: $branchId }, followUpAt: { lt: $followUpBefore, ge: $followUpAfter }, createdAt: {ge: $createdFrom, lt: $createdBefore} },
   { _or: [{ id: { isNull: $sourceFiltered } }, { leadAttribution_on_lead: { channel: { eq: $channel }, campaignKey: { eq: $campaignKey } } }] },
+  { _or: [{ id: { isNull: $aiFiltered } }, { aiCallJobs_on_lead: { exist: { status: { eq: DONE }, outcome: { eq: $aiOutcome }, requirementsJson: { isNull: $aiRequirementsMissing } } } }] },
   { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }, { source: { pattern: { like: $search, ignoreCase: true } } }, { contact: { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }] } }] },
   { _or: [
    { assignedMembership: { userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } },
@@ -135,12 +144,13 @@ query ListLeadsUpdatedDesc($organizationId: UUID!, $pipelineId: UUID, $pipelineS
  ] }) { count: _count }
 }
 
-query ListLeadsNameAsc($organizationId: UUID!, $pipelineId: UUID, $pipelineStageId: UUID, $sourceId: UUID, $contactId: UUID, $priority: LeadPriority, $transactionType: TransactionType, $activeOnly: Boolean = true, $limit: Int! = 50, $offset: Int! = 0, $search: String, $status: LeadStatus, $assignedMembershipId: UUID, $branchId: UUID, $followUpBefore: Timestamp, $followUpAfter: Timestamp, $createdFrom: Timestamp, $createdBefore: Timestamp, $channel: LeadChannel, $campaignKey: String, $sourceFiltered: Boolean! = false)
- @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.limit >= 1 && vars.limit <= 100 && vars.offset >= 0 && vars.offset <= 10000 && (!has(vars.search) || vars.search == null || vars.search.size() <= 242) && (!has(vars.campaignKey) || vars.campaignKey == null || vars.campaignKey.size() <= 200) && (!vars.sourceFiltered || (has(vars.channel) && vars.channel != null) || (has(vars.campaignKey) && vars.campaignKey != null))") {
+query ListLeadsNameAsc($organizationId: UUID!, $pipelineId: UUID, $pipelineStageId: UUID, $sourceId: UUID, $contactId: UUID, $priority: LeadPriority, $transactionType: TransactionType, $activeOnly: Boolean = true, $limit: Int! = 50, $offset: Int! = 0, $search: String, $status: LeadStatus, $assignedMembershipId: UUID, $branchId: UUID, $followUpBefore: Timestamp, $followUpAfter: Timestamp, $createdFrom: Timestamp, $createdBefore: Timestamp, $channel: LeadChannel, $campaignKey: String, $sourceFiltered: Boolean! = false, $aiOutcome: AiCallOutcome, $aiRequirementsMissing: Boolean, $aiFiltered: Boolean! = false)
+ @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.limit >= 1 && vars.limit <= 100 && vars.offset >= 0 && vars.offset <= 10000 && (!has(vars.search) || vars.search == null || vars.search.size() <= 242) && (!has(vars.campaignKey) || vars.campaignKey == null || vars.campaignKey.size() <= 200) && (!vars.sourceFiltered || (has(vars.channel) && vars.channel != null) || (has(vars.campaignKey) && vars.campaignKey != null)) && (!vars.aiFiltered || (has(vars.aiOutcome) && vars.aiOutcome != null) || (has(vars.aiRequirementsMissing) && vars.aiRequirementsMissing == false))") {
  ownMembership: membership(first: { where: { organizationId: { eq: $organizationId }, userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } }) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") @redact { id organizationId userProfileUid email role status }
  leads(where: { _and: [
   { organizationId: { eq: $organizationId }, archivedAt: { isNull: $activeOnly }, pipelineId: { eq: $pipelineId }, pipelineStageId: { eq: $pipelineStageId }, sourceId: { eq: $sourceId }, contactId: { eq: $contactId }, priority: { eq: $priority }, transactionType: { eq: $transactionType }, status: { eq: $status }, assignedMembershipId: { eq: $assignedMembershipId }, branchId: { eq: $branchId }, followUpAt: { lt: $followUpBefore, ge: $followUpAfter }, createdAt: {ge: $createdFrom, lt: $createdBefore} },
   { _or: [{ id: { isNull: $sourceFiltered } }, { leadAttribution_on_lead: { channel: { eq: $channel }, campaignKey: { eq: $campaignKey } } }] },
+  { _or: [{ id: { isNull: $aiFiltered } }, { aiCallJobs_on_lead: { exist: { status: { eq: DONE }, outcome: { eq: $aiOutcome }, requirementsJson: { isNull: $aiRequirementsMissing } } } }] },
   { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }, { source: { pattern: { like: $search, ignoreCase: true } } }, { contact: { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }] } }] },
   { _or: [
   { assignedMembership: { userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } },
@@ -152,6 +162,7 @@ query ListLeadsNameAsc($organizationId: UUID!, $pipelineId: UUID, $pipelineStage
  pipelineStage { id name position stageType status }
  leadSource { id name sourceType }
  leadAttribution_on_lead { channel platform campaignKey utmCampaign metaCampaignName metaAdName }
+ aiCalls: aiCallJobs_on_lead(where: { status: { eq: DONE } }, orderBy: [{ completedAt: DESC }], limit: 1) { outcome callbackAt requirementsJson }
 
   branch { id name }
   assignedMembership { id email role userProfile { uid displayName } }
@@ -159,6 +170,7 @@ query ListLeadsNameAsc($organizationId: UUID!, $pipelineId: UUID, $pipelineStage
  total: leads(where: { _and: [
   { organizationId: { eq: $organizationId }, archivedAt: { isNull: $activeOnly }, pipelineId: { eq: $pipelineId }, pipelineStageId: { eq: $pipelineStageId }, sourceId: { eq: $sourceId }, contactId: { eq: $contactId }, priority: { eq: $priority }, transactionType: { eq: $transactionType }, status: { eq: $status }, assignedMembershipId: { eq: $assignedMembershipId }, branchId: { eq: $branchId }, followUpAt: { lt: $followUpBefore, ge: $followUpAfter }, createdAt: {ge: $createdFrom, lt: $createdBefore} },
   { _or: [{ id: { isNull: $sourceFiltered } }, { leadAttribution_on_lead: { channel: { eq: $channel }, campaignKey: { eq: $campaignKey } } }] },
+  { _or: [{ id: { isNull: $aiFiltered } }, { aiCallJobs_on_lead: { exist: { status: { eq: DONE }, outcome: { eq: $aiOutcome }, requirementsJson: { isNull: $aiRequirementsMissing } } } }] },
   { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }, { source: { pattern: { like: $search, ignoreCase: true } } }, { contact: { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }] } }] },
   { _or: [
    { assignedMembership: { userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } },
@@ -167,12 +179,13 @@ query ListLeadsNameAsc($organizationId: UUID!, $pipelineId: UUID, $pipelineStage
  ] }) { count: _count }
 }
 
-query ListLeadsNameDesc($organizationId: UUID!, $pipelineId: UUID, $pipelineStageId: UUID, $sourceId: UUID, $contactId: UUID, $priority: LeadPriority, $transactionType: TransactionType, $activeOnly: Boolean = true, $limit: Int! = 50, $offset: Int! = 0, $search: String, $status: LeadStatus, $assignedMembershipId: UUID, $branchId: UUID, $followUpBefore: Timestamp, $followUpAfter: Timestamp, $createdFrom: Timestamp, $createdBefore: Timestamp, $channel: LeadChannel, $campaignKey: String, $sourceFiltered: Boolean! = false)
- @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.limit >= 1 && vars.limit <= 100 && vars.offset >= 0 && vars.offset <= 10000 && (!has(vars.search) || vars.search == null || vars.search.size() <= 242) && (!has(vars.campaignKey) || vars.campaignKey == null || vars.campaignKey.size() <= 200) && (!vars.sourceFiltered || (has(vars.channel) && vars.channel != null) || (has(vars.campaignKey) && vars.campaignKey != null))") {
+query ListLeadsNameDesc($organizationId: UUID!, $pipelineId: UUID, $pipelineStageId: UUID, $sourceId: UUID, $contactId: UUID, $priority: LeadPriority, $transactionType: TransactionType, $activeOnly: Boolean = true, $limit: Int! = 50, $offset: Int! = 0, $search: String, $status: LeadStatus, $assignedMembershipId: UUID, $branchId: UUID, $followUpBefore: Timestamp, $followUpAfter: Timestamp, $createdFrom: Timestamp, $createdBefore: Timestamp, $channel: LeadChannel, $campaignKey: String, $sourceFiltered: Boolean! = false, $aiOutcome: AiCallOutcome, $aiRequirementsMissing: Boolean, $aiFiltered: Boolean! = false)
+ @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.limit >= 1 && vars.limit <= 100 && vars.offset >= 0 && vars.offset <= 10000 && (!has(vars.search) || vars.search == null || vars.search.size() <= 242) && (!has(vars.campaignKey) || vars.campaignKey == null || vars.campaignKey.size() <= 200) && (!vars.sourceFiltered || (has(vars.channel) && vars.channel != null) || (has(vars.campaignKey) && vars.campaignKey != null)) && (!vars.aiFiltered || (has(vars.aiOutcome) && vars.aiOutcome != null) || (has(vars.aiRequirementsMissing) && vars.aiRequirementsMissing == false))") {
  ownMembership: membership(first: { where: { organizationId: { eq: $organizationId }, userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } }) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") @redact { id organizationId userProfileUid email role status }
  leads(where: { _and: [
   { organizationId: { eq: $organizationId }, archivedAt: { isNull: $activeOnly }, pipelineId: { eq: $pipelineId }, pipelineStageId: { eq: $pipelineStageId }, sourceId: { eq: $sourceId }, contactId: { eq: $contactId }, priority: { eq: $priority }, transactionType: { eq: $transactionType }, status: { eq: $status }, assignedMembershipId: { eq: $assignedMembershipId }, branchId: { eq: $branchId }, followUpAt: { lt: $followUpBefore, ge: $followUpAfter }, createdAt: {ge: $createdFrom, lt: $createdBefore} },
   { _or: [{ id: { isNull: $sourceFiltered } }, { leadAttribution_on_lead: { channel: { eq: $channel }, campaignKey: { eq: $campaignKey } } }] },
+  { _or: [{ id: { isNull: $aiFiltered } }, { aiCallJobs_on_lead: { exist: { status: { eq: DONE }, outcome: { eq: $aiOutcome }, requirementsJson: { isNull: $aiRequirementsMissing } } } }] },
   { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }, { source: { pattern: { like: $search, ignoreCase: true } } }, { contact: { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }] } }] },
   { _or: [
   { assignedMembership: { userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } },
@@ -184,6 +197,7 @@ query ListLeadsNameDesc($organizationId: UUID!, $pipelineId: UUID, $pipelineStag
  pipelineStage { id name position stageType status }
  leadSource { id name sourceType }
  leadAttribution_on_lead { channel platform campaignKey utmCampaign metaCampaignName metaAdName }
+ aiCalls: aiCallJobs_on_lead(where: { status: { eq: DONE } }, orderBy: [{ completedAt: DESC }], limit: 1) { outcome callbackAt requirementsJson }
 
   branch { id name }
   assignedMembership { id email role userProfile { uid displayName } }
@@ -191,6 +205,7 @@ query ListLeadsNameDesc($organizationId: UUID!, $pipelineId: UUID, $pipelineStag
  total: leads(where: { _and: [
   { organizationId: { eq: $organizationId }, archivedAt: { isNull: $activeOnly }, pipelineId: { eq: $pipelineId }, pipelineStageId: { eq: $pipelineStageId }, sourceId: { eq: $sourceId }, contactId: { eq: $contactId }, priority: { eq: $priority }, transactionType: { eq: $transactionType }, status: { eq: $status }, assignedMembershipId: { eq: $assignedMembershipId }, branchId: { eq: $branchId }, followUpAt: { lt: $followUpBefore, ge: $followUpAfter }, createdAt: {ge: $createdFrom, lt: $createdBefore} },
   { _or: [{ id: { isNull: $sourceFiltered } }, { leadAttribution_on_lead: { channel: { eq: $channel }, campaignKey: { eq: $campaignKey } } }] },
+  { _or: [{ id: { isNull: $aiFiltered } }, { aiCallJobs_on_lead: { exist: { status: { eq: DONE }, outcome: { eq: $aiOutcome }, requirementsJson: { isNull: $aiRequirementsMissing } } } }] },
   { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }, { source: { pattern: { like: $search, ignoreCase: true } } }, { contact: { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }] } }] },
   { _or: [
    { assignedMembership: { userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } },
@@ -199,12 +214,13 @@ query ListLeadsNameDesc($organizationId: UUID!, $pipelineId: UUID, $pipelineStag
  ] }) { count: _count }
 }
 
-query ListLeadsFollowUpAsc($organizationId: UUID!, $pipelineId: UUID, $pipelineStageId: UUID, $sourceId: UUID, $contactId: UUID, $priority: LeadPriority, $transactionType: TransactionType, $activeOnly: Boolean = true, $limit: Int! = 50, $offset: Int! = 0, $search: String, $status: LeadStatus, $assignedMembershipId: UUID, $branchId: UUID, $followUpBefore: Timestamp, $followUpAfter: Timestamp, $createdFrom: Timestamp, $createdBefore: Timestamp, $channel: LeadChannel, $campaignKey: String, $sourceFiltered: Boolean! = false)
- @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.limit >= 1 && vars.limit <= 100 && vars.offset >= 0 && vars.offset <= 10000 && (!has(vars.search) || vars.search == null || vars.search.size() <= 242) && (!has(vars.campaignKey) || vars.campaignKey == null || vars.campaignKey.size() <= 200) && (!vars.sourceFiltered || (has(vars.channel) && vars.channel != null) || (has(vars.campaignKey) && vars.campaignKey != null))") {
+query ListLeadsFollowUpAsc($organizationId: UUID!, $pipelineId: UUID, $pipelineStageId: UUID, $sourceId: UUID, $contactId: UUID, $priority: LeadPriority, $transactionType: TransactionType, $activeOnly: Boolean = true, $limit: Int! = 50, $offset: Int! = 0, $search: String, $status: LeadStatus, $assignedMembershipId: UUID, $branchId: UUID, $followUpBefore: Timestamp, $followUpAfter: Timestamp, $createdFrom: Timestamp, $createdBefore: Timestamp, $channel: LeadChannel, $campaignKey: String, $sourceFiltered: Boolean! = false, $aiOutcome: AiCallOutcome, $aiRequirementsMissing: Boolean, $aiFiltered: Boolean! = false)
+ @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.limit >= 1 && vars.limit <= 100 && vars.offset >= 0 && vars.offset <= 10000 && (!has(vars.search) || vars.search == null || vars.search.size() <= 242) && (!has(vars.campaignKey) || vars.campaignKey == null || vars.campaignKey.size() <= 200) && (!vars.sourceFiltered || (has(vars.channel) && vars.channel != null) || (has(vars.campaignKey) && vars.campaignKey != null)) && (!vars.aiFiltered || (has(vars.aiOutcome) && vars.aiOutcome != null) || (has(vars.aiRequirementsMissing) && vars.aiRequirementsMissing == false))") {
  ownMembership: membership(first: { where: { organizationId: { eq: $organizationId }, userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } }) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") @redact { id organizationId userProfileUid email role status }
  leads(where: { _and: [
   { organizationId: { eq: $organizationId }, archivedAt: { isNull: $activeOnly }, pipelineId: { eq: $pipelineId }, pipelineStageId: { eq: $pipelineStageId }, sourceId: { eq: $sourceId }, contactId: { eq: $contactId }, priority: { eq: $priority }, transactionType: { eq: $transactionType }, status: { eq: $status }, assignedMembershipId: { eq: $assignedMembershipId }, branchId: { eq: $branchId }, followUpAt: { lt: $followUpBefore, ge: $followUpAfter }, createdAt: {ge: $createdFrom, lt: $createdBefore} },
   { _or: [{ id: { isNull: $sourceFiltered } }, { leadAttribution_on_lead: { channel: { eq: $channel }, campaignKey: { eq: $campaignKey } } }] },
+  { _or: [{ id: { isNull: $aiFiltered } }, { aiCallJobs_on_lead: { exist: { status: { eq: DONE }, outcome: { eq: $aiOutcome }, requirementsJson: { isNull: $aiRequirementsMissing } } } }] },
   { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }, { source: { pattern: { like: $search, ignoreCase: true } } }, { contact: { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }] } }] },
   { _or: [
   { assignedMembership: { userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } },
@@ -216,6 +232,7 @@ query ListLeadsFollowUpAsc($organizationId: UUID!, $pipelineId: UUID, $pipelineS
  pipelineStage { id name position stageType status }
  leadSource { id name sourceType }
  leadAttribution_on_lead { channel platform campaignKey utmCampaign metaCampaignName metaAdName }
+ aiCalls: aiCallJobs_on_lead(where: { status: { eq: DONE } }, orderBy: [{ completedAt: DESC }], limit: 1) { outcome callbackAt requirementsJson }
 
   branch { id name }
   assignedMembership { id email role userProfile { uid displayName } }
@@ -223,6 +240,7 @@ query ListLeadsFollowUpAsc($organizationId: UUID!, $pipelineId: UUID, $pipelineS
  total: leads(where: { _and: [
   { organizationId: { eq: $organizationId }, archivedAt: { isNull: $activeOnly }, pipelineId: { eq: $pipelineId }, pipelineStageId: { eq: $pipelineStageId }, sourceId: { eq: $sourceId }, contactId: { eq: $contactId }, priority: { eq: $priority }, transactionType: { eq: $transactionType }, status: { eq: $status }, assignedMembershipId: { eq: $assignedMembershipId }, branchId: { eq: $branchId }, followUpAt: { lt: $followUpBefore, ge: $followUpAfter }, createdAt: {ge: $createdFrom, lt: $createdBefore} },
   { _or: [{ id: { isNull: $sourceFiltered } }, { leadAttribution_on_lead: { channel: { eq: $channel }, campaignKey: { eq: $campaignKey } } }] },
+  { _or: [{ id: { isNull: $aiFiltered } }, { aiCallJobs_on_lead: { exist: { status: { eq: DONE }, outcome: { eq: $aiOutcome }, requirementsJson: { isNull: $aiRequirementsMissing } } } }] },
   { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }, { source: { pattern: { like: $search, ignoreCase: true } } }, { contact: { _or: [{ fullName: { pattern: { like: $search, ignoreCase: true } } }, { email: { pattern: { like: $search, ignoreCase: true } } }, { phone: { pattern: { like: $search, ignoreCase: true } } }] } }] },
   { _or: [
    { assignedMembership: { userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE } } },

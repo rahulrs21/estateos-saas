@@ -34,6 +34,7 @@ mutation LogLeadCall($organizationId: UUID!, $id: UUID!, $leadId: UUID!, $direct
     recipientNumber_expr: "vars.direction == 'OUTBOUND' ? vars.counterpartyNumber : null", callerNumber_expr: "vars.direction == 'INBOUND' ? vars.counterpartyNumber : null",
     startedAt: $startedAt, answeredAt_expr: "vars.callStatus == 'COMPLETED' ? vars.startedAt : null", endedAt_expr: "timestamp(vars.startedAt) + duration(string(vars.durationSeconds) + 's')",
     durationSeconds: $durationSeconds, notes: $notes, followUpRequired: $followUpRequired, viewingId: $viewingId, createdByUid_expr: "auth.uid", updatedByUid_expr: "auth.uid"})
+  firstResponse: lead_updateMany(where: {organizationId: {eq: $organizationId}, id: {eq: $leadId}, firstResponseAt: {isNull: true}}, data: {firstResponseAt_expr: "request.time", firstResponseKind: "CALL_LOGGED"})
   activity_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", kind: CALL_LOGGED, leadId: $leadId, targetId: $id,
     metadata_expr: "{'callId': vars.id, 'direction': vars.direction, 'callType': vars.callType, 'callStatus': vars.callStatus, 'outcome': has(vars.outcome) ? vars.outcome : null, 'durationSeconds': vars.durationSeconds, 'source': 'MANUAL'}"})
   auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: CALL_LOGGED, targetType: CALL, targetId: $id, metadata_expr: "{'leadId': vars.leadId, 'callType': vars.callType, 'callStatus': vars.callStatus, 'source': 'MANUAL'}"})

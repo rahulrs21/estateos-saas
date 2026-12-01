@@ -8,8 +8,11 @@
 export const CALL_DIRECTIONS = ["OUTBOUND", "INBOUND"] as const;
 export type CallDirection = (typeof CALL_DIRECTIONS)[number];
 
-/** MANUAL: logged by the agent afterwards. PROVIDER: created from a verified provider's signed events. SIMULATED: developer simulator only (synthetic, never real activity). */
-export const CALL_SOURCES = ["MANUAL", "PROVIDER", "SIMULATED"] as const;
+/**
+ * MANUAL: logged by the agent afterwards. PROVIDER: created from a verified provider's signed events. SIMULATED: developer simulator only
+ * (synthetic, never real activity). AI_AGENT: placed by the AI calling agent through a provider (docs/AI_CALLING_AGENT_PLAN.md).
+ */
+export const CALL_SOURCES = ["MANUAL", "PROVIDER", "SIMULATED", "AI_AGENT"] as const;
 export type CallSource = (typeof CALL_SOURCES)[number];
 
 export const CALL_TYPES = ["SERVICE", "FOLLOW_UP", "MARKETING", "INBOUND_ENQUIRY"] as const;

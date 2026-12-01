@@ -1,12 +1,13 @@
 import { Retell, verify } from "retell-sdk";
 import type { CallStatus } from "../model";
 import { normalizeCallNumber } from "../phone";
-import { ProviderNotSupportedError, WebhookPayloadError, type ProviderCallEvent, type TelephonyAdapter } from "./types";
+import { ProviderNotSupportedError, WebhookPayloadError, type AiCallRequest, type ProviderCallEvent, type TelephonyAdapter } from "./types";
 
 /*
- * Retell AI (docs/TELEPHONY_PROVIDERS.md#retell). Used only for the future AI
- * voice assistant (docs/AI_VOICE_ARCHITECTURE.md), never to place agents'
- * calls: EstateOS does not start AI phone calls. Webhooks carry
+ * Retell AI (docs/TELEPHONY_PROVIDERS.md#retell). A voice agent platform, never
+ * used to place agents' own calls (outboundCalls stays false). Its one outgoing
+ * use is the AI calling agent (docs/AI_CALLING_AGENT_PLAN.md): placeAiCall rings
+ * a lead nobody responded to, behind that module's own gate. Webhooks carry
  * X-Retell-Signature (v=<ms>,d=<hex HMAC-SHA256 of raw body + timestamp>),
  * verified with the SDK's verify(), which also rejects timestamps more than
  * five minutes away (replays). The secret is a Retell API key with webhook
@@ -28,6 +29,17 @@ export function retellEndStatus(reason: string | undefined, answered: boolean): 
     case "no_valid_payment": case "credit_exhausted": case "budget_reached": case "scam_detected": return answered ? "COMPLETED" : "FAILED";
     default: return reason?.startsWith("error_") && !answered ? "FAILED" : "COMPLETED";
   }
+}
+
+/** The parts of a call_analyzed payload the AI calling agent reads (never the transcript or recording URLs). */
+function retellAnalysis(call: Record<string, unknown>): Record<string, unknown> {
+  const analysis = call.call_analysis && typeof call.call_analysis === "object" ? call.call_analysis as Record<string, unknown> : {};
+  return {
+    call_status: call.call_status ?? null, disconnection_reason: call.disconnection_reason ?? null, duration_ms: call.duration_ms ?? null,
+    call_summary: analysis.call_summary ?? null, in_voicemail: analysis.in_voicemail ?? null,
+    custom_analysis_data: analysis.custom_analysis_data && typeof analysis.custom_analysis_data === "object" ? analysis.custom_analysis_data : {},
+    metadata: call.metadata && typeof call.metadata === "object" ? call.metadata : {},
+  };
 }
 
 const iso = (ms: unknown) => typeof ms === "number" && Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : null;
@@ -67,6 +79,7 @@ export const retellAdapter: TelephonyAdapter = {
       direction: call.direction === "inbound" ? "INBOUND" : call.direction === "outbound" ? "OUTBOUND" : null, leg: "CUSTOMER",
       from: normalizeCallNumber(typeof call.from_number === "string" ? call.from_number : null), to: normalizeCallNumber(typeof call.to_number === "string" ? call.to_number : null),
       status, occurredAt: event === "call_started" ? started : ended ?? started, durationSeconds: event === "call_ended" ? duration : null, detail: reason ?? null,
+      analysis: event === "call_analyzed" ? retellAnalysis(call) : null,
     };
     return [event_];
   },
@@ -84,4 +97,15 @@ export const retellAdapter: TelephonyAdapter = {
 
   async initiateCall() { throw new ProviderNotSupportedError("starting calls"); },
   async endCall() { throw new ProviderNotSupportedError("ending calls"); },
+
+  async placeAiCall(account, apiKey, request: AiCallRequest) {
+    const agentId = account.externalAccountId ?? "";
+    if (!AGENT_ID.test(agentId)) throw new ProviderNotSupportedError("AI calls without a Retell agent ID");
+    const call = await new Retell({apiKey}).call.createPhoneCall({
+      from_number: request.from, to_number: request.to, override_agent_id: agentId,
+      metadata: request.metadata, retell_llm_dynamic_variables: request.dynamicVariables,
+    });
+    if (typeof call.call_id !== "string" || !/^[A-Za-z0-9_-]{6,80}$/.test(call.call_id)) throw new WebhookPayloadError("Retell did not return a call ID.");
+    return {providerCallId: call.call_id};
+  },
 };

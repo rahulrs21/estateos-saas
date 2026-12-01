@@ -48,7 +48,10 @@ export interface LeadRecord {
   nextFollowUpAt?: string | null;
   /** Phase 7E.3: where the lead came from (list rows only); null when no source was recorded. */
   origin?: LeadOrigin | null;
+  /** The latest finished AI call (list rows only, docs/AI_CALLING_AGENT_PLAN.md); null when there was none. */
+  aiCall?: LeadAiCallSummary | null;
 }
+export interface LeadAiCallSummary { outcome: string | null; callbackAt: string | null; hasRequirements: boolean }
 /** Phase 7E.3: the channel and campaign a lead came from, for the list, the board and the filters. */
 export interface LeadOrigin { channel: LeadChannel; platform: string; campaignKey: string | null; campaign: string | null }
 /** Phase 7E.3: everything recorded about where a lead came from (the Source card). */
@@ -96,6 +99,8 @@ export interface LeadFilters {
   /** Phase 7E.3: the lead's recorded channel and campaign (its key or name). */
   channel: LeadChannel | "";
   campaign: string;
+  /** Leads whose finished AI call asked for a callback, or captured requirements. */
+  aiCall: "" | "CALLBACK" | "REQUIREMENTS";
   createdFrom: string;
   createdTo: string;
   sort: "CREATED_DESC" | "CREATED_ASC" | "UPDATED_DESC" | "NAME_ASC" | "NAME_DESC" | "FOLLOW_UP_ASC";

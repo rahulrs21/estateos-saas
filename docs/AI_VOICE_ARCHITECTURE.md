@@ -168,7 +168,7 @@ It is not built because:
   - legal review of AI calling in the UAE;
   - **your explicit approval**.
 
-Outbound AI calling, and autonomous marketing calls in particular, are out of scope.
+Autonomous marketing calls remain out of scope. **Changed 2026-11-30:** with the user's approval, one narrow kind of outbound AI call is now built as its own module, the AI calling agent ([AI_CALLING_AGENT_PLAN.md](AI_CALLING_AGENT_PLAN.md)): a single call to a lead about their own enquiry when no agent responded in time. It uses Retell's own LLM with a fixed script (no custom-LLM service), says it is an AI first, and stays behind its own gate: the company switch, an owner's or administrator's confirmation of the UAE legal review and the registered line, and a verified Retell connection.
 
 ## Testing
 

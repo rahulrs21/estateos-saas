@@ -7,6 +7,7 @@ import {
   LeadPriority as SqlLeadPriority,
   TransactionType as SqlTransactionType,
   LeadChannel as SqlLeadChannel,
+  AiCallOutcome as SqlAiCallOutcome,
   createLead as createLeadOperation,
   createLeadForContact,
   getLead as getLeadOperation,
@@ -52,7 +53,7 @@ export const sqlLeadStatus = {
 
 /** Input filters only narrow an already authorized, server-selected company. */
 export function leadQueryVariables(organizationId: string, input: unknown) {
-  const { search, status, followUp, archive, channel, campaign, createdFrom, createdTo, sort, ...pagination } = validateInput(leadListInputSchema, input);
+  const { search, status, followUp, archive, channel, campaign, aiCall, createdFrom, createdTo, sort, ...pagination } = validateInput(leadListInputSchema, input);
   // Phase 7E.3: Channel and Campaign narrow by the lead's recorded source; without them, leads with no source are kept.
   const sourceCampaign = campaign ? campaignKey(campaign) ?? undefined : undefined;
   // Sorting selects a distinct stored query in leadListOperation; ListLeads
@@ -69,6 +70,8 @@ export function leadQueryVariables(organizationId: string, input: unknown) {
     followUpBefore: followUp === "OVERDUE" ? now : undefined,
     followUpAfter: followUp === "UPCOMING" ? now : undefined,
     channel: channel ? SqlLeadChannel[channel] : undefined, campaignKey: sourceCampaign, sourceFiltered: Boolean(channel || sourceCampaign),
+    // AI calling: leads whose finished AI call asked for a callback, or captured requirements.
+    aiOutcome: aiCall === "CALLBACK" ? SqlAiCallOutcome.CALLBACK_REQUESTED : undefined, aiRequirementsMissing: aiCall === "REQUIREMENTS" ? false : undefined, aiFiltered: Boolean(aiCall),
   });
 }
 

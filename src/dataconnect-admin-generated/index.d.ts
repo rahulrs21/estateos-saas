@@ -140,6 +140,12 @@ export enum ActivityKind {
   META_AD_ACCOUNT_DISCONNECTED = "META_AD_ACCOUNT_DISCONNECTED",
   AD_PLATFORM_ACCOUNT_CONNECTED = "AD_PLATFORM_ACCOUNT_CONNECTED",
   AD_PLATFORM_ACCOUNT_DISCONNECTED = "AD_PLATFORM_ACCOUNT_DISCONNECTED",
+  LEAD_RESPONSE_MARKED = "LEAD_RESPONSE_MARKED",
+  AI_CALL_SETTINGS_UPDATED = "AI_CALL_SETTINGS_UPDATED",
+  AI_CALL_STARTED = "AI_CALL_STARTED",
+  AI_CALL_COMPLETED = "AI_CALL_COMPLETED",
+  AI_CALL_SKIPPED = "AI_CALL_SKIPPED",
+  LEAD_REQUIREMENT_SUGGESTION_DECIDED = "LEAD_REQUIREMENT_SUGGESTION_DECIDED",
 }
 export enum AdPlatform {
   GOOGLE = "GOOGLE",
@@ -152,6 +158,18 @@ export enum AdPlatformAccountStatus {
 export enum AgentAvailabilityStatus {
   AVAILABLE = "AVAILABLE",
   UNAVAILABLE = "UNAVAILABLE",
+}
+export enum AiCallOutcome {
+  REQUIREMENTS_CAPTURED = "REQUIREMENTS_CAPTURED",
+  CALLBACK_REQUESTED = "CALLBACK_REQUESTED",
+  NOT_INTERESTED = "NOT_INTERESTED",
+  OPTED_OUT = "OPTED_OUT",
+  WRONG_NUMBER = "WRONG_NUMBER",
+  WANTS_PERSON = "WANTS_PERSON",
+  NO_ANSWER = "NO_ANSWER",
+  VOICEMAIL = "VOICEMAIL",
+  BUSY = "BUSY",
+  FAILED = "FAILED",
 }
 export enum AiContentDraftStatus {
   DRAFT = "DRAFT",
@@ -272,6 +290,8 @@ export enum AuditTargetType {
   CAMPAIGN = "CAMPAIGN",
   META_AD_ACCOUNT = "META_AD_ACCOUNT",
   AD_PLATFORM_ACCOUNT = "AD_PLATFORM_ACCOUNT",
+  AI_CALL_SETTINGS = "AI_CALL_SETTINGS",
+  AI_CALL_JOB = "AI_CALL_JOB",
 }
 export enum AutomationApprovalStatus {
   PENDING = "PENDING",
@@ -350,6 +370,7 @@ export enum CallSource {
   MANUAL = "MANUAL",
   PROVIDER = "PROVIDER",
   SIMULATED = "SIMULATED",
+  AI_AGENT = "AI_AGENT",
 }
 export enum CallStatus {
   INITIATED = "INITIATED",
@@ -433,6 +454,7 @@ export enum InAppNotificationType {
   APPROVAL_REQUESTED = "APPROVAL_REQUESTED",
   INBOX_MESSAGE = "INBOX_MESSAGE",
   INBOX_ASSIGNED = "INBOX_ASSIGNED",
+  AI_CALL = "AI_CALL",
 }
 export enum InboxChannel {
   WHATSAPP = "WHATSAPP",
@@ -981,6 +1003,17 @@ export interface AgentAvailability_Key {
 export interface AiBrandProfile_Key {
   organizationId: UUIDString;
   __typename?: 'AiBrandProfile_Key';
+}
+
+export interface AiCallJob_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'AiCallJob_Key';
+}
+
+export interface AiCallSettings_Key {
+  organizationId: UUIDString;
+  __typename?: 'AiCallSettings_Key';
 }
 
 export interface AiContentDraft_Key {
@@ -1837,6 +1870,7 @@ export interface CaptureMetaLeadAdVariables {
 
 export interface ChangeLeadStatusData {
   lead?: Lead_Key | null;
+  firstResponse: number;
   activity: Activity_Key;
   auditLog_insert: AuditLog_Key;
   statusEvent: AutomationEvent_Key;
@@ -5577,6 +5611,12 @@ export interface LeadQualificationDetails_Key {
   __typename?: 'LeadQualificationDetails_Key';
 }
 
+export interface LeadRequirementSuggestion_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'LeadRequirementSuggestion_Key';
+}
+
 export interface LeadSourceBackfillPreviewData {
   channels?: unknown[] | null;
 }
@@ -6770,6 +6810,11 @@ export interface ListLeadsCreatedAscData {
       metaCampaignName?: string | null;
       metaAdName?: string | null;
     };
+    aiCalls: ({
+      outcome?: AiCallOutcome | null;
+      callbackAt?: TimestampString | null;
+      requirementsJson?: string | null;
+    })[];
     branch?: {
       id: UUIDString;
       name: string;
@@ -6811,6 +6856,9 @@ export interface ListLeadsCreatedAscVariables {
   channel?: LeadChannel | null;
   campaignKey?: string | null;
   sourceFiltered?: boolean;
+  aiOutcome?: AiCallOutcome | null;
+  aiRequirementsMissing?: boolean | null;
+  aiFiltered?: boolean;
 }
 
 export interface ListLeadsData {
@@ -6883,6 +6931,11 @@ export interface ListLeadsData {
       metaCampaignName?: string | null;
       metaAdName?: string | null;
     };
+    aiCalls: ({
+      outcome?: AiCallOutcome | null;
+      callbackAt?: TimestampString | null;
+      requirementsJson?: string | null;
+    })[];
     branch?: {
       id: UUIDString;
       name: string;
@@ -6971,6 +7024,11 @@ export interface ListLeadsFollowUpAscData {
       metaCampaignName?: string | null;
       metaAdName?: string | null;
     };
+    aiCalls: ({
+      outcome?: AiCallOutcome | null;
+      callbackAt?: TimestampString | null;
+      requirementsJson?: string | null;
+    })[];
     branch?: {
       id: UUIDString;
       name: string;
@@ -7012,6 +7070,9 @@ export interface ListLeadsFollowUpAscVariables {
   channel?: LeadChannel | null;
   campaignKey?: string | null;
   sourceFiltered?: boolean;
+  aiOutcome?: AiCallOutcome | null;
+  aiRequirementsMissing?: boolean | null;
+  aiFiltered?: boolean;
 }
 
 export interface ListLeadsNameAscData {
@@ -7083,6 +7144,11 @@ export interface ListLeadsNameAscData {
       metaCampaignName?: string | null;
       metaAdName?: string | null;
     };
+    aiCalls: ({
+      outcome?: AiCallOutcome | null;
+      callbackAt?: TimestampString | null;
+      requirementsJson?: string | null;
+    })[];
     branch?: {
       id: UUIDString;
       name: string;
@@ -7124,6 +7190,9 @@ export interface ListLeadsNameAscVariables {
   channel?: LeadChannel | null;
   campaignKey?: string | null;
   sourceFiltered?: boolean;
+  aiOutcome?: AiCallOutcome | null;
+  aiRequirementsMissing?: boolean | null;
+  aiFiltered?: boolean;
 }
 
 export interface ListLeadsNameDescData {
@@ -7195,6 +7264,11 @@ export interface ListLeadsNameDescData {
       metaCampaignName?: string | null;
       metaAdName?: string | null;
     };
+    aiCalls: ({
+      outcome?: AiCallOutcome | null;
+      callbackAt?: TimestampString | null;
+      requirementsJson?: string | null;
+    })[];
     branch?: {
       id: UUIDString;
       name: string;
@@ -7236,6 +7310,9 @@ export interface ListLeadsNameDescVariables {
   channel?: LeadChannel | null;
   campaignKey?: string | null;
   sourceFiltered?: boolean;
+  aiOutcome?: AiCallOutcome | null;
+  aiRequirementsMissing?: boolean | null;
+  aiFiltered?: boolean;
 }
 
 export interface ListLeadsUpdatedDescData {
@@ -7307,6 +7384,11 @@ export interface ListLeadsUpdatedDescData {
       metaCampaignName?: string | null;
       metaAdName?: string | null;
     };
+    aiCalls: ({
+      outcome?: AiCallOutcome | null;
+      callbackAt?: TimestampString | null;
+      requirementsJson?: string | null;
+    })[];
     branch?: {
       id: UUIDString;
       name: string;
@@ -7348,6 +7430,9 @@ export interface ListLeadsUpdatedDescVariables {
   channel?: LeadChannel | null;
   campaignKey?: string | null;
   sourceFiltered?: boolean;
+  aiOutcome?: AiCallOutcome | null;
+  aiRequirementsMissing?: boolean | null;
+  aiFiltered?: boolean;
 }
 
 export interface ListLeadsVariables {
@@ -7372,6 +7457,9 @@ export interface ListLeadsVariables {
   channel?: LeadChannel | null;
   campaignKey?: string | null;
   sourceFiltered?: boolean;
+  aiOutcome?: AiCallOutcome | null;
+  aiRequirementsMissing?: boolean | null;
+  aiFiltered?: boolean;
 }
 
 export interface ListListingActivityData {
@@ -8815,6 +8903,7 @@ export interface MetaLeadOverviewVariables {
 
 export interface MoveLeadStageData {
   lead?: Lead_Key | null;
+  firstResponse: number;
   activity: Activity_Key;
   auditLog_insert: AuditLog_Key;
 }
@@ -9782,6 +9871,7 @@ export interface ScheduleLeadFollowUpVariables {
 
 export interface ScheduleLeadPropertyViewingData {
   lead?: Lead_Key | null;
+  firstResponse: number;
   viewing: LeadPropertyViewing_Key;
   activity_insert: Activity_Key;
   auditLog_insert: AuditLog_Key;

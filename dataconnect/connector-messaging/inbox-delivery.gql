@@ -66,6 +66,9 @@ mutation AcknowledgeInboxReply($organizationId: UUID!, $id: UUID!, $conversation
     data: {stage: SENT, providerMessageId: $providerMessageId, revision_update: {inc: 1}, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "INBOX_REPLY_CHANGED")
   message: inboxMessage_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $messageId}, conversationId: {eq: $conversationId}, direction: {eq: OUTBOUND}, deliveryStatus: {eq: QUEUED}}},
     data: {deliveryStatus: SENT, externalMessageId: $providerMessageId, providerTimestamp_expr: "request.time", updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "INBOX_DELIVERY_CHANGED")
+  # A reply an agent wrote (not a workflow's) is the lead's first response when none is recorded yet.
+  firstResponse: lead_updateMany(where: {organizationId: {eq: $organizationId}, firstResponseAt: {isNull: true}, inboxConversations_on_lead: {exist: {id: {eq: $conversationId},
+    outboundMessageJobs_on_conversation: {exist: {id: {eq: $id}, source: {eq: "AGENT"}}}}}}, data: {firstResponseAt_expr: "request.time", firstResponseKind: "REPLY_SENT"})
   auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: INBOX_OUTBOUND_CHANGED, targetType: OUTBOUND_MESSAGE, targetId: $id,
     metadata_expr: "{'event': 'SENT', 'conversationId': vars.conversationId, 'messageId': vars.messageId}"})
 }

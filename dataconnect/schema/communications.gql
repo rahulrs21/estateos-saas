@@ -6,7 +6,8 @@
 # counted as a conversation.
 
 enum CallDirection { OUTBOUND INBOUND }
-enum CallSource { MANUAL PROVIDER SIMULATED }
+# AI_AGENT: placed by the AI calling agent for a lead nobody responded to in time (docs/AI_CALLING_AGENT_PLAN.md).
+enum CallSource { MANUAL PROVIDER SIMULATED AI_AGENT }
 # SERVICE: a call the customer asked for or that serves an existing request.
 # FOLLOW_UP: a follow-up on the customer's own enquiry. MARKETING: an
 # unsolicited promotional call (UAE telemarketing rules apply).

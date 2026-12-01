@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
-import { ArrowDownUp, CalendarDays, ChevronDown, CircleDot, Clock, Flag, GitBranch, Megaphone, Radio, Search, Target, UserRound, X } from "lucide-react";
+import { ArrowDownUp, Bot, CalendarDays, ChevronDown, CircleDot, Clock, Flag, GitBranch, Megaphone, Radio, Search, Target, UserRound, X } from "lucide-react";
 import { LEAD_CHANNELS, LEAD_CHANNEL_LABELS } from "@/modules/lead-capture/attribution";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -117,7 +117,7 @@ export function LeadFilterBar({ data, pending, onChange }: { data: LeadListData;
   const [search, setSearch] = useState(filters.search);
   // Every filter change carries the typed search too, and goes back to page 1.
   const apply = (changes: Partial<LeadFilters>) => onChange({ search: search.trim(), ...changes, page: 1 });
-  const active = [filters.search, filters.status, filters.assignedMembershipId, filters.sourceId, filters.priority, filters.branchId, filters.channel, filters.campaign, filters.followUp !== "ALL" ? filters.followUp : ""].filter(Boolean).length;
+  const active = [filters.search, filters.status, filters.assignedMembershipId, filters.sourceId, filters.priority, filters.branchId, filters.channel, filters.campaign, filters.aiCall, filters.followUp !== "ALL" ? filters.followUp : ""].filter(Boolean).length;
 
   function submitSearch(event: FormEvent<HTMLFormElement>) { event.preventDefault(); apply({}); }
 
@@ -144,7 +144,9 @@ export function LeadFilterBar({ data, pending, onChange }: { data: LeadListData;
         options={branches.map(branch => ({ value: branch.id, label: branch.name }))} onChange={branchId => apply({ branchId })} />}
       <FilterMenu testId="lead-filter-follow-up" label="Follow-up" icon={<Clock />} allLabel="Any follow-up" value={filters.followUp === "ALL" ? "" : filters.followUp} disabled={pending}
         options={[{ value: "OVERDUE", label: "Overdue" }, { value: "UPCOMING", label: "Upcoming" }]} onChange={followUp => apply({ followUp: (followUp || "ALL") as LeadFilters["followUp"] })} />
-      {active > 0 && <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs text-muted-foreground" disabled={pending} onClick={() => { setSearch(""); onChange({ search: "", status: "", assignedMembershipId: "", sourceId: "", priority: "", branchId: "", channel: "", campaign: "", followUp: "ALL", page: 1 }); }}>
+      <FilterMenu testId="lead-filter-ai-call" label="AI call" icon={<Bot />} allLabel="Any AI call result" value={filters.aiCall} disabled={pending}
+        options={[{ value: "CALLBACK", label: "Callback requested" }, { value: "REQUIREMENTS", label: "Requirements captured" }]} onChange={aiCall => apply({ aiCall: aiCall as LeadFilters["aiCall"] })} />
+      {active > 0 && <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs text-muted-foreground" disabled={pending} onClick={() => { setSearch(""); onChange({ search: "", status: "", assignedMembershipId: "", sourceId: "", priority: "", branchId: "", channel: "", campaign: "", aiCall: "", followUp: "ALL", page: 1 }); }}>
         <X aria-hidden="true" />Clear filters<span className="tabular-nums">({active})</span>
       </Button>}
     </div>

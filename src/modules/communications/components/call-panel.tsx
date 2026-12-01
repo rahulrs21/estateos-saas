@@ -180,7 +180,7 @@ export function CallItem({call, organizationId, showLead, onChanged}: {call: Cal
         <h3 className="text-sm font-medium">{CALL_DIRECTION_LABELS[call.direction]} · {CALL_STATUS_LABELS[call.callStatus]}{call.answered && call.durationSeconds > 0 && <span className="font-normal text-muted-foreground"> · {formatDuration(call.durationSeconds)}</span>}</h3>
         <div className="flex flex-wrap items-center gap-1.5">
           {call.outcome && <Badge variant="secondary">{CALL_OUTCOME_LABELS[call.outcome]}</Badge>}
-          {call.source === "MANUAL" && <Badge variant="outline">Logged manually</Badge>}{call.source === "SIMULATED" && <Badge variant="destructive">Simulated</Badge>}
+          {call.source === "MANUAL" && <Badge variant="outline">Logged manually</Badge>}{call.source === "SIMULATED" && <Badge variant="destructive">Simulated</Badge>}{call.source === "AI_AGENT" && <Badge variant="secondary">AI assistant</Badge>}
           {call.canEdit && <EditCallDialog call={call} organizationId={organizationId} onSaved={onChanged} />}
           <Link href={`/communications/calls/${call.id}`} className={buttonVariants({variant: "ghost", size: "sm"})} aria-label={`Details of the call on ${formatLeadDate(call.startedAt, true)}`}>Details</Link>
         </div>
