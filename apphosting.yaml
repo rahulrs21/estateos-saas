@@ -38,3 +38,8 @@ env:
       - RUNTIME
   - variable: NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY
     secret: NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY
+  # Retell AI calling agent (docs/RETELL_SETUP.md): places AI calls and verifies Retell's signed webhooks. Server only.
+  - variable: COMMS_RETELL_API_KEY
+    secret: COMMS_RETELL_API_KEY
+    availability:
+      - RUNTIME
