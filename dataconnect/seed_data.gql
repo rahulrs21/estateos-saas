@@ -6,6 +6,7 @@
 mutation ResetEstateOSWebsites @transaction {
   # AI calling (docs/AI_CALLING_AGENT_PLAN.md) references leads, call records, lines and connections.
   leadRequirementSuggestion_deleteMany(all: true)
+  aiCallTestCall_deleteMany(all: true)
   aiCallJob_deleteMany(all: true)
   aiCallSettings_deleteMany(all: true)
   # Phase 6F communication records reference leads, contacts, follow-ups, viewings and memberships.

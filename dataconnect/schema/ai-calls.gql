@@ -94,3 +94,26 @@ type LeadRequirementSuggestion @table(key: ["organization", "id"])
   decidedAt: Timestamp
   createdAt: Timestamp! @default(expr: "request.time")
 }
+
+# "Test call to my phone" (docs/RETELL_SETUP.md#5-test-call): an OWNER or ADMIN tries the real Retell
+# agent on a number they type, with no lead involved. Not a CallRecord: it never appears in call lists or
+# reports. The result is the provider's post-call analysis, matched by the connection and the provider's call ID.
+type AiCallTestCall @table(key: ["organization", "id"])
+  @unique(fields: ["providerConnectionId", "providerCallId"])
+  @index(fields: ["organizationId", "createdAt"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  providerConnectionId: UUID!
+  providerConnection: CommunicationProviderConnection! @ref(fields: ["organizationId", "providerConnectionId"], references: ["organizationId", "id"])
+  providerCallId: String @col(dataType: "varchar(80)")
+  toNumber: String! @col(dataType: "varchar(32)")
+  # PLACED (dialled, waiting for the result), FAILED (the provider refused) or DONE.
+  status: String! @default(value: "PLACED") @col(dataType: "varchar(12)")
+  errorCode: String @col(dataType: "varchar(64)")
+  # The post-call analysis fields EstateOS reads (src/modules/ai-calls/analysis.ts), never the transcript.
+  resultJson: String @col(dataType: "varchar(4000)")
+  createdBy: UserProfile!
+  createdAt: Timestamp! @default(expr: "request.time")
+  completedAt: Timestamp
+}

@@ -542,6 +542,41 @@ function completeAiCallJob(dcOrVarsOrOptions, varsOrOptions, options) {
 }
 exports.completeAiCallJob = completeAiCallJob;
 
+function createAiCallTestCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CreateAiCallTestCall', inputVars, inputOpts);
+}
+exports.createAiCallTestCall = createAiCallTestCall;
+
+function setAiCallTestProviderCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SetAiCallTestProviderCall', inputVars, inputOpts);
+}
+exports.setAiCallTestProviderCall = setAiCallTestProviderCall;
+
+function failAiCallTestCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('FailAiCallTestCall', inputVars, inputOpts);
+}
+exports.failAiCallTestCall = failAiCallTestCall;
+
+function aiCallTestForProviderCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('AiCallTestForProviderCall', inputVars, inputOpts);
+}
+exports.aiCallTestForProviderCall = aiCallTestForProviderCall;
+
+function completeAiCallTestCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CompleteAiCallTestCall', inputVars, inputOpts);
+}
+exports.completeAiCallTestCall = completeAiCallTestCall;
+
 function listCallSummaries(dcOrVarsOrOptions, varsOrOptions, options) {
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
   dcInstance.useGen(true);

@@ -239,6 +239,40 @@ export function registerAiCallCases({ sdk, run, forbidden, dc }) {
       await forbidden(sdk.listLeads, "owner-a", {organizationId: f.orgA, limit: 10, offset: 0, aiFiltered: true});
     });
 
+    it("test calls: owners and administrators only, on the company's verified Retell connection, with the result stored once", async () => {
+      const connection = randomUUID();
+      await run(sdk.createCommunicationProvider, "owner-a", {organizationId: f.orgA, id: connection, providerType: sdk.CommunicationProviderType.RETELL, displayName: "Test Retell",
+        secretRef: "COMMS_TEST_RETELL_KEY", externalAccountId: "agent_test123"});
+      const create = (uid, extra = {}) => run(sdk.createAiCallTestCall, uid, {organizationId: f.orgA, id: randomUUID(), providerConnectionId: connection, toNumber: phone(), ...extra});
+      await rejectsWith(create("owner-a"), "AI_CALL_LINE_INVALID"); // not verified yet
+      const row = (await run(sdk.listCommunicationProviders, "owner-a", {organizationId: f.orgA})).connections.find(item => uuid(item.id) === uuid(connection));
+      await server(sdk.recordCommunicationProviderVerification, {organizationId: f.orgA, id: connection, expectedRevision: row.revision, actorUid: "owner-a", verified: true, note: "Synthetic"});
+      await rejectsWith(create("agent-a"), "COMMUNICATION_ADMIN_REQUIRED");
+      await rejectsWith(create("manager-a"), "COMMUNICATION_ADMIN_REQUIRED");
+      await forbidden(sdk.createAiCallTestCall, "owner-b", {organizationId: f.orgA, id: randomUUID(), providerConnectionId: connection, toNumber: phone()});
+      await forbidden(sdk.createAiCallTestCall, "owner-a", {organizationId: f.orgA, id: randomUUID(), providerConnectionId: connection, toNumber: "0501234567"});
+      await assert.rejects(() => create("owner-a", {providerConnectionId: randomUUID()}), "a connection that is not the company's");
+
+      const id = randomUUID();
+      await create("admin-a", {id});
+      for (const [operation, variables] of [[sdk.setAiCallTestProviderCall, {organizationId: f.orgA, id, providerCallId: "call_x"}], [sdk.completeAiCallTestCall, {organizationId: f.orgA, id, resultJson: "{}"}],
+        [sdk.failAiCallTestCall, {organizationId: f.orgA, id, errorCode: "X"}], [sdk.aiCallTestForProviderCall, {organizationId: f.orgA, providerConnectionId: connection, providerCallId: "call_x"}]]) {
+        await forbidden(operation, "owner-a", variables);
+      }
+      const callId = `call_${randomUUID().slice(0, 12)}`;
+      await server(sdk.setAiCallTestProviderCall, {organizationId: f.orgA, id, providerCallId: callId});
+      await rejectsWith(server(sdk.setAiCallTestProviderCall, {organizationId: f.orgA, id, providerCallId: "call_other"}), "AI_CALL_TEST_CHANGED");
+      assert.equal((await server(sdk.aiCallTestForProviderCall, {organizationId: f.orgB, providerConnectionId: connection, providerCallId: callId})).tests.length, 0, "another company never matches it");
+      const found = (await server(sdk.aiCallTestForProviderCall, {organizationId: f.orgA, providerConnectionId: connection, providerCallId: callId})).tests[0];
+      assert.equal(found.status, "PLACED");
+      await server(sdk.completeAiCallTestCall, {organizationId: f.orgA, id, resultJson: JSON.stringify({custom_analysis_data: {outcome: "callback_requested"}})});
+      await server(sdk.completeAiCallTestCall, {organizationId: f.orgA, id, resultJson: "{\"second\": true}"});
+      const tests = (await run(sdk.getAiCallSettings, "owner-a", {organizationId: f.orgA})).tests;
+      const shown = tests.find(item => uuid(item.id) === uuid(id));
+      assert.equal(shown.status, "DONE");
+      assert.ok(shown.resultJson.includes("callback_requested"), "a repeated delivery never replaces the first result");
+    });
+
     it("suggestions are decided by people who may edit the lead, once, without breaking the budget order", async () => {
       const {leadId, number} = await newLead({budgetMax: 2_000_000});
       const jobId = await newJob(leadId);

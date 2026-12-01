@@ -547,6 +547,25 @@ export interface AiCallSettings_Key {
   __typename?: 'AiCallSettings_Key';
 }
 
+export interface AiCallTestCall_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'AiCallTestCall_Key';
+}
+
+export interface AiCallTestForProviderCallData {
+  tests: ({
+    id: UUIDString;
+    status: string;
+  })[];
+}
+
+export interface AiCallTestForProviderCallVariables {
+  organizationId: UUIDString;
+  providerConnectionId: UUIDString;
+  providerCallId: string;
+}
+
 export interface AiCallWorkerStateData {
   settings?: {
     revision: number;
@@ -1422,6 +1441,16 @@ export interface CompleteAiCallJobVariables {
   callStatus: CallStatus;
 }
 
+export interface CompleteAiCallTestCallData {
+  aiCallTestCall_update?: AiCallTestCall_Key | null;
+}
+
+export interface CompleteAiCallTestCallVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  resultJson: string;
+}
+
 export interface CompleteInboxEventData {
   inboxEvent_update?: InboxEvent_Key | null;
 }
@@ -1478,6 +1507,18 @@ export interface CreateAiCallJobVariables {
   leadId: UUIDString;
   attempt: number;
   dueAt: TimestampString;
+}
+
+export interface CreateAiCallTestCallData {
+  aiCallTestCall_insert: AiCallTestCall_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface CreateAiCallTestCallVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  providerConnectionId: UUIDString;
+  toNumber: string;
 }
 
 export interface CreateCallAiSuggestionData {
@@ -2098,6 +2139,16 @@ export interface ExpireCallTranscriptVariables {
   id: UUIDString;
 }
 
+export interface FailAiCallTestCallData {
+  aiCallTestCall_update?: AiCallTestCall_Key | null;
+}
+
+export interface FailAiCallTestCallVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  errorCode: string;
+}
+
 export interface FailInboxEventData {
   inboxEvent_update?: InboxEvent_Key | null;
 }
@@ -2253,6 +2304,15 @@ export interface GetAiCallSettingsData {
     id: UUIDString;
     email: string;
     role: MembershipRole;
+  })[];
+  tests: ({
+    id: UUIDString;
+    toNumber: string;
+    status: string;
+    errorCode?: string | null;
+    resultJson?: string | null;
+    createdAt: TimestampString;
+    completedAt?: TimestampString | null;
   })[];
   jobs: ({
     id: UUIDString;
@@ -5162,6 +5222,16 @@ export interface SetAiCallLiveAttestationVariables {
   version: string;
 }
 
+export interface SetAiCallTestProviderCallData {
+  aiCallTestCall_update?: AiCallTestCall_Key | null;
+}
+
+export interface SetAiCallTestProviderCallVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  providerCallId: string;
+}
+
 export interface SetChannelConnectionEnabledData {
   connection?: ChannelConnection_Key | null;
   auditLog_insert: AuditLog_Key;
@@ -5765,6 +5835,31 @@ export function aiCallOutcomeState(vars: AiCallOutcomeStateVariables, options?: 
 export function completeAiCallJob(dc: DataConnect, vars: CompleteAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CompleteAiCallJobData>>;
 /** Generated Node Admin SDK operation action function for the 'CompleteAiCallJob' Mutation. Allow users to pass in custom DataConnect instances. */
 export function completeAiCallJob(vars: CompleteAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CompleteAiCallJobData>>;
+
+/** Generated Node Admin SDK operation action function for the 'CreateAiCallTestCall' Mutation. Allow users to execute without passing in DataConnect. */
+export function createAiCallTestCall(dc: DataConnect, vars: CreateAiCallTestCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateAiCallTestCallData>>;
+/** Generated Node Admin SDK operation action function for the 'CreateAiCallTestCall' Mutation. Allow users to pass in custom DataConnect instances. */
+export function createAiCallTestCall(vars: CreateAiCallTestCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateAiCallTestCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SetAiCallTestProviderCall' Mutation. Allow users to execute without passing in DataConnect. */
+export function setAiCallTestProviderCall(dc: DataConnect, vars: SetAiCallTestProviderCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetAiCallTestProviderCallData>>;
+/** Generated Node Admin SDK operation action function for the 'SetAiCallTestProviderCall' Mutation. Allow users to pass in custom DataConnect instances. */
+export function setAiCallTestProviderCall(vars: SetAiCallTestProviderCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetAiCallTestProviderCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'FailAiCallTestCall' Mutation. Allow users to execute without passing in DataConnect. */
+export function failAiCallTestCall(dc: DataConnect, vars: FailAiCallTestCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<FailAiCallTestCallData>>;
+/** Generated Node Admin SDK operation action function for the 'FailAiCallTestCall' Mutation. Allow users to pass in custom DataConnect instances. */
+export function failAiCallTestCall(vars: FailAiCallTestCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<FailAiCallTestCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'AiCallTestForProviderCall' Query. Allow users to execute without passing in DataConnect. */
+export function aiCallTestForProviderCall(dc: DataConnect, vars: AiCallTestForProviderCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AiCallTestForProviderCallData>>;
+/** Generated Node Admin SDK operation action function for the 'AiCallTestForProviderCall' Query. Allow users to pass in custom DataConnect instances. */
+export function aiCallTestForProviderCall(vars: AiCallTestForProviderCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AiCallTestForProviderCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'CompleteAiCallTestCall' Mutation. Allow users to execute without passing in DataConnect. */
+export function completeAiCallTestCall(dc: DataConnect, vars: CompleteAiCallTestCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CompleteAiCallTestCallData>>;
+/** Generated Node Admin SDK operation action function for the 'CompleteAiCallTestCall' Mutation. Allow users to pass in custom DataConnect instances. */
+export function completeAiCallTestCall(vars: CompleteAiCallTestCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CompleteAiCallTestCallData>>;
 
 /** Generated Node Admin SDK operation action function for the 'ListCallSummaries' Query. Allow users to execute without passing in DataConnect. */
 export function listCallSummaries(dc: DataConnect, vars: ListCallSummariesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ListCallSummariesData>>;

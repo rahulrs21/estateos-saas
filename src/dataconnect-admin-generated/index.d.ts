@@ -1016,6 +1016,12 @@ export interface AiCallSettings_Key {
   __typename?: 'AiCallSettings_Key';
 }
 
+export interface AiCallTestCall_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'AiCallTestCall_Key';
+}
+
 export interface AiContentDraft_Key {
   organizationId: UUIDString;
   id: UUIDString;

@@ -165,7 +165,14 @@ export async function processProviderEvent(connection: Connection, event: Provid
 async function applyAiCallAnalysis(organizationId: string, connectionId: string, event: ProviderCallEvent): Promise<[EventResult, string | null]> {
   const dc = serverDataConnect();
   const call = (await sdk.resolveProviderCall(dc, {organizationId, providerConnectionId: connectionId, providerCallId: event.providerCallId, lineNumber: "", customerNumber: ""})).data.calls[0];
-  if (!call) return ["UNMATCHED", null];
+  if (!call) {
+    // An administrator's "Test call to my phone": no call record, only the result for the settings page.
+    const test = (await sdk.aiCallTestForProviderCall(dc, {organizationId, providerConnectionId: connectionId, providerCallId: event.providerCallId})).data.tests[0];
+    if (!test) return ["UNMATCHED", null];
+    const {testResultJson} = await import("@/modules/ai-calls/server/test-result");
+    await sdk.completeAiCallTestCall(dc, {organizationId, id: test.id, resultJson: testResultJson(event.analysis ?? {})});
+    return [test.status === "PLACED" ? "APPLIED" : "NO_CHANGE", null];
+  }
   if (call.source !== "AI_AGENT") return ["NOT_ELIGIBLE", call.id];
   const job = (await sdk.aiCallJobForCall(dc, {organizationId, callRecordId: call.id})).data.jobs[0];
   if (!job) return ["UNMATCHED", call.id];

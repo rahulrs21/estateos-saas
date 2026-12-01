@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
-import { RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
+import { PhoneOutgoing, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,9 +11,66 @@ import { communicationsGet, communicationsSend, errorMessage } from "@/modules/c
 import { displayNumber } from "@/modules/communications/phone";
 import { formatLeadDate, LeadField, LeadFormMessage, selectClassName, textareaClassName } from "@/modules/leads/components/lead-ui";
 import { AI_CALL_LIMITS, AI_CALL_OUTCOME_LABELS, AI_CALL_SKIP_MESSAGES, AI_CALL_STATUS_LABELS, type AiCallJobStatus, type AiCallOutcome, type AiCallSkipReason } from "../model";
+import { REQUIREMENT_FIELD_LABELS } from "../requirements";
 import type { getAiCallSettingsView } from "../server/settings";
 
 type View = Awaited<ReturnType<typeof getAiCallSettingsView>>;
+type TestCall = View["tests"][number];
+
+const ANSWER_LABELS: Record<string, string> = {
+  ...REQUIREMENT_FIELD_LABELS, purpose: "Purpose", timeline: "Timeline", financing: "Financing", projectMentioned: "Project or listing mentioned",
+};
+
+/** One test call and what Retell's analysis returned (the same parsing a real AI call gets). */
+function TestCallResult({test}: {test: TestCall}) {
+  const status = test.status === "FAILED" ? <Badge variant="destructive">Not placed</Badge>
+    : test.status === "DONE" ? <Badge variant="outline">Result received</Badge> : <Badge variant="secondary">Waiting for the result…</Badge>;
+  const result = test.result;
+  return <li className="space-y-2 p-3 text-sm">
+    <div className="flex flex-wrap items-center gap-2"><span className="font-medium tabular-nums">{displayNumber(test.toNumber)}</span>
+      <span className="text-xs text-muted-foreground">{formatLeadDate(test.createdAt, true)}</span>{status}</div>
+    {test.status === "FAILED" && <p className="text-xs text-muted-foreground">Retell refused to start the call. Check the number, the agent and the Retell balance.</p>}
+    {result && <div className="space-y-2">
+      <p><span className="text-muted-foreground">Result:</span> {AI_CALL_OUTCOME_LABELS[result.outcome]}{result.durationSeconds ? ` · ${Math.max(1, Math.round(result.durationSeconds / 60))} min` : ""}</p>
+      {(result.callbackAt || result.callbackText) && <p><span className="text-muted-foreground">Callback:</span> {result.callbackAt ? formatLeadDate(result.callbackAt, true) : ""}{result.callbackText ? ` ("${result.callbackText}")` : ""}</p>}
+      {Object.keys(result.requirements).length > 0 && <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">{Object.entries(result.requirements).map(([key, value]) => <div key={key}>
+        <dt className="text-xs text-muted-foreground">{ANSWER_LABELS[key] ?? key}</dt><dd>{typeof value === "number" ? `AED ${value.toLocaleString("en-US")}` : String(value)}</dd></div>)}</dl>}
+      {result.summary && <p className="text-muted-foreground">{result.summary}</p>}
+      <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">Fields as Retell sent them</summary>
+        <pre className="mt-1 overflow-x-auto rounded bg-muted p-2">{JSON.stringify(result.raw, null, 2)}</pre></details>
+    </div>}
+  </li>;
+}
+
+/** "Test call to my phone": the real Retell agent calls the number typed here; no lead is involved. */
+function TestCallSection({view, organizationId, onPlaced}: {view: View; organizationId: string; onPlaced: () => void}) {
+  const prefix = useId();
+  const [number, setNumber] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const ready = Boolean(view.settings.providerConnectionId && view.settings.phoneLineId);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(""); setPending(true);
+    try {
+      await communicationsSend("/api/communications/ai-calls/test-call", organizationId, "POST", {number}, "The test call could not be started.");
+      toast.success("Calling now. Answer your phone; the result appears here a minute after you hang up.");
+      onPlaced();
+    } catch (problem) { setError(errorMessage(problem, "The test call could not be started.")); }
+    finally { setPending(false); }
+  }
+  return <section aria-labelledby={`${prefix}-title`} className="space-y-3 border-t pt-5">
+    <div className="space-y-1"><h3 id={`${prefix}-title`} className="text-sm font-semibold">Test call to my phone</h3>
+      <p className="text-sm text-muted-foreground">The AI assistant calls the number you enter, with the real Retell agent and script, as if you were a new lead. No lead is created or changed. Up to 5 test calls a day.</p></div>
+    {!ready && <p className="text-xs text-muted-foreground">Choose the Retell connection and the calling line above, and save, first.</p>}
+    <form onSubmit={submit} className="flex flex-wrap items-end gap-2"><fieldset disabled={pending || !ready} className="contents">
+      <LeadField id={`${prefix}-number`} label="Your phone number"><Input id={`${prefix}-number`} type="tel" required value={number} onChange={event => setNumber(event.target.value)}
+        placeholder="+971 54 000 0000" autoComplete="tel" className="w-56" /></LeadField>
+      <Button type="submit"><PhoneOutgoing aria-hidden="true" />{pending ? "Calling…" : "Call me"}</Button>
+    </fieldset></form>
+    <LeadFormMessage message={error} />
+    {view.tests.length > 0 && <ul className="divide-y rounded-lg border">{view.tests.map(test => <TestCallResult key={test.id} test={test} />)}</ul>}
+  </section>;
+}
 
 const ROLE_LABELS: Record<string, string> = {OWNER: "Owner", ADMIN: "Administrator", MANAGER: "Manager", AGENT: "Agent"};
 
@@ -44,6 +101,13 @@ export function AiCallSettingsSection({organizationId}: {organizationId: string}
   const load = useCallback(() => communicationsGet<View>("/api/communications/ai-calls/settings", "AI calling settings could not be loaded.")
     .then(data => { setView(data); setLoadError(null); }, problem => setLoadError(errorMessage(problem, "AI calling settings could not be loaded."))), []);
   useEffect(() => { void load(); }, [load]);
+  // While a test call waits for Retell's result, check again every 10 seconds (for up to 15 minutes after it was placed).
+  const placedAt = view?.tests.filter(test => test.status === "PLACED").map(test => test.createdAt).sort().at(-1) ?? null;
+  useEffect(() => {
+    if (!placedAt || Date.now() - Date.parse(placedAt) > 15 * 60_000) return;
+    const timer = window.setInterval(() => void load(), 10_000);
+    return () => window.clearInterval(timer);
+  }, [placedAt, load]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -123,6 +187,8 @@ export function AiCallSettingsSection({organizationId}: {organizationId: string}
       </div>
       <Button type="submit">{pending ? "Saving…" : "Save AI calling settings"}</Button>
     </fieldset><LeadFormMessage message={error} /></form>
+
+    <TestCallSection view={view} organizationId={organizationId} onPlaced={() => void load()} />
 
     <section aria-labelledby={`${prefix}-live`} className="space-y-3 border-t pt-5">
       <h3 id={`${prefix}-live`} className="text-sm font-semibold">Real calls</h3>

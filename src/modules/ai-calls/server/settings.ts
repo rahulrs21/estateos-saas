@@ -9,6 +9,7 @@ import { idSchema, parseInput } from "@/modules/communications/server/validation
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { AI_CALL_LIMITS, AI_CALL_LIVE_ATTESTATION, isLiveAttested, joinIds, settingsFrom } from "../model";
+import { testResultView } from "./test-result";
 
 /*
  * AI calling settings (docs/AI_CALLING_AGENT_PLAN.md#interface). OWNER and ADMIN only; the
@@ -75,6 +76,8 @@ export async function getAiCallSettingsView(context: Context) {
     members: data.members.map(item => ({id: canonicalUuid(item.id), email: item.email, role: item.role})),
     jobs: data.jobs.map(job => ({id: canonicalUuid(job.id), leadId: canonicalUuid(job.leadId), leadName: job.lead.fullName, attempt: job.attempt, status: job.status, dueAt: job.dueAt,
       skipReason: job.skipReason ?? null, outcome: job.outcome ?? null, simulated: job.simulated, durationSeconds: job.durationSeconds ?? null, completedAt: job.completedAt ?? null, createdAt: job.createdAt})),
+    tests: data.tests.map(test => ({id: canonicalUuid(test.id), toNumber: test.toNumber, status: test.status, errorCode: test.errorCode ?? null, createdAt: test.createdAt,
+      completedAt: test.completedAt ?? null, result: testResultView(test.resultJson)})),
     attestation: AI_CALL_LIVE_ATTESTATION,
     live: {ready: readiness.length === 0, reasons: readiness},
   };

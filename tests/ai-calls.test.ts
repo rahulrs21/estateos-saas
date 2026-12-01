@@ -241,3 +241,21 @@ test("Retell call_analyzed events carry the analysis for AI calls, never the tra
   assert.equal(ended.analysis, null);
   assert.equal(ended.status, "COMPLETED");
 });
+
+test("a test call keeps only the analysis fields EstateOS reads, and shows them parsed", async () => {
+  const { testResultJson, testResultView } = await import("../src/modules/ai-calls/server/test-result");
+  const stored = testResultJson({
+    call_status: "ended", disconnection_reason: "user_hangup", duration_ms: 64_000, call_summary: "Wants a 2 bedroom in JVC.", in_voicemail: false,
+    transcript: "private words", recording_url: "https://example.test/r.wav", metadata: {jobId: "x"},
+    custom_analysis_data: {outcome: "requirements_captured", preferred_location: "JVC", bedrooms: "2", nested: {a: 1}, notes: "x".repeat(900)},
+  });
+  assert.equal(stored.includes("private words") || stored.includes("recording") || stored.includes("nested"), false);
+  assert.ok(stored.length <= 4000);
+  const view = testResultView(stored);
+  assert.equal(view?.outcome, "REQUIREMENTS_CAPTURED");
+  assert.deepEqual(view?.requirements, {preferredLocation: "JVC", bedroomPreference: "2"});
+  assert.equal(view?.durationSeconds, 64);
+  assert.equal(String(view?.raw.notes).length, 500);
+  assert.equal(testResultView(null), null);
+  assert.equal(testResultView("not json"), null);
+});

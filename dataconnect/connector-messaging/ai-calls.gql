@@ -21,6 +21,7 @@ query GetAiCallSettings($organizationId: UUID!) @auth(expr: "auth != null && aut
   }
   sources: leadSources(where: {organizationId: {eq: $organizationId}}, orderBy: [{name: ASC}], limit: 100) {id name}
   members: memberships(where: {organizationId: {eq: $organizationId}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN, MANAGER, AGENT]}}, orderBy: [{email: ASC}], limit: 200) {id email role}
+  tests: aiCallTestCalls(where: {organizationId: {eq: $organizationId}}, orderBy: [{createdAt: DESC}], limit: 5) {id toNumber status errorCode resultJson createdAt completedAt}
   jobs: aiCallJobs(where: {organizationId: {eq: $organizationId}}, orderBy: [{createdAt: DESC}], limit: 20) {
     id leadId attempt status dueAt skipReason outcome simulated durationSeconds completedAt createdAt lead {fullName}
   }
@@ -282,4 +283,36 @@ mutation CompleteAiCallJob($organizationId: UUID!, $id: UUID!, $outcome: AiCallO
     metadata_expr: "{'outcome': vars.outcome, 'appliedFields': vars.appliedFields, 'source': 'AI_CALL'}"})
   auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: AI_CALL_COMPLETED, targetType: AI_CALL_JOB, targetId: $id,
     metadata_expr: "{'outcome': vars.outcome, 'appliedFields': vars.appliedFields, 'suppressed': vars.hasSuppression, 'retry': vars.hasRetry, 'source': 'AI_CALL'}"})
+}
+
+# --- Test call to my phone (OWNER / ADMIN) --------------------------------------------------------
+
+# Recorded before dialling, under the administrator, on a Retell connection of the company.
+mutation CreateAiCallTestCall($organizationId: UUID!, $id: UUID!, $providerConnectionId: UUID!, $toNumber: String!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.toNumber.matches('^[+][1-9][0-9]{6,14}$')") @transaction {
+  admin: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "COMMUNICATION_ADMIN_REQUIRED")
+  connection: query @redact {
+    connection: communicationProviderConnection(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $providerConnectionId}, providerType: {eq: RETELL}, connectionStatus: {eq: VERIFIED}}})
+      @check(expr: "this != null", message: "AI_CALL_LINE_INVALID") {id}
+  }
+  aiCallTestCall_insert(data: {organizationId: $organizationId, id: $id, providerConnectionId: $providerConnectionId, toNumber: $toNumber, createdByUid_expr: "auth.uid"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: AI_CALL_STARTED, targetType: AI_CALL_SETTINGS, targetId: $id,
+    metadata_expr: "{'test': true, 'providerConnectionId': vars.providerConnectionId}"})
+}
+
+mutation SetAiCallTestProviderCall($organizationId: UUID!, $id: UUID!, $providerCallId: String!) @auth(level: NO_ACCESS) @transaction {
+  aiCallTestCall_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: "PLACED"}, providerCallId: {isNull: true}}}, data: {providerCallId: $providerCallId})
+    @check(expr: "this != null", message: "AI_CALL_TEST_CHANGED")
+}
+
+mutation FailAiCallTestCall($organizationId: UUID!, $id: UUID!, $errorCode: String!) @auth(level: NO_ACCESS) {
+  aiCallTestCall_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: "PLACED"}}}, data: {status: "FAILED", errorCode: $errorCode, completedAt_expr: "request.time"})
+}
+
+query AiCallTestForProviderCall($organizationId: UUID!, $providerConnectionId: UUID!, $providerCallId: String!) @auth(level: NO_ACCESS) {
+  tests: aiCallTestCalls(where: {organizationId: {eq: $organizationId}, providerConnectionId: {eq: $providerConnectionId}, providerCallId: {eq: $providerCallId}}, limit: 1) {id status}
+}
+
+mutation CompleteAiCallTestCall($organizationId: UUID!, $id: UUID!, $resultJson: String!) @auth(level: NO_ACCESS) {
+  aiCallTestCall_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: "PLACED"}}}, data: {status: "DONE", resultJson: $resultJson, completedAt_expr: "request.time"})
 }
