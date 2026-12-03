@@ -1831,6 +1831,27 @@ function renameGoogleAttributions(dcOrVarsOrOptions, varsOrOptions, options) {
 }
 exports.renameGoogleAttributions = renameGoogleAttributions;
 
+function tikTokCampaignsForSync(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('TikTokCampaignsForSync', inputVars, inputOpts);
+}
+exports.tikTokCampaignsForSync = tikTokCampaignsForSync;
+
+function createSyncedTikTokCampaign(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CreateSyncedTikTokCampaign', inputVars, inputOpts);
+}
+exports.createSyncedTikTokCampaign = createSyncedTikTokCampaign;
+
+function linkCampaignToTikTok(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('LinkCampaignToTikTok', inputVars, inputOpts);
+}
+exports.linkCampaignToTikTok = linkCampaignToTikTok;
+
 function campaignPerformance(dcOrVarsOrOptions, varsOrOptions, options) {
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
   dcInstance.useGen(true);

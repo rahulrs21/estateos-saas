@@ -244,6 +244,23 @@ Manual spend stays available for any platform.
 - **Data:** `AdPlatformAccount` (platform GOOGLE or TIKTOK) and audit actions `AD_PLATFORM_ACCOUNT_CONNECTED` / `_DISCONNECTED`, both additive.
 - **Server settings:** none new. The existing `INBOX_GOOGLE_CLIENT_ID` / `INBOX_GOOGLE_CLIENT_SECRET` and the vault key are reused. `GOOGLE_ADS_API_VERSION` is optional and defaults to `v26`.
 
+### Live test of 7F.4a (2026-12-03)
+- Faza Home's Google Ads account connected on staging, and its campaigns' spend shows in Marketing.
+- **Google Ads has its own sign-in client** (`GOOGLE_ADS_CLIENT_ID`, plus the secret `GOOGLE_ADS_CLIENT_SECRET`) in `estateos-staging`, the project with Explorer access. The Gmail client lives in another project without Google Ads API access, so Google had refused real accounts (`CLOUD_PROJECT_NOT_APPROVED_FOR_PRODUCTION`).
+- A refused account now shows Google's own reason.
+
+### Built in 7F.4b (2026-12-03): TikTok
+- **Connect TikTok** on Marketing → Ad accounts (owners and administrators) opens TikTok for Business's advertiser authorization for EstateOS's TikTok app. The app asks only for ad account and reporting permissions.
+- **The owner chooses** which of the authorized ad accounts to connect. The access token waits for the choice in a sealed cookie, then is stored encrypted per account (`tiktok-ads-token`). TikTok receives it only in its `Access-Token` header.
+- **Sync:** every 6 hours, and with **Sync now**.
+  - The first read covers 90 days, split into 30-day windows, the most TikTok accepts in one daily report. Later reads cover the last 3 days.
+  - Spend, impressions and clicks per campaign and day come from `report/integrated/get` (campaign level), in the advertiser's currency and time zone.
+  - Campaigns are created or linked by TikTok campaign ID or by name. The Ad accounts page shows the URL parameters (`utm_campaign=__CAMPAIGN_NAME__`), so leads join their campaign.
+- **Disconnect** deletes the account and, for the company's last TikTok account, withdraws the token at TikTok. Spend already read stays.
+- **Data:** the same `AdPlatformAccount` table (platform TIKTOK), and spend source `TIKTOK`.
+- **Server settings:** `TIKTOK_APP_ID` and the secret `TIKTOK_APP_SECRET`, once TikTok approves the app.
+- **Live test:** waits for TikTok's app review.
+
 ### Build steps
 1. **7F.4a Google Ads:** connect, account list, sync, ID matching, the page, tests. It can be built now and tested against a fake Google server. The live test on staging needs Explorer access.
 2. **7F.4b TikTok:** the same, once the TikTok app is approved (built and tested with fakes before that).

@@ -119,6 +119,11 @@ const metaConnect = {deny: false, subscribed: [], unsubscribed: [], formLeads: n
 const GADS_CUSTOMER = "5" + String(Date.now()).slice(-9), GADS_MANAGER = "6" + String(Date.now()).slice(-9), GADS_CLIENT = "4" + String(Date.now()).slice(-9);
 const GADS_CAMPAIGN = "31" + String(Date.now()).slice(-8), GADS_CAMPAIGN_2 = "32" + String(Date.now()).slice(-8);
 const GOOGLE_ADS_SCOPE = "https://www.googleapis.com/auth/adwords";
+// Phase 7F.4b: a fictional TikTok app and two authorized advertisers (one chosen), with two campaigns.
+const TIKTOK_APP = "7" + String(Date.now()).slice(-12), TIKTOK_SECRET = "e2e-tiktok-secret-" + randomBytes(10).toString("hex");
+const TT_ADVERTISER = "70" + String(Date.now()).slice(-12), TT_OTHER = "71" + String(Date.now()).slice(-12);
+const TT_CAMPAIGN = "18" + String(Date.now()).slice(-12), TT_CAMPAIGN_2 = "19" + String(Date.now()).slice(-12);
+const fakeTikTok = {tokens: new Set(), codes: new Set(), revoked: [], requests: []};
 const META_AD_ACCOUNT = "8" + String(Date.now()).slice(-12) + "1", META_AD_CAMPAIGN = "12021" + String(Date.now()).slice(-9) + "1", META_WA_CAMPAIGN = "12021" + String(Date.now()).slice(-9) + "2";
 const metaAdsLoginCode = "e2e-meta-ads-login-code-" + randomBytes(10).toString("hex"), metaAdsShortToken = "e2e-meta-ads-short-token-" + randomBytes(12).toString("hex");
 const metaAdsUserToken = "e2e-meta-ads-long-token-" + randomBytes(12).toString("hex");
@@ -318,6 +323,49 @@ const google = createHttpServer((request, response) => {
     if (request.method === "POST" && url.pathname === "/revoke") { fakeGoogle.revoked.push(form.token); return reply(200, {}); }
     const accessToken = (request.headers.authorization ?? "").replace(/^Bearer /, "");
     const account = fakeGoogle.access.get(accessToken);
+    // Phase 7F.4b: TikTok API for Business (advertiser authorization and read-only reports), answering like TikTok ({code, message, data}).
+    if (url.pathname === "/portal/auth" || url.pathname.startsWith("/open_api/v1.3/")) {
+      const tt = (data, code = 0, message = "OK") => reply(200, {code, message, request_id: "e2e", data});
+      fakeTikTok.requests.push({method: request.method, path: url.pathname, query: Object.fromEntries(url.searchParams), json, token: request.headers["access-token"] ?? null});
+      if (request.method === "GET" && url.pathname === "/portal/auth") {
+        const target = new URL(url.searchParams.get("redirect_uri"));
+        if (url.searchParams.get("app_id") !== TIKTOK_APP) return reply(400, {code: 40001, message: "Invalid app_id"});
+        const code = "e2e-tiktok-code-" + randomBytes(8).toString("hex");
+        fakeTikTok.codes.add(code);
+        target.searchParams.set("auth_code", code);
+        target.searchParams.set("state", url.searchParams.get("state") ?? "");
+        response.writeHead(302, {Location: target.toString()});
+        return response.end();
+      }
+      if (request.method === "POST" && url.pathname === "/open_api/v1.3/oauth2/access_token/") {
+        if (json?.app_id !== TIKTOK_APP || json?.secret !== TIKTOK_SECRET || !fakeTikTok.codes.has(json?.auth_code)) return tt(null, 40001, "Invalid auth_code");
+        fakeTikTok.codes.delete(json.auth_code);
+        const token = "e2etiktoktoken" + randomBytes(16).toString("hex");
+        fakeTikTok.tokens.add(token);
+        return tt({access_token: token, advertiser_ids: [TT_ADVERTISER, TT_OTHER], scope: [4, 10]});
+      }
+      if (request.method === "POST" && url.pathname === "/open_api/v1.3/oauth2/revoke_token/") { fakeTikTok.revoked.push(json?.access_token); fakeTikTok.tokens.delete(json?.access_token); return tt({}); }
+      if (!fakeTikTok.tokens.has(request.headers["access-token"])) return tt(null, 40105, "The access token is invalid");
+      if (request.method === "GET" && url.pathname === "/open_api/v1.3/advertiser/info/") {
+        const ids = JSON.parse(url.searchParams.get("advertiser_ids") ?? "[]");
+        return tt({list: [{advertiser_id: TT_ADVERTISER, name: "E2E TikTok Ads", currency: "AED", timezone: "Asia/Dubai"}, {advertiser_id: TT_OTHER, name: "E2E Other Brand", currency: "USD", timezone: "Etc/GMT"}].filter(item => ids.includes(item.advertiser_id))});
+      }
+      if (request.method === "GET" && url.pathname === "/open_api/v1.3/report/integrated/get/") {
+        const q = url.searchParams;
+        const days = (Date.parse(q.get("end_date")) - Date.parse(q.get("start_date"))) / 86_400_000 + 1;
+        if (q.get("advertiser_id") !== TT_ADVERTISER || q.get("data_level") !== "AUCTION_CAMPAIGN" || !(days >= 1 && days <= 30)) return tt(null, 40002, "Invalid report request");
+        // Spend only on the last two days: only the window holding them answers rows, over two pages.
+        const inWindow = date => date >= q.get("start_date") && date <= q.get("end_date");
+        const rows = [
+          {dimensions: {campaign_id: TT_CAMPAIGN, stat_time_day: `${dubaiDate(-1)} 00:00:00`}, metrics: {campaign_name: "E2E TikTok Reels", spend: "45.25", impressions: "3000", clicks: "60"}},
+          {dimensions: {campaign_id: TT_CAMPAIGN, stat_time_day: `${dubaiDate(0)} 00:00:00`}, metrics: {campaign_name: "E2E TikTok Reels", spend: "20", impressions: "1000", clicks: "21"}},
+          {dimensions: {campaign_id: TT_CAMPAIGN_2, stat_time_day: `${dubaiDate(0)} 00:00:00`}, metrics: {campaign_name: "E2E TikTok Spark", spend: "7.5", impressions: "400", clicks: "5"}},
+        ].filter(row => inWindow(row.dimensions.stat_time_day.slice(0, 10)));
+        const page = Number(q.get("page") ?? 1);
+        return tt({list: page === 1 ? rows.slice(0, 2) : rows.slice(2), page_info: {page, page_size: 1000, total_number: rows.length, total_page: rows.length > 2 ? 2 : 1}});
+      }
+      return tt(null, 40002, "Unknown path");
+    }
     // Phase 7F.4a: the Google Ads API (read-only queries), with the access tokens the fake OAuth gave.
     if (url.pathname.startsWith("/v26/customers")) {
       const token = (request.headers.authorization ?? "").replace(/^Bearer /, "");
@@ -558,6 +606,7 @@ function startNext() {
       INBOX_WHATSAPP_LIVE_SENDING: "enabled", INBOX_WHATSAPP_DAILY_TEMPLATE_LIMIT: "8",
       // Phase 7C.1: the fake Google (OAuth on localhost, so the return is cross-site), a per-run client and encryption key, and fictional test addresses.
       INBOX_GOOGLE_OAUTH_BASE: `http://localhost:${googlePort}`, INBOX_GOOGLE_API_BASE: `http://127.0.0.1:${googlePort}`, GOOGLE_ADS_API_BASE: `http://127.0.0.1:${googlePort}`, GOOGLE_ADS_CLIENT_ID: googleClient.id, GOOGLE_ADS_CLIENT_SECRET: googleClient.secret,
+      TIKTOK_APP_ID: TIKTOK_APP, TIKTOK_APP_SECRET: TIKTOK_SECRET, TIKTOK_API_BASE: `http://127.0.0.1:${googlePort}`, TIKTOK_AUTH_BASE: `http://localhost:${googlePort}`,
       INBOX_GOOGLE_CLIENT_ID: googleClient.id, INBOX_GOOGLE_CLIENT_SECRET: googleClient.secret, INBOX_TOKEN_ENCRYPTION_KEY: vaultKey.toString("base64"),
       INBOX_EMAIL_TEST_RECIPIENTS: "layla.customer@example.test, refused@example.test",
       // Phase 7C.2: the fake Microsoft (sign-in on localhost, Graph on 127.0.0.1) and a per-run app registration.
@@ -1463,6 +1512,48 @@ try {
   assert.equal((await googleSpendOf()).length, 3, "spend already read stays");
   fakeGoogle.next = {...fakeGoogle.next, scope: FULL_SCOPE};
   pass("Phase 7F.4a: an owner signs in with Google (the Google Ads scope only, PKCE), chooses which accounts to connect (managers' clients included), and daily cost per campaign is read across pages, never doubled; a lead tagged with the campaign ID joins the campaign; only read-only calls reach Google; disconnecting withdraws the grant and keeps the spend; agents cannot connect");
+
+  // Phase 7F.4b: an owner authorizes EstateOS's TikTok app, chooses the ad account to connect, and its daily spend per campaign is read.
+  await signIn("agent-a");
+  assert.equal((await api("/api/campaigns/tiktok/accounts")).status, 403, "agents cannot see TikTok ad accounts");
+  assert.equal((await post("/api/campaigns/tiktok/connect", {})).status, 403, "or connect them");
+  await signIn("owner-a");
+  await load("/workspace/marketing/ad-accounts", "Boolean(document.querySelector('[data-testid=tiktok-ad-accounts]')) && document.body.innerText.includes('No TikTok ad accounts connected')");
+  assert.match(await evaluate("document.querySelector('[data-testid=tiktok-url-parameters]').innerText"), /utm_campaign=__CAMPAIGN_NAME__/);
+  await clickText("Connect TikTok", "button");
+  await waitFor("Boolean(document.querySelector('[data-testid=tiktok-ads-connect-result]'))", "the TikTok callback page");
+  assert.match(await evaluate("document.querySelector('[data-testid=tiktok-ads-connect-result]').innerText"), /2 TikTok ad accounts authorized/);
+  await waitFor("Boolean(document.querySelector('[data-testid=tiktok-ads-choose]')) && document.querySelector('[data-testid=tiktok-ads-choose]').innerText.includes('E2E Other Brand')", "the TikTok ad accounts to choose from", 900);
+  const exchange = fakeTikTok.requests.find(item => item.path === "/open_api/v1.3/oauth2/access_token/");
+  assert.deepEqual({app: exchange.json.app_id, secret: exchange.json.secret === TIKTOK_SECRET}, {app: TIKTOK_APP, secret: true}, "the code is exchanged on the server with the app secret");
+  await evaluate("[...document.querySelectorAll('[data-testid=tiktok-ads-choose] label')].find(l=>l.innerText.includes('E2E Other Brand')).querySelector('input').click()");
+  await clickText("Connect 1 selected", "button");
+  await waitFor("Boolean(document.querySelector('[data-testid=tiktok-ad-account]')) && !document.querySelector('[data-testid=tiktok-ads-choose]')", "the connected TikTok ad account");
+  const tiktokAccountOf = async () => (await sql(`query A($id: String!) { adPlatformAccounts(where: {externalAccountId: {eq: $id}, platform: {eq: TIKTOK}}) { id organizationId status firstSyncDone tokenCiphertext currency timeZone } }`, {id: TT_ADVERTISER})).adPlatformAccounts;
+  const [tiktokAccount] = await tiktokAccountOf();
+  assert.deepEqual({org: tiktokAccount.organizationId.replaceAll("-", ""), status: tiktokAccount.status, first: tiktokAccount.firstSyncDone, currency: tiktokAccount.currency, zone: tiktokAccount.timeZone},
+    {org: f.orgA.replaceAll("-", ""), status: "CONNECTED", first: true, currency: "AED", zone: "Asia/Dubai"});
+  assert.ok(tiktokAccount.tokenCiphertext.startsWith("v1:") && ![...fakeTikTok.tokens].some(token => tiktokAccount.tokenCiphertext.includes(token)), "the token is stored encrypted");
+  assert.equal((await sql(`query A($id: String!) { adPlatformAccounts(where: {externalAccountId: {eq: $id}}) { id } }`, {id: TT_OTHER})).adPlatformAccounts.length, 0, "an ad account not chosen is not connected");
+  const tiktokSpendOf = async () => (await sql(`query S($a: String!) { campaignSpends(where: {externalAccountId: {eq: $a}}, orderBy: [{spentFrom: ASC}]) { source spentFrom amountMinor clicks campaign { name platform tiktokCampaignId } } }`, {a: TT_ADVERTISER})).campaignSpends;
+  assert.deepEqual((await tiktokSpendOf()).map(row => [row.source, row.spentFrom, row.amountMinor, row.campaign.name, row.campaign.platform]).sort(),
+    [["TIKTOK", dubaiDate(-1), "4525", "E2E TikTok Reels", "tiktok"], ["TIKTOK", dubaiDate(0), "2000", "E2E TikTok Reels", "tiktok"], ["TIKTOK", dubaiDate(0), "750", "E2E TikTok Spark", "tiktok"]].sort(),
+    "one row per campaign and day, across 30-day windows and pages");
+  const reports = fakeTikTok.requests.filter(item => item.path === "/open_api/v1.3/report/integrated/get/");
+  assert.ok(reports.length >= 3 && reports.every(item => item.token && !Object.values(item.query).some(value => String(value).includes(item.token))), "the 90 days in windows, the token in a header, never in the address");
+  assert.ok(fakeTikTok.requests.every(item => item.method === "GET" || ["/open_api/v1.3/oauth2/access_token/", "/open_api/v1.3/oauth2/revoke_token/"].includes(item.path)), "only reads besides the authorization itself");
+  await load("/workspace/marketing/ad-accounts", "Boolean(document.querySelector('[data-testid=tiktok-ad-account]'))");
+  await clickText("Sync now", "[data-testid=tiktok-ad-account] button");
+  await waitFor("document.body.innerText.includes('Synced:')", "the TikTok sync's result");
+  assert.equal((await tiktokSpendOf()).length, 3, "a re-read replaces each day");
+  await clickText("Disconnect", "[data-testid=tiktok-ad-account] button");
+  await waitFor("Boolean(document.querySelector('[role=dialog]'))", "the TikTok disconnect dialog");
+  await clickText("Disconnect", "[role=dialog] button");
+  await waitFor("document.body.innerText.includes('No TikTok ad accounts connected')", "the TikTok account removed");
+  assert.equal((await tiktokAccountOf()).length, 0, "the account and its token are deleted");
+  assert.equal(fakeTikTok.revoked.length, 1, "the authorization is withdrawn at TikTok");
+  assert.equal((await tiktokSpendOf()).length, 3, "spend already read stays");
+  pass("Phase 7F.4b: an owner authorizes the TikTok app, chooses which ad accounts to connect, and daily spend per campaign is read in 30-day windows across pages, never doubled; the token stays in a header and encrypted; disconnecting withdraws it and keeps the spend; agents cannot connect");
 
   // Durable retries: an event recorded but not applied (as after a crash) is applied by the worker tick.
   const retryId = randomUUID();
