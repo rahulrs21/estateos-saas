@@ -4,18 +4,18 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, BedDouble, Building2, ExternalLink, History, LoaderCircle, MapPin, Pencil, Plus, Ruler, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, BedDouble, Building2, ExternalLink, History, LoaderCircle, MapPin, Pencil, Plus, Ruler } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/shared/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { leadRequest } from "@/modules/leads/client";
 import { describeLocation, emirateLabels, emirates, type PresentedLocation } from "@/modules/maps/geo";
 import { LocationMapCard } from "@/modules/maps/components/location-map-card";
 import { InventoryEmptyState, InventoryPagination } from "./inventory-access-state";
 import { InventoryMapView } from "./inventory-map-view";
+import { FilterField, InventoryFilterBar, filterInputClass, filterSelectClass } from "./inventory-filter-bar";
 import { MediaGallery } from "./property-management";
 import type { InventoryMapData, ListingMapPin } from "../server/views";
 import type { ListingSort, ListingView } from "../validation";
@@ -46,7 +46,6 @@ export type ListingDetailRecord = ListingListItem & {
 
 export type ListingHistoryEntry = {id: string; kind: string; createdAt: string; actor: string | null; from: string | null; to: string | null};
 
-const selectClass = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm";
 const workflowStatuses = ["DRAFT", "PENDING_REVIEW", "APPROVED", "ACTIVE", "PAUSED", "CLOSED", "ARCHIVED"];
 const propertyTypes = ["APARTMENT", "VILLA", "TOWNHOUSE", "PENTHOUSE", "PLOT", "COMMERCIAL", "OFFICE", "RETAIL", "WAREHOUSE"];
 const sortLabels: Record<ListingSort, string> = {UPDATED_DESC: "Recently updated", CREATED_DESC: "Newest", PRICE_ASC: "Price: low to high", PRICE_DESC: "Price: high to low"};
@@ -169,20 +168,19 @@ export function ListingList({company, listings, total, limit, offset, canManage,
       })}
     </nav>
 
-    <Card><CardContent className="p-4"><form action="/listings" method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
-      <div className="relative"><Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><Input name="search" aria-label="Search listing title" defaultValue={filters.search} placeholder="Search title" className="pl-9" /></div>
-      <select name="listingStatus" aria-label="Listing status" defaultValue={filters.listingStatus} className={selectClass}><option value="">All statuses</option>{workflowStatuses.map(status => <option key={status} value={status}>{humanize(status)}</option>)}</select>
-      <select name="purpose" aria-label="Listing purpose" defaultValue={filters.purpose} className={selectClass}><option value="">Sale or rental</option><option value="SALE">Sale</option><option value="RENT">Rental</option></select>
-      <select name="marketType" aria-label="Market type" defaultValue={filters.marketType} className={selectClass}><option value="">Off-plan or secondary</option><option value="OFF_PLAN">Off-plan</option><option value="SECONDARY">Secondary</option></select>
-      <select name="emirate" aria-label="Emirate" defaultValue={filters.emirate} className={selectClass}><option value="">All emirates</option>{emirates.map(emirate => <option key={emirate} value={emirate}>{emirateLabels[emirate]}</option>)}</select>
-      <Input name="community" aria-label="Community" defaultValue={filters.community} placeholder="Community" maxLength={160} />
-      <select name="propertyType" aria-label="Property type" defaultValue={filters.propertyType} className={selectClass}><option value="">All property types</option>{propertyTypes.map(type => <option key={type} value={type}>{humanize(type)}</option>)}</select>
-      <Input name="minimumPrice" aria-label="Minimum asking price" defaultValue={filters.minimumPrice} type="number" min="0" step="0.01" placeholder="Min price" />
-      <Input name="maximumPrice" aria-label="Maximum asking price" defaultValue={filters.maximumPrice} type="number" min="0" step="0.01" placeholder="Max price" />
-      <select name="sort" aria-label="Sort listings" defaultValue={sort} className={selectClass}>{Object.entries(sortLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-      {view !== "table" && <input type="hidden" name="view" value={view} />}
-      <Button variant="outline" type="submit" className="sm:col-span-2 lg:col-span-1">Apply filters</Button>
-    </form></CardContent></Card>
+    <InventoryFilterBar action="/listings" search={filters.search ?? ""} label="Search listings" placeholder="Search by title, reference, unit, community or project"
+      activeFilters={[filters.listingStatus, filters.purpose, filters.marketType, filters.emirate, filters.community, filters.propertyType, filters.minimumPrice, filters.maximumPrice].filter(Boolean).length}
+      clearHref={view === "table" ? "/listings" : `/listings?view=${view}`} hidden={{view: view !== "table" ? view : null}}>
+      <FilterField label="Status" htmlFor="listing-status"><select id="listing-status" name="listingStatus" defaultValue={filters.listingStatus} className={filterSelectClass}><option value="">All statuses</option>{workflowStatuses.map(status => <option key={status} value={status}>{humanize(status)}</option>)}</select></FilterField>
+      <FilterField label="Purpose" htmlFor="listing-purpose"><select id="listing-purpose" name="purpose" defaultValue={filters.purpose} className={filterSelectClass}><option value="">Sale or rental</option><option value="SALE">Sale</option><option value="RENT">Rental</option></select></FilterField>
+      <FilterField label="Market" htmlFor="listing-market"><select id="listing-market" name="marketType" defaultValue={filters.marketType} className={filterSelectClass}><option value="">Off-plan or secondary</option><option value="OFF_PLAN">Off-plan</option><option value="SECONDARY">Secondary</option></select></FilterField>
+      <FilterField label="Emirate" htmlFor="listing-emirate"><select id="listing-emirate" name="emirate" defaultValue={filters.emirate} className={filterSelectClass}><option value="">All emirates</option>{emirates.map(emirate => <option key={emirate} value={emirate}>{emirateLabels[emirate]}</option>)}</select></FilterField>
+      <FilterField label="Community" htmlFor="listing-community"><input id="listing-community" name="community" defaultValue={filters.community} placeholder="Any" maxLength={160} className={filterInputClass} /></FilterField>
+      <FilterField label="Property type" htmlFor="listing-type"><select id="listing-type" name="propertyType" defaultValue={filters.propertyType} className={filterSelectClass}><option value="">All types</option>{propertyTypes.map(type => <option key={type} value={type}>{humanize(type)}</option>)}</select></FilterField>
+      <FilterField label="Min price" htmlFor="listing-min"><input id="listing-min" name="minimumPrice" defaultValue={filters.minimumPrice} type="number" min="0" step="0.01" placeholder="Any" className={filterInputClass} /></FilterField>
+      <FilterField label="Max price" htmlFor="listing-max"><input id="listing-max" name="maximumPrice" defaultValue={filters.maximumPrice} type="number" min="0" step="0.01" placeholder="Any" className={filterInputClass} /></FilterField>
+      <FilterField label="Sort by" htmlFor="listing-sort"><select id="listing-sort" name="sort" defaultValue={sort} className={filterSelectClass}>{Object.entries(sortLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></FilterField>
+    </InventoryFilterBar>
 
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm text-muted-foreground">{total} {total === 1 ? "listing" : "listings"}{hasFilters ? " match these filters" : ""}</p>

@@ -17,6 +17,7 @@ import { deleteInventoryMedia, updateInventoryMedia, uploadInventoryFile } from 
 import { propertyFeatureLabelsSchema, propertyInputSchema } from "../validation";
 import { InventoryEmptyState, InventoryPagination } from "./inventory-access-state";
 import { InventoryMapView } from "./inventory-map-view";
+import { FilterField, InventoryFilterBar, filterInputClass, filterSelectClass } from "./inventory-filter-bar";
 import { LocationFields } from "@/modules/maps/components/location-fields";
 import { LocationMapCard } from "@/modules/maps/components/location-map-card";
 import { describeLocation, type PresentedLocation } from "@/modules/maps/geo";
@@ -212,10 +213,13 @@ type PropertyListRecord = Pick<PropertyRecord,"id"|"propertyReference"|"projectI
 type PropertyListData = {company: Company; canManage: boolean; properties: PropertyListRecord[]; projects: ProjectOption[]; developers: DeveloperOption[]; agents: AgentOption[]; total: number; limit: number; offset: number; map: InventoryMapData<PropertyMapPin> | null};
 export function PropertyList({data, filters, view}: {data: PropertyListData; filters: Record<string, string>; view: "table" | "cards" | "map"}) {
   const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => Boolean(value)));
-  const filter = (id: string, label: string, items: Array<{value: string; label: string}>) => <label className="min-w-0 space-y-1 text-xs text-muted-foreground" htmlFor={id}>{label}<select id={id} name={id} defaultValue={filters[id] ?? ""} className={selectClass}><option value="">All</option>{items.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>;
+  const filter = (id: string, label: string, items: Array<{value: string; label: string}>) => <FilterField label={label} htmlFor={id}><select id={id} name={id} defaultValue={filters[id] ?? ""} className={filterSelectClass}><option value="">All</option>{items.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></FilterField>;
+  // The filters set besides the search and the view (shown on the Filters button).
+  const activeFilters = Object.entries(filters).filter(([key, value]) => value && !['search', 'view', 'page'].includes(key)).length;
   const properties = data.properties;
   return <div className="w-full space-y-6"><PageHeader eyebrow={data.company.name} title="Properties" description="Manage company inventory and create separate marketing listings.">{data.canManage && <Link href="/properties/new" className={buttonVariants({size: "lg"})}><Plus aria-hidden="true" />Add property</Link>}<Link href="/listings" className={buttonVariants({variant: "outline"})}>Marketing listings<ArrowRight aria-hidden="true" /></Link></PageHeader>
-    <Card><CardContent className="p-4"><form action="/properties" method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6"><div className="space-y-1 text-xs text-muted-foreground xl:col-span-2"><Label htmlFor="search">Search reference or location</Label><Input id="search" name="search" defaultValue={filters.search} placeholder="Property reference" /></div>
+    <InventoryFilterBar action="/properties" search={filters.search ?? ""} label="Search properties" placeholder="Search by reference, unit, community, building or project"
+      activeFilters={activeFilters} clearHref={`/properties?view=${view}`} hidden={{view}}>
       {filter("projectId", "Project", data.projects.map(x => ({value:x.id,label:x.projectName})))}{filter("developerId", "Developer", data.developers.map(x => ({value:x.id,label:x.name})))}
       {filter("emirate", "Emirate", emirates.map(x => ({value:x,label:humanize(x)})))}
       {filter("community", "Community", [...new Set(properties.map(x => x.community).filter((x): x is string => Boolean(x)))].map(x => ({value:x,label:x})))}
@@ -225,9 +229,9 @@ export function PropertyList({data, filters, view}: {data: PropertyListData; fil
       {filter("assignedMembershipId", "Assigned agent", data.agents.map(x => ({value:x.id,label:x.userProfile?.displayName || x.email})))}
       {filter("buildingId", "Building", [...new Map(properties.filter(x => x.buildingId && x.building).map(x => [x.buildingId!, {value:x.buildingId!,label:x.building!.name}])).values()])}
       {filter("marketType", "Market", ["OFF_PLAN","SECONDARY"].map(x => ({value:x,label:humanize(x)})))}
-      <div className="space-y-1 text-xs text-muted-foreground"><Label htmlFor="minimumPrice">Minimum price AED</Label><Input id="minimumPrice" name="minimumPrice" defaultValue={filters.minimumPrice} type="number" min="0" step="0.01" /></div><div className="space-y-1 text-xs text-muted-foreground"><Label htmlFor="maximumPrice">Maximum price AED</Label><Input id="maximumPrice" name="maximumPrice" defaultValue={filters.maximumPrice} type="number" min="0" step="0.01" /></div>
-      <input type="hidden" name="view" value={view} /><Button type="submit" variant="outline" className="self-end">Apply filters</Button>
-    </form></CardContent></Card>
+      <FilterField label="Min price (AED)" htmlFor="minimumPrice"><input id="minimumPrice" name="minimumPrice" defaultValue={filters.minimumPrice} type="number" min="0" step="0.01" placeholder="Any" className={filterInputClass} /></FilterField>
+      <FilterField label="Max price (AED)" htmlFor="maximumPrice"><input id="maximumPrice" name="maximumPrice" defaultValue={filters.maximumPrice} type="number" min="0" step="0.01" placeholder="Any" className={filterInputClass} /></FilterField>
+    </InventoryFilterBar>
     <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">{data.total} properties recorded</p><div className="flex gap-1"><Link className={buttonVariants({variant:view === "table" ? "secondary" : "ghost", size:"sm"})} href={`/properties?${new URLSearchParams({...filters, view:"table"})}`}>Table</Link><Link className={buttonVariants({variant:view === "cards" ? "secondary" : "ghost", size:"sm"})} href={`/properties?${new URLSearchParams({...filters, view:"cards"})}`}>Cards</Link><Link className={buttonVariants({variant:view === "map" ? "secondary" : "ghost", size:"sm"})} href={`/properties?${new URLSearchParams({...filters, view:"map"})}`}>Map</Link></div></div>
     {view === "map" && data.map ? <InventoryMapView key={JSON.stringify(data.map.query)} resource="properties" noun="properties" data={data.map} query={data.map.query} toView={pin => ({
       id: pin.id, title: pin.propertyReference, href: `/properties/${pin.id}`, status: humanize(pin.inventoryStatus),

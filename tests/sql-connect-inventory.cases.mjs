@@ -371,5 +371,40 @@ export function registerInventoryCases({ sdk, run, forbidden }) {
       await run(sdk.archiveDeveloper, "owner-a", {organizationId: f.orgA, id: unusedDeveloper});
       assert.equal((await run(sdk.getDeveloper, "owner-a", {organizationId: f.orgA, id: unusedDeveloper})).developer, null);
     });
+
+    // Fix 2026-12-01: search finds any part of a developer's, project's, property's or listing's useful fields (the server
+    // sends a "contains" pattern), within the company only, and together with the other filters.
+    it("searches developers, projects, properties and listings by any part of their names, references and places", async () => {
+      const suffix = randomUUID().slice(0, 8);
+      const developerId = (await run(sdk.createDeveloper, "owner-b", {
+        organizationId: f.orgB, name: `Searchable Emaar Properties ${suffix}`, slug: `search-${suffix}`, country: "AE", email: `sales-${suffix}@search.example.test`, status: sdk.DeveloperStatus.ACTIVE,
+      })).developer.id;
+      const projectId = (await run(sdk.createProject, "owner-b", {
+        organizationId: f.orgB, developerId, projectName: `Marina Vista ${suffix}`, projectCode: `MV-${suffix}`, community: `Dubai Harbour ${suffix}`,
+        projectType: sdk.ProjectType.RESIDENTIAL, country: "AE", constructionStatus: sdk.ConstructionStatus.PLANNING, projectStatus: sdk.ProjectStatus.ACTIVE, currency: "AED", emirate: sdk.Emirate.DUBAI,
+      })).project.id;
+      const propertyId = (await run(sdk.createProperty, "owner-b", {
+        organizationId: f.orgB, propertyReference: `SRCH-${suffix}`, projectId, unitNumber: `T2-${suffix}`, community: `Dubai Harbour ${suffix}`,
+        propertyType: sdk.PropertyType.APARTMENT, marketType: sdk.MarketType.OFF_PLAN, areaUnit: sdk.AreaUnit.SQFT, occupancyStatus: sdk.OccupancyStatus.VACANT, inventoryStatus: sdk.InventoryStatus.AVAILABLE,
+      })).property.id;
+      const listingId = (await run(sdk.createPropertyListing, "owner-b", {
+        organizationId: f.orgB, propertyId, listingReference: `LST-${suffix}`, listingPurpose: sdk.ListingPurpose.SALE, marketType: sdk.MarketType.OFF_PLAN, title: `Sea view two bed ${suffix}`,
+        askingPriceMinor: "250000000", currency: "AED", listingStatus: sdk.ListingStatus.DRAFT, publicationStatus: sdk.ListingPublicationStatus.NOT_PUBLISHED,
+      })).propertyListing.id;
+      const contains = text => `%${text}%`;
+      const developers = search => run(sdk.listDevelopers, "owner-b", {organizationId: f.orgB, limit: 25, offset: 0, search}).then(data => data.developers.map(row => row.id));
+      const projects = (search, extra = {}) => run(sdk.listProjects, "owner-b", {organizationId: f.orgB, limit: 25, offset: 0, search, ...extra}).then(data => data.projects.map(row => row.id));
+      const properties = search => run(sdk.listPropertiesAdvanced, "owner-b", {organizationId: f.orgB, limit: 25, offset: 0, search}).then(data => data.properties.map(row => row.id));
+      const listings = search => run(sdk.listPropertyListings, "owner-b", {organizationId: f.orgB, limit: 25, offset: 0, search}).then(data => data.propertyListings.map(row => row.id));
+      for (const term of ["emaar", `Properties ${suffix}`, `sales-${suffix}`]) assert.ok((await developers(contains(term))).includes(developerId), `a developer by "${term}"`);
+      for (const term of ["vista", `MV-${suffix}`, `harbour ${suffix}`, `emaar properties ${suffix}`]) assert.ok((await projects(contains(term))).includes(projectId), `a project by "${term}"`);
+      assert.ok((await projects(contains("vista"), {emirate: sdk.Emirate.DUBAI})).includes(projectId), "with another filter");
+      assert.ok(!(await projects(contains("vista"), {emirate: sdk.Emirate.SHARJAH})).includes(projectId), "both filters apply");
+      for (const term of [`srch-${suffix}`, `t2-${suffix}`, `harbour ${suffix}`, `marina vista ${suffix}`]) assert.ok((await properties(contains(term))).includes(propertyId), `a property by "${term}"`);
+      for (const term of [`two bed ${suffix}`, `lst-${suffix}`, `srch-${suffix}`, `marina vista ${suffix}`]) assert.ok((await listings(contains(term))).includes(listingId), `a listing by "${term}"`);
+      assert.deepEqual(await developers(contains(`no such ${suffix}`)), [], "no match");
+      assert.ok((await developers("%")).includes(developerId), "no search lists everything");
+      assert.deepEqual((await run(sdk.listDevelopers, "owner-a", {organizationId: f.orgA, limit: 25, offset: 0, search: contains(suffix)})).developers, [], "never another company's");
+    });
   });
 }

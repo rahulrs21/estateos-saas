@@ -417,6 +417,27 @@ try {
   await screenshot("listings-map-mobile");
   pass("Map, developer and property form layouts fit a 390px mobile viewport without horizontal scrolling");
 
+  // Fix 2026-12-01: the inventory search finds any part of a record's name, reference or place, from the minimal search bar.
+  await load("/developers", "!!document.querySelector('[data-testid=inventory-filter-bar] input[type=search]')");
+  await evaluate(`(()=>{const e=document.querySelector('[data-testid=inventory-filter-bar] input[type=search]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'head office');e.dispatchEvent(new Event('input',{bubbles:true}));e.form.requestSubmit();})()`);
+  await waitFor("location.search.includes('search=head+office') && document.body.innerText.includes('E2E Head Office Developments')", "a developer found by part of its name");
+  await load("/developers?search=nothing-like-this", "document.body.innerText.includes('No developers match this search')");
+  await load(`/properties?search=${encodeURIComponent(propertyReference.slice(4).toLowerCase())}`, `document.body.innerText.includes(${JSON.stringify(propertyReference)})`);
+  await load("/properties?search=lake%20towers", `document.body.innerText.includes(${JSON.stringify(propertyReference)})`);
+  pass("Developers and properties are found by any part of their name, reference or community");
+  await load("/properties?emirate=DUBAI", "!!document.querySelector('[data-testid=inventory-filter-bar]')");
+  assert.equal(await evaluate("document.querySelector('[data-testid=inventory-filter-bar] [aria-expanded]').textContent.split(' ').join('').trim()"), "Filters1", "the Filters button counts what is set");
+  await evaluate("document.querySelector('[data-testid=inventory-filter-bar] [aria-expanded]').click()");
+  await waitFor("!document.querySelector('[data-testid=inventory-filter-bar] [id$=-filters]').hidden", "the filters panel");
+  await screenshot("inventory-filters-desktop");
+  await load("/properties", "!!document.querySelector('[data-testid=inventory-filter-bar]')", 390);
+  assert.equal(await noHorizontalScroll(), true, "the search bar fits a phone");
+  await evaluate("document.querySelector('[data-testid=inventory-filter-bar] [aria-expanded]').click()");
+  await waitFor("!document.querySelector('[data-testid=inventory-filter-bar] [id$=-filters]').hidden", "the filters panel on a phone");
+  assert.equal(await noHorizontalScroll(), true, "the filters panel fits a phone");
+  await screenshot("inventory-filters-mobile");
+  pass("The minimal search bar and its filters panel work on desktop and a 390px phone");
+
   // ------------------------------------------------------------ AGENT
   await signIn("agent-a");
   await load(listingsMap, "!!document.querySelector('[data-map-status]')");

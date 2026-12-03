@@ -297,6 +297,13 @@ export function parseInventory<T>(schema: z.ZodType<T>, input: unknown): T {
   return validateInput(schema, input);
 }
 
+/**
+ * A search or community filter as a "contains" pattern: trimmed, its own % and _ escaped so they match literally, and
+ * wrapped in % so "Emaar" finds "Emaar Properties" (matched without case). Empty means no filter.
+ */
 export function normalizeInventorySearch(value: string | undefined): string | undefined {
-  return value?.replace(/[\\%_]/g, "\\$&");
+  const text = value?.trim().replace(/\s+/g, " ");
+  return text ? `%${text.replace(/[\\%_]/g, "\\$&")}%` : undefined;
 }
+/** The pattern for lists whose search covers several fields: those always need one ("%" matches every row). */
+export const ANY_TEXT = "%";

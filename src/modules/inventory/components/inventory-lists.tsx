@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { ArrowRight, Building2, FolderKanban, Plus, Search } from "lucide-react";
+import { ArrowRight, Building2, FolderKanban, Plus } from "lucide-react";
 import { PageHeader } from "@/components/shared/page-header";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { buttonVariants } from "@/components/ui/button";
 import { InventoryEmptyState, InventoryPagination } from "./inventory-access-state";
+import { FilterField, InventoryFilterBar, filterSelectClass } from "./inventory-filter-bar";
 import type { getDeveloperListData, getProjectListData } from "../server/views";
 
 type DeveloperListData = Awaited<ReturnType<typeof getDeveloperListData>>;
@@ -26,13 +26,7 @@ export function DeveloperList({data, search}: {data: DeveloperListData; search: 
     <PageHeader eyebrow={data.company.name} title="Developers" description="Manage developer relationships and their company information.">
       {data.canManage && <Link href="/developers/new" className={buttonVariants({size: "lg"})}><Plus aria-hidden="true" />Add developer</Link>}
     </PageHeader>
-    <Card><CardContent className="p-4 sm:p-5">
-      <form action="/developers" method="get" className="flex flex-col gap-3 sm:flex-row">
-        <label className="sr-only" htmlFor="developer-search">Search developers</label>
-        <div className="relative min-w-0 flex-1"><Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><Input id="developer-search" name="search" defaultValue={search} placeholder="Search by developer name" className="h-10 pl-9" /></div>
-        <Button type="submit" variant="outline" className="h-10"><Search aria-hidden="true" />Search</Button>
-      </form>
-    </CardContent></Card>
+    <InventoryFilterBar action="/developers" search={search} label="Search developers" placeholder="Search by name, email or phone" />
     {data.developers.length === 0 ? <InventoryEmptyState icon={Building2} title={search ? "No developers match this search" : "No developers yet"} description={search ? "Try a different name or clear the search." : "Add the developers your agency works with. Developer records stay within this company workspace."} action={data.canManage && !search ? <Link href="/developers/new" className={buttonVariants()}><Plus aria-hidden="true" />Add developer</Link> : undefined} /> :
       <Card className="overflow-hidden py-0">
         <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm">
@@ -63,16 +57,12 @@ export function ProjectList({data, search, status, emirate, developerId}: {data:
     <PageHeader eyebrow={data.company.name} title="Projects" description="Explore your company’s real estate projects, construction progress, and recorded inventory.">
       {data.canManage && <Link href="/projects/new" className={buttonVariants({size: "lg"})}><Plus aria-hidden="true" />Add project</Link>}
     </PageHeader>
-    <Card><CardContent className="p-4 sm:p-5">
-      <form action="/projects" method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(14rem,1fr)_12rem_12rem_14rem_auto]">
-        <label className="sr-only" htmlFor="project-search">Search projects</label>
-        <div className="relative"><Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><Input id="project-search" name="search" defaultValue={search} placeholder="Project name" className="h-10 pl-9" /></div>
-        <label className="sr-only" htmlFor="project-status">Project status</label><select id="project-status" name="status" defaultValue={status} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="">All statuses</option>{["DRAFT", "ACTIVE", "INACTIVE", "COMPLETED"].map(value => <option key={value} value={value}>{humanize(value)}</option>)}</select>
-        <label className="sr-only" htmlFor="project-emirate">Emirate</label><select id="project-emirate" name="emirate" defaultValue={emirate} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="">All emirates</option>{["ABU_DHABI", "DUBAI", "SHARJAH", "AJMAN", "UMM_AL_QUWAIN", "RAS_AL_KHAIMAH", "FUJAIRAH"].map(value => <option key={value} value={value}>{humanize(value)}</option>)}</select>
-        <label className="sr-only" htmlFor="project-developer">Developer</label><select id="project-developer" name="developerId" defaultValue={developerId} className="h-10 rounded-lg border border-input bg-background px-3 text-sm"><option value="">All developers</option>{data.developers.map(developer => <option key={developer.id} value={developer.id}>{developer.name}</option>)}</select>
-        <Button type="submit" variant="outline" className="h-10"><Search aria-hidden="true" />Filter</Button>
-      </form>
-    </CardContent></Card>
+    <InventoryFilterBar action="/projects" search={search} label="Search projects" placeholder="Search by project, code, community or developer"
+      activeFilters={[status, emirate, developerId].filter(Boolean).length} clearHref="/projects">
+      <FilterField label="Status" htmlFor="project-status"><select id="project-status" name="status" defaultValue={status} className={filterSelectClass}><option value="">All statuses</option>{["DRAFT", "ACTIVE", "INACTIVE", "COMPLETED"].map(value => <option key={value} value={value}>{humanize(value)}</option>)}</select></FilterField>
+      <FilterField label="Emirate" htmlFor="project-emirate"><select id="project-emirate" name="emirate" defaultValue={emirate} className={filterSelectClass}><option value="">All emirates</option>{["ABU_DHABI", "DUBAI", "SHARJAH", "AJMAN", "UMM_AL_QUWAIN", "RAS_AL_KHAIMAH", "FUJAIRAH"].map(value => <option key={value} value={value}>{humanize(value)}</option>)}</select></FilterField>
+      <FilterField label="Developer" htmlFor="project-developer"><select id="project-developer" name="developerId" defaultValue={developerId} className={filterSelectClass}><option value="">All developers</option>{data.developers.map(developer => <option key={developer.id} value={developer.id}>{developer.name}</option>)}</select></FilterField>
+    </InventoryFilterBar>
     {data.projects.length === 0 ? <InventoryEmptyState icon={FolderKanban} title={search || status || emirate || developerId ? "No projects match these filters" : "No projects yet"} description={search || status || emirate || developerId ? "Adjust the filters or clear them to see more projects." : "Create a project to record its location, timeline, marketing details, phases, buildings, and inventory."} action={data.canManage && !search && !status && !emirate && !developerId ? <Link href="/projects/new" className={buttonVariants()}><Plus aria-hidden="true" />Add project</Link> : undefined} /> :
       <Card className="overflow-hidden py-0">
         <div className="overflow-x-auto"><table className="w-full min-w-[860px] text-left text-sm">

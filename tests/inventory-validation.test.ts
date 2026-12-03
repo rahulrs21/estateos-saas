@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  normalizeInventorySearch,
   developerInputSchema, projectInputSchema, buildingInputSchema, propertyInputSchema,
   listingInputSchema, paymentPlanCreateSchema, featureInputSchema, inventoryPageSchema,
   inventoryMediaUploadSchema, propertyFeatureLabelsSchema, buildPropertyListOperationInput,
@@ -223,4 +224,12 @@ test("listing view and sort parameters fall back to safe defaults", () => {
   assert.equal(buildListingListOperationInput({page: 1, sort: "UPDATED_DESC"}).sort, undefined, "the default sort is not sent");
   assert.equal(inventoryPageSchema.safeParse({limit: 25, offset: 0, sort: "PRICE_ASC"}).success, true);
   assert.equal(inventoryPageSchema.safeParse({limit: 25, offset: 0, sort: "RANDOM"}).success, false);
+});
+
+test("inventory search is a contains pattern: trimmed, its own wildcards escaped, empty means none", () => {
+  assert.equal(normalizeInventorySearch("Emaar"), "%Emaar%", "\"Emaar\" finds \"Emaar Properties\"");
+  assert.equal(normalizeInventorySearch("  Dubai   Hills  "), "%Dubai Hills%");
+  assert.equal(normalizeInventorySearch("50%_off"), String.raw`%50\%\_off%`, "a % or _ typed by the member matches itself");
+  assert.equal(normalizeInventorySearch("   "), undefined);
+  assert.equal(normalizeInventorySearch(undefined), undefined);
 });

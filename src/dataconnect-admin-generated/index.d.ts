@@ -6111,7 +6111,7 @@ export interface ListAssignedPropertyListingsVariables {
   maximumPriceMinor?: Int64String | null;
   limit?: number;
   offset?: number;
-  search?: string | null;
+  search?: string;
   sortUpdated?: boolean;
   sortPriceAsc?: boolean;
   sortPriceDesc?: boolean;
@@ -6431,7 +6431,7 @@ export interface ListDevelopersVariables {
   organizationId: UUIDString;
   limit?: number;
   offset?: number;
-  search?: string | null;
+  search?: string;
 }
 
 export interface ListFloorPlansData {
@@ -7864,7 +7864,7 @@ export interface ListProjectsVariables {
   emirate?: Emirate | null;
   limit?: number;
   offset?: number;
-  search?: string | null;
+  search?: string;
 }
 
 export interface ListPropertiesAdvancedData {
@@ -7943,7 +7943,7 @@ export interface ListPropertiesAdvancedVariables {
   assignedMembershipId?: UUIDString | null;
   limit?: number;
   offset?: number;
-  search?: string | null;
+  search?: string;
 }
 
 export interface ListPropertiesData {
@@ -8292,7 +8292,7 @@ export interface ListPropertyListingsVariables {
   maximumPriceMinor?: Int64String | null;
   limit?: number;
   offset?: number;
-  search?: string | null;
+  search?: string;
   sortUpdated?: boolean;
   sortPriceAsc?: boolean;
   sortPriceDesc?: boolean;

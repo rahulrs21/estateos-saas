@@ -16,7 +16,7 @@ import { enforceRateLimit } from "@/lib/rate-limit/server";
 import {
   allowedListingTransitions, listingStatusInputSchema, listingTransitions,
   amenityInputSchema, buildingInputSchema, developerInputSchema, featureInputSchema, featureUpdateSchema,
-  floorPlanInputSchema, inventoryPageSchema, inventoryResourceSchema, listingInputSchema, normalizeInventorySearch,
+  floorPlanInputSchema, inventoryPageSchema, inventoryResourceSchema, listingInputSchema, normalizeInventorySearch, ANY_TEXT,
   parseInventory, paymentInstallmentInputSchema, paymentPlanActivationSchema, paymentPlanCreateSchema,
   paymentPlanInputSchema, phaseInputSchema, projectInputSchema, propertyInputSchema, inventoryMediaUploadSchema,
   type InventoryResource,
@@ -129,15 +129,17 @@ export async function listInventory(resourceName: string, input: unknown = {}) {
   const filters = normalizeListInput(input);
   const {request, organizationId, membership} = context;
   const common = omitNullishQueryVariables({organizationId, limit: filters.limit, offset: filters.offset, search: filters.search});
+  // Developers, projects, properties and listings search several fields at once, so their queries always take a pattern.
+  const anyText = {...common, search: filters.search ?? ANY_TEXT};
 
   switch (resource) {
     case "developers": {
-      const data = await executeWorkspaceOperation(() => sql.listDevelopers(request.dc, common, request.options), "ListDevelopers");
+      const data = await executeWorkspaceOperation(() => sql.listDevelopers(request.dc, anyText, request.options), "ListDevelopers");
       return paged(data, filters.limit, filters.offset);
     }
     case "projects": {
       const data = await executeWorkspaceOperation(() => sql.listProjects(request.dc, omitNullishQueryVariables({
-        ...common, developerId: filters.developerId,
+        ...anyText, developerId: filters.developerId,
         projectStatus: filters.projectStatus ? enumValue(sql.ProjectStatus, filters.projectStatus) : undefined,
         emirate: filters.emirate ? enumValue(sql.Emirate, filters.emirate) : undefined,
       }), request.options), "ListProjects");
@@ -162,7 +164,7 @@ export async function listInventory(resourceName: string, input: unknown = {}) {
     case "properties": {
       const assignedMembershipId = membership.role === "AGENT" ? membership.id : filters.assignedMembershipId ?? null;
       const data = await executeWorkspaceOperation(() => sql.listPropertiesAdvanced(request.dc, omitNullishQueryVariables({
-        ...common, projectId: filters.projectId, developerId: filters.developerId, buildingId: filters.buildingId,
+        ...anyText, projectId: filters.projectId, developerId: filters.developerId, buildingId: filters.buildingId,
         propertyType: filters.propertyType ? enumValue(sql.PropertyType, filters.propertyType) : undefined,
         inventoryStatus: filters.inventoryStatus ? enumValue(sql.InventoryStatus, filters.inventoryStatus) : undefined,
         marketType: filters.marketType ? enumValue(sql.MarketType, filters.marketType) : undefined,
@@ -175,7 +177,7 @@ export async function listInventory(resourceName: string, input: unknown = {}) {
     }
     case "listings": {
       const listingFilters = omitNullishQueryVariables({
-        ...common,
+        ...anyText,
         propertyId: filters.propertyId,
         listingStatus: filters.listingStatus ? enumValue(sql.ListingStatus, filters.listingStatus) : undefined,
         purpose: filters.purpose ? enumValue(sql.ListingPurpose, filters.purpose) : undefined,
