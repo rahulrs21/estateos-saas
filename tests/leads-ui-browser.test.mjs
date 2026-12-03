@@ -352,6 +352,20 @@ try {
   assert.equal(await evaluate(`document.querySelector(${JSON.stringify(cardSelector)})?.closest('[data-stage-id]')?.getAttribute('data-stage-id')`), stageId);
   pass("The keyboard-accessible Kanban stage action sends a write and survives a reload.");
 
+  // The board keeps a fixed height inside the screen; long columns scroll on their own.
+  await pause(800);
+  const board = await evaluate(`(()=>{const r=document.querySelector('[aria-label^="Pipeline columns"]').getBoundingClientRect();const lists=[...document.querySelectorAll('[data-stage-id] > div')];return {top:r.top,bottom:r.bottom,height:r.height,lists:lists.length,scrolling:lists.every(l=>getComputedStyle(l).overflowY==='auto')}})()`);
+  assert.ok(board.height >= 320 && board.bottom <= 1100, "The Kanban board must fit the screen: " + JSON.stringify(board));
+  assert.ok(board.lists > 0 && board.scrolling, "Each Kanban column must scroll inside the board: " + JSON.stringify(board));
+  await screenshot("kanban-desktop");
+  await load("/leads?view=KANBAN&pageSize=25", 375);
+  await pause(800);
+  assert.equal(await evaluate(`document.documentElement.scrollWidth<=innerWidth+1`), true, "The mobile Kanban board must not widen the page");
+  await evaluate(`document.querySelector('[aria-label^="Pipeline columns"]').scrollIntoView({block:"end"})`);
+  await pause(300);
+  await screenshot("kanban-mobile");
+  pass("The Kanban board fits the screen, its columns scroll on their own, and phones never scroll sideways.");
+
   await load("/leads", 375);
   await screenshot("mobile");
   assert.equal(await evaluate(`document.documentElement.scrollWidth<=innerWidth+1`), true, "Mobile list must not overflow the viewport");

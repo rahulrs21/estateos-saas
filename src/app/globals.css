@@ -262,3 +262,9 @@
 @layer utilities {
   .sr-only { left: 0; }
 }
+
+/* A slim, quiet scrollbar for boards and columns that scroll inside the page. */
+@utility thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--foreground) 16%, transparent) transparent;
+}

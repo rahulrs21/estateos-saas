@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useOptimistic, useRef, useState, useTransition, type DragEvent } from "react";
+import { useEffect, useLayoutEffect, useOptimistic, useRef, useState, useTransition, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
-import { LayoutGroup, MotionConfig, motion } from "motion/react";
-import { CalendarClock, ExternalLink, Flag, Loader2, LockKeyhole, MapPin, MoreHorizontal } from "lucide-react";
+import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
+import { ArrowDownToLine, CalendarClock, ExternalLink, Flag, Inbox, Loader2, LockKeyhole, MapPin, MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -30,6 +30,37 @@ function columnValue(leads: LeadRecord[]) {
 }
 
 const spring = { type: "spring", stiffness: 520, damping: 40, mass: 0.7 } as const;
+const ease = [0.22, 1, 0.36, 1] as const;
+
+/**
+ * The board fills the rest of the screen and each column scrolls on its own, so the
+ * page never grows with the busiest stage. On phones (filters stack above the board)
+ * it fills the screen between the sticky header and the tab bar once scrolled to.
+ */
+function useBoardHeight(deps: unknown[]) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const board = ref.current;
+      if (!board) return;
+      const top = board.getBoundingClientRect().top + window.scrollY;
+      const viewport = window.innerHeight;
+      const phone = window.matchMedia("(max-width: 767px)").matches;
+      // Below the board: its own padding, the page-number row under it, the card edge
+      // and the page gutter (desktop), or the fixed tab bar (phones).
+      const pager = document.querySelector<HTMLElement>('nav[aria-label="Lead list pagination"]')?.offsetHeight ?? 46;
+      const fit = viewport - top - (phone ? 96 : 12 + pager + 1 + 24);
+      const floor = phone ? viewport - 56 - 56 - 40 : 440;
+      setHeight(Math.round(Math.max(fit, floor, 320)));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return [ref, height] as const;
+}
 
 /** Only a loaded authorized card can move; server policies remain authoritative. */
 export function LeadsKanban({ data }: { data: LeadListData }) {
@@ -44,6 +75,10 @@ export function LeadsKanban({ data }: { data: LeadListData }) {
   const [introDone, setIntroDone] = useState(false);
   useEffect(() => { const timer = setTimeout(() => setIntroDone(true), 700); return () => clearTimeout(timer); }, []);
   const inFlight = useRef(false);
+  // The card that just landed in a new column gets a brief highlight so the eye can follow it.
+  const [arrivedId, setArrivedId] = useState<string | null>(null);
+  useEffect(() => { if (!arrivedId) return; const timer = setTimeout(() => setArrivedId(null), 1600); return () => clearTimeout(timer); }, [arrivedId]);
+  const [boardRef, boardHeight] = useBoardHeight([error]);
   const [optimisticLeads, optimisticMove] = useOptimistic(data.leads, (leads: LeadRecord[], move: Move) => leads.map(lead => lead.id === move.id ? {
     ...lead, pipelineStageId: move.stage.id, status: move.stage.status as LeadStatus,
     pipelineStage: { ...move.stage },
@@ -62,6 +97,7 @@ export function LeadsKanban({ data }: { data: LeadListData }) {
     setError(""); setDraggedId(null); setOverStageId(null);
     startTransition(async () => {
       optimisticMove({ id: leadId, stage });
+      setArrivedId(leadId);
       setAnnouncement(`Saving ${lead.fullName} in ${stage.name}.`);
       try {
         await leadRequest(`/api/leads/${leadId}/stage`, "POST", { pipelineStageId: stageId }, data.organization.id);
@@ -71,6 +107,7 @@ export function LeadsKanban({ data }: { data: LeadListData }) {
       } catch (failure) {
         const message = failure instanceof Error ? failure.message : "The stage could not be changed.";
         setError(message);
+        setArrivedId(null);
         setAnnouncement(`The change for ${lead.fullName} was not saved. Its previous stage has been restored.`);
         toast.error(message);
       } finally { inFlight.current = false; }
@@ -84,23 +121,27 @@ export function LeadsKanban({ data }: { data: LeadListData }) {
     setDraggedId(null); setOverStageId(null);
   }
 
-  function card(lead: LeadRecord, index: number) {
+  function card(lead: LeadRecord, index: number, accent?: string) {
     const movable = canMove(lead);
     const agent = lead.assignedMembership?.userProfile?.displayName || lead.assignedMembership?.email;
     const overdue = !!lead.followUpAt && now > 0 && new Date(lead.followUpAt).getTime() < now;
     const hasBudget = lead.budgetMin != null || lead.budgetMax != null;
     const place = lead.preferredLocation || lead.propertyInterest;
+    const dragging = draggedId === lead.id;
     // Animate only real moves (a new column or position), not shifts of the page around the board.
     return <motion.div key={lead.id} layout="position" layoutId={`lead-card-${lead.id}`} layoutDependency={`${lead.pipelineStageId}:${index}`} transition={spring}
-      initial={introDone ? false : { opacity: 0, y: 6 }} animate={{ opacity: draggedId === lead.id ? 0.45 : 1, y: 0 }}
-      {...(!introDone && { transition: { ...spring, opacity: { duration: 0.2, delay: Math.min(index, 8) * 0.03 }, y: { duration: 0.2, delay: Math.min(index, 8) * 0.03 } } })}>
+      initial={introDone ? false : { opacity: 0, y: 8 }} animate={{ opacity: dragging ? 0.4 : 1, y: 0, scale: dragging ? 0.97 : 1 }}
+      {...(!introDone && { transition: { ...spring, opacity: { duration: 0.25, ease, delay: 0.08 + Math.min(index, 8) * 0.035 }, y: { duration: 0.3, ease, delay: 0.08 + Math.min(index, 8) * 0.035 } } })}>
       <article data-lead-id={lead.id} draggable={movable && !pending} onDragStart={event => {
         if (!movable || pending) { event.preventDefault(); return; }
         event.dataTransfer.setData("application/x-estateos-lead", lead.id);
         event.dataTransfer.effectAllowed = "move";
         setDraggedId(lead.id);
       }} onDragEnd={() => { setDraggedId(null); setOverStageId(null); }}
-        className={cn("group relative rounded-md border bg-card p-2.5 shadow-[0_1px_1px_rgba(0,0,0,0.04)] transition-[border-color,box-shadow] hover:border-foreground/20 hover:shadow-sm", movable && !pending && "cursor-grab active:cursor-grabbing")}>
+        className={cn("group relative overflow-hidden rounded-md border bg-card p-2.5 shadow-[0_1px_1px_rgba(0,0,0,0.04)] transition-[border-color,box-shadow,translate] duration-200 hover:-translate-y-px hover:border-foreground/20 hover:shadow-[0_4px_12px_-4px_rgba(0,0,0,0.12)] dark:hover:shadow-[0_4px_14px_-4px_rgba(0,0,0,0.5)]", movable && !pending && "cursor-grab active:cursor-grabbing")}>
+        {/* Stage colour on the leading edge, shown on hover. */}
+        {accent && <span className={cn("absolute inset-y-0 left-0 w-0.5 opacity-0 transition-opacity duration-200 group-hover:opacity-100", accent)} aria-hidden="true" />}
+        {arrivedId === lead.id && <motion.span className="pointer-events-none absolute inset-0 rounded-md bg-primary/[0.07] ring-1 ring-primary/50 ring-inset" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 1, delay: 0.45, ease: "easeOut" }} aria-hidden="true" />}
         <div className="flex items-start gap-2">
           <LeadAvatar name={lead.fullName} className="size-6 text-[10px]" />
           <div className="min-w-0 flex-1">
@@ -152,37 +193,51 @@ export function LeadsKanban({ data }: { data: LeadListData }) {
       {error && <p role="alert" className="mb-2 rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">{error} The previous stage has been restored.</p>}
       <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
       {stages.length === 0 ? <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">No active pipeline is available. Reload or contact your company administrator.</p> : <LayoutGroup>
-        <div tabIndex={0} role="region" aria-label="Pipeline columns. Scroll horizontally to see every stage." aria-describedby="kanban-help" className="flex gap-2 overflow-x-auto pb-2 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          {stages.map(stage => {
+        <motion.div ref={boardRef} layoutScroll tabIndex={0} role="region" aria-label="Pipeline columns. Scroll horizontally to see every stage." aria-describedby="kanban-help"
+          style={boardHeight ? { height: boardHeight } : undefined}
+          className="thin-scrollbar flex h-[max(27.5rem,calc(100dvh-22rem))] snap-x snap-proximity scroll-px-0.5 gap-2.5 overflow-x-auto overflow-y-hidden pb-2 outline-none focus-visible:ring-2 focus-visible:ring-ring md:snap-none">
+          {stages.map((stage, stageIndex) => {
             const columnLeads = optimisticLeads.filter(lead => lead.pipelineId === stage.pipelineId && lead.pipelineStageId === stage.id);
             const dragged = optimisticLeads.find(lead => lead.id === draggedId);
             const accepts = !pending && !!dragged && dragged.pipelineId === stage.pipelineId && dragged.pipelineStageId !== stage.id;
             const over = accepts && overStageId === stage.id;
             const value = columnValue(columnLeads);
-            return <section key={`${stage.pipelineId}:${stage.id}`} data-stage-id={stage.id} aria-label={`${stage.name} stage`}
+            const dot = STATUS_DOTS[stage.status as keyof typeof STATUS_DOTS] ?? "bg-slate-400";
+            return <motion.section key={`${stage.pipelineId}:${stage.id}`} data-stage-id={stage.id} aria-label={`${stage.name} stage`}
+              initial={introDone ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease, delay: Math.min(stageIndex, 8) * 0.04 }}
               onDragOver={event => { if (accepts) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; if (overStageId !== stage.id) setOverStageId(stage.id); } }}
               onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOverStageId(current => current === stage.id ? null : current); }}
               onDrop={event => drop(event, stage)}
-              className={cn("flex w-[264px] shrink-0 flex-col rounded-lg border border-transparent bg-muted/50 transition-colors dark:bg-muted/25", accepts && "border-dashed border-foreground/15", over && "border-primary/50 bg-primary/[0.06]")}>
-              <header className="flex items-center gap-2 px-2.5 pt-2.5 pb-2">
-                <span className={cn("size-2 shrink-0 rounded-full", STATUS_DOTS[stage.status as keyof typeof STATUS_DOTS] ?? "bg-slate-400")} aria-hidden="true" />
+              className={cn("relative flex h-full w-[min(82vw,272px)] shrink-0 snap-start flex-col overflow-hidden rounded-lg border border-transparent bg-muted/50 transition-[background-color,border-color,box-shadow] duration-200 md:w-[272px] dark:bg-muted/25",
+                accepts && "border-dashed border-foreground/15", over && "border-solid border-primary/50 bg-primary/[0.06] shadow-[0_0_0_3px_color-mix(in_oklab,var(--primary)_12%,transparent)] dark:bg-primary/[0.08]")}>
+              <span className={cn("absolute inset-x-0 top-0 h-0.5 opacity-70", dot)} aria-hidden="true" />
+              <header className="flex shrink-0 items-center gap-2 px-3 pt-3 pb-2">
+                <span className={cn("size-2 shrink-0 rounded-full", dot)} aria-hidden="true" />
                 <h3 className="truncate text-xs font-semibold">{stage.name}</h3>
-                <span className="text-xs text-muted-foreground tabular-nums">{columnLeads.length}</span>
-                {value && <span className="ml-auto text-[11px] text-muted-foreground tabular-nums" title="Sum of the leads' top budgets">{value}</span>}
+                <motion.span key={columnLeads.length} initial={introDone ? { scale: 1.35 } : false} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 22 }}
+                  className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-background px-1.5 text-[10px] font-medium text-muted-foreground tabular-nums ring-1 ring-border dark:bg-card">{columnLeads.length}</motion.span>
+                {value && <span className="ml-auto truncate pl-1 text-[11px] text-muted-foreground tabular-nums" title="Sum of the leads' top budgets">{value}</span>}
               </header>
-              {data.pipelines.length > 1 && <p className="-mt-1 mb-1.5 px-2.5 text-[10px] text-muted-foreground">{stage.pipelineName}</p>}
-              <div className="flex min-h-32 flex-1 flex-col gap-1.5 px-1.5 pb-1.5">
-                {columnLeads.map(card)}
-                {over && <div className="flex h-12 items-center justify-center rounded-md border border-dashed border-primary/40 text-[11px] text-primary">Move to {stage.name}</div>}
-                {!columnLeads.length && !over && <p className="py-6 text-center text-[11px] text-muted-foreground/80">No leads</p>}
-              </div>
-            </section>;
+              {data.pipelines.length > 1 && <p className="-mt-1 mb-1.5 shrink-0 px-3 text-[10px] text-muted-foreground">{stage.pipelineName}</p>}
+              <motion.div layoutScroll className="thin-scrollbar flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-1.5 pb-1.5">
+                <AnimatePresence initial={false}>
+                  {over && <motion.div key="drop" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 52 }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.18, ease }}
+                    className="flex shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-md border border-dashed border-primary/50 bg-card/60 text-[11px] font-medium text-primary">
+                    <ArrowDownToLine className="size-3.5" aria-hidden="true" />Move to {stage.name}
+                  </motion.div>}
+                </AnimatePresence>
+                {columnLeads.map((lead, index) => card(lead, index, dot))}
+                {!columnLeads.length && !over && <div className={cn("flex shrink-0 flex-col items-center justify-center gap-1.5 rounded-md border border-dashed py-7 text-center text-[11px] text-muted-foreground/80 transition-colors", accepts ? "border-foreground/20" : "border-foreground/10")}>
+                  <Inbox className="size-4 opacity-60" aria-hidden="true" />{accepts ? "Drop here" : "No leads"}
+                </div>}
+              </motion.div>
+            </motion.section>;
           })}
-          {legacyLeads.length > 0 && <section aria-label="Leads awaiting pipeline setup" className="flex w-[264px] shrink-0 flex-col rounded-lg bg-muted/50 dark:bg-muted/25">
-            <header className="flex items-center gap-2 px-2.5 pt-2.5 pb-2"><h3 className="text-xs font-semibold">Awaiting stage setup</h3><span className="text-xs text-muted-foreground tabular-nums">{legacyLeads.length}</span></header>
-            <div className="flex flex-col gap-1.5 px-1.5 pb-1.5">{legacyLeads.map(card)}</div>
+          {legacyLeads.length > 0 && <section aria-label="Leads awaiting pipeline setup" className="flex h-full w-[min(82vw,272px)] shrink-0 snap-start flex-col overflow-hidden rounded-lg bg-muted/50 md:w-[272px] dark:bg-muted/25">
+            <header className="flex shrink-0 items-center gap-2 px-3 pt-3 pb-2"><h3 className="text-xs font-semibold">Awaiting stage setup</h3><span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-background px-1.5 text-[10px] font-medium text-muted-foreground tabular-nums ring-1 ring-border dark:bg-card">{legacyLeads.length}</span></header>
+            <motion.div layoutScroll className="thin-scrollbar flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-1.5 pb-1.5">{legacyLeads.map((lead, index) => card(lead, index))}</motion.div>
           </section>}
-        </div>
+        </motion.div>
       </LayoutGroup>}
     </section>
   </MotionConfig>;
