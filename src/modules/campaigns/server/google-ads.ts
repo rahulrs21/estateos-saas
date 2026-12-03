@@ -48,9 +48,20 @@ function apiBase() {
   return "https://googleads.googleapis.com";
 }
 
+/**
+ * The sign-in client for Google Ads. Google grants Google Ads API access to the Cloud project that owns the client, so
+ * Google Ads may have its own client (GOOGLE_ADS_CLIENT_ID / GOOGLE_ADS_CLIENT_SECRET) in the project that has that
+ * access; without one, the Gmail client is used. Both come from the server environment, never from the browser.
+ */
+export function googleAdsClient() {
+  const id = process.env.GOOGLE_ADS_CLIENT_ID?.trim(), secret = process.env.GOOGLE_ADS_CLIENT_SECRET?.trim();
+  if (id || secret) return id && secret && /^[A-Za-z0-9._-]{10,200}$/.test(id) && secret.length >= 8 ? { id, secret } : null;
+  return googleClient();
+}
+
 /** Whether this server can connect Google Ads accounts, and which settings are missing (names only). */
 export function googleAdsSetup() {
-  const missing = [!googleClient() && "INBOX_GOOGLE_CLIENT_ID / INBOX_GOOGLE_CLIENT_SECRET", !vaultConfigured() && "INBOX_TOKEN_ENCRYPTION_KEY"].filter((name): name is string => Boolean(name));
+  const missing = [!googleAdsClient() && (process.env.GOOGLE_ADS_CLIENT_ID || process.env.GOOGLE_ADS_CLIENT_SECRET ? "GOOGLE_ADS_CLIENT_ID / GOOGLE_ADS_CLIENT_SECRET" : "INBOX_GOOGLE_CLIENT_ID / INBOX_GOOGLE_CLIENT_SECRET"), !vaultConfigured() && "INBOX_TOKEN_ENCRYPTION_KEY"].filter((name): name is string => Boolean(name));
   return { enabled: missing.length === 0, missing, redirectUri: googleAdsRedirectUri(), finalUrlSuffix: GOOGLE_FINAL_URL_SUFFIX };
 }
 
@@ -64,7 +75,7 @@ interface PendingGrant { v: 1; uid: string; organizationId: string; refreshToken
 /** Starts Google's sign-in for Google Ads: sets the sealed state cookie and returns the sign-in address. */
 export async function startGoogleAdsConnect(context: Context) {
   if (!isAdministrator(context)) throw notAllowed();
-  const client = googleClient();
+  const client = googleAdsClient();
   if (!client || !googleAdsSetup().enabled) throw new WorkspaceError("GOOGLE_ADS_NOT_CONFIGURED", 409, "Connecting Google Ads is not set up on this server yet. Ask the EstateOS administrator.");
   const state: ConnectState = { v: 1, state: randomBytes(24).toString("base64url"), verifier: randomBytes(48).toString("base64url"), uid: context.request.user.uid,
     organizationId: canonicalUuid(context.organizationId), expiresAt: Date.now() + STATE_TTL_MS };
@@ -101,7 +112,7 @@ async function googleFetch<T>(url: string, init: RequestInit): Promise<T> {
 const form = (values: Record<string, string>) => ({ method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(values).toString() });
 
 async function accessToken(refreshToken: string) {
-  const client = googleClient();
+  const client = googleAdsClient();
   if (!client) throw new GoogleAdsError("NOT_CONFIGURED", false);
   const body = await googleFetch<{ access_token?: unknown }>(endpoints().token, form({ grant_type: "refresh_token", refresh_token: refreshToken, client_id: client.id, client_secret: client.secret }));
   if (typeof body.access_token !== "string" || !body.access_token) throw new GoogleAdsError("NO_ACCESS_TOKEN", false);
@@ -152,7 +163,7 @@ export async function completeGoogleAdsConnect(url: URL): Promise<GoogleAdsConne
   }
   if (url.searchParams.get("error")) return refused("DENIED", "Google sign-in was cancelled, so no account was connected.");
   const code = url.searchParams.get("code") ?? "";
-  const client = googleClient();
+  const client = googleAdsClient();
   if (!/^[A-Za-z0-9._/~-]{10,2048}$/.test(code)) return refused("NO_CODE", "Google did not return a sign-in code. Please try again.");
   if (!client || !googleAdsSetup().enabled) return refused("NOT_CONFIGURED", "Connecting Google Ads is not set up on this server yet.");
   const overview = await asServer("AdPlatformAccountsOverview", dc => sdk.adPlatformAccountsOverview(dc, { organizationId: state.organizationId, actorUid: state.uid, platform: sdk.AdPlatform.GOOGLE }));

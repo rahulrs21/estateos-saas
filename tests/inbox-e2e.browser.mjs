@@ -557,7 +557,7 @@ function startNext() {
       // Phase 7B.2: this isolated server allows channels an owner switches to real customers (the fake Graph only), with a small daily cost guard.
       INBOX_WHATSAPP_LIVE_SENDING: "enabled", INBOX_WHATSAPP_DAILY_TEMPLATE_LIMIT: "8",
       // Phase 7C.1: the fake Google (OAuth on localhost, so the return is cross-site), a per-run client and encryption key, and fictional test addresses.
-      INBOX_GOOGLE_OAUTH_BASE: `http://localhost:${googlePort}`, INBOX_GOOGLE_API_BASE: `http://127.0.0.1:${googlePort}`, GOOGLE_ADS_API_BASE: `http://127.0.0.1:${googlePort}`,
+      INBOX_GOOGLE_OAUTH_BASE: `http://localhost:${googlePort}`, INBOX_GOOGLE_API_BASE: `http://127.0.0.1:${googlePort}`, GOOGLE_ADS_API_BASE: `http://127.0.0.1:${googlePort}`, GOOGLE_ADS_CLIENT_ID: googleClient.id, GOOGLE_ADS_CLIENT_SECRET: googleClient.secret,
       INBOX_GOOGLE_CLIENT_ID: googleClient.id, INBOX_GOOGLE_CLIENT_SECRET: googleClient.secret, INBOX_TOKEN_ENCRYPTION_KEY: vaultKey.toString("base64"),
       INBOX_EMAIL_TEST_RECIPIENTS: "layla.customer@example.test, refused@example.test",
       // Phase 7C.2: the fake Microsoft (sign-in on localhost, Graph on 127.0.0.1) and a per-run app registration.

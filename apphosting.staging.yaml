@@ -152,6 +152,16 @@ env:
     secret: INBOX_GOOGLE_CLIENT_SECRET
     availability:
       - RUNTIME
+  # Phase 7F.4a: Google Ads has its own sign-in client in this project (estateos-staging), which holds the Google Ads
+  # API access level (Explorer). The Gmail client above lives in another project without that access.
+  - variable: GOOGLE_ADS_CLIENT_ID
+    value: 456904631491-ifenmv1qdsfm2uf0k2md3iujpqgp6422.apps.googleusercontent.com
+    availability:
+      - RUNTIME
+  - variable: GOOGLE_ADS_CLIENT_SECRET
+    secret: GOOGLE_ADS_CLIENT_SECRET
+    availability:
+      - RUNTIME
   - variable: INBOX_MICROSOFT_CLIENT_ID
     value: 64859ed9-982e-4b5a-a150-f3ac18ca2d18
     availability:
