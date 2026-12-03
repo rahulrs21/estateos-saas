@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  CLIENTS_QUERY, CUSTOMER_QUERY, GOOGLE_FINAL_URL_SUFFIX, formatCustomerId, googleCampaignKey, googleCampaigns, microsToMinor, nextPageToken, parseAccessibleCustomers, parseClients,
+  CLIENTS_QUERY, CUSTOMER_QUERY, GOOGLE_FINAL_URL_SUFFIX, explainGoogleAdsRefusal, googleAdsErrorCode, formatCustomerId, googleCampaignKey, googleCampaigns, microsToMinor, nextPageToken, parseAccessibleCustomers, parseClients,
   parseCustomer, parseSpend, spendQuery,
 } from "../src/modules/campaigns/google-ads";
 import { campaignDays } from "../src/modules/campaigns/meta-insights";
@@ -66,4 +66,19 @@ test("Phase 7F.4a: Google campaigns are grouped by name like leads, or by ID whe
   assert.equal(googleCampaignKey("Marina Launch", "111"), campaignKey("marina-launch"), "the same key as a lead tagged utm_campaign=marina-launch");
   assert.equal(GOOGLE_FINAL_URL_SUFFIX, "utm_source=google&utm_medium=cpc&utm_campaign={campaignid}");
   assert.equal(campaignKey("1234567"), "1234567", "a lead tagged with the campaign ID keeps the ID until the sync names it");
+});
+
+test("Phase 7F.4a: Google Ads' own refusal reason is read and explained, so an owner knows what to fix", () => {
+  const failure = (errorCode: Record<string, string>, status = "PERMISSION_DENIED") => ({error: {code: 403, status, message: "The caller does not have permission",
+    details: [{"@type": "type.googleapis.com/google.ads.googleads.v26.errors.GoogleAdsFailure", errors: [{errorCode, message: "x"}], requestId: "r1"}]}});
+  assert.equal(googleAdsErrorCode(failure({authorizationError: "CUSTOMER_NOT_ENABLED"})), "CUSTOMER_NOT_ENABLED");
+  assert.equal(googleAdsErrorCode(failure({authenticationError: "NOT_ADS_USER"}, "UNAUTHENTICATED")), "NOT_ADS_USER");
+  assert.equal(googleAdsErrorCode({error: {code: 403, status: "PERMISSION_DENIED"}}), "PERMISSION_DENIED", "the general status when Google gives no detail");
+  assert.equal(googleAdsErrorCode({error: "invalid_grant", error_description: "Token has been expired or revoked."}), "invalid_grant", "OAuth errors");
+  assert.equal(googleAdsErrorCode(null), null);
+  assert.equal(googleAdsErrorCode(failure({authorizationError: "lower case <script>"})), "PERMISSION_DENIED", "only plain codes are taken");
+  assert.match(explainGoogleAdsRefusal("CUSTOMER_NOT_ENABLED", "1234567890"), /123-456-7890 is not active yet.*billing/);
+  assert.match(explainGoogleAdsRefusal("USER_PERMISSION_DENIED", "1234567890"), /Access and security/);
+  assert.match(explainGoogleAdsRefusal("NOT_ADS_USER", null), /no Google Ads account/);
+  assert.match(explainGoogleAdsRefusal("SOMETHING_NEW", null), /\(SOMETHING_NEW\)/);
 });

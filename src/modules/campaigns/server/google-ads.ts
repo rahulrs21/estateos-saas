@@ -12,7 +12,7 @@ import { openSecret, sealSecret, vaultConfigured, type VaultBinding } from "@/mo
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 import {
-  CLIENTS_QUERY, CUSTOMER_QUERY, GOOGLE_ADS_SCOPE, GOOGLE_FINAL_URL_SUFFIX, MAX_GOOGLE_CHOICES, formatCustomerId, googleCampaigns, nextPageToken, parseAccessibleCustomers, parseClients,
+  CLIENTS_QUERY, CUSTOMER_QUERY, GOOGLE_ADS_SCOPE, explainGoogleAdsRefusal, googleAdsErrorCode, GOOGLE_FINAL_URL_SUFFIX, MAX_GOOGLE_CHOICES, formatCustomerId, googleCampaigns, nextPageToken, parseAccessibleCustomers, parseClients,
   parseCustomer, parseSpend, spendQuery, type GoogleAdsAccount,
 } from "../google-ads";
 import { accountToday, campaignDays, syncWindow, SYNC_EVERY_MS, type InsightRow } from "../meta-insights";
@@ -92,11 +92,10 @@ async function googleFetch<T>(url: string, init: RequestInit): Promise<T> {
   catch (error) { throw new GoogleAdsError(error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") ? "TIMEOUT" : "NETWORK", false); }
   const body = await response.json().catch(() => null) as Record<string, unknown> | Array<unknown> | null;
   if (response.ok) return body as T;
-  const error = body && !Array.isArray(body) ? body.error : null;
-  const status = typeof error === "string" ? error : error && typeof error === "object" ? String((error as { status?: unknown }).status ?? response.status) : String(response.status);
-  const code = status.replace(/[^A-Za-z0-9_]/g, "_").slice(0, 60) || String(response.status);
+  // Google Ads' own reason when it gives one (CUSTOMER_NOT_ENABLED, USER_PERMISSION_DENIED, …), else the general status.
+  const code = googleAdsErrorCode(body) ?? String(response.status);
   // A withdrawn or expired grant, or a person who can no longer open the account: the owner must connect again.
-  throw new GoogleAdsError(code, code === "invalid_grant" || response.status === 401 || code === "PERMISSION_DENIED");
+  throw new GoogleAdsError(code, code === "invalid_grant" || response.status === 401 || code === "PERMISSION_DENIED" || code === "USER_PERMISSION_DENIED");
 }
 
 const form = (values: Record<string, string>) => ({ method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(values).toString() });
@@ -116,19 +115,27 @@ const search = (token: string, customerId: string, query: string, loginCustomerI
     body: JSON.stringify({ query, ...(pageToken ? { pageToken } : {}) }),
   });
 
-/** The accounts the person can open: their own, and the client accounts of managers they can open (bounded). */
-async function accountsFor(token: string): Promise<GoogleAdsAccount[]> {
+/**
+ * The accounts the person can open: their own, and the client accounts of managers they can open (bounded). Accounts
+ * Google would not let EstateOS read are returned with Google's reason, so the owner can be told what to fix.
+ */
+async function accountsFor(token: string): Promise<{ accounts: GoogleAdsAccount[]; listed: number; failures: Array<{ customerId: string; code: string }> }> {
   const ids = parseAccessibleCustomers(await googleFetch<unknown>(`${apiBase()}/${apiVersion()}/customers:listAccessibleCustomers`, { headers: { Authorization: `Bearer ${token}` } }));
   const found = new Map<string, GoogleAdsAccount>();
+  const failures: Array<{ customerId: string; code: string }> = [];
   for (const id of ids.slice(0, 20)) {
     let customer: GoogleAdsAccount | null;
-    try { customer = parseCustomer(await search(token, id, CUSTOMER_QUERY, null)); } catch { continue; }
-    if (!customer) continue;
+    try { customer = parseCustomer(await search(token, id, CUSTOMER_QUERY, null)); }
+    catch (error) { failures.push({ customerId: id, code: error instanceof GoogleAdsError ? error.code : "ERROR" }); continue; }
+    if (!customer) { failures.push({ customerId: id, code: "UNREADABLE_ANSWER" }); continue; }
     if (!customer.manager) { found.set(customer.customerId, customer); continue; }
-    try { for (const client of parseClients(await search(token, id, CLIENTS_QUERY, id), id)) if (!found.has(client.customerId)) found.set(client.customerId, client); } catch { /* a manager we cannot list */ }
+    try { for (const client of parseClients(await search(token, id, CLIENTS_QUERY, id), id)) if (!found.has(client.customerId)) found.set(client.customerId, client); }
+    catch (error) { failures.push({ customerId: id, code: error instanceof GoogleAdsError ? error.code : "ERROR" }); }
     if (found.size >= MAX_GOOGLE_CHOICES) break;
   }
-  return [...found.values()].slice(0, MAX_GOOGLE_CHOICES);
+  // Codes and account IDs only (no token, no account data), so a refusal can be understood from the server's logs.
+  if (failures.length) log("accounts_unreadable", { listed: ids.length, failures: failures.slice(0, 10) });
+  return { accounts: [...found.values()].slice(0, MAX_GOOGLE_CHOICES), listed: ids.length, failures };
 }
 
 export type GoogleAdsConnectOutcome = { ok: true; accounts: number } | { ok: false; code: string; message: string };
@@ -151,19 +158,25 @@ export async function completeGoogleAdsConnect(url: URL): Promise<GoogleAdsConne
   const overview = await asServer("AdPlatformAccountsOverview", dc => sdk.adPlatformAccountsOverview(dc, { organizationId: state.organizationId, actorUid: state.uid, platform: sdk.AdPlatform.GOOGLE }));
   if (!overview.actor) return refused("NOT_ALLOWED", "Your membership no longer allows connecting ad accounts.");
 
-  let refreshToken: string, accounts: GoogleAdsAccount[];
+  let refreshToken: string, accounts: GoogleAdsAccount[], listed = 0, failures: Array<{ customerId: string; code: string }> = [];
   try {
     const tokens = await googleFetch<{ access_token?: unknown; refresh_token?: unknown; scope?: unknown }>(endpoints().token,
       form({ grant_type: "authorization_code", code, code_verifier: state.verifier, client_id: client.id, client_secret: client.secret, redirect_uri: googleAdsRedirectUri() }));
     if (typeof tokens.access_token !== "string" || typeof tokens.refresh_token !== "string" || !tokens.refresh_token) return refused("NO_REFRESH_TOKEN", "Google did not give lasting access. Connect again and allow access.");
     if (typeof tokens.scope !== "string" || !tokens.scope.split(/\s+/).includes(GOOGLE_ADS_SCOPE)) return refused("SCOPE_MISSING", "EstateOS needs permission to read your Google Ads data. Connect again and allow it.");
     refreshToken = tokens.refresh_token;
-    accounts = await accountsFor(tokens.access_token);
+    ({ accounts, listed, failures } = await accountsFor(tokens.access_token));
   } catch (error) {
     const detail = error instanceof GoogleAdsError ? error.code : "ERROR";
+    if (detail === "NOT_ADS_USER") return refused("NOT_ADS_USER", explainGoogleAdsRefusal(detail, null));
     return refused(`GOOGLE_${detail}`.slice(0, 60), `Google did not accept the sign-in (${detail}). Please try again.`);
   }
-  if (!accounts.length) return refused("NO_ACCOUNTS", "This Google account cannot open any Google Ads account. Sign in with the Google account that has access to your Google Ads.");
+  if (!accounts.length && failures.length) {
+    // Google listed accounts but would not let EstateOS read them: say why, in Google's terms made plain.
+    const first = failures[0];
+    return refused(`GOOGLE_${first.code}`.slice(0, 60), explainGoogleAdsRefusal(first.code, first.customerId));
+  }
+  if (!accounts.length) return refused("NO_ACCOUNTS", `This Google login has no Google Ads account${listed ? " EstateOS can read" : ""}. Sign in with the Google login you use at ads.google.com.`);
   const pending: PendingGrant = { v: 1, uid: state.uid, organizationId: state.organizationId, refreshToken, expiresAt: Date.now() + STATE_TTL_MS };
   store.set(grantCookie(), sealSecret(JSON.stringify(pending), GRANT_BINDING).ciphertext, cookieOptions(STATE_TTL_MS / 1000));
   console.info(JSON.stringify({ event: "campaigns.google.signed_in", organizationId: state.organizationId, accounts: accounts.length }));
@@ -174,7 +187,7 @@ export async function completeGoogleAdsConnect(url: URL): Promise<GoogleAdsConne
 async function pendingFor(context: Context) {
   const pending = openSealed<PendingGrant>((await cookies()).get(grantCookie())?.value, GRANT_BINDING);
   if (!pending || pending.uid !== context.request.user.uid || pending.organizationId !== canonicalUuid(context.organizationId)) return null;
-  try { return {...pending, accounts: await accountsFor(await accessToken(pending.refreshToken))}; }
+  try { return {...pending, accounts: (await accountsFor(await accessToken(pending.refreshToken))).accounts}; }
   catch (error) { throw new WorkspaceError("GOOGLE_ADS_UNAVAILABLE", 503, `Google did not list the accounts (${error instanceof GoogleAdsError ? error.code : "error"}). Connect Google Ads again.`); }
 }
 

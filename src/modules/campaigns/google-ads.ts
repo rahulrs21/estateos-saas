@@ -102,5 +102,45 @@ export function googleCampaigns(rows: InsightRow[]) {
   return [...campaigns.values()].map(item => ({ campaignId: item.campaignId, name: item.name, key: googleCampaignKey(item.name, item.campaignId) }));
 }
 
+/**
+ * Google Ads' own reason in an error answer ("CUSTOMER_NOT_ENABLED", "USER_PERMISSION_DENIED", …), from
+ * error.details[].errors[].errorCode, else the general status ("PERMISSION_DENIED"); null when the body has neither.
+ */
+export function googleAdsErrorCode(body: unknown): string | null {
+  const error = body && typeof body === "object" && !Array.isArray(body) ? (body as { error?: unknown }).error : null;
+  if (typeof error === "string") return error.replace(/[^A-Za-z0-9_]/g, "_").slice(0, 60) || null;
+  if (!error || typeof error !== "object") return null;
+  const details = Array.isArray((error as { details?: unknown }).details) ? (error as { details: unknown[] }).details : [];
+  for (const detail of details) {
+    const errors = detail && typeof detail === "object" && Array.isArray((detail as { errors?: unknown }).errors) ? (detail as { errors: unknown[] }).errors : [];
+    for (const item of errors) {
+      const errorCode = item && typeof item === "object" ? (item as { errorCode?: unknown }).errorCode : null;
+      if (errorCode && typeof errorCode === "object") {
+        const value = Object.values(errorCode as Record<string, unknown>).find(entry => typeof entry === "string" && /^[A-Z0-9_]{2,60}$/.test(entry));
+        if (typeof value === "string") return value;
+      }
+    }
+  }
+  const status = (error as { status?: unknown }).status;
+  return typeof status === "string" && /^[A-Z0-9_]{2,60}$/.test(status) ? status : null;
+}
+
+/** Why Google Ads would not let EstateOS read an account, in words an owner can act on. */
+export function explainGoogleAdsRefusal(code: string, customerId: string | null) {
+  const account = customerId ? `the Google Ads account ${formatCustomerId(customerId)}` : "your Google Ads account";
+  switch (code) {
+    case "NOT_ADS_USER":
+      return "This Google login has no Google Ads account. Sign in with the Google login you use at ads.google.com.";
+    case "CUSTOMER_NOT_ENABLED":
+      return `Google says ${account} is not active yet, or was cancelled. Finish its setup in Google Ads (including billing) so it shows as active, then connect again.`;
+    case "USER_PERMISSION_DENIED":
+      return `This Google login cannot read ${account} through Google's API. Make sure it is a user of that account in Google Ads (Admin → Access and security), then connect again.`;
+    case "DEVELOPER_TOKEN_NOT_APPROVED": case "DEVELOPER_TOKEN_PROHIBITED": case "PROJECT_DISABLED": case "PROJECT_NOT_FOUND":
+      return `Google has not yet allowed EstateOS's Google Cloud project to read real Google Ads accounts (${code}). Check the Google Ads API access level in Google Cloud.`;
+    default:
+      return `Google Ads would not let EstateOS read ${account} (${code}). Try again in a few minutes; if it keeps happening, send this code to EstateOS support.`;
+  }
+}
+
 /** What to paste in the Google Ads account's Final URL suffix, so each lead carries its campaign's ID. */
 export const GOOGLE_FINAL_URL_SUFFIX = "utm_source=google&utm_medium=cpc&utm_campaign={campaignid}";
