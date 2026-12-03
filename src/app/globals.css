@@ -175,6 +175,9 @@
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background text-foreground; }
   html { @apply font-sans; scroll-padding-top: 5rem; }
+  /* The page never scrolls sideways: wide content (tables, code) scrolls in its own box.
+     `clip` rather than `hidden`, so no scroll container is created and sticky headers keep working. */
+  html, body { overflow-x: clip; }
   button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary { cursor: pointer; }
   a, button, summary, input, select, textarea { @apply focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring; }
   ::selection { background: var(--secondary); color: var(--secondary-foreground); }
@@ -249,4 +252,13 @@
     mask-composite: intersect;
     -webkit-mask-composite: source-in;
   }
+}
+
+/* Screen-reader-only text is absolutely positioned. Inside a sideways-scrolling
+   table with no positioned ancestor it anchored to the page and, sitting at the
+   table's far edge (an empty "actions" column header), widened the whole page
+   on phones. Pinning its left edge keeps it at the start of whatever it is
+   positioned against; it is still read exactly as before. */
+@layer utilities {
+  .sr-only { left: 0; }
 }

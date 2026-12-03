@@ -1,10 +1,21 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "EstateOS — Your agency, connected", template: "%s | EstateOS" },
   description: "The foundation for a connected real estate agency. Explore the EstateOS CRM frontend for UAE agencies.",
+};
+
+/*
+ * Phones can't zoom out below the page's own width (there is never more page
+ * to see), but pinch-zoom in stays available: blocking it entirely would fail
+ * WCAG 1.4.4 (Resize text) for people who rely on it.
+ */
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  minimumScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
