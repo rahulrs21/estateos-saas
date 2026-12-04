@@ -22,7 +22,6 @@ import { retryMetaLeadEvents } from "@/modules/lead-ads/server/process";
 import { pollDueConnections } from "@/modules/lead-ads/server/poll";
 import { syncDueMetaAdAccounts } from "@/modules/campaigns/server/meta-ads";
 import { syncDueGoogleAdsAccounts } from "@/modules/campaigns/server/google-ads";
-import { syncDueTikTokAdsAccounts } from "@/modules/campaigns/server/tiktok-ads";
 import { generateWorkflowDraft } from "./generate";
 import { completeWorkTask, listMyTasks } from "./tasks";
 import { runAiCallTick } from "@/modules/ai-calls/server/worker";
@@ -201,18 +200,13 @@ export async function tickResponse(request: Request) {
       console.error(JSON.stringify({event: "campaigns.google.sync_due_failed", name: error instanceof Error ? error.name : typeof error}));
       return null;
     });
-    // Phase 7F.4b: connected TikTok ad accounts' spend, on the same rhythm; its failure never fails the tick.
-    const tiktokSpend = await syncDueTikTokAdsAccounts().catch(error => {
-      console.error(JSON.stringify({event: "campaigns.tiktok.sync_due_failed", name: error instanceof Error ? error.name : typeof error}));
-      return null;
-    });
     // AI calls to new leads nobody responded to in time (docs/AI_CALLING_AGENT_PLAN.md); its failure never fails the tick.
     const aiCalls = await runAiCallTick().catch(error => {
       console.error(JSON.stringify({event: "ai_calls.tick_failed", name: error instanceof Error ? error.name : typeof error}));
       return null;
     });
     if (aiCalls?.errors.length) console.error(JSON.stringify({event: "ai_calls.tick_errors", count: aiCalls.errors.length, first: aiCalls.errors[0]?.slice(0, 300)}));
-    return Response.json({data: {...result, errors: result.errors.length, communications, inbox, inboxRetention, mailboxes, media, metaLeads, metaPolls, metaSpend, googleSpend, tiktokSpend,
+    return Response.json({data: {...result, errors: result.errors.length, communications, inbox, inboxRetention, mailboxes, media, metaLeads, metaPolls, metaSpend, googleSpend,
       aiCalls: aiCalls ? {...aiCalls, errors: aiCalls.errors.length} : null}}, {headers: {"Cache-Control": "no-store"}});
   } catch (error) {
     console.error(JSON.stringify({event: "automations.tick_failed", name: error instanceof Error ? error.name : typeof error, detail: error instanceof Error ? error.message.slice(0, 200) : undefined}));

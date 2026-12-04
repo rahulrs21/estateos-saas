@@ -2706,20 +2706,6 @@ export interface CreateSyncedGoogleCampaignVariables {
   createdByUid: string;
 }
 
-export interface CreateSyncedTikTokCampaignData {
-  campaign_insert: Campaign_Key;
-}
-
-export interface CreateSyncedTikTokCampaignVariables {
-  organizationId: UUIDString;
-  id: UUIDString;
-  campaignKey: string;
-  name: string;
-  tiktokCampaignId: string;
-  currency: string;
-  createdByUid: string;
-}
-
 export interface CreateWebsiteMediaData {
   media: WebsiteMedia_Key;
 }
@@ -5675,16 +5661,6 @@ export interface LinkCampaignToMetaVariables {
   organizationId: UUIDString;
   id: UUIDString;
   metaCampaignId: string;
-}
-
-export interface LinkCampaignToTikTokData {
-  campaign_update?: Campaign_Key | null;
-}
-
-export interface LinkCampaignToTikTokVariables {
-  organizationId: UUIDString;
-  id: UUIDString;
-  tiktokCampaignId: string;
 }
 
 export interface ListActiveInventoryAgentsData {
@@ -10296,25 +10272,6 @@ export interface SwitchOrganizationVariables {
   organizationId: UUIDString;
 }
 
-export interface TikTokCampaignsForSyncData {
-  byId: ({
-    id: UUIDString;
-    campaignKey: string;
-    tiktokCampaignId?: string | null;
-  })[];
-  byKey: ({
-    id: UUIDString;
-    campaignKey: string;
-    tiktokCampaignId?: string | null;
-  })[];
-}
-
-export interface TikTokCampaignsForSyncVariables {
-  organizationId: UUIDString;
-  tiktokCampaignIds: string[];
-  keys: string[];
-}
-
 export interface UnassignLeadData {
   lead?: Lead_Key | null;
   assignment: LeadAssignmentHistory_Key;
@@ -11554,21 +11511,6 @@ export function saveAdPlatformSpend(vars: SaveAdPlatformSpendVariables, options?
 export function renameGoogleAttributions(dc: DataConnect, vars: RenameGoogleAttributionsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RenameGoogleAttributionsData>>;
 /** Generated Node Admin SDK operation action function for the 'RenameGoogleAttributions' Mutation. Allow users to pass in custom DataConnect instances. */
 export function renameGoogleAttributions(vars: RenameGoogleAttributionsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RenameGoogleAttributionsData>>;
-
-/** Generated Node Admin SDK operation action function for the 'TikTokCampaignsForSync' Query. Allow users to execute without passing in DataConnect. */
-export function tikTokCampaignsForSync(dc: DataConnect, vars: TikTokCampaignsForSyncVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<TikTokCampaignsForSyncData>>;
-/** Generated Node Admin SDK operation action function for the 'TikTokCampaignsForSync' Query. Allow users to pass in custom DataConnect instances. */
-export function tikTokCampaignsForSync(vars: TikTokCampaignsForSyncVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<TikTokCampaignsForSyncData>>;
-
-/** Generated Node Admin SDK operation action function for the 'CreateSyncedTikTokCampaign' Mutation. Allow users to execute without passing in DataConnect. */
-export function createSyncedTikTokCampaign(dc: DataConnect, vars: CreateSyncedTikTokCampaignVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateSyncedTikTokCampaignData>>;
-/** Generated Node Admin SDK operation action function for the 'CreateSyncedTikTokCampaign' Mutation. Allow users to pass in custom DataConnect instances. */
-export function createSyncedTikTokCampaign(vars: CreateSyncedTikTokCampaignVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateSyncedTikTokCampaignData>>;
-
-/** Generated Node Admin SDK operation action function for the 'LinkCampaignToTikTok' Mutation. Allow users to execute without passing in DataConnect. */
-export function linkCampaignToTikTok(dc: DataConnect, vars: LinkCampaignToTikTokVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<LinkCampaignToTikTokData>>;
-/** Generated Node Admin SDK operation action function for the 'LinkCampaignToTikTok' Mutation. Allow users to pass in custom DataConnect instances. */
-export function linkCampaignToTikTok(vars: LinkCampaignToTikTokVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<LinkCampaignToTikTokData>>;
 
 /** Generated Node Admin SDK operation action function for the 'CampaignPerformance' Query. Allow users to execute without passing in DataConnect. */
 export function campaignPerformance(dc: DataConnect, vars: CampaignPerformanceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CampaignPerformanceData>>;

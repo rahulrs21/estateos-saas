@@ -104,18 +104,3 @@ mutation RenameGoogleAttributions($organizationId: UUID!, $campaigns: Any!) @aut
    WHERE a.organization_id = $1 AND a.platform = 'google' AND a.campaign_key = r.campaign_id AND r.key <> r.campaign_id
   """, params: [$organizationId, $campaigns])
 }
-
-# Phase 7F.4b: the company's campaigns a TikTok sync may write spend to: by TikTok campaign ID, or by key (a campaign
-# added by hand or found in leads under the same name, for example from utm_campaign=__CAMPAIGN_NAME__).
-query TikTokCampaignsForSync($organizationId: UUID!, $tiktokCampaignIds: [String!]!, $keys: [String!]!) @auth(level: NO_ACCESS) {
-  byId: campaigns(where: {organizationId: {eq: $organizationId}, tiktokCampaignId: {in: $tiktokCampaignIds}}, limit: 500) {id campaignKey tiktokCampaignId}
-  byKey: campaigns(where: {organizationId: {eq: $organizationId}, campaignKey: {in: $keys}}, limit: 500) {id campaignKey tiktokCampaignId}
-}
-
-mutation CreateSyncedTikTokCampaign($organizationId: UUID!, $id: UUID!, $campaignKey: String!, $name: String!, $tiktokCampaignId: String!, $currency: String!, $createdByUid: String!) @auth(level: NO_ACCESS) {
-  campaign_insert(data: {organizationId: $organizationId, id: $id, campaignKey: $campaignKey, name: $name, platform: "tiktok", status: ACTIVE, currency: $currency, tiktokCampaignId: $tiktokCampaignId, createdByUid: $createdByUid})
-}
-
-mutation LinkCampaignToTikTok($organizationId: UUID!, $id: UUID!, $tiktokCampaignId: String!) @auth(level: NO_ACCESS) {
-  campaign_update(key: {organizationId: $organizationId, id: $id}, data: {tiktokCampaignId: $tiktokCampaignId, updatedAt_expr: "request.time"})
-}

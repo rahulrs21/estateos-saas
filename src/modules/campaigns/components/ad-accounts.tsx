@@ -1,19 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, CircleAlert, Link2, LoaderCircle, RefreshCw, Unplug } from "lucide-react";
+import { Link2, LoaderCircle, RefreshCw, Unplug } from "lucide-react";
 import { toast } from "sonner";
-import { EmptyState } from "@/components/shared/empty-state";
-import { PageHeader } from "@/components/shared/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { leadRequest } from "@/modules/leads/client";
 import { formatLeadDate } from "@/modules/leads/components/lead-ui";
 import type { MetaAdAccountsView } from "../server/meta-ads";
+import { AccountRow, CardNotice, NoAccounts, ProviderCard } from "./ad-account-ui";
 
 /*
  * Phase 7F.2: Meta ad accounts (docs/CAMPAIGNS_PLAN.md). Owners and administrators connect ad accounts with Facebook's
@@ -51,31 +47,23 @@ export function AdAccounts({ data, organizationId, notice }: { data: MetaAdAccou
   }
 
   const failed = notice.kind === "failed" ? NOTICES[notice.reason ?? ""] ?? `The ad accounts were not connected (${notice.reason ?? "error"}). Please try again.` : null;
-  return <div className="space-y-5" data-testid="ad-accounts">
-    <Link href="/workspace/marketing" className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground"><ArrowLeft className="size-3.5" aria-hidden="true" />Back to campaigns</Link>
-    <PageHeader eyebrow="Marketing" title="Ad accounts" description="Connect Meta ad accounts so each campaign's spend is read automatically. EstateOS only reads: it never creates or changes ads.">
-      {data.setup.enabled && <Button onClick={() => void connect()} disabled={busy !== null}>{busy === "connect" ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Link2 aria-hidden="true" />}Connect Meta ad accounts</Button>}
-    </PageHeader>
-    {notice.kind === "connected" && <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-4 py-3 text-sm">Ad accounts connected. Their last 90 days of spend are being read.</p>}
-    {failed && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{failed}</p>}
-    {!data.setup.enabled && <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm">Connecting ad accounts is not set up on this server yet. Missing: {data.setup.missing.join(", ")}.</p>}
-    <Card><CardContent className="p-0">
-      {data.accounts.length === 0 ? <EmptyState icon={Link2} title="No ad accounts connected" description="Connect a Meta ad account to read its campaigns' daily spend. Until then, spend can be added by hand on each campaign." className="min-h-56" />
-        : <ul className="divide-y">{data.accounts.map(account => <li key={account.id} className="flex flex-wrap items-center gap-3 px-4 py-3" data-testid="ad-account">
-          <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-center gap-2 font-medium">{account.name}{account.status === "NEEDS_RECONNECT" ? <Badge variant="destructive">Connect again</Badge> : <Badge variant="secondary">Connected</Badge>}</p>
-            <p className="text-xs text-muted-foreground">act_{account.adAccountId} · {account.currency}{account.timeZone ? ` · ${account.timeZone}` : ""}</p>
-            <p className="text-xs text-muted-foreground">{account.lastSyncedAt ? `Last read ${formatLeadDate(account.lastSyncedAt, true)}` : "Not read yet"}{account.tokenExpiresAt ? ` · access until ${formatLeadDate(account.tokenExpiresAt)}` : ""}</p>
-            {account.lastErrorCode && <p className="mt-1 flex items-center gap-1 text-xs text-destructive"><CircleAlert className="size-3.5" aria-hidden="true" />Last attempt failed ({account.lastErrorCode}).</p>}
-          </div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void sync(account.id)}>{busy === `sync:${account.id}` ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}Sync now</Button>
-            <DisconnectButton organizationId={organizationId} account={account} />
-          </div>
-        </li>)}</ul>}
-    </CardContent></Card>
-    <p className="text-[11px] leading-5 text-muted-foreground">Spend is read every 6 hours for the last 3 days, which Meta still revises; the first read covers 90 days. Amounts stay in the ad account&apos;s currency. Leads from Meta lead ads and WhatsApp ads are grouped by the campaign Meta reports for their ad.{data.accounts.some(account => account.tokenExpiresAt) ? " Access from a personal sign-in lasts about 60 days; connect again before it ends." : ""}</p>
-  </div>;
+  const personal = data.accounts.some(account => account.tokenExpiresAt);
+  return <ProviderCard id="meta-ads-heading" mark="M" markClass="bg-blue-600 text-white" title="Meta" description="Facebook and Instagram ad accounts. Spend per campaign is read every 6 hours." testId="meta-ad-accounts"
+    action={data.setup.enabled ? <Button onClick={() => void connect()} disabled={busy !== null}>{busy === "connect" ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Link2 aria-hidden="true" />}Connect Meta ad accounts</Button> : undefined}
+    footer={<p className="text-[11px] leading-5 text-muted-foreground">The first read covers 90 days; later reads the last 3, which Meta still revises. Amounts stay in the ad account&apos;s currency. Leads from Meta lead ads and WhatsApp ads join the campaign Meta reports for their ad.{personal ? " Access from a personal sign-in lasts about 60 days; connect again before it ends." : ""}</p>}>
+    {notice.kind === "connected" && <CardNotice tone="success">Ad accounts connected. Their last 90 days of spend are being read.</CardNotice>}
+    {failed && <CardNotice tone="error">{failed}</CardNotice>}
+    {!data.setup.enabled && <CardNotice tone="warning">Connecting ad accounts is not set up on this server yet. Missing: {data.setup.missing.join(", ")}.</CardNotice>}
+    {data.accounts.length === 0 ? <NoAccounts title="No ad accounts connected" description="Connect a Meta ad account to read its campaigns' daily spend. Until then, spend can be added by hand on each campaign." />
+      : <ul className="divide-y">{data.accounts.map(account => <AccountRow key={account.id} testId="ad-account" name={account.name} needsReconnect={account.status === "NEEDS_RECONNECT"}
+        details={`act_${account.adAccountId} · ${account.currency}${account.timeZone ? ` · ${account.timeZone}` : ""}`}
+        lastRead={`${account.lastSyncedAt ? `Last read ${formatLeadDate(account.lastSyncedAt, true)}` : "Not read yet"}${account.tokenExpiresAt ? ` · access until ${formatLeadDate(account.tokenExpiresAt)}` : ""}`}
+        errorCode={account.lastErrorCode}
+        actions={<>
+          <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void sync(account.id)}>{busy === `sync:${account.id}` ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}Sync now</Button>
+          <DisconnectButton organizationId={organizationId} account={account} />
+        </>} />)}</ul>}
+  </ProviderCard>;
 }
 
 function DisconnectButton({ organizationId, account }: { organizationId: string; account: { id: string; name: string } }) {
@@ -89,7 +77,7 @@ function DisconnectButton({ organizationId, account }: { organizationId: string;
     finally { setPending(false); }
   }
   return <Dialog open={open} onOpenChange={next => { if (!pending) setOpen(next); }}>
-    <DialogTrigger render={<Button variant="ghost" size="sm" />}><Unplug aria-hidden="true" />Disconnect</DialogTrigger>
+    <DialogTrigger render={<Button variant="outline" size="sm" />}><Unplug aria-hidden="true" />Disconnect</DialogTrigger>
     <DialogContent className="sm:max-w-sm">
       <DialogHeader><DialogTitle>Disconnect {account.name}?</DialogTitle><DialogDescription>Its access is deleted and its spend is no longer read. Spend already read stays on its campaigns.</DialogDescription></DialogHeader>
       <DialogFooter><Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>Cancel</Button>

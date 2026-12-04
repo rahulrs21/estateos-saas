@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CircleAlert, Copy, Link2, LoaderCircle, RefreshCw, Unplug } from "lucide-react";
+import { ChevronRight, Copy, Link2, LoaderCircle, RefreshCw, Unplug } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { communicationsGet } from "@/modules/communications/client";
 import { leadRequest } from "@/modules/leads/client";
 import { formatLeadDate } from "@/modules/leads/components/lead-ui";
 import type { GoogleAdsAccountsView } from "../server/google-ads";
+import { AccountRow, CardNotice, NoAccounts, ProviderCard } from "./ad-account-ui";
 
 /*
  * Phase 7F.4a: Google Ads accounts (docs/CAMPAIGNS_PLAN.md). Owners and administrators sign in with Google, choose which
@@ -57,40 +58,30 @@ export function GoogleAdAccounts({ data, organizationId, notice }: { data: Googl
   }
 
   const failed = notice.kind === "failed" ? NOTICES[notice.reason ?? ""] ?? `Google Ads was not connected (${notice.reason ?? "error"}). Please try again.` : null;
-  return <section className="space-y-3" aria-labelledby="google-ads-heading" data-testid="google-ad-accounts">
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h2 id="google-ads-heading" className="text-base font-semibold">Google Ads</h2>
-        <p className="text-sm text-muted-foreground">Connect Google Ads accounts to read each campaign&apos;s daily cost. EstateOS only reads.</p></div>
-      {data.setup.enabled && <Button onClick={() => void connect()} disabled={busy !== null} variant="outline">
-        {busy === "connect" ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Link2 aria-hidden="true" />}Connect Google Ads</Button>}
-    </div>
-    {failed && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{failed}</p>}
-    {!data.setup.enabled && <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm">Connecting Google Ads is not set up on this server yet. Missing: {data.setup.missing.join(", ")}.</p>}
-    {notice.kind === "choose" && <ChooseAccounts organizationId={organizationId} />}
-    <Card><CardContent className="p-0">
-      {data.accounts.length === 0 ? <p className="px-4 py-6 text-center text-sm text-muted-foreground">No Google Ads accounts connected. Until then, Google spend can be added by hand on each campaign.</p>
-        : <ul className="divide-y">{data.accounts.map(account => <li key={account.id} className="flex flex-wrap items-center gap-3 px-4 py-3" data-testid="google-ad-account">
-          <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-center gap-2 font-medium">{account.name}{account.status === "NEEDS_RECONNECT" ? <Badge variant="destructive">Connect again</Badge> : <Badge variant="secondary">Connected</Badge>}</p>
-            <p className="text-xs text-muted-foreground">{account.label} · {account.currency}{account.timeZone ? ` · ${account.timeZone}` : ""}{account.viaManager ? ` · through manager ${account.viaManager}` : ""}</p>
-            <p className="text-xs text-muted-foreground">{account.lastSyncedAt ? `Last read ${formatLeadDate(account.lastSyncedAt, true)}` : "Not read yet"}</p>
-            {account.lastErrorCode && <p className="mt-1 flex items-center gap-1 text-xs text-destructive"><CircleAlert className="size-3.5" aria-hidden="true" />Last attempt failed ({account.lastErrorCode}).</p>}
-          </div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void sync(account.id)}>{busy === `sync:${account.id}` ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}Sync now</Button>
-            <DisconnectButton organizationId={organizationId} account={account} />
-          </div>
-        </li>)}</ul>}
-    </CardContent></Card>
-    <div className="rounded-lg border bg-muted/30 px-4 py-3 text-sm" data-testid="google-final-url-suffix">
-      <p className="font-medium">Let each Google lead carry its campaign</p>
-      <p className="mt-0.5 text-xs text-muted-foreground">Google can&apos;t put a campaign&apos;s name in links, but it fills in its ID. Paste this in Google Ads under Admin → Account settings → Tracking → <span className="font-medium">Final URL suffix</span>; leads then join the campaign whose spend EstateOS reads. Naming <code>utm_campaign</code> after the campaign works too.</p>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <code className="min-w-0 flex-1 truncate rounded-md border bg-background px-2 py-1 text-xs">{data.setup.finalUrlSuffix}</code>
+  return <ProviderCard id="google-ads-heading" mark="G" markClass="border bg-background text-blue-600" title="Google Ads" description="Google Ads accounts, including client accounts under a manager. Cost per campaign is read every 6 hours." testId="google-ad-accounts"
+    action={data.setup.enabled ? <Button onClick={() => void connect()} disabled={busy !== null} variant="outline">
+      {busy === "connect" ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Link2 aria-hidden="true" />}Connect Google Ads</Button> : undefined}
+    footer={<details className="group text-sm" data-testid="google-final-url-suffix">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+        <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden="true" />Optional: link Google leads to their campaigns</summary>
+      <p className="mt-2 text-xs leading-5 text-muted-foreground">Google can&apos;t put a campaign&apos;s name in links, but it fills in its ID. Paste this in Google Ads under Admin → Account settings → Tracking → <span className="font-medium">Final URL suffix</span>; leads then join the campaign whose spend EstateOS reads. Naming <code>utm_campaign</code> after the campaign works too.</p>
+      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <code className="min-w-0 flex-1 truncate rounded-md border bg-background px-2 py-1.5 text-xs">{data.setup.finalUrlSuffix}</code>
         <Button size="sm" variant="outline" onClick={() => void copySuffix()}><Copy aria-hidden="true" />Copy</Button>
       </div>
-    </div>
-  </section>;
+    </details>}>
+    {failed && <CardNotice tone="error">{failed}</CardNotice>}
+    {!data.setup.enabled && <CardNotice tone="warning">Connecting Google Ads is not set up on this server yet. Missing: {data.setup.missing.join(", ")}.</CardNotice>}
+    {notice.kind === "choose" && <div className="px-4 pt-4"><ChooseAccounts organizationId={organizationId} /></div>}
+    {data.accounts.length === 0 ? <NoAccounts title="No Google Ads accounts connected" description="Connect a Google Ads account to read its campaigns' daily cost. Until then, Google spend can be added by hand on each campaign." />
+      : <ul className="divide-y">{data.accounts.map(account => <AccountRow key={account.id} testId="google-ad-account" name={account.name} needsReconnect={account.status === "NEEDS_RECONNECT"}
+        details={`${account.label} · ${account.currency}${account.timeZone ? ` · ${account.timeZone}` : ""}${account.viaManager ? ` · through manager ${account.viaManager}` : ""}`}
+        lastRead={account.lastSyncedAt ? `Last read ${formatLeadDate(account.lastSyncedAt, true)}` : "Not read yet"} errorCode={account.lastErrorCode}
+        actions={<>
+          <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void sync(account.id)}>{busy === `sync:${account.id}` ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}Sync now</Button>
+          <DisconnectButton organizationId={organizationId} account={account} />
+        </>} />)}</ul>}
+  </ProviderCard>;
 }
 
 /** After Google's sign-in: the accounts the person can open, to choose which to connect (an agency may see many). */
@@ -150,7 +141,7 @@ function DisconnectButton({ organizationId, account }: { organizationId: string;
     finally { setPending(false); }
   }
   return <Dialog open={open} onOpenChange={next => { if (!pending) setOpen(next); }}>
-    <DialogTrigger render={<Button variant="ghost" size="sm" />}><Unplug aria-hidden="true" />Disconnect</DialogTrigger>
+    <DialogTrigger render={<Button variant="outline" size="sm" />}><Unplug aria-hidden="true" />Disconnect</DialogTrigger>
     <DialogContent className="sm:max-w-sm">
       <DialogHeader><DialogTitle>Disconnect {account.name}?</DialogTitle><DialogDescription>Its access is deleted and its spend is no longer read. Spend already read stays on its campaigns.</DialogDescription></DialogHeader>
       <DialogFooter><Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>Cancel</Button>
