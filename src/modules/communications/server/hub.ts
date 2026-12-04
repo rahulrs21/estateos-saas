@@ -3,7 +3,7 @@ import "server-only";
 import { z } from "zod";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { isMissed } from "../call-state";
-import { callTotals, outcomeCounts, totalsByAgent, type MetricCall } from "../metrics";
+import { callTotals, dailyCallActivity, outcomeCounts, totalsByAgent, type MetricCall } from "../metrics";
 import { CALL_DIRECTIONS, CALL_OUTCOMES, CALL_SOURCES, CALL_STATUSES, type CallDirection, type CallOutcome, type CallStatus } from "../model";
 import { devToolsEnabled } from "../dev/guard";
 import { presentCall } from "./calls";
@@ -79,6 +79,7 @@ export async function communicationDashboard(context: Context, query: Record<str
     truncated: data.calls.length >= DASHBOARD_LIMIT,
     companyWide: isAdministrator(context),
     totals: callTotals(metricCalls),
+    daily: dailyCallActivity(data.calls.map(call => ({direction: call.direction as CallDirection, callStatus: call.callStatus as CallStatus, answeredAt: call.answeredAt ?? null, startedAt: call.startedAt})), DASHBOARD_DAYS, now),
     outcomes: outcomeCounts(metricCalls),
     byAgent: isAdministrator(context) ? totalsByAgent(metricCalls) : [],
     recent: calls.slice(0, 8),

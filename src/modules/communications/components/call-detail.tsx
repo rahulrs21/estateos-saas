@@ -16,11 +16,12 @@ import type { getCall } from "../server/calls";
 import { CallMediaPanel } from "./call-media-panel";
 import { CallSummaryPanel } from "./call-summary-panel";
 import { EditCallDialog } from "./call-panel";
+import { CallDirectionIcon } from "./hub-ui";
 
 type CallDetailView = Awaited<ReturnType<typeof getCall>>;
 
 function Fact({label, children}: {label: string; children?: ReactNode}) {
-  return <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1.5 break-words text-sm font-medium">{children || <span className="font-normal text-muted-foreground">Not recorded</span>}</dd></div>;
+  return <div className="min-w-0 border-l-2 border-border pl-3"><dt className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{label}</dt><dd className="mt-1 text-sm font-medium break-words">{children || <span className="font-normal text-muted-foreground">Not recorded</span>}</dd></div>;
 }
 
 const RESULT_LABELS: Record<string, string> = {
@@ -65,7 +66,7 @@ export function CallDetail({callId, organizationId}: {callId: string; organizati
       <div><p className="font-medium">This call broke company calling rules</p><ul className="mt-1 list-disc pl-5 text-xs leading-5">{call.issues.map(issue => <li key={issue.code}>{issue.message}</li>)}</ul></div></div>}
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-5">
-        <Card className="gap-4 py-5 shadow-xs ring-border"><CardHeader className="px-5"><CardTitle role="heading" aria-level={2}>Call</CardTitle></CardHeader><CardContent className="px-5"><dl className="grid gap-5 sm:grid-cols-2">
+        <Card className="gap-4 py-5 shadow-xs ring-border"><CardHeader className="px-5"><div className="flex items-center gap-3"><CallDirectionIcon call={call} /><div className="min-w-0"><CardTitle role="heading" aria-level={2}>Call</CardTitle><p className="text-xs text-muted-foreground">{CALL_DIRECTION_LABELS[call.direction]} · {CALL_STATUS_LABELS[call.callStatus]}{call.answered && call.durationSeconds > 0 ? ` · ${formatDuration(call.durationSeconds)}` : ""}</p></div></div></CardHeader><CardContent className="px-5"><dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
           <Fact label="Customer">{call.lead ? <Link className="text-primary hover:underline" href={`/leads/${call.lead.id}`}>{call.lead.fullName} (lead)</Link> : call.contact ? <Link className="text-primary hover:underline" href={`/contacts/${call.contact.id}`}>{call.contact.fullName} (contact)</Link> : null}</Fact>
           <Fact label="Customer number">{call.number}</Fact>
           <Fact label="Agent">{call.agent}</Fact>

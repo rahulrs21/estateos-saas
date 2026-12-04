@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
-import { CalendarClock, ExternalLink, Loader2, Plus, RefreshCw, Sparkles } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, ExternalLink, Loader2, MapPin, Phone, Plus, RefreshCw, Sparkles, Video } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { aiContentHref } from "@/modules/ai/content/components/ai-content-link";
 import { formatLeadDate, fromDubaiDateTimeInput, LeadField, LeadFormMessage, selectClassName, textareaClassName, toDubaiDateTimeInput } from "@/modules/leads/components/lead-ui";
 import { communicationsGet, communicationsSend, errorMessage } from "../client";
@@ -16,6 +17,7 @@ import { SUGGESTION_LABELS, type SuggestionKind } from "../intelligence";
 import { MEETING_PROVIDERS, MEETING_PROVIDER_LABELS, MEETING_STATUS_LABELS, needsLink, type MeetingProvider, type MeetingStatus } from "../meetings";
 import type { MeetingListView, MeetingView } from "../server/meetings";
 import { AcceptFollowUp, SUMMARY_CONFIDENCE, SummarySections } from "./call-summary-panel";
+import { Segmented } from "./hub-ui";
 
 type Option = {id: string; name: string};
 const FOLLOW_UP_KINDS = ["FOLLOW_UP", "CLARIFY_BUDGET", "SHARE_PAYMENT_PLAN", "ALTERNATIVE_PROPERTY"];
@@ -99,13 +101,40 @@ function ScheduleMeeting({subject, organizationId, onDone}: {subject: {kind: "LE
   </Dialog>;
 }
 
+const meetingDay = new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Dubai", day: "numeric"});
+const meetingMonth = new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Dubai", month: "short"});
+const meetingTime = new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Dubai", weekday: "short", hour: "2-digit", minute: "2-digit"});
+const STATUS_TONE: Record<MeetingStatus, string> = {
+  SCHEDULED: "bg-(--tile-blue) text-(--tile-blue-fg)", COMPLETED: "bg-(--tile-green) text-(--tile-green-fg)",
+  CANCELLED: "bg-muted text-muted-foreground", NO_SHOW: "bg-(--tile-rose) text-(--tile-rose-fg)",
+};
+
+/** Video, phone or in person, as an icon beside the provider's name. */
+function ProviderIcon({provider}: {provider: MeetingProvider}) {
+  return provider === "IN_PERSON" ? <MapPin className="size-3.5" aria-hidden /> : provider === "PHONE" ? <Phone className="size-3.5" aria-hidden /> : <Video className="size-3.5" aria-hidden />;
+}
+
 function MeetingRow({meeting}: {meeting: MeetingListView["meetings"][number]}) {
   const who = meeting.lead?.fullName ?? meeting.contact?.fullName ?? "Customer";
-  return <li><Link href={`/communications/meetings/${meeting.id}`} className="flex flex-wrap items-center gap-2 px-3 py-2.5 text-sm hover:bg-muted/50">
-    <CalendarClock aria-hidden className="size-4 text-muted-foreground" />
-    <span className="font-medium">{meeting.title}</span>
-    <span className="text-muted-foreground">{who} · {formatLeadDate(meeting.startsAt, true)} · {MEETING_PROVIDER_LABELS[meeting.provider as MeetingProvider]} · {meeting.organizerMembership.userProfile?.displayName ?? "Organizer"}</span>
-    <Badge variant={statusVariant(meeting.status)} className="ml-auto">{MEETING_STATUS_LABELS[meeting.status as MeetingStatus]}</Badge>
+  const start = new Date(meeting.startsAt);
+  const status = meeting.status as MeetingStatus;
+  const provider = meeting.provider as MeetingProvider;
+  return <li><Link href={`/communications/meetings/${meeting.id}`} className="group flex items-center gap-3 px-3 py-3 text-sm transition-colors outline-none hover:bg-muted/40 focus-visible:bg-muted/60">
+    <span className={cn("flex w-12 shrink-0 flex-col items-center rounded-lg border py-1.5 leading-none", status === "SCHEDULED" ? "bg-card" : "bg-muted/40 text-muted-foreground")} aria-hidden>
+      <span className="text-[10px] font-medium uppercase">{meetingMonth.format(start)}</span>
+      <span className="mt-0.5 text-lg font-semibold tabular-nums">{meetingDay.format(start)}</span>
+    </span>
+    <div className="min-w-0 flex-1">
+      <p className="truncate font-medium group-hover:underline">{meeting.title}</p>
+      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+        <span className="font-medium text-foreground/80">{who}</span>
+        <span className="tabular-nums">{meetingTime.format(start)}</span>
+        <span className="inline-flex items-center gap-1"><ProviderIcon provider={provider} />{MEETING_PROVIDER_LABELS[provider]}</span>
+        <span className="hidden sm:inline">{meeting.organizerMembership.userProfile?.displayName ?? "Organizer"}</span>
+      </p>
+    </div>
+    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", STATUS_TONE[status])}>{MEETING_STATUS_LABELS[status]}</span>
+    <ChevronRight className="hidden size-4 shrink-0 text-muted-foreground/60 sm:block" aria-hidden />
   </Link></li>;
 }
 
@@ -137,17 +166,26 @@ export function MeetingList() {
   const load = useCallback(() => communicationsGet<MeetingListView>(`/api/communications/meetings?when=${when}&page=${page}`, "Meetings could not be loaded.")
     .then(result => { setView(result); setError(null); }, problem => setError(errorMessage(problem, "Meetings could not be loaded."))), [when, page]);
   useEffect(() => { void load(); }, [load]);
-  return <div className="space-y-4">
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Which meetings">
-      {(["UPCOMING", "PAST", "ALL"] as const).map(value => <Button key={value} size="sm" variant={when === value ? "default" : "outline"} aria-pressed={when === value} onClick={() => { setWhen(value); setPage(1); }}>
-        {value === "UPCOMING" ? "Upcoming" : value === "PAST" ? "Past" : "All"}</Button>)}
-      <p className="ml-auto text-xs text-muted-foreground">Schedule meetings from a lead or contact page.</p>
+  return <div className="overflow-hidden rounded-lg border bg-card">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5">
+      <Segmented label="Which meetings" value={when} onChange={value => { setWhen(value); setPage(1); }}
+        options={[{value: "UPCOMING", label: "Upcoming"}, {value: "PAST", label: "Past"}, {value: "ALL", label: "All"}]} />
+      <p className="text-xs text-muted-foreground">Schedule meetings from a lead or contact page. Times are in Dubai.</p>
     </div>
-    {error ? <div className="space-y-2"><p role="alert" className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={() => void load()}><RefreshCw aria-hidden />Try again</Button></div>
-      : !view ? <p role="status" className="text-sm text-muted-foreground">Loading meetings…</p>
-      : view.meetings.length ? <ul className="divide-y rounded-lg border" aria-label="Meetings">{view.meetings.map(meeting => <MeetingRow key={meeting.id} meeting={meeting} />)}</ul>
-      : <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">No meetings here yet.</p>}
-    {view && (page > 1 || view.hasMore) && <div className="flex gap-2"><Button size="sm" variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button><Button size="sm" variant="outline" disabled={!view.hasMore} onClick={() => setPage(page + 1)}>Next</Button></div>}
+    {error ? <div className="space-y-2 p-6"><p role="alert" className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={() => void load()}><RefreshCw aria-hidden />Try again</Button></div>
+      : !view ? <div role="status" aria-label="Loading meetings" className="space-y-2 p-3">{Array.from({length: 3}, (_, index) => <div key={index} className="h-14 animate-pulse rounded-lg bg-muted/50" />)}</div>
+      : view.meetings.length ? <ul className="divide-y" aria-label="Meetings">{view.meetings.map(meeting => <MeetingRow key={meeting.id} meeting={meeting} />)}</ul>
+      : <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
+        <CalendarClock className="size-5 text-muted-foreground" aria-hidden />
+        <p className="text-sm font-medium">{when === "UPCOMING" ? "No upcoming meetings" : when === "PAST" ? "No past meetings" : "No meetings yet"}</p>
+        <p className="max-w-sm text-xs text-muted-foreground">Open a lead or contact and choose Schedule meeting to plan a video call, phone call or visit.</p>
+        <Link href="/leads" className={cn(buttonVariants({variant: "outline", size: "sm"}), "mt-1")}>Open leads</Link>
+      </div>}
+    {view && (page > 1 || view.hasMore) && <nav aria-label="Meeting pages" className="flex items-center justify-end gap-1 border-t px-3 py-2">
+      <Button size="sm" variant="outline" className="h-7 text-xs" disabled={page === 1} onClick={() => setPage(page - 1)}><ChevronLeft aria-hidden />Previous</Button>
+      <span className="px-2 text-xs text-muted-foreground tabular-nums">Page {page}</span>
+      <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!view.hasMore} onClick={() => setPage(page + 1)}>Next<ChevronRight aria-hidden /></Button>
+    </nav>}
   </div>;
 }
 

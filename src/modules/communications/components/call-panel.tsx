@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
-import { CalendarClock, Loader2, Pencil, Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, RefreshCw, ShieldAlert } from "lucide-react";
+import { CalendarClock, ChevronRight, Eye, Loader2, Pencil, Phone, RefreshCw, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -15,17 +15,13 @@ import {
   CALL_DIRECTION_LABELS, CALL_OUTCOME_LABELS, CALL_OUTCOMES, CALL_STATUS_LABELS, CALL_TYPE_LABELS, CALL_TYPES, MANUAL_CALL_STATUSES,
   type CallDirection, type CallOutcome, type CallType, type ManualCallStatus,
 } from "../model";
+import { CallDirectionIcon } from "./hub-ui";
 
 type Subject = {kind: "LEAD" | "CONTACT"; id: string};
 type Issue = {code: string; message: string};
 type LogResult = {call: CallView; duplicate: boolean; issues: Issue[]; followUp: {scheduled: boolean; error: string | null}};
 
 const historyPath = (subject: Subject, offset = 0) => `/api/communications/${subject.kind === "LEAD" ? "leads" : "contacts"}/${subject.id}/calls${offset ? `?offset=${offset}` : ""}`;
-
-function CallIcon({call}: {call: CallView}) {
-  const Icon = !call.answered ? PhoneMissed : call.direction === "INBOUND" ? PhoneIncoming : PhoneOutgoing;
-  return <span className="flex size-8 shrink-0 items-center justify-center rounded-full border bg-background text-muted-foreground"><Icon className="size-3.5" aria-hidden="true" /></span>;
-}
 
 function LogCallDialog({subject, organizationId, view, onLogged}: {subject: Subject; organizationId: string; view: CallHistoryView; onLogged: (result: LogResult) => void}) {
   const prefix = useId();
@@ -173,23 +169,27 @@ export function EditCallDialog({call, organizationId, onSaved}: {call: CallView;
 }
 
 export function CallItem({call, organizationId, showLead, onChanged}: {call: CallView; organizationId: string; showLead: boolean; onChanged: () => void}) {
-  return <li className="flex gap-3 rounded-lg border p-4">
-    <CallIcon call={call} />
-    <div className="min-w-0 flex-1 space-y-1.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">{CALL_DIRECTION_LABELS[call.direction]} · {CALL_STATUS_LABELS[call.callStatus]}{call.answered && call.durationSeconds > 0 && <span className="font-normal text-muted-foreground"> · {formatDuration(call.durationSeconds)}</span>}</h3>
+  return <li className="flex gap-3 rounded-lg border bg-card p-3 transition-colors hover:border-foreground/15 sm:p-3.5">
+    <CallDirectionIcon call={call} />
+    <div className="min-w-0 flex-1 space-y-2">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+        <div className="min-w-0">
+          <h3 className="text-sm font-medium">{CALL_DIRECTION_LABELS[call.direction]} · {CALL_STATUS_LABELS[call.callStatus]}{call.answered && call.durationSeconds > 0 && <span className="font-normal text-muted-foreground"> · {formatDuration(call.durationSeconds)}</span>}</h3>
+          <p className="mt-0.5 text-xs leading-5 text-muted-foreground"><time dateTime={call.startedAt}>{formatLeadDate(call.startedAt, true)}</time> · {call.agent} · {CALL_TYPE_LABELS[call.callType]}{call.number && <> · <span className="tabular-nums">{call.number}</span></>}{showLead && call.lead && <> · Lead: <Link href={`/leads/${call.lead.id}`} className="font-medium text-foreground hover:underline">{call.lead.fullName}</Link></>}{showLead && !call.lead && call.contact && <> · Contact: <Link href={`/contacts/${call.contact.id}`} className="font-medium text-foreground hover:underline">{call.contact.fullName}</Link></>}</p>
+        </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {call.outcome && <Badge variant="secondary">{CALL_OUTCOME_LABELS[call.outcome]}</Badge>}
           {call.source === "MANUAL" && <Badge variant="outline">Logged manually</Badge>}{call.source === "SIMULATED" && <Badge variant="destructive">Simulated</Badge>}{call.source === "AI_AGENT" && <Badge variant="secondary">AI assistant</Badge>}
           {call.canEdit && <EditCallDialog call={call} organizationId={organizationId} onSaved={onChanged} />}
-          <Link href={`/communications/calls/${call.id}`} className={buttonVariants({variant: "ghost", size: "sm"})} aria-label={`Details of the call on ${formatLeadDate(call.startedAt, true)}`}>Details</Link>
+          <Link href={`/communications/calls/${call.id}`} className={buttonVariants({variant: "ghost", size: "sm"})} aria-label={`Details of the call on ${formatLeadDate(call.startedAt, true)}`}>Details<ChevronRight aria-hidden="true" /></Link>
         </div>
       </div>
-      <p className="text-xs text-muted-foreground"><time dateTime={call.startedAt}>{formatLeadDate(call.startedAt, true)}</time> · {call.agent} · {CALL_TYPE_LABELS[call.callType]}{call.number && <> · {call.number}</>}{showLead && call.lead && <> · Lead: {call.lead.fullName}</>}{showLead && !call.lead && call.contact && <> · Contact: {call.contact.fullName}</>}</p>
-      {call.notes && <p className="whitespace-pre-wrap break-words rounded-lg bg-muted/30 px-3 py-2 text-sm leading-6">{call.notes}</p>}
-      {call.followUp ? <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarClock className="size-3.5" aria-hidden="true" />Follow-up: {call.followUp.title}, due {formatLeadDate(call.followUp.dueAt, true)} ({call.followUp.status.toLowerCase()})</p>
-        : call.followUpRequired && <p className="text-xs font-medium text-amber-700 dark:text-amber-300">Follow-up needed (not scheduled)</p>}
-      {call.viewing && <p className="text-xs text-muted-foreground">Related viewing: {formatLeadDate(call.viewing.scheduledAt, true)} ({call.viewing.status.toLowerCase()})</p>}
+      {call.notes && <p className="border-l-2 border-border pl-3 text-sm leading-6 break-words whitespace-pre-wrap text-foreground/90">{call.notes}</p>}
+      {(call.followUp || call.followUpRequired || call.viewing) && <div className="flex flex-wrap gap-1.5 text-xs">
+        {call.followUp ? <span className="inline-flex items-center gap-1.5 rounded-md bg-muted/60 px-2 py-1 text-muted-foreground"><CalendarClock className="size-3.5" aria-hidden="true" />Follow-up: {call.followUp.title}, due {formatLeadDate(call.followUp.dueAt, true)} ({call.followUp.status.toLowerCase()})</span>
+          : call.followUpRequired && <span className="inline-flex items-center gap-1.5 rounded-md bg-(--tile-amber) px-2 py-1 font-medium text-(--tile-amber-fg)"><CalendarClock className="size-3.5" aria-hidden="true" />Follow-up needed (not scheduled)</span>}
+        {call.viewing && <span className="inline-flex items-center gap-1.5 rounded-md bg-muted/60 px-2 py-1 text-muted-foreground"><Eye className="size-3.5" aria-hidden="true" />Related viewing: {formatLeadDate(call.viewing.scheduledAt, true)} ({call.viewing.status.toLowerCase()})</span>}
+      </div>}
     </div>
   </li>;
 }

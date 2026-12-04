@@ -111,3 +111,40 @@ export function agentReport(calls: readonly MetricCall[], meetings: readonly Met
     };
   }).sort((a, b) => (b.attempts + b.incoming) - (a.attempts + a.incoming) || a.agentName.localeCompare(b.agentName));
 }
+
+export interface DailyCalls {
+  /** Dubai calendar day, YYYY-MM-DD. */
+  date: string;
+  outgoingAnswered: number;
+  outgoingUnanswered: number;
+  incomingAnswered: number;
+  missed: number;
+}
+
+const dubaiDayKey = new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Dubai", year: "numeric", month: "2-digit", day: "2-digit"});
+
+/**
+ * Finished calls per Dubai day for the last `days` days (oldest first, every day
+ * present, today last). Calls still ringing or in progress are left out, and
+ * attempts, answered and missed calls stay apart, as in callTotals.
+ */
+export function dailyCallActivity(calls: ReadonlyArray<Pick<MetricCall, "direction" | "callStatus" | "answeredAt"> & {startedAt: string}>, days: number, now: Date): DailyCalls[] {
+  const series: DailyCalls[] = [];
+  const index = new Map<string, DailyCalls>();
+  for (let back = days - 1; back >= 0; back--) {
+    const date = dubaiDayKey.format(new Date(now.getTime() - back * 86_400_000));
+    if (index.has(date)) continue;
+    const row = {date, outgoingAnswered: 0, outgoingUnanswered: 0, incomingAnswered: 0, missed: 0};
+    index.set(date, row); series.push(row);
+  }
+  for (const call of calls) {
+    if (!isFinal(call.callStatus)) continue;
+    const row = index.get(dubaiDayKey.format(new Date(call.startedAt)));
+    if (!row) continue;
+    const answered = isAnswered(call);
+    if (call.direction === "OUTBOUND") { if (answered) row.outgoingAnswered += 1; else row.outgoingUnanswered += 1; }
+    else if (answered) row.incomingAnswered += 1;
+    else if (isMissed(call)) row.missed += 1;
+  }
+  return series;
+}

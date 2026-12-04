@@ -4,7 +4,7 @@ import { isAnswered, isConversation, isMissed, transition } from "../src/modules
 import { DEFAULT_RULES, evaluateCall, localMoment, rulesFrom, type CallCheck, type PriorCall } from "../src/modules/communications/compliance";
 import { CALL_OUTCOMES, SUPPRESSING_OUTCOMES, parseCallingCodes, suppresses } from "../src/modules/communications/model";
 import { audioFacts, detectLanguage, parseTranscript, timestamp, TranscriptFormatError } from "../src/modules/communications/media";
-import { callTotals, outcomeCounts, totalsByAgent, type MetricCall } from "../src/modules/communications/metrics";
+import { callTotals, dailyCallActivity, outcomeCounts, totalsByAgent, type MetricCall } from "../src/modules/communications/metrics";
 import { destinationProblems, displayNumber, normalizeCallNumber, numbersNeedingUpdate, numbersOnRecord } from "../src/modules/communications/phone";
 
 // Synthetic numbers and times only (no real customer data).
@@ -150,6 +150,24 @@ test("metrics keep attempts, answered calls, missed calls, conversations and out
   const agents = totalsByAgent(calls);
   assert.deepEqual(agents.map(row => [row.agentName, row.attempts, row.answered]), [["Agent A", 3, 2], ["Agent B", 1, 0]]);
   assert.equal(callTotals([]).averageAnsweredSeconds, null);
+});
+test("daily call activity counts finished calls per Dubai day, with every day present", () => {
+  const now = new Date("2026-11-10T08:00:00Z"); // 12:00 in Dubai
+  const call = (startedAt: string, extra: Partial<MetricCall> = {}) => ({direction: "OUTBOUND" as const, callStatus: "COMPLETED" as const, answeredAt: startedAt, startedAt, ...extra});
+  const series = dailyCallActivity([
+    call("2026-11-10T06:00:00Z"),
+    call("2026-11-10T06:30:00Z", {callStatus: "NO_ANSWER", answeredAt: null}),
+    call("2026-11-09T21:00:00Z", {direction: "INBOUND"}), // 01:00 on 10 Nov in Dubai
+    call("2026-11-08T10:00:00Z", {direction: "INBOUND", callStatus: "NO_ANSWER", answeredAt: null}),
+    call("2026-11-10T07:00:00Z", {callStatus: "RINGING", answeredAt: null}),
+    call("2026-10-01T10:00:00Z"),
+  ], 7, now);
+  assert.equal(series.length, 7);
+  assert.equal(series.at(-1)?.date, "2026-11-10");
+  assert.equal(series[0].date, "2026-11-04");
+  assert.deepEqual(series.at(-1), {date: "2026-11-10", outgoingAnswered: 1, outgoingUnanswered: 1, incomingAnswered: 1, missed: 0}, "a ringing call is not counted; Dubai midnight decides the day");
+  assert.equal(series.find(row => row.date === "2026-11-08")?.missed, 1);
+  assert.equal(series.reduce((sum, row) => sum + row.outgoingAnswered + row.outgoingUnanswered + row.incomingAnswered + row.missed, 0), 4, "calls outside the period are left out");
 });
 /** A silent PCM WAV of the given length (synthetic test recording). */
 function wav(seconds: number, sampleRate = 8000) {

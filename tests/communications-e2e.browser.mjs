@@ -540,6 +540,9 @@ try {
   assert.equal(dashboard.totals.incomingAnswered, 2, "the provider call and the logged incoming call");
   assert.ok(dashboard.byAgent.length >= 1);
   await screenshot("communications-dashboard");
+  await load("/communications", "document.body.innerText.includes('Outgoing attempts') && document.body.innerText.includes('Call activity')", {width: 390, height: 844, mobile: true});
+  assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "the hub fits a phone screen without sideways scrolling");
+  await screenshot("communications-dashboard-mobile");
   await load("/communications/calls", "document.body.innerText.includes('calls')");
   await evaluate(`(()=>{const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='INBOUND'));Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'INBOUND');s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await waitFor("document.body.innerText.includes('3 calls') && ![...document.querySelectorAll('ol[aria-label=Calls] h3')].some(h=>h.textContent.startsWith('Outgoing'))", "the incoming calls only");
@@ -859,6 +862,7 @@ try {
   await screenshot("meeting-detail");
   assert.equal((await post(`/api/communications/meetings/${meetingId}/status`, {expectedRevision: 1, status: "CANCELLED"})).status, 409, "a held meeting cannot be cancelled");
   await load("/communications/meetings", "document.querySelector('[aria-label=Meetings]')?.innerText.includes('E2E consultation')");
+  await screenshot("communications-meetings");
   await signIn("manager-a");
   assert.equal((await api(`/api/communications/meetings/${meetingId}`)).status, 404);
   await signIn("owner-b");
