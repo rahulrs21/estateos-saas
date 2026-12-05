@@ -38,6 +38,24 @@ export function isBargeIn(state: VoiceState, transcript: string) {
   return (state === "thinking" || state === "speaking") && spokenWords(transcript).length >= 2;
 }
 
+/**
+ * Hesitations ("uh", "um", "hmm") removed from a spoken question before it is
+ * sent and saved: "near, uh, Dubai Marina" becomes "near Dubai Marina".
+ * "Um Al Quwain" (the emirate) is kept.
+ */
+const FILLER = /(^|,?\s+|,)(?:uh+|uhm+|um+|erm+|hm+)(?!\s+al\b)(?=[\s,.!?]|$),?/gi;
+
+export function cleanTranscript(transcript: string) {
+  // A comma before the hesitation goes with it ("near, uh, Dubai" → "near Dubai").
+  const cleaned = transcript.replace(FILLER, (_match, before: string) => before.includes(",") ? "" : before)
+    .replace(/\s+([,.!?])/g, "$1")
+    .replace(/,{2,}/g, ",")
+    .replace(/^[\s,]+/, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : cleaned;
+}
+
 /** A finished turn is sent to the Copilot only if it contains at least one real word (not silence read as "."). */
 export function isQuestion(transcript: string) {
   return spokenWords(transcript).length > 0;

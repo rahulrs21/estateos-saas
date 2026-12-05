@@ -14,7 +14,7 @@ import { createToolExecutor, type ToolHandlers } from "../src/modules/ai/tools/r
 import { deepgramFluxUrl, elevenLabsStreamUrl, readVoiceConfig } from "../src/modules/ai/voice/config";
 import { buildKeyterms, cleanKeyterm, MAX_KEYTERM_CHARS, MAX_KEYTERMS, UAE_KEYTERMS } from "../src/modules/ai/voice/keyterms";
 import { speechText, takeSentences } from "../src/modules/ai/voice/sentences";
-import { isBargeIn, isQuestion, microphoneErrorMessage, nextVoiceState } from "../src/modules/ai/voice/voice-state";
+import { cleanTranscript, isBargeIn, isQuestion, microphoneErrorMessage, nextVoiceState } from "../src/modules/ai/voice/voice-state";
 
 // Pure voice-mode rules: no microphone, provider or model is used.
 
@@ -54,7 +54,7 @@ describe("Voice mode settings", () => {
   });
 
   it("builds provider URLs that carry only a short-lived token, never a key", () => {
-    assert.equal(deepgramFluxUrl(), "wss://api.deepgram.com/v2/listen?model=flux-general-en&encoding=linear16&sample_rate=16000");
+    assert.equal(deepgramFluxUrl(), "wss://api.deepgram.com/v2/listen?model=flux-general-en&encoding=linear16&sample_rate=16000&eot_threshold=0.8");
     const url = new URL(elevenLabsStreamUrl("21m00Tcm4TlvDq8ikWAM", "single-use-token"));
     assert.equal(url.origin, "wss://api.elevenlabs.io");
     assert.equal(url.pathname, "/v1/text-to-speech/21m00Tcm4TlvDq8ikWAM/stream-input");
@@ -163,6 +163,16 @@ describe("Voice mode state machine", () => {
     assert.equal(isBargeIn("speaking", "wait ."), false, "punctuation is not a word");
   });
 
+  it("removes hesitations from spoken questions but keeps real words", () => {
+    assert.equal(cleanTranscript("Show me two bedroom near, uh, Dubai Marina."), "Show me two bedroom near Dubai Marina.");
+    assert.equal(cleanTranscript("Uh, show me villas"), "Show me villas");
+    assert.equal(cleanTranscript("um um find leads hmm"), "Find leads");
+    assert.equal(cleanTranscript("Projects in Um Al Quwain"), "Projects in Um Al Quwain");
+    assert.equal(cleanTranscript("Units in Umm Al Quwain"), "Units in Umm Al Quwain");
+    assert.equal(cleanTranscript("Show the summary"), "Show the summary", "words containing um/uh are untouched");
+    assert.equal(cleanTranscript("uh"), "");
+  });
+
   it("never sends silence or noise read as punctuation as a question", () => {
     for (const transcript of ["", " ", ".", "...", "- ?"]) assert.equal(isQuestion(transcript), false, `ignores ${JSON.stringify(transcript)}`);
     for (const transcript of ["Fifty", "Show me units in JVC.", "2"]) assert.equal(isQuestion(transcript), true);
@@ -254,5 +264,43 @@ describe("Record cards", () => {
     assert.deepEqual(parseRecordCards("not json"), []);
     assert.deepEqual(parseRecordCards(JSON.stringify({a: 1})), []);
     assert.equal(parseRecordCards(JSON.stringify(Array.from({length: 30}, () => cards[0]))).length, MAX_RECORD_CARDS);
+  });
+});
+
+describe("CSRF tokens for voice mode", () => {
+  it("lets concurrent requests share one token and recovers once if the cookie was replaced", async () => {
+    // A fake server: like /api/auth/csrf, each token request replaces the cookie; POSTs succeed only with the current one.
+    let cookie = "";
+    let issued = 0;
+    const csrfFetches: number[] = [];
+    const accepted: string[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/auth/csrf") {
+        await new Promise(resolve => setTimeout(resolve, 5));
+        cookie = `token-${++issued}`;
+        csrfFetches.push(issued);
+        return new Response(JSON.stringify({csrfToken: cookie}), {status: 200});
+      }
+      const header = new Headers(init?.headers).get("X-CSRF-Token");
+      if (header !== cookie) return new Response(JSON.stringify({error: {code: "INVALID_CSRF", message: "Your security token has expired."}}), {status: 403});
+      accepted.push(url);
+      return new Response(JSON.stringify({data: {token: "provider-token"}}), {status: 200});
+    }) as typeof fetch;
+    try {
+      const {getVoiceToken} = await import("../src/modules/ai/client");
+      // Voice mode asks for the next speech token while sending a question: both must pass.
+      await Promise.all([getVoiceToken("tts", "org"), getVoiceToken("deepgram", "org"), getVoiceToken("tts", "org")]);
+      assert.equal(accepted.length, 3);
+      assert.equal(csrfFetches.length, 1, "one token fetch shared by concurrent requests");
+      // Another part of the page replaced the cookie: one retry with a fresh token, then success.
+      cookie = "rotated-elsewhere";
+      await getVoiceToken("tts", "org");
+      assert.equal(accepted.length, 4);
+      assert.equal(csrfFetches.length, 2);
+    } finally {
+      globalThis.fetch = original;
+    }
   });
 });

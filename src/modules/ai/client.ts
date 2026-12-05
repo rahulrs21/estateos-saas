@@ -41,27 +41,55 @@ export const getCopilotConversation = (id: string) =>
 
 /** Short-lived provider tokens for voice mode (see src/modules/ai/server/voice.ts). */
 export async function getVoiceToken<T>(kind: "deepgram" | "tts", organizationId: string, signal?: AbortSignal) {
-  const token = await csrfToken();
-  const response = await fetch(`/api/voice/${kind}-token`, {
+  const response = await withCsrf(token => fetch(`/api/voice/${kind}-token`, {
     method: "POST", credentials: "same-origin", cache: "no-store", signal,
     headers: {"X-CSRF-Token": token, "X-EstateOS-Organization": organizationId},
-  });
+  }));
   return readJson<T>(response, "Voice mode could not connect. Try again in a moment.");
 }
 
-async function csrfToken() {
-  const response = await fetch("/api/auth/csrf", {credentials: "same-origin", cache: "no-store"});
-  const body: ApiError & {csrfToken?: string} = await response.json().catch(() => ({}));
-  if (!response.ok || !body.csrfToken) throw new CopilotRequestError(body.error?.message || "Could not prepare a secure request. Reload and try again.", "CSRF_UNAVAILABLE", response.status);
-  return body.csrfToken;
+/*
+ * CSRF tokens. Every GET /api/auth/csrf issues a new token and replaces the
+ * cookie, so two requests that each fetched their own token at the same time
+ * (voice mode asks a question while fetching the next speech token) would
+ * leave the first one with a token that no longer matches: "Your security
+ * token has expired". The Copilot therefore shares one token, reused well
+ * inside the cookie's 10-minute life, with concurrent callers sharing one
+ * fetch. If something else on the page replaced the cookie, the rejected
+ * request is sent once more with a fresh token (the server refused it before
+ * doing anything, so this is safe).
+ */
+const CSRF_REUSE_MS = 5 * 60_000;
+let csrfCache: {token: string; at: number} | null = null;
+let csrfInFlight: Promise<string> | null = null;
+
+async function csrfToken(fresh = false): Promise<string> {
+  if (!fresh && csrfCache && Date.now() - csrfCache.at < CSRF_REUSE_MS) return csrfCache.token;
+  if (fresh) csrfCache = null;
+  csrfInFlight ??= (async () => {
+    const response = await fetch("/api/auth/csrf", {credentials: "same-origin", cache: "no-store"});
+    const body: ApiError & {csrfToken?: string} = await response.json().catch(() => ({}));
+    if (!response.ok || !body.csrfToken) throw new CopilotRequestError(body.error?.message || "Could not prepare a secure request. Reload and try again.", "CSRF_UNAVAILABLE", response.status);
+    csrfCache = {token: body.csrfToken, at: Date.now()};
+    return body.csrfToken;
+  })().finally(() => { csrfInFlight = null; });
+  return csrfInFlight;
+}
+
+/** Sends a request with the shared CSRF token, retrying once with a fresh token if the server says it no longer matches. */
+async function withCsrf(send: (token: string) => Promise<Response>) {
+  const response = await send(await csrfToken());
+  if (response.status !== 403) return response;
+  const body: ApiError = await response.clone().json().catch(() => ({}));
+  if (body.error?.code !== "INVALID_CSRF") return response;
+  return send(await csrfToken(true));
 }
 
 export async function deleteCopilotConversation(id: string, organizationId: string) {
-  const token = await csrfToken();
-  const response = await fetch(`/api/ai/conversations/${encodeURIComponent(id)}`, {
+  const response = await withCsrf(token => fetch(`/api/ai/conversations/${encodeURIComponent(id)}`, {
     method: "DELETE", credentials: "same-origin", cache: "no-store",
     headers: {"X-CSRF-Token": token, "X-EstateOS-Organization": organizationId},
-  });
+  }));
   return readJson<{id: string; deleted: true}>(response, "The conversation could not be deleted.");
 }
 
@@ -71,12 +99,12 @@ export async function deleteCopilotConversation(id: string, organizationId: stri
  * the stream arrive as `error` events.
  */
 export async function streamCopilotChat(input: {message: string; conversationId: string | null; organizationId: string; signal: AbortSignal; onEvent: (event: ChatStreamEvent) => void; mode?: "voice"}) {
-  const token = await csrfToken();
-  const response = await fetch("/api/ai/chat", {
+  const body = JSON.stringify({message: input.message, ...(input.conversationId ? {conversationId: input.conversationId} : {}), ...(input.mode ? {mode: input.mode} : {})});
+  const response = await withCsrf(token => fetch("/api/ai/chat", {
     method: "POST", credentials: "same-origin", cache: "no-store", signal: input.signal,
     headers: {"Content-Type": "application/json", "X-CSRF-Token": token, "X-EstateOS-Organization": input.organizationId},
-    body: JSON.stringify({message: input.message, ...(input.conversationId ? {conversationId: input.conversationId} : {}), ...(input.mode ? {mode: input.mode} : {})}),
-  });
+    body,
+  }));
   if (!response.ok || !response.body || !response.headers.get("content-type")?.includes("application/x-ndjson")) {
     await readJson(response, "The AI Copilot could not answer. Try again.");
     throw new CopilotRequestError("The AI Copilot returned an unexpected response.", "UNEXPECTED_RESPONSE", response.status);

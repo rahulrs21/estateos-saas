@@ -32,7 +32,9 @@ export function readVoiceConfig(env: Env): {ok: true; config: VoiceConfig} | {ok
  * Keyterms (repeated `keyterm` parameters) help it recognise the company's names.
  */
 export function deepgramFluxUrl(keyterms: readonly string[] = []) {
-  const query = new URLSearchParams({model: "flux-general-en", encoding: "linear16", sample_rate: "16000"});
+  // eot_threshold 0.8 (default 0.7): Flux waits for more confidence before ending a turn, so a pause
+  // ("near, uh, ...") is less often taken as the end of the question.
+  const query = new URLSearchParams({model: "flux-general-en", encoding: "linear16", sample_rate: "16000", eot_threshold: "0.8"});
   for (const term of keyterms) query.append("keyterm", term);
   return `wss://api.deepgram.com/v2/listen?${query}`;
 }

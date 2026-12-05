@@ -6,7 +6,7 @@ import type { RecordCard } from "../tools/cards";
 import { deepgramFluxUrl, elevenLabsStreamUrl } from "./config";
 import { createLevelMeter } from "./levelMeter";
 import { speechText, takeSentences } from "./sentences";
-import { isBargeIn, isQuestion, microphoneErrorMessage, nextVoiceState, VOICE_LIMITS, type VoiceEvent } from "./voice-state";
+import { cleanTranscript, isBargeIn, isQuestion, microphoneErrorMessage, nextVoiceState, VOICE_LIMITS, type VoiceEvent } from "./voice-state";
 import type { VoiceState } from "./VoiceOrb";
 
 /*
@@ -337,7 +337,8 @@ export function createVoiceEngine(callbacks: VoiceCallbacks) {
     if (message.event === "EndOfTurn") {
       current.transcript = "";
       // Silence or noise read as "." never reaches the Copilot (or the monthly allowance).
-      if (isQuestion(transcript)) void submit(current, transcript);
+      const question = cleanTranscript(transcript);
+      if (isQuestion(question)) void submit(current, question);
       else callbacks.onCaption("");
     }
   }

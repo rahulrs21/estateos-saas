@@ -16,10 +16,11 @@ export function RecordCards({cards, tone = "default", className}: {cards: Record
   if (!cards.length) return null;
   const dark = tone === "dark";
   return <ul aria-label="Records in this answer" data-testid="copilot-record-cards"
-    className={cn(dark ? "flex w-full snap-x gap-2 overflow-x-auto pb-1" : "mt-3 grid gap-2 sm:grid-cols-2", className)}>
+    // grid-cols-1 (minmax(0, 1fr)) lets long facts truncate instead of widening the card past a phone screen.
+    className={cn(dark ? "flex w-full snap-x gap-2 overflow-x-auto pb-1" : "mt-3 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2", className)}>
     {cards.map(card => {
       const Icon = ICONS[card.kind];
-      return <li key={card.link} className={cn(dark && "w-60 shrink-0 snap-start")}>
+      return <li key={card.link} className={cn("min-w-0", dark && "w-60 shrink-0 snap-start")}>
         <Link href={card.link} className={cn("flex h-full items-start gap-2.5 rounded-lg border p-2.5 text-left outline-none transition-colors focus-visible:ring-2",
           dark ? "border-white/10 bg-white/5 text-slate-100 hover:bg-white/10 focus-visible:ring-teal-400" : "bg-background hover:bg-muted/60 focus-visible:ring-ring")}>
           <span className={cn("mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md", dark ? "bg-white/10 text-teal-200" : "bg-muted text-muted-foreground")}>
@@ -67,7 +68,7 @@ const TABLES: Array<{kinds: RecordCardKind[]; label: string; columns: Column[]}>
  */
 export function RecordTables({cards}: {cards: RecordCard[]}) {
   if (!cards.length) return null;
-  return <div className="mt-3" data-testid="copilot-record-tables">
+  return <div className="mt-3 min-w-0" data-testid="copilot-record-tables">
     <RecordCards cards={cards} className="mt-0 md:hidden" />
     <div className="hidden space-y-3 md:block">
       {TABLES.map(table => {
