@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { runInNewContext } from "node:vm";
 import { describe, it } from "node:test";
 import Anthropic from "@anthropic-ai/sdk";
 import { readAiConfig } from "../src/modules/ai/config";
@@ -9,6 +12,7 @@ import { mapAnthropicError } from "../src/modules/ai/provider-errors";
 import { MAX_RECORD_CARDS, mergeRecordCards, recordCardsFor, type RecordCard } from "../src/modules/ai/tools/cards";
 import { createToolExecutor, type ToolHandlers } from "../src/modules/ai/tools/registry";
 import { deepgramFluxUrl, elevenLabsStreamUrl, readVoiceConfig } from "../src/modules/ai/voice/config";
+import { buildKeyterms, cleanKeyterm, MAX_KEYTERM_CHARS, MAX_KEYTERMS, UAE_KEYTERMS } from "../src/modules/ai/voice/keyterms";
 import { speechText, takeSentences } from "../src/modules/ai/voice/sentences";
 import { isBargeIn, microphoneErrorMessage, nextVoiceState } from "../src/modules/ai/voice/voice-state";
 
@@ -60,6 +64,63 @@ describe("Voice mode settings", () => {
     assert.equal(url.searchParams.get("single_use_token"), "single-use-token");
     assert.equal(url.searchParams.get("xi-api-key"), null);
   });
+});
+
+describe("Voice mode keyterms", () => {
+  it("puts the company's names first, then UAE terms, cleaned and de-duplicated", () => {
+    const terms = buildKeyterms(["Creek Vista", "Sobha Realty", "creek vista", "  JVC  ", null, "", "x", "Line\nbreak", "<script>", "A".repeat(41)]);
+    assert.deepEqual(terms.slice(0, 4), ["Creek Vista", "Sobha Realty", "JVC", "Line break"]);
+    assert.ok(terms.includes("Dubai Marina") && terms.includes("off-plan"));
+    assert.equal(terms.filter(term => term.toLowerCase() === "jvc").length, 1, "no duplicates across both lists");
+    assert.ok(!terms.some(term => term.includes("<") || term.length > 40));
+  });
+
+  it("stays under Deepgram's limit and always leaves room for the UAE terms", () => {
+    const many = Array.from({length: 500}, (_, index) => `Project Tower Number ${index}`);
+    const terms = buildKeyterms(many);
+    assert.ok(terms.length <= MAX_KEYTERMS);
+    assert.ok(terms.join("").length <= MAX_KEYTERM_CHARS);
+    for (const term of UAE_KEYTERMS) assert.ok(terms.includes(term), `keeps ${term}`);
+    assert.equal(cleanKeyterm("Al Reem Island"), "Al Reem Island");
+    assert.equal(cleanKeyterm("Dubai Hills Estate & Golf"), "Dubai Hills Estate & Golf");
+  });
+
+  it("adds each keyterm as its own URL parameter", () => {
+    const url = new URL(deepgramFluxUrl(["Creek Vista", "JVC"]));
+    assert.deepEqual(url.searchParams.getAll("keyterm"), ["Creek Vista", "JVC"]);
+    assert.equal(url.searchParams.get("model"), "flux-general-en");
+  });
+});
+
+describe("Microphone resampler (public/voice/pcm-worklet.js)", () => {
+  /** Runs the worklet in a sandbox: a sine at `frequency` Hz in, 16 kHz PCM out. */
+  function resample(inputRate: number, frequency: number, seconds = 1) {
+    let Processor: new (options: unknown) => {process: (inputs: Float32Array[][]) => boolean; port: {postMessage: (buffer: ArrayBuffer) => void}} = undefined as never;
+    const source = readFileSync(join(process.cwd(), "public/voice/pcm-worklet.js"), "utf8");
+    runInNewContext(source, {sampleRate: inputRate, AudioWorkletProcessor: class { port = {postMessage: () => undefined}; }, registerProcessor: (_: string, value: typeof Processor) => { Processor = value; }, Math, Float32Array, Int16Array});
+    const processor = new Processor({processorOptions: {targetRate: 16_000}});
+    const out: number[] = [];
+    processor.port.postMessage = buffer => { for (const value of new Int16Array(buffer)) out.push(value / 0x8000); };
+    const total = Math.round(inputRate * seconds);
+    for (let start = 0; start < total; start += 128) {
+      const block = new Float32Array(128);
+      for (let index = 0; index < 128; index++) block[index] = 0.5 * Math.sin(2 * Math.PI * frequency * (start + index) / inputRate);
+      processor.process([[block]]);
+    }
+    return out;
+  }
+  const rms = (values: number[]) => Math.sqrt(values.reduce((sum, value) => sum + value * value, 0) / values.length);
+
+  for (const rate of [48_000, 44_100]) {
+    it(`keeps speech frequencies and removes what 16 kHz cannot hold (${rate / 1000} kHz input)`, () => {
+      const speech = resample(rate, 1_000);
+      assert.ok(Math.abs(speech.length - 16_000) <= 1_400, `about one second of 16 kHz audio (${speech.length})`);
+      const level = rms(speech.slice(400));
+      assert.ok(Math.abs(level - 0.5 / Math.SQRT2) < 0.02, `a 1 kHz tone keeps its level (${level.toFixed(3)})`);
+      const alias = rms(resample(rate, 12_000).slice(400));
+      assert.ok(alias < 0.01, `a 12 kHz tone is filtered out instead of folding back as noise (${alias.toFixed(4)})`);
+    });
+  }
 });
 
 describe("Voice mode text", () => {

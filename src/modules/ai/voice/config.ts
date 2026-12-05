@@ -27,9 +27,14 @@ export function readVoiceConfig(env: Env): {ok: true; config: VoiceConfig} | {ok
   return missing.length ? {ok: false, missing} : {ok: true, config: {deepgramApiKey, elevenLabsApiKey, voiceId}};
 }
 
-/** Deepgram Flux socket for 16 kHz mono 16-bit audio; the token goes in as a WebSocket subprotocol. */
-export function deepgramFluxUrl() {
-  return "wss://api.deepgram.com/v2/listen?model=flux-general-en&encoding=linear16&sample_rate=16000";
+/**
+ * Deepgram Flux socket for 16 kHz mono 16-bit audio; the token goes in as a WebSocket subprotocol.
+ * Keyterms (repeated `keyterm` parameters) help it recognise the company's names.
+ */
+export function deepgramFluxUrl(keyterms: readonly string[] = []) {
+  const query = new URLSearchParams({model: "flux-general-en", encoding: "linear16", sample_rate: "16000"});
+  for (const term of keyterms) query.append("keyterm", term);
+  return `wss://api.deepgram.com/v2/listen?${query}`;
 }
 
 /** ElevenLabs streaming text-to-speech socket returning raw 24 kHz 16-bit audio. */

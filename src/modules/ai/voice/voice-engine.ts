@@ -398,8 +398,8 @@ export function createVoiceEngine(callbacks: VoiceCallbacks) {
         throw new VoiceError(microphoneErrorMessage(error));
       }
       if (current.closed) return;
-      const [{token}] = await Promise.all([
-        getVoiceToken<{token: string}>("deepgram", context.organizationId),
+      const [{token, keyterms}] = await Promise.all([
+        getVoiceToken<{token: string; keyterms?: string[]}>("deepgram", context.organizationId),
         ctx.audioWorklet.addModule("/voice/pcm-worklet.js"),
       ]);
       if (current.closed) return;
@@ -414,7 +414,7 @@ export function createVoiceEngine(callbacks: VoiceCallbacks) {
       current.worklet.connect(current.sink);
       current.sink.connect(ctx.destination);
 
-      const socket = new WebSocket(deepgramFluxUrl(), ["bearer", token]);
+      const socket = new WebSocket(deepgramFluxUrl(Array.isArray(keyterms) ? keyterms : []), ["bearer", token]);
       current.stt = socket;
       socket.binaryType = "arraybuffer";
       await new Promise<void>((resolve, reject) => {

@@ -10,9 +10,11 @@ import { validateMutationRequest } from "@/modules/auth/server/request-policy";
 import { leadErrorResponse } from "@/modules/leads/server/http";
 import { requireActiveOrganizationRequest } from "@/modules/organizations/server/context";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
+import { listInventory } from "@/modules/inventory/server/service";
 import {
   DEEPGRAM_GRANT_URL, DEEPGRAM_TOKEN_TTL_SECONDS, ELEVENLABS_MODEL_ID, ELEVENLABS_TOKEN_URL, readVoiceConfig, type VoiceConfig,
 } from "../voice/config";
+import { buildKeyterms } from "../voice/keyterms";
 import { requireAiConfig } from "./anthropic";
 import { usageSummary } from "./store";
 
@@ -70,10 +72,28 @@ async function providerJson(url: string, init: RequestInit, provider: string): P
 }
 
 /**
+ * Project, developer and community names this member can already see in the
+ * CRM (same inventory service and role rules as the Inventory pages), so
+ * Deepgram recognises them. Members without inventory access, or any error,
+ * simply get the common UAE terms. People's names are never used.
+ */
+async function companyKeyterms() {
+  const names: Array<string | null | undefined> = [];
+  const [projects, developers] = await Promise.allSettled([
+    listInventory("projects", {limit: 40, offset: 0}) as Promise<{projects?: Array<{projectName?: string | null; community?: string | null; area?: string | null; developer?: {name?: string | null} | null}>}>,
+    listInventory("developers", {limit: 30, offset: 0}) as Promise<{developers?: Array<{name?: string | null}>}>,
+  ]);
+  if (projects.status === "fulfilled") for (const project of projects.value.projects ?? []) names.push(project.projectName, project.developer?.name, project.community, project.area);
+  if (developers.status === "fulfilled") for (const developer of developers.value.developers ?? []) names.push(developer.name);
+  return buildKeyterms(names);
+}
+
+/**
  * POST /api/voice/deepgram-token: a 30-second Deepgram token, used once to open
  * the speech-to-text socket. Starting voice mode is refused when the member's
  * or company's monthly allowance is already used, so no audio is streamed for
- * questions that could not be answered.
+ * questions that could not be answered. Also returns the keyterms for this
+ * member (see companyKeyterms).
  */
 export async function deepgramTokenResponse(request: Request) {
   try {
@@ -82,13 +102,14 @@ export async function deepgramTokenResponse(request: Request) {
     if (usage.user.used >= usage.user.limit || usage.organization.used >= usage.organization.limit) {
       throw new WorkspaceError("AI_QUOTA_EXCEEDED", 429, "You have used this month's AI allowance, so voice mode is not available until next month.");
     }
+    const keyterms = companyKeyterms();
     const body = await providerJson(DEEPGRAM_GRANT_URL, {
       method: "POST", headers: {Authorization: `Token ${voice.deepgramApiKey}`, "Content-Type": "application/json"},
       body: JSON.stringify({ttl_seconds: DEEPGRAM_TOKEN_TTL_SECONDS}),
     }, "deepgram");
     const token = typeof body.access_token === "string" ? body.access_token : null;
     if (!token) throw new WorkspaceError("VOICE_PROVIDER_UNAVAILABLE", 503, "Voice mode could not connect. Try again in a moment.");
-    return authJson({data: {token, expiresIn: typeof body.expires_in === "number" ? body.expires_in : DEEPGRAM_TOKEN_TTL_SECONDS}});
+    return authJson({data: {token, expiresIn: typeof body.expires_in === "number" ? body.expires_in : DEEPGRAM_TOKEN_TTL_SECONDS, keyterms: await keyterms}});
   } catch (error) { return leadErrorResponse(error); }
 }
 
