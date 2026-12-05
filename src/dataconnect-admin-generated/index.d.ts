@@ -4598,6 +4598,7 @@ export interface GetMyProfileData {
     email: string;
     displayName: string;
     activeOrganizationId?: UUIDString | null;
+    wallpaper?: string | null;
     createdAt: TimestampString;
     updatedAt: TimestampString;
   } & UserProfile_Key;
@@ -10059,6 +10060,14 @@ export interface SetMetaLeadEventOutcomeVariables {
   nextAttemptAt?: TimestampString | null;
 }
 
+export interface SetMyWallpaperData {
+  userProfile_update?: UserProfile_Key | null;
+}
+
+export interface SetMyWallpaperVariables {
+  wallpaper?: string | null;
+}
+
 export interface SetPageLeadFormBindingData {
   binding: PageLeadFormBinding_Key;
   audit: AuditLog_Key;
@@ -12177,6 +12186,11 @@ export function createOrganization(vars: CreateOrganizationVariables, options?: 
 export function updateOrganization(dc: DataConnect, vars: UpdateOrganizationVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<UpdateOrganizationData>>;
 /** Generated Node Admin SDK operation action function for the 'UpdateOrganization' Mutation. Allow users to pass in custom DataConnect instances. */
 export function updateOrganization(vars: UpdateOrganizationVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<UpdateOrganizationData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SetMyWallpaper' Mutation. Allow users to execute without passing in DataConnect. */
+export function setMyWallpaper(dc: DataConnect, vars?: SetMyWallpaperVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetMyWallpaperData>>;
+/** Generated Node Admin SDK operation action function for the 'SetMyWallpaper' Mutation. Allow users to pass in custom DataConnect instances. */
+export function setMyWallpaper(vars?: SetMyWallpaperVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetMyWallpaperData>>;
 
 /** Generated Node Admin SDK operation action function for the 'SwitchOrganization' Mutation. Allow users to execute without passing in DataConnect. */
 export function switchOrganization(dc: DataConnect, vars: SwitchOrganizationVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SwitchOrganizationData>>;

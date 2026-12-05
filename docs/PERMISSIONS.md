@@ -60,6 +60,10 @@ Team mutations include strict role, tenant and stale-company checks. Raw tokens 
 
 RecordInvitationDelivery is the deliberate privileged exception to ordinary SDK impersonation. Its NO_ACCESS policy denies client calls, while its transaction rechecks an active administrator and binds the verified server actor, tenant, issuer and digest. It records provider outcomes only and cannot grant membership. See [the receipt boundary](TEAM.md#narrow-privileged-receipt-operation).
 
+## Personal preferences
+
+The workspace wallpaper is a display preference on the signed-in person's own profile (`UserProfile.wallpaper`). `SetMyWallpaper` writes only the caller's row (keyed by `auth.uid`, verified email and password sign-in), the column holds at most 40 characters, and the server accepts only ids from the wallpaper catalogue (`src/modules/preferences/wallpapers.ts`) or null. It grants nothing, is not tenant data and is not audited; an id no longer in the catalogue simply shows no wallpaper.
+
 ## Code and verification
 
 - `src/modules/auth/server/`: session, origin, cookie and CSRF policies.

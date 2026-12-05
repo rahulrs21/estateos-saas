@@ -11,7 +11,7 @@ async function AuthenticatedWorkspace({ children }: { children: React.ReactNode 
   const user = await requireSession();
   const workspace = await requireCompanyWorkspace();
   // Data services still repeat membership/record checks at every operation.
-  return <WorkspaceShell user={{ name: user.name, email: user.email }} workspace={workspace}>{children}</WorkspaceShell>;
+  return <WorkspaceShell user={{ name: user.name, email: user.email }} workspace={workspace} wallpaper={workspace.wallpaper}>{children}</WorkspaceShell>;
 }
 
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {

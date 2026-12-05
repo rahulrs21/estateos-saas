@@ -266,6 +266,18 @@ describe("SQL Connect tenant and authorization integration", { concurrency: fals
     assert.equal(after.userProfile.createdAt, before.userProfile.createdAt);
   });
 
+  it("saves a personal wallpaper only on the caller's own profile and bounds its length", async () => {
+    const otherBefore = (await run(sdk.getMyProfile, "agent-a")).userProfile.wallpaper ?? null;
+    await run(sdk.setMyWallpaper, "owner-a", { wallpaper: "marina-towers" });
+    assert.equal((await run(sdk.getMyProfile, "owner-a")).userProfile.wallpaper, "marina-towers");
+    assert.equal((await run(sdk.getMyProfile, "agent-a")).userProfile.wallpaper ?? null, otherBefore, "another member's profile is untouched");
+    await forbidden(sdk.setMyWallpaper, "owner-a", { wallpaper: "x".repeat(41) });
+    await forbidden(sdk.setMyWallpaper, null, { wallpaper: "sand" });
+    await forbidden(sdk.setMyWallpaper, "owner-a", { wallpaper: "sand" }, { email_verified: false });
+    await run(sdk.setMyWallpaper, "owner-a", { wallpaper: null });
+    assert.equal((await run(sdk.getMyProfile, "owner-a")).userProfile.wallpaper, null);
+  });
+
   it("switches companies only after checking active membership and audits the switch", async () => {
     for (const organizationId of [f.orgA, f.orgB]) {
       await run(sdk.switchOrganization, "shared-agent", { organizationId });

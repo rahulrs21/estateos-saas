@@ -1,22 +1,36 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { WorkspaceSidebar } from "@/components/layout/workspace-sidebar";
 import { WorkspaceHeader, type WorkspaceHeaderProps } from "@/components/layout/workspace-header";
 import { MobileTabBar } from "@/components/layout/mobile-tab-bar";
+import { WallpaperContext } from "@/components/layout/wallpaper-context";
+import { WorkspaceWallpaper } from "@/components/layout/workspace-wallpaper";
+import { findWallpaper } from "@/modules/preferences/wallpapers";
 import type { CompanyWorkspace } from "@/modules/organizations/types";
 
 interface WorkspaceShellProps extends Omit<WorkspaceHeaderProps, "company"> {
   children: ReactNode;
   workspace: CompanyWorkspace;
+  /** The person's saved wallpaper (a catalogue id), or null. */
+  wallpaper?: string | null;
 }
 
-export function WorkspaceShell({ children, user, workspace }: WorkspaceShellProps) {
+export function WorkspaceShell({ children, user, workspace, wallpaper: saved = null }: WorkspaceShellProps) {
+  // The picker applies a choice here at once; the saved value then arrives with the refreshed page.
+  const [wallpaper, setWallpaper] = useState(saved);
+  const [lastSaved, setLastSaved] = useState(saved);
+  if (saved !== lastSaved) { setLastSaved(saved); setWallpaper(saved); }
+  const context = useMemo(() => ({ wallpaper, setWallpaper }), [wallpaper]);
+  const on = findWallpaper(wallpaper) !== null;
   return (
+    <WallpaperContext.Provider value={context}>
     <SidebarProvider key={workspace.activeCompany?.id ?? "workspace"} defaultOpen style={{ "--sidebar-width": "15.5rem", "--sidebar-width-icon": "3.5rem" } as CSSProperties}>
       <WorkspaceSidebar workspace={workspace} />
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* isolate: the wallpaper layer sits behind this column's content only; the sidebar stays on top. */}
+      <div className="isolate flex min-w-0 flex-1 flex-col" data-wallpaper={on ? "on" : undefined}>
+        <WorkspaceWallpaper id={wallpaper} />
         <WorkspaceHeader user={user} company={workspace.activeCompany} />
         {/* Page gutters are set here once for every module; pages add no outer padding of their own. */}
         <main id="main-content" tabIndex={-1} className="w-full min-w-0 flex-1 px-3 pt-3 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none sm:px-4 md:py-5 lg:px-5">
@@ -28,5 +42,6 @@ export function WorkspaceShell({ children, user, workspace }: WorkspaceShellProp
         <MobileTabBar />
       </div>
     </SidebarProvider>
+    </WallpaperContext.Provider>
   );
 }

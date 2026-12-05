@@ -1,7 +1,7 @@
 # All tenant lookups require current database membership; preference cookies and
 # Firebase role claims never grant access. Invitations/hashes are never listed.
 query GetMyProfile @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") {
- userProfile(key: { uid_expr: "auth.uid" }) { uid email displayName activeOrganizationId createdAt updatedAt }
+ userProfile(key: { uid_expr: "auth.uid" }) { uid email displayName activeOrganizationId wallpaper createdAt updatedAt }
 }
 
 query ListMyOrganizations($limit: Int! = 100, $offset: Int! = 0) @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.limit >= 1 && vars.limit <= 100 && vars.offset >= 0 && vars.offset <= 10000") {

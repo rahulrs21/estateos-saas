@@ -2755,6 +2755,13 @@ function updateOrganization(dcOrVarsOrOptions, varsOrOptions, options) {
 }
 exports.updateOrganization = updateOrganization;
 
+function setMyWallpaper(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, false);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SetMyWallpaper', inputVars, inputOpts);
+}
+exports.setMyWallpaper = setMyWallpaper;
+
 function switchOrganization(dcOrVarsOrOptions, varsOrOptions, options) {
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
   dcInstance.useGen(true);

@@ -369,6 +369,11 @@ mutation UpdateOrganization($organizationId: UUID!, $name: String!, $slug: Strin
  auditLog_insert(data: { organizationId: $organizationId, actorUid_expr: "auth.uid", action: ORGANIZATION_UPDATED, targetId: $organizationId, targetType: ORGANIZATION })
 }
 
+# Personal wallpaper: only the signed-in person's own profile, a catalogue id the server validated, or null.
+mutation SetMyWallpaper($wallpaper: String) @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && (vars.wallpaper == null || vars.wallpaper.size() <= 40)") @transaction {
+ userProfile_update(key: { uid_expr: "auth.uid" }, data: { wallpaper: $wallpaper, updatedAt_expr: "request.time" }) @check(expr: "this != null", message: "PROFILE_REQUIRED")
+}
+
 mutation SwitchOrganization($organizationId: UUID!) @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") @transaction {
  authorization: membership_update(first: { where: { organizationId: { eq: $organizationId }, userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE }, role: { in: [OWNER, ADMIN, MANAGER, AGENT] } } }, data: { status: ACTIVE }) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
  query @redact {

@@ -22,7 +22,9 @@ export const getCompanyWorkspace = cache(async () => {
     // Invitation discovery is needed only when no company is already available.
     // It never substitutes for the ACTIVE membership checks protecting data.
     const pending = choices.memberships.length === 0 ? await getPendingCompanyInvitations() : null;
-    return resolveCompanyWorkspace(request.user.uid, profile.userProfile?.activeOrganizationId, choices.memberships, Boolean(pending?.invitations.length));
+    const workspace = resolveCompanyWorkspace(request.user.uid, profile.userProfile?.activeOrganizationId, choices.memberships, Boolean(pending?.invitations.length));
+    // A personal display preference (a catalogue id); validated again where it is used.
+    return { ...workspace, wallpaper: profile.userProfile?.wallpaper ?? null };
   } catch (error: unknown) {
     // A missing connector is an installation problem, never an empty membership
     // result. The setup page verifies identity without querying tenant data.

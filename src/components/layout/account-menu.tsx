@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, Clock3, LoaderCircle, LogOut, Monitor, Moon, Settings2, Sun } from "lucide-react";
+import { ChevronDown, Clock3, Image as ImageIcon, LoaderCircle, LogOut, Monitor, Moon, Settings2, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { logout } from "@/modules/auth/client";
 import { leadRequest } from "@/modules/leads/client";
 import type { CompanyChoice } from "@/modules/organizations/types";
 import { clockDate, clockTime, useLiveClock } from "./use-live-clock";
+import { WallpaperDialog } from "./wallpaper-dialog";
 
 const ROLE_LABELS: Record<string, string> = {OWNER: "Owner", ADMIN: "Administrator", MANAGER: "Manager", AGENT: "Agent"};
 const AVAILABILITY_PATH = "/api/lead-distribution/availability";
@@ -80,6 +81,7 @@ export function AccountMenu({ user, company }: { user: { name?: string | null; e
   const { theme, setTheme } = useTheme();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [wallpaperOpen, setWallpaperOpen] = useState(false);
   const now = useLiveClock();
   const availability = useOwnAvailability(company);
   const name = user.name?.trim() || user.email;
@@ -143,11 +145,13 @@ export function AccountMenu({ user, company }: { user: { name?: string | null; e
               <DropdownMenuRadioItem key={value} value={value}><Icon aria-hidden="true" />{label}</DropdownMenuRadioItem>)}
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
+        <DropdownMenuItem onClick={() => setWallpaperOpen(true)} data-testid="open-wallpaper"><ImageIcon aria-hidden="true" />Wallpaper…</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem render={<Link href="/settings/company" />}><Settings2 aria-hidden="true" />Company settings</DropdownMenuItem>
         <DropdownMenuItem variant="destructive" disabled={pending} onClick={() => void signOut()}><LogOut aria-hidden="true" />Sign out</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    <WallpaperDialog open={wallpaperOpen} onOpenChange={setWallpaperOpen} />
     {failed && <p role="alert" className="absolute top-11 right-0 z-50 w-60 rounded-lg border bg-popover p-3 text-xs leading-5 text-destructive shadow-md">Sign-out could not be completed. Please try again.</p>}
   </div>;
 }
