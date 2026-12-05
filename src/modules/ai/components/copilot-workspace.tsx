@@ -121,7 +121,7 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
     const element = inputRef.current;
     if (!element) return;
     element.style.height = "auto";
-    element.style.height = `${Math.min(element.scrollHeight, 220)}px`;
+    element.style.height = `${Math.min(element.scrollHeight, 260)}px`;
   };
   useEffect(resizeInput, [input]);
 
@@ -283,7 +283,8 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
   );
 
   return (
-    <div className="flex h-[calc(100dvh-13.5rem)] min-h-[34rem] overflow-hidden rounded-xl border bg-card shadow-xs">
+    // Fills the screen under the one-line title: phones keep room for the bottom tab bar.
+    <div className="flex h-[calc(100dvh-12.5rem)] min-h-[30rem] overflow-hidden rounded-xl border bg-card shadow-xs md:h-[calc(100dvh-9.5rem)]">
       <aside className="hidden w-72 shrink-0 flex-col border-r lg:flex" aria-label="Conversation history">{history}</aside>
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
         <SheetContent side="left" className="w-[min(88vw,20rem)] gap-0 p-0">
@@ -328,7 +329,7 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
                 id="copilot-input" ref={inputRef} rows={1} value={input} maxLength={maxChars + 500}
                 onChange={event => setInput(event.target.value)} onKeyDown={onKeyDown}
                 disabled={!available} placeholder={available ? "Ask about your leads, properties, projects or follow-ups…" : "The AI Copilot is unavailable."}
-                className="max-h-[220px] min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+                className="max-h-[260px] min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed md:min-h-14 md:text-[15px]"
                 aria-describedby="copilot-input-help"
               />
               {voiceAvailable && !pending && <Button type="button" variant="ghost" size="icon" onClick={openVoice} aria-label="Talk to the Copilot" title="Voice mode" data-testid="copilot-voice-button"><Mic aria-hidden="true" /></Button>}

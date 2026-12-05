@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { PageHeader } from "@/components/shared/page-header";
 import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { CopilotWorkspace } from "@/modules/ai/components/copilot-workspace";
 import { requireCompanyWorkspace } from "@/modules/organizations/server/workspace";
@@ -24,8 +23,12 @@ async function AuthenticatedCopilot({searchParams}: {searchParams: SearchParams}
   const { activeCompany } = await requireCompanyWorkspace();
   const preset = (await searchParams).preset;
   const initialPrompt = typeof preset === "string" && Object.hasOwn(PRESETS, preset) ? PRESETS[preset] : undefined;
-  return <div className="space-y-5">
-    <PageHeader eyebrow="Intelligence" title="AI Copilot" description="Ask questions about your company's leads, properties, projects and follow-ups. Answers use live EstateOS data within your permissions; the Copilot cannot change records." />
+  // A one-line title so the chat gets the height of the screen.
+  return <div className="space-y-3">
+    <div className="flex min-w-0 items-baseline gap-3">
+      <h1 className="shrink-0 text-lg font-semibold tracking-tight">AI Copilot</h1>
+      <p className="hidden truncate text-xs text-muted-foreground sm:block">Live answers from your CRM within your permissions. The Copilot cannot change records.</p>
+    </div>
     <CopilotWorkspace organizationId={activeCompany.id} companyName={activeCompany.name} initialPrompt={initialPrompt} />
   </div>;
 }
