@@ -268,3 +268,72 @@
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklab, var(--foreground) 16%, transparent) transparent;
 }
+
+/* ------------------------------------------------------------------------
+   Frosted glass while a photo wallpaper is on.
+   src/components/layout/workspace-wallpaper.tsx marks its layer with
+   data-wallpaper-kind="photo"; `:root:has(...)` switches the look on from the
+   first render and also reaches menus and dialogs rendered outside the shell.
+   Surfaces keep using bg-card / bg-popover / bg-sidebar: only the token values
+   turn translucent. Colour wallpapers and "none" keep the solid look.
+   ------------------------------------------------------------------------ */
+:root:has([data-wallpaper-kind="photo"]) {
+  --glass-card: 70%;
+  --glass-popover: 82%;
+  --glass-sidebar: 78%;
+  --glass-muted: 45%;
+  --glass-nested: 94%;
+  --card-solid: #ffffff;
+  --card: color-mix(in oklab, var(--card-solid) var(--glass-card), transparent);
+  --popover: color-mix(in oklab, #ffffff var(--glass-popover), transparent);
+  /* The sidebar is the structural region: a heavier, slightly greyer material than the cards. */
+  --sidebar: color-mix(in oklab, #f2f5f7 var(--glass-sidebar), transparent);
+  --muted: color-mix(in oklab, #eff3f5 var(--glass-muted), transparent);
+  --border: color-mix(in oklab, #182c34 12%, transparent);
+  /* Secondary text gains contrast on glass instead of staying a flat grey. */
+  --muted-foreground: #4b5c66;
+  --glass-edge: rgb(255 255 255 / 0.55);
+  --glass-depth: 0 10px 30px -14px rgb(16 36 44 / 0.3);
+}
+:root.dark:has([data-wallpaper-kind="photo"]) {
+  --card-solid: #17262e;
+  --card: color-mix(in oklab, var(--card-solid) var(--glass-card), transparent);
+  --popover: color-mix(in oklab, #1c2d36 var(--glass-popover), transparent);
+  --sidebar: color-mix(in oklab, #101b22 var(--glass-sidebar), transparent);
+  --muted-foreground: #b3c3cc;
+  --muted: color-mix(in oklab, #21323b var(--glass-muted), transparent);
+  --border: color-mix(in oklab, #e6edf0 12%, transparent);
+  --glass-edge: rgb(255 255 255 / 0.09);
+  --glass-depth: 0 10px 30px -14px rgb(0 0 0 / 0.6);
+}
+
+/* The frost: only top-level surfaces blur (a surface inside another one does not),
+   which keeps the number of blurred layers, and the cost of scrolling, low. */
+:root:has([data-wallpaper-kind="photo"]) :is([class*="bg-card"], [class*="bg-popover"], [data-slot="sidebar-inner"], [data-mobile="true"]):not(:is([class*="bg-card"], [class*="bg-popover"], [data-slot="sidebar-inner"], [data-mobile="true"]) *) {
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+}
+
+/* Never light glass on light glass: a surface inside another one (Kanban cards,
+   cards within cards) is nearly solid so its text stays crisp. */
+:root:has([data-wallpaper-kind="photo"]) :is([class*="bg-card"], [class*="bg-popover"], [data-slot="sidebar-inner"]) [class*="bg-card"] {
+  background-color: color-mix(in oklab, var(--card-solid) var(--glass-nested), transparent);
+}
+
+/* Rim and depth on the large panels: a bright top edge and a soft shadow. Small chips
+   and inputs are left alone. Cards draw their own 1px rim (their ring is a shadow too). */
+:root:has([data-wallpaper-kind="photo"]) [data-slot="card"] {
+  box-shadow: inset 0 1px 0 var(--glass-edge), 0 0 0 1px var(--border), var(--glass-depth);
+}
+:root:has([data-wallpaper-kind="photo"]) [class*="bg-card"]:is(.rounded-lg, .rounded-xl):not([data-slot="card"]):not(:is([class*="bg-card"], [class*="bg-popover"]) *) {
+  box-shadow: inset 0 1px 0 var(--glass-edge), var(--glass-depth);
+}
+
+/* People who ask the system for less transparency or more contrast get solid surfaces. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root:has([data-wallpaper-kind="photo"]) { --glass-card: 100%; --glass-popover: 100%; --glass-sidebar: 100%; --glass-muted: 100%; --glass-nested: 100%; }
+}
+/* Without blur support, stay nearly solid so text never sits on a sharp photo. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root:has([data-wallpaper-kind="photo"]) { --glass-card: 92%; --glass-popover: 96%; --glass-sidebar: 92%; --glass-muted: 80%; }
+}
