@@ -21,7 +21,7 @@ import type { RecordCard } from "../tools/cards";
 import { useVoiceSession } from "../voice/useVoiceSession";
 import { VoiceModeOverlay } from "../voice/VoiceModeOverlay";
 import { MarkdownView } from "./markdown-view";
-import { RecordCards } from "./record-cards";
+import { RecordCards, RecordTables } from "./record-cards";
 
 const SUGGESTIONS = [
   "Find available apartments in Dubai Marina.",
@@ -135,7 +135,7 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
     setActiveId(id); setMessages([]); setConversationError(null); setLoadingConversation(true); setHistoryOpen(false);
     try {
       const data = await getCopilotConversation(id);
-      setMessages(data.messages.map(message => ({id: message.id, role: message.role === "USER" ? "user" : "assistant", content: message.content, via: message.via, state: "complete"})));
+      setMessages(data.messages.map(message => ({id: message.id, role: message.role === "USER" ? "user" : "assistant", content: message.content, via: message.via, cards: message.cards, state: "complete"})));
       setAtBottom(true);
     } catch (error) {
       setConversationError(error instanceof Error ? error.message : "This conversation could not be loaded.");
@@ -452,7 +452,7 @@ function MessageItem({message, pending, onRetry}: {message: ChatMessage; pending
       {message.content ? <MarkdownView source={message.content} />
         : message.state === "streaming" ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" />{runningTools.length ? `${runningTools[0].label}…` : "Thinking…"}</p>
         : null}
-      {message.cards && <RecordCards cards={message.cards} />}
+      {message.cards && <RecordTables cards={message.cards} />}
       {message.error && <div role="alert" className={cn("mt-2 flex items-start gap-2 rounded-lg border p-2.5 text-xs", message.state === "stopped" ? "text-muted-foreground" : "border-destructive/30 bg-destructive/5")}>
         <AlertCircle className={cn("mt-0.5 size-3.5 shrink-0", message.state !== "stopped" && "text-destructive")} aria-hidden="true" />
         <div className="flex-1">

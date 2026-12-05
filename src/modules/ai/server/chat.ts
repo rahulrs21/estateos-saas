@@ -20,6 +20,7 @@ import { chatRequestSchema } from "../policy";
 import { requestContextPrompt } from "../prompt";
 import { encodeEvent, type ChatStreamEvent } from "../protocol";
 import { isRetryableAiError, mapAnthropicError } from "../provider-errors";
+import { serializeRecordCards } from "../tools/cards";
 import { createToolExecutor } from "../tools/registry";
 import { modelStreamFactory, requireAiConfig } from "./anthropic";
 import { getConversation, recordUsage, reserveQuota, saveExchange, toHistory, type QuotaReservation } from "./store";
@@ -117,7 +118,7 @@ export async function copilotChatResponse(request: Request): Promise<Response> {
       let savedConversationId: string | null = null;
       if (result.status === "SUCCEEDED") {
         try {
-          const saved = await saveExchange(context, {conversationId, isNew, expectedMessageCount, userContent: message, assistantContent: result.text, via: voice ? "voice" : null});
+          const saved = await saveExchange(context, {conversationId, isNew, expectedMessageCount, userContent: message, assistantContent: result.text, via: voice ? "voice" : null, assistantRecords: serializeRecordCards(result.cards)});
           savedConversationId = conversationId;
           send({type: "done", conversationId, title: saved.title, saved: true, usage: {inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens}});
         } catch (error) {

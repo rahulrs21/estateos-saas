@@ -1093,6 +1093,7 @@ export interface AppendAiExchangeVariables {
   userContent: string;
   assistantContent: string;
   via?: string | null;
+  assistantRecords?: string | null;
 }
 
 export interface ApproveAutomationWorkflowData {
@@ -2137,6 +2138,7 @@ export interface CreateAiConversationWithExchangeVariables {
   userContent: string;
   assistantContent: string;
   via?: string | null;
+  assistantRecords?: string | null;
 }
 
 export interface CreateAutomationWorkflowData {
@@ -4568,6 +4570,7 @@ export interface GetMyAiConversationData {
     role: AiMessageRole;
     content: string;
     via?: string | null;
+    records?: string | null;
     createdAt: TimestampString;
   })[];
 }

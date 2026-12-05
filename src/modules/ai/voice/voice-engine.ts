@@ -6,7 +6,7 @@ import type { RecordCard } from "../tools/cards";
 import { deepgramFluxUrl, elevenLabsStreamUrl } from "./config";
 import { createLevelMeter } from "./levelMeter";
 import { speechText, takeSentences } from "./sentences";
-import { isBargeIn, microphoneErrorMessage, nextVoiceState, VOICE_LIMITS, type VoiceEvent } from "./voice-state";
+import { isBargeIn, isQuestion, microphoneErrorMessage, nextVoiceState, VOICE_LIMITS, type VoiceEvent } from "./voice-state";
 import type { VoiceState } from "./VoiceOrb";
 
 /*
@@ -333,8 +333,13 @@ export function createVoiceEngine(callbacks: VoiceCallbacks) {
     }
     if (state !== "listening" || turnIndex <= current.blockedTurn) return;
     current.transcript = transcript;
-    if (transcript) { armSilence(current); callbacks.onCaption(transcript); callbacks.onNotice(null); }
-    if (message.event === "EndOfTurn" && transcript) { current.transcript = ""; void submit(current, transcript); }
+    if (isQuestion(transcript)) { armSilence(current); callbacks.onCaption(transcript); callbacks.onNotice(null); }
+    if (message.event === "EndOfTurn") {
+      current.transcript = "";
+      // Silence or noise read as "." never reaches the Copilot (or the monthly allowance).
+      if (isQuestion(transcript)) void submit(current, transcript);
+      else callbacks.onCaption("");
+    }
   }
 
   // --- Session ----------------------------------------------------------------

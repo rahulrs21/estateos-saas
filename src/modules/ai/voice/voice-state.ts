@@ -29,8 +29,18 @@ export function nextVoiceState(state: VoiceState, event: VoiceEvent): VoiceState
  * only once the user has said at least two words, so a cough or the speaker's
  * own echo does not cut the answer off.
  */
+/** Words that contain a letter or digit ("." or "-" alone is not a word). */
+function spokenWords(transcript: string) {
+  return transcript.trim().split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word));
+}
+
 export function isBargeIn(state: VoiceState, transcript: string) {
-  return (state === "thinking" || state === "speaking") && transcript.trim().split(/\s+/).filter(Boolean).length >= 2;
+  return (state === "thinking" || state === "speaking") && spokenWords(transcript).length >= 2;
+}
+
+/** A finished turn is sent to the Copilot only if it contains at least one real word (not silence read as "."). */
+export function isQuestion(transcript: string) {
+  return spokenWords(transcript).length > 0;
 }
 
 /** Spoken and shown when voice mode ends on its own. */

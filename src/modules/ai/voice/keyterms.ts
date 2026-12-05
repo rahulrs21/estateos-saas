@@ -11,7 +11,7 @@ export const UAE_KEYTERMS = [
   "JVC", "JLT", "JVT", "Dubai Marina", "Downtown Dubai", "Business Bay", "Palm Jumeirah", "Dubai Hills Estate", "Arabian Ranches",
   "Dubai Creek Harbour", "Jumeirah Village Circle", "Jumeirah Lake Towers", "Al Barsha", "Al Furjan", "Damac Hills", "Town Square",
   "Meydan", "Mohammed Bin Rashid City", "Dubai South", "Emaar", "Damac", "Sobha", "Nakheel", "Meraas", "Aldar", "Ellington",
-  "Binghatti", "Azizi", "Danube", "Abu Dhabi", "Sharjah", "Ajman", "Ras Al Khaimah", "Saadiyat", "Yas Island", "Al Reem Island",
+  "Binghatti", "Azizi", "Danube", "Abu Dhabi", "Sharjah", "Ajman", "Ras Al Khaimah", "Saadiyat", "Yas Island", "Al Reem Island", "Al Marjan Island",
   "off-plan", "handover", "payment plan", "townhouse", "penthouse", "studio", "dirhams", "AED", "Ejari", "DLD", "RERA",
 ] as const;
 

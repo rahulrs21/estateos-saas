@@ -24,7 +24,7 @@ query GetMyAiConversation($organizationId: UUID!, $conversationId: UUID!, $limit
   id title messageCount createdAt updatedAt lastMessageAt
  }
  messages: aiMessages(where: {organizationId: {eq: $organizationId}, conversationId: {eq: $conversationId}, ownerUid: {eq_expr: "auth.uid"}}, limit: $limit, orderBy: [{sequence: DESC}]) {
-  id sequence role content via createdAt
+  id sequence role content via records createdAt
  }
 }
 
@@ -54,21 +54,21 @@ mutation PurgeMyExpiredAiConversations($organizationId: UUID!, $before: Timestam
 
 # Saves one completed exchange in a new conversation. Incomplete or failed
 # responses are never saved.
-mutation CreateAiConversationWithExchange($organizationId: UUID!, $conversationId: UUID!, $ownerUid: String!, $title: String!, $userContent: String!, $assistantContent: String!, $via: String)
+mutation CreateAiConversationWithExchange($organizationId: UUID!, $conversationId: UUID!, $ownerUid: String!, $title: String!, $userContent: String!, $assistantContent: String!, $via: String, $assistantRecords: String)
  @auth(level: NO_ACCESS) @transaction {
  before: query @redact {
   member: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $ownerUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id}
  }
  conversation: aiConversation_insert(data: {organizationId: $organizationId, id: $conversationId, ownerUid: $ownerUid, title: $title, messageCount: 2})
  messages: aiMessage_insertMany(data: [
-  {organizationId: $organizationId, conversationId: $conversationId, ownerUid: $ownerUid, sequence: 1, role: USER, content: $userContent, via: $via}
-  {organizationId: $organizationId, conversationId: $conversationId, ownerUid: $ownerUid, sequence: 2, role: ASSISTANT, content: $assistantContent, via: $via}
+  {organizationId: $organizationId, conversationId: $conversationId, ownerUid: $ownerUid, sequence: 1, role: USER, content: $userContent, via: $via, records: null}
+  {organizationId: $organizationId, conversationId: $conversationId, ownerUid: $ownerUid, sequence: 2, role: ASSISTANT, content: $assistantContent, via: $via, records: $assistantRecords}
  ])
 }
 
 # Appends one completed exchange. The compare-and-set on messageCount makes a
 # concurrent exchange on the same conversation fail instead of interleaving.
-mutation AppendAiExchange($organizationId: UUID!, $conversationId: UUID!, $ownerUid: String!, $expectedMessageCount: Int!, $nextMessageCount: Int!, $userSequence: Int!, $assistantSequence: Int!, $userContent: String!, $assistantContent: String!, $via: String)
+mutation AppendAiExchange($organizationId: UUID!, $conversationId: UUID!, $ownerUid: String!, $expectedMessageCount: Int!, $nextMessageCount: Int!, $userSequence: Int!, $assistantSequence: Int!, $userContent: String!, $assistantContent: String!, $via: String, $assistantRecords: String)
  @auth(level: NO_ACCESS) @transaction {
  before: query @redact {
   member: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $ownerUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id}
@@ -76,8 +76,8 @@ mutation AppendAiExchange($organizationId: UUID!, $conversationId: UUID!, $owner
  conversation: aiConversation_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $conversationId}, ownerUid: {eq: $ownerUid}, messageCount: {eq: $expectedMessageCount}}},
   data: {messageCount: $nextMessageCount, updatedAt_expr: "request.time", lastMessageAt_expr: "request.time"}) @check(expr: "this != null", message: "AI_CONVERSATION_CHANGED")
  messages: aiMessage_insertMany(data: [
-  {organizationId: $organizationId, conversationId: $conversationId, ownerUid: $ownerUid, sequence: $userSequence, role: USER, content: $userContent, via: $via}
-  {organizationId: $organizationId, conversationId: $conversationId, ownerUid: $ownerUid, sequence: $assistantSequence, role: ASSISTANT, content: $assistantContent, via: $via}
+  {organizationId: $organizationId, conversationId: $conversationId, ownerUid: $ownerUid, sequence: $userSequence, role: USER, content: $userContent, via: $via, records: null}
+  {organizationId: $organizationId, conversationId: $conversationId, ownerUid: $ownerUid, sequence: $assistantSequence, role: ASSISTANT, content: $assistantContent, via: $via, records: $assistantRecords}
  ])
 }
 

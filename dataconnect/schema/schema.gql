@@ -1143,6 +1143,8 @@ type AiMessage @table(key: ["organization", "id"])
   content: String! @col(dataType: "varchar(40000)")
   "How the exchange was made: null when typed, \"voice\" for Copilot voice mode."
   via: String @col(dataType: "varchar(10)")
+  "Assistant answers only: the records found for the answer (JSON), shown again as a table."
+  records: String @col(dataType: "varchar(20000)")
   createdAt: Timestamp! @default(expr: "request.time")
 }
 

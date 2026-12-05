@@ -1,6 +1,7 @@
 "use client";
 
 import { decodeEvents, type ChatStreamEvent } from "./protocol";
+import type { RecordCard } from "./tools/cards";
 
 interface ApiError { error?: {code?: string; message?: string} }
 
@@ -9,7 +10,7 @@ export class CopilotRequestError extends Error {
 }
 
 export interface ConversationSummary { id: string; title: string; messageCount: number; createdAt: string; updatedAt: string; lastMessageAt: string }
-export interface StoredMessage { id: string; sequence: number; role: "USER" | "ASSISTANT"; content: string; via: "voice" | null; createdAt: string }
+export interface StoredMessage { id: string; sequence: number; role: "USER" | "ASSISTANT"; content: string; via: "voice" | null; cards: RecordCard[]; createdAt: string }
 export type CopilotStatus =
   | {enabled: false; code: string; message: string}
   | {enabled: true; role: string; organizationId: string; maxInputChars: number; voice?: {enabled: boolean};

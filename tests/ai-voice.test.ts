@@ -9,12 +9,12 @@ import { runCopilotTurn, type CopilotEvent, type ModelStream } from "../src/modu
 import { chatRequestSchema } from "../src/modules/ai/policy";
 import { COPILOT_SYSTEM_PROMPT, requestContextPrompt, VOICE_MODE_PROMPT } from "../src/modules/ai/prompt";
 import { mapAnthropicError } from "../src/modules/ai/provider-errors";
-import { MAX_RECORD_CARDS, mergeRecordCards, recordCardsFor, type RecordCard } from "../src/modules/ai/tools/cards";
+import { MAX_RECORD_CARDS, mergeRecordCards, parseRecordCards, recordCardsFor, serializeRecordCards, type RecordCard } from "../src/modules/ai/tools/cards";
 import { createToolExecutor, type ToolHandlers } from "../src/modules/ai/tools/registry";
 import { deepgramFluxUrl, elevenLabsStreamUrl, readVoiceConfig } from "../src/modules/ai/voice/config";
 import { buildKeyterms, cleanKeyterm, MAX_KEYTERM_CHARS, MAX_KEYTERMS, UAE_KEYTERMS } from "../src/modules/ai/voice/keyterms";
 import { speechText, takeSentences } from "../src/modules/ai/voice/sentences";
-import { isBargeIn, microphoneErrorMessage, nextVoiceState } from "../src/modules/ai/voice/voice-state";
+import { isBargeIn, isQuestion, microphoneErrorMessage, nextVoiceState } from "../src/modules/ai/voice/voice-state";
 
 // Pure voice-mode rules: no microphone, provider or model is used.
 
@@ -160,6 +160,12 @@ describe("Voice mode state machine", () => {
     assert.equal(isBargeIn("speaking", "wait stop"), true);
     assert.equal(isBargeIn("thinking", "actually show villas"), true);
     assert.equal(isBargeIn("listening", "show me villas"), false);
+    assert.equal(isBargeIn("speaking", "wait ."), false, "punctuation is not a word");
+  });
+
+  it("never sends silence or noise read as punctuation as a question", () => {
+    for (const transcript of ["", " ", ".", "...", "- ?"]) assert.equal(isQuestion(transcript), false, `ignores ${JSON.stringify(transcript)}`);
+    for (const transcript of ["Fifty", "Show me units in JVC.", "2"]) assert.equal(isQuestion(transcript), true);
   });
 
   it("explains microphone problems in plain words", () => {
@@ -178,7 +184,8 @@ describe("Record cards", () => {
 
   it("builds listing, property, project and lead cards from presented tool data only", () => {
     const cards = recordCardsFor("searchProperties", {results: [listing(1)]});
-    assert.deepEqual(cards, [{kind: "listing", id: ID(1), title: "Marina Gate 1", subtitle: "2 bed · Apartment · Dubai Marina, Dubai · Marina Gate", price: "AED 1,200,000", link: `/listings/${ID(1)}`}]);
+    assert.deepEqual(cards, [{kind: "listing", id: ID(1), title: "Marina Gate 1", subtitle: "2 bed · Apartment · Dubai Marina, Dubai · Marina Gate", price: "AED 1,200,000", link: `/listings/${ID(1)}`,
+      fields: {beds: "2 bed", type: "Apartment", location: "Dubai Marina, Dubai", project: "Marina Gate", status: null}}]);
     const property = recordCardsFor("searchProperties", {results: [{id: ID(2), reference: "P-2", link: `/properties/${ID(2)}`, type: "Villa", bedrooms: 0, location: {emirate: "Dubai", community: "JVC"},
       availability: "Available", referencePrice: {display: "AED 900,000"}}]});
     assert.equal(property[0].kind, "property");
@@ -187,7 +194,8 @@ describe("Record cards", () => {
     assert.equal(project[0].price, "From AED 1,000,000");
     const lead = recordCardsFor("getLeadDetails", {id: ID(4), link: `/leads/${ID(4)}`, name: "Sara K", stage: "Viewing", wants: "Buy", preferredLocation: "JVC",
       budget: {from: "AED 1,000,000", to: "AED 1,500,000"}, phone: "+971500000000", email: "sara@example.com", notes: "private"});
-    assert.deepEqual(Object.keys(lead[0]).sort(), ["id", "kind", "link", "price", "subtitle", "title"]);
+    assert.deepEqual(Object.keys(lead[0]).sort(), ["fields", "id", "kind", "link", "price", "subtitle", "title"]);
+    assert.deepEqual(lead[0].fields, {status: "Viewing", type: "Buy", location: "JVC"});
     assert.ok(!JSON.stringify(lead).includes("+971") && !JSON.stringify(lead).includes("@example.com") && !JSON.stringify(lead).includes("private"), "no contact details or notes");
     const match = recordCardsFor("getMatchingPropertiesForLead", {matches: [{property: listing(5).property, listing: {id: ID(5), link: `/listings/${ID(5)}`, title: "JVC 2 bed", price: {display: "AED 80,000"}}}]});
     assert.equal(match[0].link, `/listings/${ID(5)}`);
@@ -234,5 +242,17 @@ describe("Record cards", () => {
     assert.equal(cards.length, 1);
     assert.deepEqual(cards[0].cards.map((card: RecordCard) => card.title), ["Marina Gate 1", "Marina Gate 2"]);
     assert.equal(result.text, "Two match.", "cards never enter the saved answer text");
+    assert.deepEqual(result.cards.map(card => card.title), ["Marina Gate 1", "Marina Gate 2"], "the turn returns them for saving");
+  });
+
+  it("are saved as JSON and re-checked when the conversation is loaded again", () => {
+    const cards = recordCardsFor("searchProperties", {results: [listing(1), listing(2)]});
+    assert.equal(serializeRecordCards([]), null);
+    assert.deepEqual(parseRecordCards(serializeRecordCards(cards)), cards);
+    const tampered = JSON.stringify([{...cards[0], link: "https://evil.example/x"}, {...cards[1], kind: "admin"}, cards[1], "x", null]);
+    assert.deepEqual(parseRecordCards(tampered).map(card => card.title), ["Marina Gate 2"], "external links and unknown kinds are dropped");
+    assert.deepEqual(parseRecordCards("not json"), []);
+    assert.deepEqual(parseRecordCards(JSON.stringify({a: 1})), []);
+    assert.equal(parseRecordCards(JSON.stringify(Array.from({length: 30}, () => cards[0]))).length, MAX_RECORD_CARDS);
   });
 });

@@ -42,6 +42,8 @@ export interface TurnResult {
   /** The model that served the last response (may differ when a refusal fallback ran). */
   servedModel: string | null;
   tools: ToolExecutionRecord[];
+  /** Records found by the tools (shown and saved with the answer). */
+  cards: RecordCard[];
 }
 
 export interface RunTurnOptions {
@@ -115,7 +117,7 @@ export async function runCopilotTurn(options: RunTurnOptions): Promise<TurnResul
     text += delta;
     emit({type: "text", text: delta});
   };
-  const fail = (error: WorkspaceError): TurnResult => ({status: error.code === "AI_CANCELLED" ? "CANCELLED" : "FAILED", text, error, usage, servedModel, tools});
+  const fail = (error: WorkspaceError): TurnResult => ({status: error.code === "AI_CANCELLED" ? "CANCELLED" : "FAILED", text, error, usage, servedModel, tools, cards});
 
   try {
     for (let round = 0; round < config.maxToolRounds + 1; round += 1) {
@@ -155,7 +157,7 @@ export async function runCopilotTurn(options: RunTurnOptions): Promise<TurnResul
       }
       if (!toolUses.length) {
         if (!text.trim()) return fail(new WorkspaceError("AI_EMPTY_RESPONSE", 409, "Claude returned an empty answer. Try again."));
-        return {status: "SUCCEEDED", text, error: null, usage, servedModel, tools};
+        return {status: "SUCCEEDED", text, error: null, usage, servedModel, tools, cards};
       }
       if (finalRound) break;
 

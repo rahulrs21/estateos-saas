@@ -8,6 +8,7 @@ import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { estimateCostUsd, pricingFor, type AiConfig } from "../config";
 import type { HistoryMessage, TurnResult } from "../loop";
 import { AI_PROMPT_VERSION } from "../prompt";
+import { parseRecordCards } from "../tools/cards";
 import { conversationTitle, escapeLikeSearch, usagePeriodKey, userQuotaKey } from "../policy";
 
 type Context = Awaited<ReturnType<typeof requireActiveOrganizationRequest>>;
@@ -38,7 +39,8 @@ export async function getConversation(context: Context, conversationId: string, 
   if (!data.conversation) throw new WorkspaceError("NOT_FOUND", 404, "This conversation was not found.");
   return {
     conversation: {...data.conversation, id: canonicalUuid(data.conversation.id)},
-    messages: [...data.messages].reverse().map(row => ({id: canonicalUuid(row.id), sequence: row.sequence, role: row.role, content: row.content, via: row.via === "voice" ? "voice" as const : null, createdAt: row.createdAt})),
+    messages: [...data.messages].reverse().map(row => ({id: canonicalUuid(row.id), sequence: row.sequence, role: row.role, content: row.content, via: row.via === "voice" ? "voice" as const : null,
+      cards: row.role === "ASSISTANT" ? parseRecordCards(row.records) : [], createdAt: row.createdAt})),
   };
 }
 
@@ -72,21 +74,22 @@ export async function purgeExpiredConversations(context: Context, retentionDays:
   }
 }
 
-export async function saveExchange(context: Context, input: {conversationId: string; isNew: boolean; expectedMessageCount: number; userContent: string; assistantContent: string; via?: "voice" | null}) {
+export async function saveExchange(context: Context, input: {conversationId: string; isNew: boolean; expectedMessageCount: number; userContent: string; assistantContent: string; via?: "voice" | null; assistantRecords?: string | null}) {
   const {request, organizationId} = context;
   const via = input.via ?? null;
+  const assistantRecords = input.assistantRecords ?? null;
   const ownerUid = request.user.uid;
   if (input.isNew) {
     await executeWorkspaceOperation(() => sql.createAiConversationWithExchange(request.dc, {
       organizationId, conversationId: input.conversationId, ownerUid, title: conversationTitle(input.userContent),
-      userContent: input.userContent, assistantContent: input.assistantContent, via,
+      userContent: input.userContent, assistantContent: input.assistantContent, via, assistantRecords,
     }), "CreateAiConversationWithExchange");
     return {title: conversationTitle(input.userContent), messageCount: 2};
   }
   const expected = input.expectedMessageCount;
   await executeWorkspaceOperation(() => sql.appendAiExchange(request.dc, {
     organizationId, conversationId: input.conversationId, ownerUid, expectedMessageCount: expected, nextMessageCount: expected + 2,
-    userSequence: expected + 1, assistantSequence: expected + 2, userContent: input.userContent, assistantContent: input.assistantContent, via,
+    userSequence: expected + 1, assistantSequence: expected + 2, userContent: input.userContent, assistantContent: input.assistantContent, via, assistantRecords,
   }), "AppendAiExchange");
   return {title: null, messageCount: expected + 2};
 }

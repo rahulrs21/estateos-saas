@@ -35,3 +35,62 @@ export function RecordCards({cards, tone = "default", className}: {cards: Record
     })}
   </ul>;
 }
+
+type Column = {label: string; value: (card: RecordCard) => string | null; className?: string};
+
+const TABLES: Array<{kinds: RecordCardKind[]; label: string; columns: Column[]}> = [
+  {kinds: ["listing", "property"], label: "Properties", columns: [
+    {label: "Type", value: card => card.fields.type ?? null},
+    {label: "Beds", value: card => card.fields.beds ?? null},
+    {label: "Location", value: card => card.fields.location ?? null},
+    {label: "Project", value: card => card.fields.project ?? null},
+    {label: "Status", value: card => card.fields.status ?? null},
+    {label: "Price", value: card => card.price, className: "text-right tabular-nums font-medium"},
+  ]},
+  {kinds: ["project"], label: "Projects", columns: [
+    {label: "Developer", value: card => card.fields.developer ?? null},
+    {label: "Location", value: card => card.fields.location ?? null},
+    {label: "Construction", value: card => card.fields.status ?? null},
+    {label: "Starting price", value: card => card.price, className: "text-right tabular-nums font-medium"},
+  ]},
+  {kinds: ["lead"], label: "Leads", columns: [
+    {label: "Stage", value: card => card.fields.status ?? null},
+    {label: "Wants", value: card => card.fields.type ?? null},
+    {label: "Location", value: card => card.fields.location ?? null},
+    {label: "Budget", value: card => card.price, className: "text-right tabular-nums"},
+  ]},
+];
+
+/**
+ * The records of an answer as tables (one per record type) on wider screens,
+ * and as compact cards on phones. Each name opens the record's own page.
+ */
+export function RecordTables({cards}: {cards: RecordCard[]}) {
+  if (!cards.length) return null;
+  return <div className="mt-3" data-testid="copilot-record-tables">
+    <RecordCards cards={cards} className="mt-0 md:hidden" />
+    <div className="hidden space-y-3 md:block">
+      {TABLES.map(table => {
+        const rows = cards.filter(card => table.kinds.includes(card.kind));
+        if (!rows.length) return null;
+        return <div key={table.label} className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <caption className="sr-only">{table.label} in this answer</caption>
+            <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
+              <tr>
+                <th scope="col" className="px-3 py-2 font-medium">{table.label === "Properties" ? "Unit" : table.label.slice(0, -1)}</th>
+                {table.columns.map(column => <th key={column.label} scope="col" className={cn("px-3 py-2 font-medium", column.className?.includes("text-right") && "text-right")}>{column.label}</th>)}
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {rows.map(card => <tr key={card.link} className="hover:bg-muted/30">
+                <td className="max-w-64 px-3 py-2"><Link href={card.link} className="block truncate font-medium text-primary hover:underline" title={card.title}>{card.title}</Link></td>
+                {table.columns.map(column => <td key={column.label} className={cn("px-3 py-2 whitespace-nowrap text-muted-foreground", column.className && cn(column.className, "text-foreground"))}>{column.value(card) ?? "—"}</td>)}
+              </tr>)}
+            </tbody>
+          </table>
+        </div>;
+      })}
+    </div>
+  </div>;
+}
