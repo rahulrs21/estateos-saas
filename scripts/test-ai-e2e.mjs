@@ -70,7 +70,7 @@ const browsers = (process.env.ESTATEOS_TEST_BROWSER ? [process.env.ESTATEOS_TEST
 if (!browsers.length) throw new Error("Install Chrome/Edge, or set ESTATEOS_TEST_BROWSER to a Chromium executable.");
 
 const env = {...process.env, FIREBASE_CLI_DISABLE_UPDATE_CHECK: "1", ESTATEOS_E2E_WORKSPACE: workspace, ESTATEOS_TEST_BROWSER: browsers[0], AI_E2E_LIVE: live ? "1" : "0"};
-for (const key of ["GOOGLE_APPLICATION_CREDENTIALS", "FIREBASE_TOKEN", "GOOGLE_MAPS_SERVER_KEY", "NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"]) delete env[key];
+for (const key of ["GOOGLE_APPLICATION_CREDENTIALS", "FIREBASE_TOKEN", "GOOGLE_MAPS_SERVER_KEY", "NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID"]) delete env[key];
 if (live) {
   const key = envFileValue("ANTHROPIC_API_KEY");
   if (!key) throw new Error("AI_E2E_LIVE=1 needs ANTHROPIC_API_KEY in the environment or .env.local.");

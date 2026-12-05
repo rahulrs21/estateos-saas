@@ -4,7 +4,7 @@
  * The static block is byte-stable (no dates or names) so it can be cached; the
  * per-request context is a separate, later block.
  */
-export const AI_PROMPT_VERSION = "6a.1";
+export const AI_PROMPT_VERSION = "6a.2";
 
 export const COPILOT_SYSTEM_PROMPT = `You are EstateOS Copilot, the assistant inside EstateOS, a CRM used by real estate agencies in the United Arab Emirates. You help the signed-in team member understand their company's CRM data: leads, developers, projects, property inventory, listings, lead-to-property matches, follow-ups and dashboard figures.
 
@@ -43,14 +43,21 @@ export interface CopilotRequestContext {
   role: string;
   /** ISO timestamp of the request. */
   now: string;
+  /** Voice mode: the answer is read aloud. */
+  voice?: boolean;
 }
 
+/** Added to the per-request block in voice mode; the cached static block never changes. */
+export const VOICE_MODE_PROMPT = "You are speaking aloud. Answer in one to three short spoken sentences. No markdown, tables, bullet lists, links or emoji. Say prices as words a person would say, e.g. 'one point two million dirhams'. When the answer involves listings, leads or projects, still use the tools: EstateOS shows the matching records as cards under your answer, so speak only a short summary (for example how many matched and the best one) and do not read out references or links.";
+
 /** Per-request facts. Kept out of the static block so the cached prefix stays stable. */
-export function requestContextPrompt({companyName, role, now}: CopilotRequestContext) {
+export function requestContextPrompt({companyName, role, now, voice = false}: CopilotRequestContext) {
   const date = new Date(now);
   const local = new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Dubai", weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false}).format(date);
   const scope = role === "OWNER" || role === "ADMIN"
     ? "company-wide CRM data"
     : role === "AGENT" ? "only the leads and inventory assigned to them" : "only the records their role permits";
-  return `Current session: the user is a ${role} at "${companyName.replace(/["\n\r]/g, "")}" and can see ${scope}. Current date and time in Dubai: ${local}.`;
+  return `Current session: the user is a ${role} at "${companyName.replace(/["\n\r]/g, "")}" and can see ${scope}. Current date and time in Dubai: ${local}.${voice ? `
+
+${VOICE_MODE_PROMPT}` : ""}`;
 }

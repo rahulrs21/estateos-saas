@@ -14,6 +14,7 @@ import { validateInput } from "@/modules/organizations/server/validation";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { conversationListSchema } from "../policy";
 import { aiConfiguration, checkModelAvailability } from "./anthropic";
+import { voiceConfiguration } from "./voice";
 import { deleteConversation, getConversation, listConversations, purgeExpiredConversations, usageSummary } from "./store";
 
 const conversationIdSchema = z.string().trim().transform(canonicalUuid).pipe(z.uuid());
@@ -72,6 +73,8 @@ export async function statusResponse(request: Request) {
     return authJson({data: {
       enabled: true, model, usage, maxInputChars: config.config.maxInputChars,
       role: context.membership.role, organizationId: context.organizationId,
+      // Only whether voice mode is set up; never the keys or which one is missing.
+      voice: {enabled: voiceConfiguration().ok},
     }});
   } catch (error) { return leadErrorResponse(error); }
 }

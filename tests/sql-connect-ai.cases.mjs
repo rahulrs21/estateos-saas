@@ -52,12 +52,14 @@ export function registerAiCases({sdk, run, forbidden, dc}) {
     it("persists exchanges in order and rebuilds them after a reload", async () => {
       const conversationId = await createConversation(owner);
       await server(sdk.appendAiExchange, {organizationId: org, conversationId, ownerUid: owner, expectedMessageCount: 2, nextMessageCount: 4,
-        userSequence: 3, assistantSequence: 4, userContent: "And in JVC?", assistantContent: "Two units in JVC are available."});
+        userSequence: 3, assistantSequence: 4, userContent: "And in JVC?", assistantContent: "Two units in JVC are available.", via: "voice"});
       const loaded = await run(sdk.getMyAiConversation, owner, {organizationId: org, conversationId});
       assert.equal(loaded.conversation.messageCount, 4);
       const ordered = [...loaded.messages].reverse();
       assert.deepEqual(ordered.map(item => [item.sequence, item.role]), [[1, "USER"], [2, "ASSISTANT"], [3, "USER"], [4, "ASSISTANT"]]);
       assert.equal(ordered[3].content, "Two units in JVC are available.");
+      // A typed exchange has no tag; a voice-mode exchange is tagged on both messages.
+      assert.deepEqual(ordered.map(item => item.via ?? null), [null, null, "voice", "voice"]);
     });
 
     it("rejects a concurrent or stale append instead of interleaving messages", async () => {

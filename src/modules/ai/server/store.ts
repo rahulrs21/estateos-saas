@@ -38,7 +38,7 @@ export async function getConversation(context: Context, conversationId: string, 
   if (!data.conversation) throw new WorkspaceError("NOT_FOUND", 404, "This conversation was not found.");
   return {
     conversation: {...data.conversation, id: canonicalUuid(data.conversation.id)},
-    messages: [...data.messages].reverse().map(row => ({id: canonicalUuid(row.id), sequence: row.sequence, role: row.role, content: row.content, createdAt: row.createdAt})),
+    messages: [...data.messages].reverse().map(row => ({id: canonicalUuid(row.id), sequence: row.sequence, role: row.role, content: row.content, via: row.via === "voice" ? "voice" as const : null, createdAt: row.createdAt})),
   };
 }
 
@@ -72,20 +72,21 @@ export async function purgeExpiredConversations(context: Context, retentionDays:
   }
 }
 
-export async function saveExchange(context: Context, input: {conversationId: string; isNew: boolean; expectedMessageCount: number; userContent: string; assistantContent: string}) {
+export async function saveExchange(context: Context, input: {conversationId: string; isNew: boolean; expectedMessageCount: number; userContent: string; assistantContent: string; via?: "voice" | null}) {
   const {request, organizationId} = context;
+  const via = input.via ?? null;
   const ownerUid = request.user.uid;
   if (input.isNew) {
     await executeWorkspaceOperation(() => sql.createAiConversationWithExchange(request.dc, {
       organizationId, conversationId: input.conversationId, ownerUid, title: conversationTitle(input.userContent),
-      userContent: input.userContent, assistantContent: input.assistantContent,
+      userContent: input.userContent, assistantContent: input.assistantContent, via,
     }), "CreateAiConversationWithExchange");
     return {title: conversationTitle(input.userContent), messageCount: 2};
   }
   const expected = input.expectedMessageCount;
   await executeWorkspaceOperation(() => sql.appendAiExchange(request.dc, {
     organizationId, conversationId: input.conversationId, ownerUid, expectedMessageCount: expected, nextMessageCount: expected + 2,
-    userSequence: expected + 1, assistantSequence: expected + 2, userContent: input.userContent, assistantContent: input.assistantContent,
+    userSequence: expected + 1, assistantSequence: expected + 2, userContent: input.userContent, assistantContent: input.assistantContent, via,
   }), "AppendAiExchange");
   return {title: null, messageCount: expected + 2};
 }

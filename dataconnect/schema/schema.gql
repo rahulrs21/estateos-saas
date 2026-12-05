@@ -1141,6 +1141,8 @@ type AiMessage @table(key: ["organization", "id"])
   sequence: Int!
   role: AiMessageRole!
   content: String! @col(dataType: "varchar(40000)")
+  "How the exchange was made: null when typed, \"voice\" for Copilot voice mode."
+  via: String @col(dataType: "varchar(10)")
   createdAt: Timestamp! @default(expr: "request.time")
 }
 

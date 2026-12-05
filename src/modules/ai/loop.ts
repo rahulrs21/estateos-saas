@@ -3,6 +3,7 @@ import { WorkspaceError } from "../organizations/server/errors";
 import type { AiConfig } from "./config";
 import { COPILOT_SYSTEM_PROMPT } from "./prompt";
 import { AI_TOOL_LABELS, anthropicTools, isAiToolName } from "./tools/definitions";
+import { mergeRecordCards, type RecordCard } from "./tools/cards";
 import type { ToolExecutor, ToolOutcome } from "./tools/registry";
 
 type BetaMessage = Anthropic.Beta.Messages.BetaMessage;
@@ -20,7 +21,8 @@ export type CreateModelStream = (params: Omit<CopilotStreamParams, "stream">, si
 
 export type CopilotEvent =
   | {type: "text"; text: string}
-  | {type: "tool"; id: string; name: string; label: string; state: "running" | "done" | "failed"};
+  | {type: "tool"; id: string; name: string; label: string; state: "running" | "done" | "failed"}
+  | {type: "cards"; cards: RecordCard[]};
 
 export interface HistoryMessage { role: "USER" | "ASSISTANT"; content: string }
 
@@ -100,6 +102,7 @@ export async function runCopilotTurn(options: RunTurnOptions): Promise<TurnResul
   let text = "";
   let servedModel: string | null = null;
   let roundHasText = false;
+  let cards: RecordCard[] = [];
 
   const write = (delta: string) => {
     if (!delta) return;
@@ -169,6 +172,10 @@ export async function runCopilotTurn(options: RunTurnOptions): Promise<TurnResul
         emit({type: "tool", id: block.id, name, label, state: "running"});
         const outcome = await options.executeTool(block.name, block.input, signal);
         emit({type: "tool", id: block.id, name, label, state: outcome.status === "SUCCEEDED" ? "done" : "failed"});
+        if (outcome.cards?.length) {
+          const merged = mergeRecordCards(cards, outcome.cards);
+          if (merged.length !== cards.length) { cards = merged; emit({type: "cards", cards}); }
+        }
         return {record: {name, status: outcome.status, errorCode: outcome.errorCode, resultCount: outcome.resultCount, durationMs: outcome.durationMs},
           result: {type: "tool_result", tool_use_id: block.id, content: outcome.content, ...(outcome.status === "SUCCEEDED" ? {} : {is_error: true})}};
       }));

@@ -214,7 +214,13 @@ try {
   assert.equal(anonymous.status, 401, JSON.stringify(anonymous));
   assert.equal((await api("/api/ai/conversations")).status, 401);
   assert.equal((await api("/api/ai/status")).status, 401);
-  pass("Unauthenticated chat, history and status requests are rejected (401)");
+  for (const kind of ["deepgram", "tts"]) {
+    const signedOut = await api(`/api/voice/${kind}-token`, {method: "POST", headers: {"X-EstateOS-Organization": f.orgA}});
+    assert.equal(signedOut.status, 401, JSON.stringify(signedOut));
+    const noCsrf = await evaluate(`fetch("/api/voice/${kind}-token", {method: "POST"}).then(r => r.status)`);
+    assert.equal(noCsrf, 403, "voice tokens need the CSRF token");
+  }
+  pass("Unauthenticated chat, history, status and voice-token requests are rejected (401; 403 without CSRF)");
 
   await signIn("owner-a");
   const status = await api("/api/ai/status");
@@ -233,6 +239,20 @@ try {
   const oversized = await api("/api/ai/chat", {method: "POST", headers: {"X-EstateOS-Organization": f.orgA}, body: JSON.stringify({message: "x".repeat(4500)})});
   assert.equal(oversized.status, 400);
   pass("Client-supplied organization/role fields, a foreign company header, unknown conversations and oversized questions are rejected");
+
+  // Voice mode: tokens only for members of the company in the header; off (503) without provider keys, which this suite never has.
+  assert.equal(status.body.data.voice.enabled, false, "voice mode is reported off without keys");
+  for (const kind of ["deepgram", "tts"]) {
+    const foreign = await api(`/api/voice/${kind}-token`, {method: "POST", headers: {"X-EstateOS-Organization": f.orgB}});
+    assert.equal(foreign.status, 409, JSON.stringify(foreign));
+    const unconfigured = await api(`/api/voice/${kind}-token`, {method: "POST", headers: {"X-EstateOS-Organization": f.orgA}});
+    assert.equal(unconfigured.status, 503, JSON.stringify(unconfigured));
+    assert.equal(unconfigured.body.error.code, "VOICE_NOT_CONFIGURED");
+    assert.ok(!/DEEPGRAM|ELEVENLABS/.test(JSON.stringify(unconfigured.body)), "never names the missing settings");
+  }
+  const badMode = await api("/api/ai/chat", {method: "POST", headers: {"X-EstateOS-Organization": f.orgA}, body: JSON.stringify({message: "hi", mode: "admin"})});
+  assert.equal(badMode.status, 400, JSON.stringify(badMode));
+  pass("Voice tokens are refused for another company (409) and while voice mode is not set up (503); an unknown chat mode is rejected");
 
   await load("/workspace/ai-copilot", "location.pathname === '/ai-copilot'");
   assert.ok(await evaluate("[...document.querySelectorAll('a')].some(a => a.getAttribute('href') === '/ai-copilot' && a.textContent.includes('AI Copilot'))"));

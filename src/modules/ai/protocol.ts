@@ -1,12 +1,17 @@
+import type { RecordCard } from "./tools/cards";
+
 /**
  * Newline-delimited JSON events streamed by POST /api/ai/chat. The browser
- * receives answer text, tool progress labels and outcomes only: never tool
- * arguments, tool results, thinking or provider error details.
+ * receives answer text, tool progress labels, record cards (a short allowlisted
+ * subset: title, facts, price label, link) and outcomes only: never tool
+ * arguments, full tool results, thinking or provider error details.
  */
 export type ChatStreamEvent =
   | {type: "start"; requestId: string; conversationId: string; isNew: boolean}
   | {type: "text"; text: string}
   | {type: "tool"; id: string; label: string; state: "running" | "done" | "failed"}
+  /** All record cards so far for this answer (replaces the previous list). */
+  | {type: "cards"; cards: RecordCard[]}
   | {type: "done"; conversationId: string; title: string | null; saved: true; usage: {inputTokens: number; outputTokens: number}}
   | {type: "error"; code: string; message: string; retryable: boolean; partialTextShown: boolean};
 

@@ -46,8 +46,8 @@ function rateLimitRules(config: AiConfig) {
  * POST /api/ai/chat. Every check happens before the stream starts: origin and
  * CSRF, verified session, configuration, the server-resolved organization and
  * ACTIVE membership, input validation, rate limits, conversation ownership and
- * the monthly allowance. The body may contain only `message` and an optional
- * `conversationId`; identity, organization and role come from the session.
+ * the monthly allowance. The body may contain only `message`, an optional
+ * `conversationId` and `mode` ("voice" shortens answers for speech); identity, organization and role come from the session.
  */
 export async function copilotChatResponse(request: Request): Promise<Response> {
   const startedAt = Date.now();
@@ -59,6 +59,7 @@ export async function copilotChatResponse(request: Request): Promise<Response> {
   let isNew: boolean;
   let expectedMessageCount = 0;
   let message: string;
+  let voice = false;
   try {
     validateMutationRequest(request, {origin: getAppOrigin(), csrfToken: (await cookies()).get(authCookies().csrf.name)?.value});
     if (!await getSession()) throw new WorkspaceError("UNAUTHENTICATED", 401, "Sign in to continue.");
@@ -68,6 +69,7 @@ export async function copilotChatResponse(request: Request): Promise<Response> {
     assertExpectedOrganization(request.headers.get("x-estateos-organization"), context.organizationId);
     const input = validateInput(chatRequestSchema(config.maxInputChars), body);
     message = input.message;
+    voice = input.mode === "voice";
     const rules = rateLimitRules(config);
     await enforceRateLimit([
       {rule: rules.member, subject: context.membership.id},
@@ -104,9 +106,9 @@ export async function copilotChatResponse(request: Request): Promise<Response> {
       send({type: "start", requestId, conversationId, isNew});
       const result = await runCopilotTurn({
         config, history, userMessage: message,
-        contextPrompt: requestContextPrompt({companyName: context.organization.name, role: context.membership.role, now: new Date().toISOString()}),
+        contextPrompt: requestContextPrompt({companyName: context.organization.name, role: context.membership.role, now: new Date().toISOString(), voice}),
         createStream: modelStreamFactory(config), executeTool,
-        emit: event => send(event.type === "text" ? event : {type: "tool", id: event.id, label: event.label, state: event.state}),
+        emit: event => send(event.type === "tool" ? {type: "tool", id: event.id, label: event.label, state: event.state} : event),
         signal: controller.signal, mapError: logAndMapProviderError,
       });
       clearTimeout(timeout);
@@ -115,7 +117,7 @@ export async function copilotChatResponse(request: Request): Promise<Response> {
       let savedConversationId: string | null = null;
       if (result.status === "SUCCEEDED") {
         try {
-          const saved = await saveExchange(context, {conversationId, isNew, expectedMessageCount, userContent: message, assistantContent: result.text});
+          const saved = await saveExchange(context, {conversationId, isNew, expectedMessageCount, userContent: message, assistantContent: result.text, via: voice ? "voice" : null});
           savedConversationId = conversationId;
           send({type: "done", conversationId, title: saved.title, saved: true, usage: {inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens}});
         } catch (error) {
@@ -134,7 +136,7 @@ export async function copilotChatResponse(request: Request): Promise<Response> {
       const durationMs = Date.now() - startedAt;
       const usage = await recordUsage(context, config, {usageId: requestId, conversationId: savedConversationId ?? (isNew ? null : conversationId), result, durationMs});
       // Safe operational audit line: no prompt, answer, tool arguments or member identifiers.
-      console.info(JSON.stringify({event: "ai.chat", requestId, status: result.status, errorCode: result.error?.code ?? null, model: usage.model,
+      console.info(JSON.stringify({event: "ai.chat", requestId, mode: voice ? "voice" : "text", status: result.status, errorCode: result.error?.code ?? null, model: usage.model,
         role: context.membership.role, modelRequests: result.usage.modelRequests, inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens,
         cacheReadInputTokens: result.usage.cacheReadInputTokens, toolCalls: result.tools.map(tool => `${tool.name}:${tool.status}`), estimatedCostUsd: usage.estimatedCostUsd, durationMs}));
       if (open) { try { stream.close(); } catch { /* client already gone */ } }

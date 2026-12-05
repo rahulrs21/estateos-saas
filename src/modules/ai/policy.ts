@@ -4,8 +4,8 @@ import { canonicalUuid } from "../organizations/server/identifiers";
 /** Pure Copilot rules shared by the server and tests. */
 
 /**
- * The chat request accepts only the message text and an optional conversation
- * id. Organization, user, role, membership and model are never accepted from
+ * The chat request accepts only the message text, an optional conversation
+ * id and the input mode ("voice" for Copilot voice mode; typed when absent). Organization, user, role, membership and model are never accepted from
  * the browser; strictObject rejects them outright.
  */
 export function chatRequestSchema(maxInputChars: number) {
@@ -13,6 +13,7 @@ export function chatRequestSchema(maxInputChars: number) {
     message: z.string().transform(value => value.replace(/\r\n?/g, "\n").trim())
       .pipe(z.string().min(1, "Type a question.").max(maxInputChars, `Keep questions under ${maxInputChars.toLocaleString("en-US")} characters.`)),
     conversationId: z.string().trim().transform(canonicalUuid).pipe(z.uuid()).optional(),
+    mode: z.enum(["text", "voice"]).optional(),
   });
 }
 

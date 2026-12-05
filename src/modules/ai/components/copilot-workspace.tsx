@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
-  AlertCircle, ArrowDown, Bot, Check, Copy, History, Loader2, MessageSquarePlus, RotateCcw, Search, Send, Sparkles, Square, Trash2, Wrench,
+  AlertCircle, ArrowDown, Bot, Check, Copy, History, Loader2, MessageSquarePlus, Mic, RotateCcw, Search, Send, Sparkles, Square, Trash2, Wrench,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +17,11 @@ import {
   type ConversationSummary, type CopilotStatus,
 } from "../client";
 import type { ChatStreamEvent } from "../protocol";
+import type { RecordCard } from "../tools/cards";
+import { useVoiceSession } from "../voice/useVoiceSession";
+import { VoiceModeOverlay } from "../voice/VoiceModeOverlay";
 import { MarkdownView } from "./markdown-view";
+import { RecordCards } from "./record-cards";
 
 const SUGGESTIONS = [
   "Find available apartments in Dubai Marina.",
@@ -35,6 +39,10 @@ interface ChatMessage {
   content: string;
   state: "complete" | "streaming" | "error" | "stopped";
   tools?: ToolProgress[];
+  /** Records found for this answer (not stored: shown while the conversation is open). */
+  cards?: RecordCard[];
+  /** "voice" when the exchange was spoken in voice mode. */
+  via?: "voice" | null;
   error?: {code: string; message: string; retryable: boolean};
   /** For assistant replies: the question that produced it, used by Retry. */
   question?: string;
@@ -72,6 +80,7 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
 
   const maxChars = status?.enabled ? status.maxInputChars : 4000;
   const available = status?.enabled === true && status.model.available;
+  const voiceAvailable = available && status?.enabled === true && status.voice?.enabled === true;
 
   const loadStatus = useCallback(() => getCopilotStatus()
     .then(next => { setStatus(next); setStatusError(null); })
@@ -122,18 +131,22 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
     inputRef.current?.focus();
   };
 
-  const openConversation = async (id: string) => {
-    if (pending || id === activeId) { setHistoryOpen(false); return; }
+  const loadConversation = async (id: string) => {
     setActiveId(id); setMessages([]); setConversationError(null); setLoadingConversation(true); setHistoryOpen(false);
     try {
       const data = await getCopilotConversation(id);
-      setMessages(data.messages.map(message => ({id: message.id, role: message.role === "USER" ? "user" : "assistant", content: message.content, state: "complete"})));
+      setMessages(data.messages.map(message => ({id: message.id, role: message.role === "USER" ? "user" : "assistant", content: message.content, via: message.via, state: "complete"})));
       setAtBottom(true);
     } catch (error) {
       setConversationError(error instanceof Error ? error.message : "This conversation could not be loaded.");
     } finally {
       setLoadingConversation(false);
     }
+  };
+
+  const openConversation = async (id: string) => {
+    if (pending || id === activeId) { setHistoryOpen(false); return; }
+    await loadConversation(id);
   };
 
   const updateAssistant = (id: string, update: (message: ChatMessage) => ChatMessage) =>
@@ -161,6 +174,7 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
           const existing = tools.some(tool => tool.id === event.id);
           return {...message, tools: existing ? tools.map(tool => tool.id === event.id ? {...tool, state: event.state} : tool) : [...tools, {id: event.id, label: event.label, state: event.state}]};
         }); break;
+        case "cards": updateAssistant(assistantId, message => ({...message, cards: event.cards})); break;
         case "done": {
           updateAssistant(assistantId, message => ({...message, state: "complete"}));
           setActiveId(event.conversationId);
@@ -198,6 +212,43 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
 
   const stop = () => abortRef.current?.abort();
 
+  // --- Voice mode: the same chat route, spoken. Each saved turn refreshes history and the allowance counter.
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const voiceConversationRef = useRef<string | null>(null);
+  const onVoiceTurnSaved = useCallback((id: string) => {
+    voiceConversationRef.current = id;
+    setActiveId(id);
+    void refreshConversations(search);
+    void loadStatus();
+  }, [refreshConversations, search, loadStatus]);
+  const voice = useVoiceSession({organizationId, conversationId: activeId, onTurnSaved: onVoiceTurnSaved});
+
+  /** The AudioContext is created inside the tap: iPhone Safari only allows audio to start from a user gesture. */
+  const startVoice = () => {
+    const AudioContextClass = window.AudioContext ?? (window as unknown as {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
+    if (!AudioContextClass || !navigator.mediaDevices?.getUserMedia) { toast.error("This browser does not support voice mode."); return false; }
+    void voice.start(new AudioContextClass());
+    return true;
+  };
+  const openVoice = () => {
+    if (pending || !voiceAvailable || voiceOpen) return;
+    voiceConversationRef.current = null;
+    if (startVoice()) setVoiceOpen(true);
+  };
+  const closeVoice = () => {
+    voice.end();
+    setVoiceOpen(false);
+    // Show the spoken exchanges as normal messages in the thread.
+    const saved = voiceConversationRef.current;
+    voiceConversationRef.current = null;
+    if (saved) void loadConversation(saved);
+    else inputRef.current?.focus();
+  };
+  const onOrbTap = () => {
+    if (voice.state === "idle") startVoice();
+    else voice.tap();
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
@@ -226,7 +277,7 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
 
   const history = (
     <ConversationList
-      conversations={conversations} error={listError} search={search} onSearch={setSearch} activeId={activeId} disabled={pending}
+      conversations={conversations} error={listError} search={search} onSearch={setSearch} activeId={activeId} disabled={pending || voiceOpen}
       onNew={newChat} onOpen={id => void openConversation(id)} onDelete={setDeleteTarget} onRetry={() => void refreshConversations(search)}
     />
   );
@@ -241,7 +292,7 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
         </SheetContent>
       </Sheet>
 
-      <section className="flex min-w-0 flex-1 flex-col" aria-label="AI Copilot chat">
+      <section className="relative flex min-w-0 flex-1 flex-col" aria-label="AI Copilot chat">
         <header className="flex items-center justify-between gap-3 border-b px-4 py-3">
           <div className="flex min-w-0 items-center gap-2">
             <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setHistoryOpen(true)} aria-label="Show conversations"><History aria-hidden="true" /></Button>
@@ -280,6 +331,7 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
                 className="max-h-[220px] min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
                 aria-describedby="copilot-input-help"
               />
+              {voiceAvailable && !pending && <Button type="button" variant="ghost" size="icon" onClick={openVoice} aria-label="Talk to the Copilot" title="Voice mode" data-testid="copilot-voice-button"><Mic aria-hidden="true" /></Button>}
               {pending
                 ? <Button type="button" variant="outline" size="icon" onClick={stop} aria-label="Stop generating"><Square aria-hidden="true" /></Button>
                 : <Button type="submit" size="icon" disabled={!available || !input.trim() || input.trim().length > maxChars} aria-label="Send"><Send aria-hidden="true" /></Button>}
@@ -292,6 +344,12 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
             </div>
           </div>
         </form>
+
+        {voiceOpen && <VoiceModeOverlay state={voice.state} getLevel={voice.getLevel} caption={voice.caption} muted={voice.muted}
+          onToggleMute={voice.toggleMute} onEnd={closeVoice} onOrbTap={onOrbTap}>
+          {voice.notice && <p role="status" className="max-w-md rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-center text-sm text-slate-200">{voice.notice}</p>}
+          <RecordCards cards={voice.cards} tone="dark" />
+        </VoiceModeOverlay>}
       </section>
 
       <Dialog open={Boolean(deleteTarget)} onOpenChange={open => { if (!open && !deleting) setDeleteTarget(null); }}>
@@ -378,7 +436,10 @@ function MessageItem({message, pending, onRetry}: {message: ChatMessage; pending
   const runningTools = useMemo(() => message.tools?.filter(tool => tool.state === "running") ?? [], [message.tools]);
 
   if (message.role === "user") {
-    return <li className="flex justify-end"><div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm leading-6 whitespace-pre-wrap text-primary-foreground">{message.content}</div></li>;
+    return <li className="flex flex-col items-end gap-1">
+      <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm leading-6 whitespace-pre-wrap text-primary-foreground">{message.content}</div>
+      {message.via === "voice" && <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground"><Mic className="size-3" aria-hidden="true" />Spoken</span>}
+    </li>;
   }
   return <li className="flex gap-3">
     <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg border bg-background text-primary"><Bot className="size-4" aria-hidden="true" /><span className="sr-only">Copilot:</span></span>
@@ -391,6 +452,7 @@ function MessageItem({message, pending, onRetry}: {message: ChatMessage; pending
       {message.content ? <MarkdownView source={message.content} />
         : message.state === "streaming" ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true" />{runningTools.length ? `${runningTools[0].label}…` : "Thinking…"}</p>
         : null}
+      {message.cards && <RecordCards cards={message.cards} />}
       {message.error && <div role="alert" className={cn("mt-2 flex items-start gap-2 rounded-lg border p-2.5 text-xs", message.state === "stopped" ? "text-muted-foreground" : "border-destructive/30 bg-destructive/5")}>
         <AlertCircle className={cn("mt-0.5 size-3.5 shrink-0", message.state !== "stopped" && "text-destructive")} aria-hidden="true" />
         <div className="flex-1">

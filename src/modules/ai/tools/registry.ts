@@ -1,4 +1,5 @@
 import { WorkspaceError } from "../../organizations/server/errors";
+import { recordCardsFor, type RecordCard } from "./cards";
 import { AI_TOOL_INPUT_SCHEMAS, isAiToolName, withoutNullArguments, type AiToolInputs, type AiToolName } from "./definitions";
 
 export type ToolExecutionStatus = "SUCCEEDED" | "FAILED" | "REJECTED";
@@ -10,6 +11,8 @@ export interface ToolOutcome {
   errorCode: string | null;
   resultCount: number | null;
   durationMs: number;
+  /** Record cards for the browser, from the same presented data (successful calls only). */
+  cards?: RecordCard[];
 }
 
 export interface ToolResultData { data: unknown; resultCount?: number | null }
@@ -58,7 +61,8 @@ export function createToolExecutor(handlers: ToolHandlers, {timeoutMs, now = () 
         handler(parsed.data),
         new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new WorkspaceError("TOOL_TIMEOUT", 504, "The CRM query took too long. Try narrower filters.")), timeoutMs); }),
       ]);
-      return finish("SUCCEEDED", {ok: true, data: result.data}, null, result.resultCount ?? null);
+      const outcome = finish("SUCCEEDED", {ok: true, data: result.data}, null, result.resultCount ?? null);
+      return outcome.status === "SUCCEEDED" ? {...outcome, cards: recordCardsFor(name, result.data)} : outcome;
     } catch (error) {
       const safe = safeToolError(error);
       return finish("FAILED", {ok: false, error: safe}, safe.code);

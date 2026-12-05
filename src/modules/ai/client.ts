@@ -9,10 +9,10 @@ export class CopilotRequestError extends Error {
 }
 
 export interface ConversationSummary { id: string; title: string; messageCount: number; createdAt: string; updatedAt: string; lastMessageAt: string }
-export interface StoredMessage { id: string; sequence: number; role: "USER" | "ASSISTANT"; content: string; createdAt: string }
+export interface StoredMessage { id: string; sequence: number; role: "USER" | "ASSISTANT"; content: string; via: "voice" | null; createdAt: string }
 export type CopilotStatus =
   | {enabled: false; code: string; message: string}
-  | {enabled: true; role: string; organizationId: string; maxInputChars: number;
+  | {enabled: true; role: string; organizationId: string; maxInputChars: number; voice?: {enabled: boolean};
     model: {available: true; model: string; displayName: string | null} | {available: false; model: string; code: string; message: string};
     usage: {period: string; user: {used: number; limit: number}; organization: {used: number; limit: number}}};
 
@@ -38,6 +38,16 @@ export function listCopilotConversations(search = "") {
 export const getCopilotConversation = (id: string) =>
   get<{conversation: ConversationSummary; messages: StoredMessage[]}>(`/api/ai/conversations/${encodeURIComponent(id)}`, "This conversation could not be loaded.");
 
+/** Short-lived provider tokens for voice mode (see src/modules/ai/server/voice.ts). */
+export async function getVoiceToken<T>(kind: "deepgram" | "tts", organizationId: string, signal?: AbortSignal) {
+  const token = await csrfToken();
+  const response = await fetch(`/api/voice/${kind}-token`, {
+    method: "POST", credentials: "same-origin", cache: "no-store", signal,
+    headers: {"X-CSRF-Token": token, "X-EstateOS-Organization": organizationId},
+  });
+  return readJson<T>(response, "Voice mode could not connect. Try again in a moment.");
+}
+
 async function csrfToken() {
   const response = await fetch("/api/auth/csrf", {credentials: "same-origin", cache: "no-store"});
   const body: ApiError & {csrfToken?: string} = await response.json().catch(() => ({}));
@@ -59,12 +69,12 @@ export async function deleteCopilotConversation(id: string, organizationId: stri
  * starts (session, validation, rate limit, allowance) are thrown; errors during
  * the stream arrive as `error` events.
  */
-export async function streamCopilotChat(input: {message: string; conversationId: string | null; organizationId: string; signal: AbortSignal; onEvent: (event: ChatStreamEvent) => void}) {
+export async function streamCopilotChat(input: {message: string; conversationId: string | null; organizationId: string; signal: AbortSignal; onEvent: (event: ChatStreamEvent) => void; mode?: "voice"}) {
   const token = await csrfToken();
   const response = await fetch("/api/ai/chat", {
     method: "POST", credentials: "same-origin", cache: "no-store", signal: input.signal,
     headers: {"Content-Type": "application/json", "X-CSRF-Token": token, "X-EstateOS-Organization": input.organizationId},
-    body: JSON.stringify(input.conversationId ? {message: input.message, conversationId: input.conversationId} : {message: input.message}),
+    body: JSON.stringify({message: input.message, ...(input.conversationId ? {conversationId: input.conversationId} : {}), ...(input.mode ? {mode: input.mode} : {})}),
   });
   if (!response.ok || !response.body || !response.headers.get("content-type")?.includes("application/x-ndjson")) {
     await readJson(response, "The AI Copilot could not answer. Try again.");
