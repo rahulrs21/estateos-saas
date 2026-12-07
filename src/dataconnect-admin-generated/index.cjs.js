@@ -2706,6 +2706,13 @@ function markInAppNotificationRead(dcOrVarsOrOptions, varsOrOptions, options) {
 }
 exports.markInAppNotificationRead = markInAppNotificationRead;
 
+function markAllInAppNotificationsRead(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('MarkAllInAppNotificationsRead', inputVars, inputOpts);
+}
+exports.markAllInAppNotificationsRead = markAllInAppNotificationsRead;
+
 function addLeadNote(dcOrVarsOrOptions, varsOrOptions, options) {
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
   dcInstance.useGen(true);

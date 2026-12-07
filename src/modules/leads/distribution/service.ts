@@ -242,7 +242,18 @@ export async function listNotifications(input: unknown = {}) {
       lead: row.lead ? { id: canonicalUuid(row.lead.id), fullName: row.lead.fullName, leadNumber: row.lead.leadNumber ?? null } : null,
     })),
     total: result.total[0]?.count ?? 0,
+    unread: result.unread[0]?.count ?? 0,
   };
+}
+
+/** Marks every notification the member can see as read (the bell's "Mark all as read"). */
+export async function markAllNotificationsRead(_input: unknown, expectedOrganizationId: string | null) {
+  const context = await requireActiveOrganizationRequest();
+  if (expectedOrganizationId && canonicalUuid(expectedOrganizationId) !== canonicalUuid(context.organizationId)) {
+    throw new WorkspaceError("ORGANIZATION_MISMATCH", 403, "Switch to the selected company and try again.");
+  }
+  const result = await executeWorkspaceOperation(() => sdk.markAllInAppNotificationsRead(context.request.dc, {organizationId: context.organizationId}, context.request.options));
+  return {updated: result.updated};
 }
 
 export async function markNotificationRead(input: unknown, expectedOrganizationId: string | null) {

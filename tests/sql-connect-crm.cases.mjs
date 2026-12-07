@@ -152,6 +152,24 @@ export function registerCrmCases({sdk, run, forbidden, dc}) {
       await run(sdk.setAgentAvailability,agent,{organizationId:org,status:sdk.AgentAvailabilityStatus.AVAILABLE});
       await run(sdk.setAgentAvailability,agent2,{organizationId:org,status:sdk.AgentAvailabilityStatus.AVAILABLE});
     });
+    it("counts unread notifications for the bell and marks all as read only within what each member can see",async()=>{
+      // One lead for the agent and one for the unassigned queue (owners and admins).
+      await run(sdk.createLead,owner,{organizationId:org,leadId:randomUUID(),fullName:"Bell assigned lead",assignedMembershipId:memberAgent,hasAssignedMember:true});
+      await run(sdk.createLead,owner,{organizationId:org,leadId:randomUUID(),fullName:"Bell queue lead",assignedMembershipId:null,hasAssignedMember:false});
+      const unreadOf=async uid=>(await run(sdk.listInAppNotifications,uid,{organizationId:org,limit:50})).unread[0].count;
+      const agentList=await run(sdk.listInAppNotifications,agent,{organizationId:org,limit:50});
+      assert.equal(agentList.unread[0].count,agentList.notifications.filter(item=>!item.readAt).length,"the count matches the agent's own unread items");
+      assert.ok(agentList.notifications.every(item=>item.audience==="MEMBER"),"agents never see the administrators' queue");
+      const ownerUnreadBefore=await unreadOf(owner);
+      assert.ok(ownerUnreadBefore>=1);
+      assert.ok(await unreadOf(agent)>=1);
+      await run(sdk.markAllInAppNotificationsRead,agent,{organizationId:org});
+      assert.equal(await unreadOf(agent),0);
+      assert.equal(await unreadOf(owner),ownerUnreadBefore,"an agent's mark-all leaves the owners' and admins' queue unread");
+      await run(sdk.markAllInAppNotificationsRead,owner,{organizationId:org});
+      assert.equal(await unreadOf(owner),0);
+      await assert.rejects(run(sdk.markAllInAppNotificationsRead,ownerB,{organizationId:org}),"another company's member cannot mark this company's notifications");
+    });
     it("lead creation stores initial notes and follow-ups with their audit trail atomically",async()=>{
       const due=new Date(Date.now()+86400000).toISOString();
       const result=await run(sdk.createLead,owner,{organizationId:org,fullName:"Atomic CRM editor",assignedMembershipId:memberAgent,

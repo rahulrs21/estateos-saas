@@ -6502,6 +6502,9 @@ export interface ListInAppNotificationsData {
   total: ({
     count: number;
   })[];
+  unread: ({
+    count: number;
+  })[];
 }
 
 export interface ListInAppNotificationsVariables {
@@ -8603,6 +8606,14 @@ export interface MarkAdPlatformAccountSyncedVariables {
   nextSyncAt: TimestampString;
   synced: boolean;
   firstSyncDone: boolean;
+}
+
+export interface MarkAllInAppNotificationsReadData {
+  updated: number;
+}
+
+export interface MarkAllInAppNotificationsReadVariables {
+  organizationId: UUIDString;
 }
 
 export interface MarkAutomationScanData {
@@ -12151,6 +12162,11 @@ export function setAgentAvailability(vars: SetAgentAvailabilityVariables, option
 export function markInAppNotificationRead(dc: DataConnect, vars: MarkInAppNotificationReadVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MarkInAppNotificationReadData>>;
 /** Generated Node Admin SDK operation action function for the 'MarkInAppNotificationRead' Mutation. Allow users to pass in custom DataConnect instances. */
 export function markInAppNotificationRead(vars: MarkInAppNotificationReadVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MarkInAppNotificationReadData>>;
+
+/** Generated Node Admin SDK operation action function for the 'MarkAllInAppNotificationsRead' Mutation. Allow users to execute without passing in DataConnect. */
+export function markAllInAppNotificationsRead(dc: DataConnect, vars: MarkAllInAppNotificationsReadVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MarkAllInAppNotificationsReadData>>;
+/** Generated Node Admin SDK operation action function for the 'MarkAllInAppNotificationsRead' Mutation. Allow users to pass in custom DataConnect instances. */
+export function markAllInAppNotificationsRead(vars: MarkAllInAppNotificationsReadVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MarkAllInAppNotificationsReadData>>;
 
 /** Generated Node Admin SDK operation action function for the 'AddLeadNote' Mutation. Allow users to execute without passing in DataConnect. */
 export function addLeadNote(dc: DataConnect, vars: AddLeadNoteVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AddLeadNoteData>>;

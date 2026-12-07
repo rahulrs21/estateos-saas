@@ -264,6 +264,17 @@ mutation MarkInAppNotificationRead($organizationId: UUID!, $notificationId: UUID
  }
  updated: inAppNotification_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $notificationId}, readAt: {isNull: true}}}, data: {readAt_expr: "request.time"})
 }
+# Marks every unread notification the caller can see as read: their own, plus the shared admin queue for owners and admins.
+mutation MarkAllInAppNotificationsRead($organizationId: UUID!) @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") @transaction {
+ before: query @redact {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id}
+ }
+ updated: inAppNotification_updateMany(where: {_and: [{organizationId: {eq: $organizationId}, readAt: {isNull: true}}, {_or: [
+  {audience: {eq: MEMBER}, recipientMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}},
+  {audience: {eq: ADMIN}, organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}
+ ]}]}, data: {readAt_expr: "request.time"})
+}
+
 mutation AddLeadNote($organizationId: UUID!, $leadId: UUID!, $note: String!) @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.note.size() >= 1 && vars.note.size() <= 4000") @transaction {
  authorization: membership_update(first: { where: { organizationId: { eq: $organizationId }, userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE }, role: { in: [OWNER, ADMIN, MANAGER, AGENT] } } }, data: { status: ACTIVE }) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
  before: query @redact {

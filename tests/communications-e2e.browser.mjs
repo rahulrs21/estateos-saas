@@ -324,6 +324,20 @@ try {
   // ------------------------------------------------------------ AGENT: the call panel on the lead
   await signIn("agent-a");
   await load(`/leads/${lead.id}`, "document.querySelector('#calls') && document.querySelector('#calls').innerText.includes('+971 50 123 0000')");
+
+  // The header bell: the unread count shows without opening it, a new notification pops up at the next check, and Mark all as read clears it.
+  await waitFor("Boolean(document.querySelector('[data-testid=notification-count]'))", "the unread badge");
+  assert.match(await evaluate("document.querySelector('[data-testid=notification-count]').textContent"), /^\d+\+?$/);
+  await sql(`mutation N($org: UUID!, $member: UUID!) { inAppNotification_insert(data: {organizationId: $org, audience: MEMBER, recipientMembershipId: $member, type: LEAD_ASSIGNED,
+    title: "New Meta ad lead assigned", body: "Bell Test Lead", actorUid: "owner-a"}) }`, {org: f.orgA, member: f.memberAgentA});
+  await evaluate("window.dispatchEvent(new Event('focus'))");
+  await waitFor("[...document.querySelectorAll('[data-sonner-toast]')].some(toast => toast.innerText.includes('Bell Test Lead'))", "the new-notification pop-up");
+  await evaluate("document.querySelector('[data-testid=notification-bell]').click()");
+  await clickText("Mark all as read", "button");
+  await waitFor("!document.querySelector('[data-testid=notification-count]')", "the badge cleared");
+  await evaluate("document.querySelector('[data-testid=notification-bell]').click()");
+  pass("The header bell shows the unread count by itself, pops up a new lead notification at the next check, and Mark all as read clears it");
+
   const panel = () => evaluate("document.querySelector('#calls').innerText");
   assert.ok(await evaluate("[...document.querySelectorAll('#calls button')].find(b=>b.textContent.trim()==='Call').disabled"), "live dialling is disabled");
   assert.match(await panel(), /No calling provider is connected/);

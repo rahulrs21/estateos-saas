@@ -314,6 +314,11 @@ query ListInAppNotifications($organizationId: UUID!, $limit: Int! = 20, $offset:
   {audience: {eq: MEMBER}, recipientMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}},
   {audience: {eq: ADMIN}, organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}
  ]}]}) {count: _count}
+ # Unread for the bell's badge (same visibility as the list).
+ unread: inAppNotifications(where: {_and: [{organizationId: {eq: $organizationId}, readAt: {isNull: true}}, {_or: [
+  {audience: {eq: MEMBER}, recipientMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}},
+  {audience: {eq: ADMIN}, organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}
+ ]}]}) {count: _count}
 }
 
 query ListLeadActivities($organizationId: UUID!, $leadId: UUID!, $limit: Int! = 50, $offset: Int! = 0)
