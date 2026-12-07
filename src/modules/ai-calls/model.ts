@@ -133,3 +133,33 @@ export function settingsFrom(row: SettingsRow | null | undefined): AiCallSetting
 
 export const isLiveAttested = (settings: Pick<AiCallSettings, "liveAttestedAt" | "liveAttestationVersion">) =>
   Boolean(settings.liveAttestedAt) && settings.liveAttestationVersion === AI_CALL_LIVE_ATTESTATION.version;
+
+/** What the server knows about the setup, reduced to plain facts (no secrets). */
+export interface AiCallSetupFacts {
+  connection: {verified: boolean; hasAgentId: boolean; hasApiKey: boolean} | null;
+  line: {activeAndConfirmed: boolean; sameConnection: boolean} | null;
+  attested: boolean;
+  https: boolean;
+}
+
+export interface AiCallSetupStep { key: string; label: string; done: boolean; hint: string | null }
+
+/**
+ * The steps to real AI calls, in the order they are done, each ticked or not
+ * (shown as a checklist on the AI calling settings page). Real calls start only
+ * when every step is done; the worker checks the same conditions again.
+ */
+export function aiCallSetupSteps(facts: AiCallSetupFacts): AiCallSetupStep[] {
+  const {connection, line} = facts;
+  return [
+    {key: "connection", label: "Retell connection added and verified", done: Boolean(connection?.verified),
+      hint: connection ? "Verify it under Providers." : "Add it under Providers, then choose it above."},
+    {key: "agent", label: "Retell agent ID entered on the connection", done: Boolean(connection?.hasAgentId), hint: null},
+    {key: "apiKey", label: "Retell API key set on the server", done: Boolean(connection?.hasApiKey), hint: "Stored as an App Hosting secret."},
+    {key: "line", label: "Calling line chosen, active and confirmed", done: Boolean(line?.activeAndConfirmed && line.sameConnection),
+      hint: !line ? "Add the number under Lines with purpose Voice assistant, then choose it above."
+        : !line.sameConnection ? "Link the line to this Retell connection under Lines." : "Make it active and confirm its registration under Lines."},
+    {key: "attested", label: "Legal review statement confirmed", done: facts.attested, hint: "An owner or administrator confirms it below."},
+    {key: "https", label: "Hosted app (HTTPS) for Retell's updates", done: facts.https, hint: "Real calls work on staging or production, not on a local computer."},
+  ];
+}

@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { DEFAULT_RULES, type CommunicationRules } from "../src/modules/communications/compliance";
 import { analysisFromProvider } from "../src/modules/ai-calls/analysis";
 import { aiCallBlocker, decideAiCall, type AiCallFacts } from "../src/modules/ai-calls/eligibility";
-import { AI_CALL_LIVE_ATTESTATION, DEFAULT_AI_CALL_SETTINGS, isLiveAttested, settingsFrom } from "../src/modules/ai-calls/model";
+import { AI_CALL_LIVE_ATTESTATION, aiCallSetupSteps, DEFAULT_AI_CALL_SETTINGS, isLiveAttested, settingsFrom, type AiCallSetupFacts } from "../src/modules/ai-calls/model";
+import { RETELL_AGENT_PROMPT, RETELL_AGENT_SETTINGS, RETELL_POST_CALL_FIELDS } from "../src/modules/ai-calls/retell-prompt";
 import { planOutcome } from "../src/modules/ai-calls/outcomes";
 import {
   normalizeBedrooms, normalizePropertyType, normalizeTransactionType, parseBudget, planRequirementWrites, requirementsFromAnalysis, suggestionValue,
@@ -274,4 +275,38 @@ test("reading a Retell call refuses a malformed call ID before any request", asy
   for (const id of ["", "call id with spaces", "../calls", "x".repeat(81)]) {
     assert.equal(await retellAdapter.readAiCallAnalysis!({externalAccountId: "agent_test123"}, "test-key-not-used", id), null);
   }
+});
+
+test("the AI calling checklist ticks each step and is ready only when all are done", () => {
+  const ready: AiCallSetupFacts = {connection: {verified: true, hasAgentId: true, hasApiKey: true}, line: {activeAndConfirmed: true, sameConnection: true}, attested: true, https: true};
+  const steps = aiCallSetupSteps(ready);
+  assert.deepEqual(steps.map(step => step.key), ["connection", "agent", "apiKey", "line", "attested", "https"]);
+  assert.ok(steps.every(step => step.done));
+  const open = (facts: AiCallSetupFacts) => aiCallSetupSteps(facts).filter(step => !step.done).map(step => step.key);
+  assert.deepEqual(open({...ready, connection: null}), ["connection", "agent", "apiKey"]);
+  assert.deepEqual(open({...ready, connection: {verified: false, hasAgentId: true, hasApiKey: false}}), ["connection", "apiKey"]);
+  assert.deepEqual(open({...ready, line: null}), ["line"]);
+  assert.deepEqual(open({...ready, line: {activeAndConfirmed: false, sameConnection: true}}), ["line"]);
+  assert.deepEqual(open({...ready, line: {activeAndConfirmed: true, sameConnection: false}}), ["line"]);
+  assert.match(aiCallSetupSteps({...ready, line: {activeAndConfirmed: true, sameConnection: false}})[3].hint ?? "", /Link the line/);
+  assert.deepEqual(open({...ready, attested: false, https: false}), ["attested", "https"]);
+});
+
+test("the Retell agent prompt keeps the call short and keeps every safety rule", () => {
+  for (const rule of ["you are an AI assistant", "Never quote prices", "not to be called", "speak to a person", "not the person you asked for"]) assert.ok(RETELL_AGENT_PROMPT.includes(rule), rule);
+  assert.match(RETELL_AGENT_PROMPT, /under three minutes/);
+  for (const variable of ["{{agency_name}}", "{{first_name}}", "{{agent_name}}", "{{current_time_local}}", "{{calling_hours}}", "{{known_location}}", "{{known_bedrooms}}", "{{known_budget}}"]) {
+    assert.ok(RETELL_AGENT_PROMPT.includes(variable), variable);
+  }
+  assert.equal(RETELL_AGENT_SETTINGS.find(item => item.name === "Maximum call duration")?.value, "3 minutes");
+  assert.equal(RETELL_AGENT_SETTINGS.find(item => item.name === "Begin message")?.value, "{{disclosure}}", "the AI disclosure is always spoken first");
+  // The essential post-call fields alone are enough to fill the lead's requirements.
+  const essential = new Set(RETELL_POST_CALL_FIELDS.filter(field => field.essential).map(field => field.name));
+  for (const name of ["outcome", "transaction_type", "preferred_location", "bedrooms", "budget_text", "summary", "callback_time"]) assert.ok(essential.has(name), name);
+  const answers: Record<string, unknown> = {outcome: "requirements_captured", transaction_type: "buy", preferred_location: "Dubai Marina", bedrooms: "two", budget_text: "2 to 3 million",
+    summary: "Wants a two-bed in Dubai Marina."};
+  assert.ok(Object.keys(answers).every(name => essential.has(name)));
+  const analysis = analysisFromProvider({call_status: "ended", disconnection_reason: "agent_hangup", duration_ms: 150_000, custom_analysis_data: answers});
+  assert.equal(analysis.outcome, "REQUIREMENTS_CAPTURED");
+  assert.deepEqual(analysis.requirements, {transactionType: "BUY", preferredLocation: "Dubai Marina", bedroomPreference: "2", budgetMin: 2_000_000, budgetMax: 3_000_000});
 });

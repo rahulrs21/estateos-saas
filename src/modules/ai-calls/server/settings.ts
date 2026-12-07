@@ -8,7 +8,7 @@ import { readProviderSecret } from "@/modules/communications/server/providers";
 import { idSchema, parseInput } from "@/modules/communications/server/validation";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
-import { AI_CALL_LIMITS, AI_CALL_LIVE_ATTESTATION, isLiveAttested, joinIds, settingsFrom } from "../model";
+import { AI_CALL_LIMITS, AI_CALL_LIVE_ATTESTATION, aiCallSetupSteps, isLiveAttested, joinIds, settingsFrom } from "../model";
 import { testResultView } from "./test-result";
 
 /*
@@ -38,26 +38,19 @@ function requireAdministrator(context: Context) {
   if (!isAdministrator(context)) throw new WorkspaceError("PERMISSION_DENIED", 403, "Only company owners and administrators can change AI calling.");
 }
 
-/** What still stands between this company and real AI calls (shown on the settings page). */
+/** The checklist to real AI calls (shown on the settings page); the worker checks the same conditions again. */
 export function liveReadiness(data: Awaited<ReturnType<typeof readSettings>>) {
   const settings = settingsFrom(data.settings);
   const connection = data.connections.find(item => canonicalUuid(item.id) === settings.providerConnectionId) ?? null;
   const line = data.lines.find(item => canonicalUuid(item.id) === settings.phoneLineId) ?? null;
-  const reasons: string[] = [];
-  if (!connection) reasons.push("Choose a Retell connection (Calling settings → Providers).");
-  else {
-    if (connection.connectionStatus !== "VERIFIED") reasons.push("Verify the Retell connection.");
-    if (!connection.externalAccountId) reasons.push("Enter the Retell agent ID on the connection.");
-    if (!readProviderSecret(connection.secretRef)) reasons.push("The connection's Retell API key is not set on the server.");
-  }
-  if (!line) reasons.push("Choose a voice assistant line.");
-  else {
-    if (line.status !== "ACTIVE" || !line.registrationConfirmedAt) reasons.push("The line must be active, with its UAE registration confirmed.");
-    if (connection && line.providerConnectionId && canonicalUuid(line.providerConnectionId) !== canonicalUuid(connection.id)) reasons.push("The line belongs to a different provider connection.");
-  }
-  if (!isLiveAttested(settings)) reasons.push("An owner or administrator must confirm the legal review and the registered line.");
-  if (!getAppOrigin().startsWith("https://")) reasons.push("Real calls need the hosted (HTTPS) app for Retell's webhooks.");
-  return reasons;
+  return aiCallSetupSteps({
+    connection: connection && {verified: connection.connectionStatus === "VERIFIED", hasAgentId: Boolean(connection.externalAccountId), hasApiKey: Boolean(readProviderSecret(connection.secretRef))},
+    line: line && {activeAndConfirmed: line.status === "ACTIVE" && Boolean(line.registrationConfirmedAt),
+      // As the worker requires: the line is linked to the chosen connection (judged once a connection is chosen).
+      sameConnection: !connection || (Boolean(line.providerConnectionId) && canonicalUuid(line.providerConnectionId!) === canonicalUuid(connection.id))},
+    attested: isLiveAttested(settings),
+    https: getAppOrigin().startsWith("https://"),
+  });
 }
 
 async function readSettings(context: Context) {
@@ -67,7 +60,7 @@ async function readSettings(context: Context) {
 export async function getAiCallSettingsView(context: Context) {
   requireAdministrator(context);
   const data = await readSettings(context);
-  const readiness = liveReadiness(data);
+  const steps = liveReadiness(data);
   return {
     settings: settingsFrom(data.settings),
     connections: data.connections.map(item => ({id: canonicalUuid(item.id), name: item.displayName, status: item.connectionStatus})),
@@ -79,7 +72,7 @@ export async function getAiCallSettingsView(context: Context) {
     tests: data.tests.map(test => ({id: canonicalUuid(test.id), toNumber: test.toNumber, status: test.status, errorCode: test.errorCode ?? null, createdAt: test.createdAt,
       completedAt: test.completedAt ?? null, result: testResultView(test.resultJson)})),
     attestation: AI_CALL_LIVE_ATTESTATION,
-    live: {ready: readiness.length === 0, reasons: readiness},
+    live: {ready: steps.every(step => step.done), steps, reasons: steps.filter(step => !step.done).map(step => step.label)},
   };
 }
 

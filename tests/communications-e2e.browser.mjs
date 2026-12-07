@@ -308,6 +308,19 @@ try {
   assert.match(badSettings.body.error.message, /TDRA telemarketing approval reference/);
   pass("Communication settings default to no marketing and no recording; enabling marketing calls needs the TDRA approval reference");
 
+  // AI calling: the setup checklist shows every step (nothing set up here, so none done but HTTPS-independent ones stay open),
+  // and the Retell agent setup panel offers the short prompt to copy.
+  await load("/communications/settings", "Boolean(document.querySelector('[data-testid=ai-call-setup-steps]'))");
+  const steps = await evaluate("[...document.querySelectorAll('[data-testid=ai-call-setup-steps] li')].map(li => li.innerText)");
+  assert.equal(steps.length, 6, JSON.stringify(steps));
+  assert.match(steps[0], /Retell connection added and verified/);
+  assert.match(steps[0], /Add it under Providers/, "an open step says what to do");
+  assert.match(await evaluate("document.body.innerText"), /Retell agent setup/);
+  assert.ok(await evaluate("[...document.querySelectorAll('pre')].some(pre => pre.textContent.includes('under three minutes'))"), "the short prompt is on the page");
+  await evaluate("document.querySelector('[data-testid=ai-call-setup-steps]').scrollIntoView({block: 'center'})");
+  await screenshot("ai-call-setup-checklist");
+  pass("AI calling settings show the six-step setup checklist and the short Retell prompt to copy");
+
   // ------------------------------------------------------------ AGENT: the call panel on the lead
   await signIn("agent-a");
   await load(`/leads/${lead.id}`, "document.querySelector('#calls') && document.querySelector('#calls').innerText.includes('+971 50 123 0000')");

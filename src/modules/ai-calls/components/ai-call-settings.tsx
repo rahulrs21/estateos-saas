@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
-import { PhoneOutgoing, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Check, Copy, PhoneOutgoing, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { displayNumber } from "@/modules/communications/phone";
 import { formatLeadDate, LeadField, LeadFormMessage, selectClassName, textareaClassName } from "@/modules/leads/components/lead-ui";
 import { AI_CALL_LIMITS, AI_CALL_OUTCOME_LABELS, AI_CALL_SKIP_MESSAGES, AI_CALL_STATUS_LABELS, type AiCallJobStatus, type AiCallOutcome, type AiCallSkipReason } from "../model";
 import { REQUIREMENT_FIELD_LABELS } from "../requirements";
+import { RETELL_AGENT_PROMPT, RETELL_AGENT_SETTINGS, RETELL_POST_CALL_FIELDS } from "../retell-prompt";
 import type { getAiCallSettingsView } from "../server/settings";
 
 type View = Awaited<ReturnType<typeof getAiCallSettingsView>>;
@@ -37,6 +38,36 @@ function ResultDetails({result}: {result: Result}) {
 }
 
 type CheckedCall = {callId: string; callType: string; analysed: boolean; result: Result | null};
+
+/** The Retell agent set-up to paste (prompt, settings, post-call fields), kept in one place with the guide. */
+function RetellAgentSetup() {
+  const prefix = useId();
+  async function copy() {
+    try { await navigator.clipboard.writeText(RETELL_AGENT_PROMPT); toast.success("Prompt copied. Paste it into the Retell agent."); }
+    catch { toast.error("Copy failed. Select the text and copy it manually."); }
+  }
+  return <section aria-labelledby={`${prefix}-title`} className="space-y-2 border-t pt-5">
+    <h3 id={`${prefix}-title`} className="text-sm font-semibold">Retell agent setup</h3>
+    <p className="text-sm text-muted-foreground">The AI asks only the essentials (buy, rent or invest; area; bedrooms; budget) or a callback time, in under three minutes. Paste these into your Retell agent.</p>
+    <details className="group rounded-lg border">
+      <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Prompt, settings and post-call fields</summary>
+      <div className="space-y-4 border-t p-3">
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2"><p className="text-xs font-medium text-muted-foreground">Prompt (Retell LLM, single prompt)</p>
+            <Button type="button" size="sm" variant="outline" onClick={() => void copy()}><Copy aria-hidden="true" />Copy prompt</Button></div>
+          <pre className="max-h-72 overflow-auto rounded-md bg-muted p-3 text-xs leading-5 whitespace-pre-wrap">{RETELL_AGENT_PROMPT}</pre>
+        </div>
+        <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">{RETELL_AGENT_SETTINGS.map(item => <div key={item.name} className="flex justify-between gap-3 border-b py-1 last:border-0 sm:last:border-b">
+          <dt className="text-muted-foreground">{item.name}</dt><dd className="text-right font-medium">{item.value}</dd></div>)}</dl>
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-muted-foreground">Post-call analysis fields (names must match exactly)</p>
+          <ul className="space-y-1 text-xs">{RETELL_POST_CALL_FIELDS.map(field => <li key={field.name} className="flex flex-wrap gap-x-2">
+            <code className="font-medium">{field.name}</code><span className="text-muted-foreground">{field.type}</span>{!field.essential && <span className="text-muted-foreground">(optional)</span>}</li>)}</ul>
+        </div>
+      </div>
+    </details>
+  </section>;
+}
 
 /** "Check a Retell test call": what EstateOS would record from a call made in the Retell dashboard. Free: no call is placed. */
 function CheckCallSection({organizationId, ready}: {organizationId: string; ready: boolean}) {
@@ -98,7 +129,8 @@ function TestCallSection({view, organizationId, onPlaced}: {view: View; organiza
   }
   return <section aria-labelledby={`${prefix}-title`} className="space-y-3 border-t pt-5">
     <div className="space-y-1"><h3 id={`${prefix}-title`} className="text-sm font-semibold">Test call to my phone</h3>
-      <p className="text-sm text-muted-foreground">The AI assistant calls the number you enter, with the real Retell agent and script, as if you were a new lead. No lead is created or changed. Up to 5 test calls a day.</p></div>
+      <p className="text-sm text-muted-foreground">The AI assistant calls the number you enter, with the real Retell agent and script, as if you were a new lead. No lead is created or changed. Up to 5 test calls a day.</p>
+      <p className="text-xs text-muted-foreground">Use a phone other than the number the calls show (the calling line or its caller ID): a number cannot call itself.</p></div>
     {!ready && <p className="text-xs text-muted-foreground">Choose the Retell connection and the calling line above, and save, first.</p>}
     <form onSubmit={submit} className="flex flex-wrap items-end gap-2"><fieldset disabled={pending || !ready} className="contents">
       <LeadField id={`${prefix}-number`} label="Your phone number"><Input id={`${prefix}-number`} type="tel" required value={number} onChange={event => setNumber(event.target.value)}
@@ -226,6 +258,7 @@ export function AiCallSettingsSection({organizationId}: {organizationId: string}
       <Button type="submit">{pending ? "Saving…" : "Save AI calling settings"}</Button>
     </fieldset><LeadFormMessage message={error} /></form>
 
+    <RetellAgentSetup />
     <TestCallSection view={view} organizationId={organizationId} onPlaced={() => void load()} />
     <CheckCallSection organizationId={organizationId} ready={Boolean(view.settings.providerConnectionId)} />
 
@@ -233,8 +266,14 @@ export function AiCallSettingsSection({organizationId}: {organizationId: string}
       <h3 id={`${prefix}-live`} className="text-sm font-semibold">Real calls</h3>
       {live.ready
         ? <p className="flex items-center gap-2 text-sm"><ShieldCheck className="size-4 text-emerald-600" aria-hidden="true" />Everything is in place. While AI calling is on, real calls are placed.</p>
-        : <><p className="text-sm text-muted-foreground">No real call is placed until all of these are done:</p>
-          <ul className="space-y-1.5 text-sm">{live.reasons.map(reason => <li key={reason} className="flex items-start gap-2"><ShieldAlert className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />{reason}</li>)}</ul></>}
+        : <p className="text-sm text-muted-foreground">No real call is placed until every step is done ({live.steps.filter(step => step.done).length} of {live.steps.length}). Step-by-step help: docs/RETELL_SETUP.md.</p>}
+      <ol className="space-y-1.5 text-sm" data-testid="ai-call-setup-steps">{live.steps.map((step, index) => <li key={step.key} className="flex items-start gap-2.5">
+        {step.done
+          ? <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white"><Check className="size-3" aria-hidden="true" /></span>
+          : <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border text-[11px] text-muted-foreground">{index + 1}</span>}
+        <span className="min-w-0"><span className={step.done ? "text-muted-foreground" : "font-medium"}>{step.label}</span><span className="sr-only">{step.done ? " (done)" : " (to do)"}</span>
+          {!step.done && step.hint && <span className="block text-xs text-muted-foreground">{step.hint}</span>}</span>
+      </li>)}</ol>
       <blockquote className="rounded-lg border-l-4 bg-muted/40 p-3 text-xs leading-5 text-muted-foreground">{view.attestation.text}</blockquote>
       <div className="flex flex-wrap gap-2">
         {settings.liveAttestationVersion !== view.attestation.version
