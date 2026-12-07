@@ -276,13 +276,21 @@
    first render and also reaches menus and dialogs rendered outside the shell.
    Surfaces keep using bg-card / bg-popover / bg-sidebar: only the token values
    turn translucent. Colour wallpapers and "none" keep the solid look.
+
+   Hierarchy: the content people read (cards, tables, the board) is the most
+   solid glass; the structural and floating layers (sidebar, header, tab bar,
+   menus, dialogs) are the thicker, more blurred material.
+
+   Class matching uses whole class tokens ("bg-card", "bg-card/95"), never a
+   substring, so "dark:bg-card" or "hover:bg-card" do not turn an element to glass.
    ------------------------------------------------------------------------ */
 :root:has([data-wallpaper-kind="photo"]) {
-  --glass-card: 70%;
-  --glass-popover: 82%;
-  --glass-sidebar: 78%;
+  --glass-card: 86%;
+  --glass-popover: 84%;
+  --glass-sidebar: 76%;
   --glass-muted: 45%;
-  --glass-nested: 94%;
+  --glass-nested: 96%;
+  --glass-blur: 20px;
   --card-solid: #ffffff;
   --card: color-mix(in oklab, var(--card-solid) var(--glass-card), transparent);
   --popover: color-mix(in oklab, #ffffff var(--glass-popover), transparent);
@@ -307,16 +315,29 @@
   --glass-depth: 0 10px 30px -14px rgb(0 0 0 / 0.6);
 }
 
-/* The frost: only top-level surfaces blur (a surface inside another one does not),
-   which keeps the number of blurred layers, and the cost of scrolling, low. */
-:root:has([data-wallpaper-kind="photo"]) :is([class*="bg-card"], [class*="bg-popover"], [data-slot="sidebar-inner"], [data-mobile="true"]):not(:is([class*="bg-card"], [class*="bg-popover"], [data-slot="sidebar-inner"], [data-mobile="true"]) *) {
-  -webkit-backdrop-filter: blur(20px) saturate(1.5);
-  backdrop-filter: blur(20px) saturate(1.5);
+/* The frost. Only panels blur: Card, the sidebar, menus and dialogs, and bg-card
+   elements that are panels (rounded-lg or larger, or a header/nav/aside). Small
+   chips and badges never blur. Only top-level surfaces blur (a surface inside
+   another one does not), which keeps the number of blurred layers, and the cost
+   of scrolling, low. */
+:root:has([data-wallpaper-kind="photo"]) :is(
+  [data-slot="card"], [data-slot="sidebar-inner"], [data-mobile="true"], [class~="bg-popover"],
+  :is([class~="bg-card"], [class^="bg-card/"], [class*=" bg-card/"]):is(.rounded-lg, .rounded-xl, .rounded-2xl, header, nav, aside)
+):not(:is([class~="bg-card"], [class^="bg-card/"], [class*=" bg-card/"], [class~="bg-popover"], [data-slot="sidebar-inner"], [data-mobile="true"]) *) {
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.5);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.5);
+}
+/* Bigger and floating layers read as thicker material: the sidebar, the header and
+   tab bar, menus and dialogs blur more than the content panels. */
+:root:has([data-wallpaper-kind="photo"]) :is([data-slot="sidebar-inner"], [data-mobile="true"], [class~="bg-popover"], header, nav) {
+  --glass-blur: 32px;
 }
 
-/* Never light glass on light glass: a surface inside another one (Kanban cards,
-   cards within cards) is nearly solid so its text stays crisp. */
-:root:has([data-wallpaper-kind="photo"]) :is([class*="bg-card"], [class*="bg-popover"], [data-slot="sidebar-inner"]) [class*="bg-card"] {
+/* Never light glass on light glass, and never a chip on a sharp photo: a card
+   surface inside another one (Kanban cards, cards within cards), and any small
+   card-coloured chip or badge, is nearly solid so its text stays crisp. */
+:root:has([data-wallpaper-kind="photo"]) :is([class~="bg-card"], [class^="bg-card/"], [class*=" bg-card/"], [class~="bg-popover"], [data-slot="sidebar-inner"], [data-mobile="true"]) :is([class~="bg-card"], [class^="bg-card/"], [class*=" bg-card/"]),
+:root:has([data-wallpaper-kind="photo"]) :is([class~="bg-card"], [class^="bg-card/"], [class*=" bg-card/"]):not(.rounded-lg, .rounded-xl, .rounded-2xl, header, nav, aside, [data-slot="card"]) {
   background-color: color-mix(in oklab, var(--card-solid) var(--glass-nested), transparent);
 }
 
@@ -325,15 +346,22 @@
 :root:has([data-wallpaper-kind="photo"]) [data-slot="card"] {
   box-shadow: inset 0 1px 0 var(--glass-edge), 0 0 0 1px var(--border), var(--glass-depth);
 }
-:root:has([data-wallpaper-kind="photo"]) [class*="bg-card"]:is(.rounded-lg, .rounded-xl):not([data-slot="card"]):not(:is([class*="bg-card"], [class*="bg-popover"]) *) {
+:root:has([data-wallpaper-kind="photo"]) :is([class~="bg-card"], [class^="bg-card/"], [class*=" bg-card/"]):is(.rounded-lg, .rounded-xl, .rounded-2xl):not([data-slot="card"]):not(:is([class~="bg-card"], [class^="bg-card/"], [class*=" bg-card/"], [class~="bg-popover"]) *) {
   box-shadow: inset 0 1px 0 var(--glass-edge), var(--glass-depth);
 }
 
-/* People who ask the system for less transparency or more contrast get solid surfaces. */
+/* People who ask the system for less transparency or more contrast get solid
+   surfaces and no blur at all (a blur behind an opaque surface only costs time). */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root:has([data-wallpaper-kind="photo"]) { --glass-card: 100%; --glass-popover: 100%; --glass-sidebar: 100%; --glass-muted: 100%; --glass-nested: 100%; }
+  :root:has([data-wallpaper-kind="photo"]) * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+/* More contrast also means defined borders, not faint hairlines. */
+@media (prefers-contrast: more) {
+  :root:has([data-wallpaper-kind="photo"]) { --border: color-mix(in oklab, #182c34 45%, transparent); --glass-edge: transparent; }
+  :root.dark:has([data-wallpaper-kind="photo"]) { --border: color-mix(in oklab, #e6edf0 45%, transparent); }
 }
 /* Without blur support, stay nearly solid so text never sits on a sharp photo. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root:has([data-wallpaper-kind="photo"]) { --glass-card: 92%; --glass-popover: 96%; --glass-sidebar: 92%; --glass-muted: 80%; }
+  :root:has([data-wallpaper-kind="photo"]) { --glass-card: 95%; --glass-popover: 96%; --glass-sidebar: 92%; --glass-muted: 80%; }
 }

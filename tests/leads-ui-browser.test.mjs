@@ -116,6 +116,7 @@ try {
 
   await load("/leads");
   await fill("search", "Fixture Prospect 12");
+  await click('[data-testid="lead-filters"]');
   await click('[data-testid="lead-filter-priority"]');
   await clickMenuItem("Normal");
   await waitFor(`new URL(location.href).searchParams.get('search')==='Fixture Prospect 12'&&new URL(location.href).searchParams.get('priority')==='NORMAL'`, "search/filter URL submission");
@@ -123,6 +124,7 @@ try {
   assert.equal(new URL(await evaluate("location.href")).searchParams.get("page") ?? "1", "1");
   pass("Search and priority filters return matching rows and reset pagination.");
   await waitFor(`!!document.querySelector('#fixture-ready[data-ready="true"]')`, "the filtered list");
+  await click('[data-testid="lead-filters"]');
   await click('[data-testid="lead-filter-status"]');
   await clickMenuItem("Qualified");
   await waitFor(`new URL(location.href).searchParams.get('status')==='QUALIFIED'&&document.body.innerText.includes('No leads in this view')`, "the status dropdown filter");
@@ -131,15 +133,27 @@ try {
   await waitFor(`!new URL(location.href).searchParams.get('status')&&!new URL(location.href).searchParams.get('search')&&document.querySelectorAll('[data-testid="lead-row"]').length===10`, "clearing every filter");
   pass("Dropdown filters keep the typed search, and Clear filters resets them all.");
 
+  // Every filter lives in one Filters menu; an applied filter shows as a chip that removes it.
+  await click('[data-testid="lead-filters"]');
+  await click('[data-testid="lead-filter-priority"]');
+  await clickMenuItem("Normal");
+  await waitFor(`new URL(location.href).searchParams.get('priority')==='NORMAL'&&!!document.querySelector('[data-testid="lead-filter-chip-priority"]')`, "the priority chip");
+  await waitFor(`!!document.querySelector('#fixture-ready[data-ready="true"]')`, "the chip-filtered list");
+  await click('[aria-label="Remove the priority filter"]');
+  await waitFor(`!new URL(location.href).searchParams.get('priority')&&!document.querySelector('[data-testid="lead-filter-chip-priority"]')`, "removing the priority chip");
+  pass("Filters sit in one menu; an applied filter shows as a chip that removes it.");
+
   // Phase 7E.3: the Channel column and the Channel and Campaign filters.
   await load("/leads");
   assert.equal(await evaluate(`[...document.querySelectorAll('thead th')].some(e=>e.textContent.trim()==='Channel')`), true, "the list has a Channel column");
   assert.equal(await evaluate(`[...document.querySelectorAll('[data-testid="lead-row"] [data-testid="lead-channel"]')].some(e=>e.innerText.includes('Meta lead ad')&&e.innerText.includes('Spring Open House'))`), true, "a row shows its channel and campaign");
+  await click('[data-testid="lead-filters"]');
   await click('[data-testid="lead-filter-channel"]');
   await clickMenuItem("Meta lead ad");
   await waitFor(`new URL(location.href).searchParams.get('channel')==='META_LEAD_AD'&&document.querySelectorAll('[data-testid="lead-row"]').length===4`, "the channel filter");
   assert.equal(await evaluate(`[...document.querySelectorAll('[data-testid="lead-row"] [data-testid="lead-channel"]')].every(e=>e.innerText.includes('Meta lead ad'))`), true);
   await waitFor(`!!document.querySelector('#fixture-ready[data-ready="true"]')`, "the channel-filtered list");
+  await click('[data-testid="lead-filters"]');
   await click('[data-testid="lead-filter-campaign"]');
   await clickMenuItem("Spring Open House");
   await waitFor(`new URL(location.href).searchParams.get('campaign')==='spring open house'&&new URL(location.href).searchParams.get('channel')==='META_LEAD_AD'`, "the campaign filter keeps the channel");
@@ -357,6 +371,7 @@ try {
   const board = await evaluate(`(()=>{const r=document.querySelector('[aria-label^="Pipeline columns"]').getBoundingClientRect();const lists=[...document.querySelectorAll('[data-stage-id] > div')];return {top:r.top,bottom:r.bottom,height:r.height,lists:lists.length,scrolling:lists.every(l=>getComputedStyle(l).overflowY==='auto')}})()`);
   assert.ok(board.height >= 320 && board.bottom <= 1100, "The Kanban board must fit the screen: " + JSON.stringify(board));
   assert.ok(board.lists > 0 && board.scrolling, "Each Kanban column must scroll inside the board: " + JSON.stringify(board));
+  assert.equal(await evaluate(`(()=>{const b=document.querySelector('[aria-label^="Pipeline columns"]');return b.scrollWidth<=b.clientWidth+1})()`), true, "Every Kanban stage must be in view on a wide screen, without sideways scrolling");
   await screenshot("kanban-desktop");
   await load("/leads?view=KANBAN&pageSize=25", 375);
   await pause(800);

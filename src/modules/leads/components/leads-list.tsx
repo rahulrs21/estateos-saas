@@ -73,7 +73,7 @@ export function LeadsList({ data }: { data: LeadListData }) {
     { label: "Won leads", value: metrics.won, status: "WON" as const },
   ];
 
-  return <div className="space-y-4" aria-busy={pending}>
+  return <div className="space-y-3" aria-busy={pending}>
     <PageHeader title="Leads" eyebrow={organization.name} description="Every enquiry and opportunity in your workspace.">
       <LeadEditorDialog data={data} />
     </PageHeader>
@@ -93,18 +93,18 @@ export function LeadsList({ data }: { data: LeadListData }) {
     </section>
 
     <div className="overflow-hidden rounded-lg border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+      {/* One toolbar line: the view, the count, search and filters, sorting and the date range. */}
+      <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
         <div className="flex items-center gap-3">
           <div className="inline-flex rounded-md border bg-muted/40 p-0.5" role="group" aria-label="Lead view">
             <Button variant="ghost" size="sm" className={cn("h-7 px-2.5 text-xs", filters.view === "LIST" ? "bg-background text-foreground shadow-xs hover:bg-background" : "text-muted-foreground")} aria-pressed={filters.view === "LIST"} disabled={pending} onClick={() => navigate({view:"LIST"})}><List aria-hidden="true" />List</Button>
             <Button variant="ghost" size="sm" className={cn("h-7 px-2.5 text-xs", filters.view === "KANBAN" ? "bg-background text-foreground shadow-xs hover:bg-background" : "text-muted-foreground")} aria-pressed={filters.view === "KANBAN"} disabled={pending} onClick={() => navigate({view:"KANBAN"})}><Columns3 aria-hidden="true" />Kanban</Button>
           </div>
-          <p className="text-xs text-muted-foreground" role="status"><span className="font-medium text-foreground tabular-nums">{total.toLocaleString("en-GB")}</span> {total === 1 ? "lead" : "leads"}{pending && <Loader2 className="ml-2 inline size-3 animate-spin" aria-label="Loading" />}</p>
+          <p className="text-xs whitespace-nowrap text-muted-foreground" role="status"><span className="font-medium text-foreground tabular-nums">{total.toLocaleString("en-GB")}</span> {total === 1 ? "lead" : "leads"}{pending && <Loader2 className="ml-2 inline size-3 animate-spin" aria-label="Loading" />}</p>
         </div>
+        <LeadFilterBar key={JSON.stringify(filters)} data={data} pending={pending} onChange={navigate} />
         <LeadDateRangeMenu key={`${filters.range}:${filters.createdFrom}:${filters.createdTo}`} filters={filters} pending={pending} onChange={navigate} />
       </div>
-
-      <LeadFilterBar key={JSON.stringify(filters)} data={data} pending={pending} onChange={navigate} />
 
       {filters.view === "KANBAN" ? <LeadsKanban key={`${organization.id}:${JSON.stringify(filters)}`} data={data} /> : leads.length === 0
         ? <EmptyState icon={UsersRound} title={hasFilters || filters.page > 1 || dated ? "No leads in this view" : "No leads yet"}
@@ -156,6 +156,7 @@ export function LeadsList({ data }: { data: LeadListData }) {
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
+          {filters.view === "KANBAN" && <span id="kanban-help" className="hidden lg:inline">Drag a card to another stage, or use its menu. Columns show this page of results.</span>}
         </div>
         <div className="flex items-center gap-1"><Button variant="outline" size="sm" className="h-7 text-xs" disabled={pending || filters.page <= 1} onClick={() => navigate({page:filters.page-1})}><ChevronLeft aria-hidden="true" />Previous</Button><span className="px-2 text-xs tabular-nums text-muted-foreground" aria-current="page">{filters.page} / {pageCount}</span><Button variant="outline" size="sm" className="h-7 text-xs" disabled={pending || !hasNext} onClick={() => navigate({page:filters.page+1})}>Next<ChevronRight aria-hidden="true" /></Button></div>
       </nav>
