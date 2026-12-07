@@ -5,7 +5,7 @@ The submission package for the permission **`ads_read`**, for the Meta app **Est
 It lets a real estate agency connect its own Meta **ad accounts** in EstateOS, so each campaign's spend is read automatically and the agency sees what each lead cost (Phase 7F, [CAMPAIGNS_PLAN.md](CAMPAIGNS_PLAN.md)). EstateOS only **reads**; it never creates, edits or pauses ads.
 
 - **What to ask for:** **Advanced Access** to `ads_read`. Standard access already works, but only for ad accounts of people with a role on the app. Advanced Access lets any agency connect its own ad accounts.
-- **Submit it together with the Lead Ads permissions** ([META_LEAD_ADS_APP_REVIEW.md](META_LEAD_ADS_APP_REVIEW.md)): one request with six permissions, sent after the WhatsApp review has its result. The text blocks below are written for Meta's reviewers. Paste each one into the matching box for `ads_read`.
+- **Submit it together with the Lead Ads permissions** ([META_LEAD_ADS_APP_REVIEW.md](META_LEAD_ADS_APP_REVIEW.md)): one request with six permissions, now (the WhatsApp review was approved and the app published on 2026-12-07). The text blocks below are written for Meta's reviewers. Paste each one into the matching box for `ads_read`.
 - **Not needed now:** *Ads Management Standard Access* (higher Marketing API rate limits). EstateOS reads a few hundred rows per ad account every 6 hours, well within standard limits. It can be requested later, once many agencies are connected.
 
 ---
@@ -50,7 +50,7 @@ It lets a real estate agency connect its own Meta **ad accounts** in EstateOS, s
 | 3 | Click **Connect Meta ad accounts**. Facebook's Login for Business dialog opens. **Pause on the permissions screen** so `ads_read` is readable. | "Facebook Login for Business asks only for ads_read (read-only)." |
 | 4 | Choose **one** ad account (for example *Faza Home Online*) and continue. | "The admin chooses which ad accounts to share." |
 | 5 | The return page shows **"Connected: Faza Home Online"**, then Ad accounts opens with the account, its currency and "Last read". | "ads_read: EstateOS lists the chosen ad account and reads its last 90 days of spend." |
-| 6 | Go **Back to campaigns**. Set **From** to a date before the campaign's spend (for example 1 September) and click **Apply**. Show the campaign row with its **Spend**. | "ads_read: each campaign's daily spend (from the ad account's insights) appears next to its leads." |
+| 6 | Go **Back to campaigns**. Click **90 days** (or set **From** to a date before the campaign's spend; the list updates at once). Show the campaign row with its **Spend**. | "ads_read: each campaign's daily spend (from the ad account's insights) appears next to its leads." |
 | 7 | Open the campaign. Show the **Spend** card with its entries marked **Meta**, and the figures at the top. | "Spend per day, read from Meta. Cost per lead appears when the campaign has leads." |
 | 8 | Back in **Ad accounts**, click **Sync now**. The message "Synced: … campaigns" appears. | "EstateOS re-reads recent days every 6 hours, or on request. It never changes anything in Meta." |
 | 9 | Click **Disconnect** and confirm. The list is empty again. | "Disconnecting deletes EstateOS's access. Spend already read stays in the agency's reports." |
@@ -96,7 +96,7 @@ When you've finished recording, connect the ad accounts again so staging keeps s
 
 ## 6. After approval
 
-1. Publish the app, together with the Lead Ads permissions.
+1. The app is already published (2026-12-07); approval simply opens ad-account connecting to every agency.
 2. Any agency can then connect its own ad accounts from Marketing → Ad accounts.
 3. Before production:
    - move the redirect URI `…/api/campaigns/meta/callback` and the legal URLs to the production domain;

@@ -5,7 +5,7 @@ The submission package for the Meta app **EstateOS RE** (App ID 1837332403959295
 It asks for the permissions EstateOS needs so a real estate agency can connect its own Facebook Pages and receive the leads from its Facebook and Instagram lead ads in the EstateOS CRM.
 
 - **Permissions:** `leads_retrieval`, `pages_show_list`, `pages_read_engagement`, `pages_manage_metadata`, `pages_manage_ads`.
-- **When to submit:** after the pending WhatsApp review (submitted 2026-11-18) has its result. Then submit these as a new request, and publish the app once they're approved.
+- **When to submit:** now. The WhatsApp review was approved and the app was published on 2026-12-07; leads already arrive by webhook within seconds. Submit these five together with `ads_read` ([META_ADS_READ_APP_REVIEW.md](META_ADS_READ_APP_REVIEW.md)) as one request.
 - **The text blocks** under "Copy this" are written for Meta's reviewers. Paste each into the matching box in **App Review → Requests → Edit** for that permission.
 
 ---
@@ -74,7 +74,7 @@ It asks for the permissions EstateOS needs so a real estate agency can connect i
 | 6 | Show the Page row: name, **Receiving leads**, and the **forms table** with "EstateOS test form 11/26". | "pages_manage_metadata: the Page is subscribed to our leadgen webhook. pages_manage_ads: its lead forms are listed." |
 | 7 | Click **Edit** on the form. Show the panel: on/off, branch, and **Budget → "What's your Budget?"**. Click **Save**. | "pages_manage_ads: the admin chooses how each form's questions fill the CRM." |
 | 8 | In a new tab, open the **Lead Ads Testing Tool** (`developers.facebook.com/tools/lead-ads-testing`). Choose the Page and form, then click **Create lead**. | "A test lead is submitted to the Page's lead form." |
-| 9 | Back in EstateOS, click **Import recent leads**. The message "1 new lead imported from Estate OS test lead" appears. | "leads_retrieval: EstateOS reads the new lead from the Page's form." |
+| 9 | Back in EstateOS, wait a few seconds. The bell's count goes up and a pop-up shows **"New Meta ad lead…"** with the lead's name. (If nothing arrives within a minute, click **Import recent leads**.) | "Meta notifies EstateOS (leadgen webhook) and leads_retrieval reads the new lead within seconds." |
 | 10 | Open **Leads**. The new lead is at the top, with source "Meta - EstateOS test form…". Open it. | "The lead is now in the agency's CRM, ready to be assigned and followed up." |
 | 11 | Scroll to the **Lead ad enquiry** card. Show the answers, then open **Ad details from Meta**. | "leads_retrieval: the person's answers and the form and lead IDs are shown to the agency's staff." |
 | 12 | Back in **Settings → Meta Lead Ads**, open **⋯ → Disconnect** and confirm. | "pages_manage_metadata: disconnecting removes the webhook subscription. The agency's existing leads stay." |
@@ -93,7 +93,7 @@ Upload the same video for each of the five permissions in the submission.
 > 2. Go to Settings → Meta Lead Ads and click "Connect Facebook". Sign in with a Facebook account that administers a Page with a lead form, and choose that Page in Facebook's dialog.
 > 3. EstateOS shows the Page as "Receiving leads" and lists its lead forms. Click "Edit" on a form to see the form settings (on/off, branch, question mapping).
 > 4. Create a test lead for that Page and form with the Lead Ads Testing Tool: https://developers.facebook.com/tools/lead-ads-testing
-> 5. In EstateOS click "Import recent leads" (EstateOS also checks every 15 minutes, and receives the leadgen webhook once the app is live). Open Leads: the new lead is at the top. Open it to see the "Lead ad enquiry" card with the answers from the form.
+> 5. Within seconds EstateOS receives Meta's leadgen webhook: the notification bell shows the new lead ("Import recent leads" also reads leads on request, and EstateOS checks every 15 minutes as a safety net). Open Leads: the new lead is at the top. Open it to see the "Lead ad enquiry" card with the answers from the form.
 > 6. Settings → Meta Lead Ads → "⋯" → Disconnect removes the Page and its webhook subscription.
 >
 > Reviewer login: [the reviewer account email and password, as entered for the WhatsApp review]
@@ -125,7 +125,7 @@ Paste the reviewer email and password into Meta's form only, never into this fil
 
 ## 6. After approval
 
-1. Publish the app (**Publish** in the app dashboard).
+1. The app is already published (2026-12-07).
 2. In the Lead Ads Testing Tool, create a test lead and click **Track status**. It should show **Success**, and the lead should appear in EstateOS within seconds, without clicking Import.
 3. Other agencies can then connect their own Pages from Settings → Meta Lead Ads.
 4. Before production: move the legal URLs and the app's redirect and webhook URLs from staging to the production domain.
