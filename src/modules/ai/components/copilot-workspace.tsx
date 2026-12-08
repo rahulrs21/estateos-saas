@@ -22,6 +22,7 @@ import { useVoiceSession } from "../voice/useVoiceSession";
 import { VoiceModeOverlay } from "../voice/VoiceModeOverlay";
 import { MarkdownView } from "./markdown-view";
 import { RecordCards, RecordTables } from "./record-cards";
+import { formatDubaiTime } from "@/modules/leads/format-date";
 
 const SUGGESTIONS = [
   "Find available apartments in Dubai Marina.",
@@ -53,7 +54,7 @@ const localId = () => `local-${Math.random().toString(36).slice(2)}`;
 function relativeDate(value: string) {
   const date = new Date(value);
   const days = Math.floor((Date.now() - date.getTime()) / 86_400_000);
-  if (days < 1) return date.toLocaleTimeString("en-AE", {hour: "2-digit", minute: "2-digit"});
+  if (days < 1) return formatDubaiTime(value);
   if (days < 7) return date.toLocaleDateString("en-AE", {weekday: "short"});
   return date.toLocaleDateString("en-AE", {day: "numeric", month: "short"});
 }

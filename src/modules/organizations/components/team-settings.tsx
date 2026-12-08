@@ -17,10 +17,11 @@ import { canonicalUuid } from "../server/identifiers";
 import { canReinviteRecipient } from "../server/invitation-policy";
 import type { getTeamPage } from "../server/team-service";
 import type { InvitationDelivery } from "../server/email-delivery";
+import { formatLeadDate } from "@/modules/leads/format-date";
 
 type Data = Awaited<ReturnType<typeof getTeamPage>>;
 const selectStyle = "h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
-const date = (value: string) => new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" }).format(new Date(value));
+const date = (value: string) => formatLeadDate(value, true);
 
 function DeliveryMessage({ delivery }: { delivery: InvitationDelivery | null }) {
   if (!delivery) return null;

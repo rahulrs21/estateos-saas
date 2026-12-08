@@ -19,6 +19,7 @@ import {
   createTemplate, deleteTemplate, getBrandSettings, listTemplates, saveBrandSettings, updateTemplate, type BrandSettings, type ContentTemplate,
 } from "../client";
 import { textareaClass } from "./content-fields";
+import { formatLeadDate } from "@/modules/leads/format-date";
 
 const selectClass = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm disabled:opacity-60";
 
@@ -140,7 +141,7 @@ export function ContentSettings({organizationId}: {organizationId: string}) {
             <p className="text-xs text-muted-foreground">Stored for future branded exports. It is not sent to Claude.</p></div>
           <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="brand-disclaimer">Marketing disclaimer</Label><textarea id="brand-disclaimer" name="marketingDisclaimer" className={cn(textareaClass, "min-h-16")} maxLength={1000} disabled={!canEdit} defaultValue={profile?.marketingDisclaimer ?? ""} placeholder="Wording approved by your company, if any" /></div>
           {canEdit && <div className="flex items-center justify-between gap-3 sm:col-span-2">
-            <p className="text-xs text-muted-foreground">{profile ? `Last updated ${new Date(profile.updatedAt).toLocaleString("en-AE")}${profile.updatedBy ? ` by ${profile.updatedBy}` : ""}.` : "Not configured yet."}</p>
+            <p className="text-xs text-muted-foreground">{profile ? `Last updated ${formatLeadDate(profile.updatedAt, true)}${profile.updatedBy ? ` by ${profile.updatedBy}` : ""}.` : "Not configured yet."}</p>
             <Button type="submit" disabled={savingBrand}>{savingBrand ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}Save brand settings</Button>
           </div>}
         </form>}

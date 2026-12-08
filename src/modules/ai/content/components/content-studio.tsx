@@ -23,6 +23,7 @@ import {
 import { DraftEditor, statusVariant, type GenerationRequest } from "./draft-editor";
 import { textareaClass } from "./content-fields";
 import { SourcePicker } from "./source-picker";
+import { formatDubaiTime } from "@/modules/leads/format-date";
 
 const selectClass = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm disabled:opacity-60";
 
@@ -45,7 +46,7 @@ const STAGES: Array<{id: GenerationState["stage"]; label: string}> = [
 const relative = (value: string) => {
   const date = new Date(value);
   const days = Math.floor((Date.now() - date.getTime()) / 86_400_000);
-  if (days < 1) return date.toLocaleTimeString("en-AE", {hour: "2-digit", minute: "2-digit"});
+  if (days < 1) return formatDubaiTime(value);
   if (days < 7) return date.toLocaleDateString("en-AE", {weekday: "short"});
   return date.toLocaleDateString("en-AE", {day: "numeric", month: "short"});
 };

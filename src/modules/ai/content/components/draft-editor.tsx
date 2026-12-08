@@ -23,6 +23,7 @@ import {
 } from "../client";
 import { contentToPlainText, type LocalizedContent } from "../schemas";
 import { ContentPreview, FieldsEditor, localeProps, textareaClass } from "./content-fields";
+import { formatLeadDate } from "@/modules/leads/format-date";
 
 const selectClass = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm";
 
@@ -34,7 +35,7 @@ const WARNING_TITLES: Record<string, string> = {
 
 export const statusVariant = (status: DraftStatus) => status === "APPROVED" ? "default" as const : status === "ARCHIVED" ? "outline" as const : "secondary" as const;
 
-const formatTime = (value: string | null) => value ? new Date(value).toLocaleString("en-AE", {dateStyle: "medium", timeStyle: "short"}) : "Unknown";
+const formatTime = (value: string | null) => value ? formatLeadDate(value, true) : "Unknown";
 
 export interface GenerationRequest { mode: "REGENERATE" | "ALTERNATIVE"; customInstructions?: string; length?: ContentLength }
 

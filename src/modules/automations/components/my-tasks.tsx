@@ -47,7 +47,7 @@ const EASE = [0.2, 0, 0, 1] as const;
 const COLUMNS = "md:grid md:grid-cols-[1.25rem_minmax(0,2.2fr)_minmax(0,1.5fr)_8.5rem_10.5rem_2rem] md:items-center md:gap-4";
 
 const viewerTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-const timeFormat = new Intl.DateTimeFormat("en-AE", {hour: "2-digit", minute: "2-digit", hour12: false});
+const timeFormat = new Intl.DateTimeFormat("en-US", {hour: "numeric", minute: "2-digit", hour12: true});
 const dayFormat = new Intl.DateTimeFormat("en-AE", {weekday: "short", day: "numeric", month: "short"});
 
 function toRows(data: MyTasks, now: Date, timeZone: string): Row[] {

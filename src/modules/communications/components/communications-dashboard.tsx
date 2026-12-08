@@ -13,6 +13,7 @@ import { communicationsGet, errorMessage, formatDuration } from "../client";
 import { CALL_OUTCOME_LABELS } from "../model";
 import type { CommunicationDashboardView } from "../server/hub";
 import { AgentName, CallActivityChart, HubCallRow, HubStat, Segmented } from "./hub-ui";
+import { twelveHour } from "@/modules/leads/format-date";
 
 type ListKey = "recent" | "missed" | "leadCalls" | "needsFollowUp";
 const LISTS: Record<ListKey, {label: string; empty: string}> = {
@@ -24,7 +25,7 @@ const LISTS: Record<ListKey, {label: string; empty: string}> = {
 
 const agendaDay = new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Dubai", day: "numeric"});
 const agendaMonth = new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Dubai", month: "short"});
-const agendaTime = new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Dubai", weekday: "short", hour: "2-digit", minute: "2-digit"});
+const agendaTime = twelveHour({timeZone: "Asia/Dubai", weekday: "short", minute: "2-digit"});
 
 /** A date block, the item and its time; overdue follow-ups are marked in text as well as colour. */
 function AgendaItem({at, href, title, meta, icon: Icon, overdue}: {at: string; href: string; title: string; meta: ReactNode; icon: typeof Eye; overdue: boolean}) {

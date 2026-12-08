@@ -12,10 +12,11 @@ import { Label } from "@/components/ui/label";
 import { STATUS_LABELS, errorMessage, websitesGet, websitesSend } from "../client";
 import { DESIGN_STYLES, DESIGN_STYLE_LABELS } from "../registry";
 import type { websitesOverview } from "../server/service";
+import { formatLeadDate } from "@/modules/leads/format-date";
 
 type Overview = Awaited<ReturnType<typeof websitesOverview>>;
 
-const dateTime = (iso: string) => new Intl.DateTimeFormat("en-GB", {day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dubai"}).format(new Date(iso));
+const dateTime = (iso: string) => formatLeadDate(iso, true);
 
 export function StatusBadge({status, live}: {status: string; live?: boolean}) {
   return <span className="inline-flex flex-wrap items-center gap-1">

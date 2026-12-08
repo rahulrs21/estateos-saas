@@ -2,6 +2,7 @@ import { useSyncExternalStore, type MouseEvent } from "react";
 import { Globe, Inbox, Mail, MessageCircle, UserRound, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CHANNEL_LABELS, type InboxChannel } from "../model";
+import { twelveHour } from "@/modules/leads/format-date";
 
 /** Shared pieces of the inbox's mail-client layout: avatars, channel marks and compact dates (Dubai time, like the rest of EstateOS). */
 
@@ -50,10 +51,10 @@ const ZONE = "Asia/Dubai";
 const dayKey = (date: Date) => new Intl.DateTimeFormat("en-CA", {timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit"}).format(date);
 const valid = (value: string | null | undefined) => { const date = new Date(value ?? ""); return Number.isFinite(date.getTime()) ? date : null; };
 
-/** The time of day, "13:28". */
+/** The time of day, "1:28 PM". */
 export function clockTime(value: string | null | undefined) {
   const date = valid(value);
-  return date ? new Intl.DateTimeFormat("en-GB", {timeZone: ZONE, hour: "2-digit", minute: "2-digit"}).format(date) : "";
+  return date ? twelveHour({timeZone: ZONE, minute: "2-digit"}).format(date) : "";
 }
 
 /** A list date the way mail clients show it: the time today, "Yesterday", "11 Nov" this year, otherwise "11 Nov 2025". */

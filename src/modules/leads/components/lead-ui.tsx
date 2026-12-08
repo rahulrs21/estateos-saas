@@ -45,15 +45,7 @@ export function LeadFormMessage({ message, success = false }: { message: string;
   return <p role={success ? "status" : "alert"} className={cn("rounded-lg border px-4 py-3 text-sm leading-6", success ? "border-primary/20 bg-primary/5 text-primary" : "border-destructive/20 bg-destructive/5 text-destructive")}>{message}</p>;
 }
 
-export function formatLeadDate(value: string | null | undefined, includeTime = false) {
-  if (!value) return "Not scheduled";
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return "Date unavailable";
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Dubai", day: "numeric", month: "short", year: "numeric",
-    ...(includeTime ? { hour: "2-digit", minute: "2-digit" } as const : {}),
-  }).format(date);
-}
+export { formatLeadDate } from "../format-date";
 
 /** datetime-local controls are displayed in Dubai time, regardless of browser locale. */
 export function toDubaiDateTimeInput(value: string | null | undefined) {

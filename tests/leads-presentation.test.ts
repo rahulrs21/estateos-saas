@@ -109,3 +109,23 @@ test("a Meta lead ad enquiry is read from the capture activity, defensively", ()
   const bare = leadAdEnquiryFrom({kind: "AD_LEAD_CAPTURED", createdAt, metadata: {platform: "messenger"}});
   assert.deepEqual({platform: bare?.platform, answers: bare?.answers.length, page: bare?.pageName}, {platform: null, answers: 0, page: null});
 });
+
+test("CRM dates show Dubai time on the 12-hour clock with AM or PM", async () => {
+  const { formatLeadDate } = await import("../src/modules/leads/format-date");
+  assert.equal(formatLeadDate("2026-12-08T06:41:22Z", true), "8 Dec 2026, 10:41 AM");
+  assert.equal(formatLeadDate("2026-12-08T20:05:00Z", true), "9 Dec 2026, 12:05 AM", "after midnight in Dubai is the next day");
+  assert.equal(formatLeadDate("2026-12-08T09:30:00Z", true), "8 Dec 2026, 1:30 PM");
+  assert.equal(formatLeadDate("2026-12-08T06:41:22Z"), "8 Dec 2026", "the date alone has no time");
+  assert.equal(formatLeadDate(null, true), "Not scheduled");
+  assert.equal(formatLeadDate("not a date", true), "Date unavailable");
+  assert.doesNotMatch(formatLeadDate("2026-12-08T06:41:22Z", true), /[  ]/, "plain spaces only, so server and browser text match");
+});
+
+test("short times and the 12-hour drop-in formatter print AM or PM in capitals", async () => {
+  const { formatDubaiShort, formatDubaiTime, twelveHour } = await import("../src/modules/leads/format-date");
+  assert.equal(formatDubaiTime("2026-12-08T09:28:00Z"), "1:28 PM");
+  assert.equal(formatDubaiTime(null), "");
+  assert.equal(formatDubaiShort("2026-12-08T06:41:22Z"), "8 Dec, 10:41 AM");
+  assert.equal(twelveHour({timeZone: "Asia/Dubai", weekday: "short", minute: "2-digit"}).format(new Date("2026-12-08T10:30:00Z")), "Tue 2:30 PM");
+  assert.equal(twelveHour({timeZone: "Asia/Dubai", day: "numeric", month: "short", minute: "2-digit"}).format(new Date("2026-12-07T20:00:00Z")), "8 Dec, 12:00 AM");
+});

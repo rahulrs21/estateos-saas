@@ -30,4 +30,5 @@ export function useLiveClock(): Date | null {
 
 export const WORKSPACE_TIME_ZONE = "Asia/Dubai";
 export const clockDate = new Intl.DateTimeFormat("en-AE", {timeZone: WORKSPACE_TIME_ZONE, weekday: "short", day: "numeric", month: "short"});
-export const clockTime = new Intl.DateTimeFormat("en-GB", {timeZone: WORKSPACE_TIME_ZONE, hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false});
+/** "10:51:06 AM": the 12-hour clock with AM/PM in capitals. */
+export const clockTime = new Intl.DateTimeFormat("en-US", {timeZone: WORKSPACE_TIME_ZONE, hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true});

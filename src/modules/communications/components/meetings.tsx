@@ -18,6 +18,7 @@ import { MEETING_PROVIDERS, MEETING_PROVIDER_LABELS, MEETING_STATUS_LABELS, need
 import type { MeetingListView, MeetingView } from "../server/meetings";
 import { AcceptFollowUp, SUMMARY_CONFIDENCE, SummarySections } from "./call-summary-panel";
 import { Segmented } from "./hub-ui";
+import { formatDubaiTime, twelveHour } from "@/modules/leads/format-date";
 
 type Option = {id: string; name: string};
 const FOLLOW_UP_KINDS = ["FOLLOW_UP", "CLARIFY_BUDGET", "SHARE_PAYMENT_PLAN", "ALTERNATIVE_PROPERTY"];
@@ -103,7 +104,7 @@ function ScheduleMeeting({subject, organizationId, onDone}: {subject: {kind: "LE
 
 const meetingDay = new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Dubai", day: "numeric"});
 const meetingMonth = new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Dubai", month: "short"});
-const meetingTime = new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Dubai", weekday: "short", hour: "2-digit", minute: "2-digit"});
+const meetingTime = twelveHour({timeZone: "Asia/Dubai", weekday: "short", minute: "2-digit"});
 const STATUS_TONE: Record<MeetingStatus, string> = {
   SCHEDULED: "bg-(--tile-blue) text-(--tile-blue-fg)", COMPLETED: "bg-(--tile-green) text-(--tile-green-fg)",
   CANCELLED: "bg-muted text-muted-foreground", NO_SHOW: "bg-(--tile-rose) text-(--tile-rose-fg)",
@@ -262,7 +263,7 @@ export function MeetingDetail({meetingId, organizationId}: {meetingId: string; o
   return <div className="space-y-5">
     <Card className="gap-4 py-5 shadow-xs ring-border"><CardHeader className="px-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="space-y-1">
       <CardTitle role="heading" aria-level={2}>{meeting.title}</CardTitle>
-      <CardDescription>{formatLeadDate(meeting.startsAt, true)} – {new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Dubai", hour: "2-digit", minute: "2-digit"}).format(new Date(meeting.endsAt))} (Dubai) · {MEETING_PROVIDER_LABELS[meeting.provider as MeetingProvider]}</CardDescription></div>
+      <CardDescription>{formatLeadDate(meeting.startsAt, true)} – {formatDubaiTime(meeting.endsAt)} (Dubai) · {MEETING_PROVIDER_LABELS[meeting.provider as MeetingProvider]}</CardDescription></div>
       <Badge variant={statusVariant(meeting.status)} data-testid="meeting-status">{MEETING_STATUS_LABELS[meeting.status as MeetingStatus]}</Badge></div></CardHeader>
       <CardContent className="space-y-4 px-5 text-sm">
         <dl className="grid gap-3 sm:grid-cols-2">

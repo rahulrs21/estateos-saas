@@ -2,6 +2,7 @@
 
 import type { automationMetrics, getExecution, getWorkflow, listExecutions, listWorkflows } from "./server/workflows";
 import type { listMyTasks } from "./server/tasks";
+import { twelveHour } from "@/modules/leads/format-date";
 
 interface ApiError { error?: {code?: string; message?: string; issues?: string[]} }
 
@@ -68,5 +69,5 @@ export const ERROR_CODE_LABELS: Record<string, string> = {
 export const describeError = (code: string | null | undefined) => code ? ERROR_CODE_LABELS[code] ?? `Error code ${code}.` : "";
 
 export const dateTime = (iso: string | null | undefined, timeZone = "Asia/Dubai") => iso
-  ? new Intl.DateTimeFormat("en-GB", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone}).format(new Date(iso)) : "—";
+  ? twelveHour({day: "numeric", month: "short", minute: "2-digit", timeZone}).format(new Date(iso)) : "—";
 export const duration = (ms: number | null | undefined) => ms === null || ms === undefined ? "—" : ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 60_000)} min`;

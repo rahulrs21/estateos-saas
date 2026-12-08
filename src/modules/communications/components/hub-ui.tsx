@@ -14,6 +14,7 @@ import { LeadAvatar } from "@/modules/leads/components/lead-ui";
 import { formatDuration } from "../client";
 import type { DailyCalls } from "../metrics";
 import { CALL_DIRECTION_LABELS, CALL_OUTCOME_LABELS, CALL_STATUS_LABELS, type CallDirection, type CallOutcome, type CallStatus } from "../model";
+import { twelveHour } from "@/modules/leads/format-date";
 
 /*
  * Shared pieces of the communication hub. Colour always comes with text: the
@@ -35,7 +36,7 @@ export function CallDirectionIcon({call, className}: {call: CallLike; className?
   return <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", toneClass[callTone(call)], className)} aria-hidden="true">{icon}</span>;
 }
 
-const timeFormat = new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Dubai", hour: "2-digit", minute: "2-digit"});
+const timeFormat = twelveHour({timeZone: "Asia/Dubai", minute: "2-digit"});
 const dayFormat = new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Dubai", day: "numeric", month: "short"});
 const dayKey = new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Dubai", year: "numeric", month: "2-digit", day: "2-digit"});
 

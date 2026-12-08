@@ -131,7 +131,7 @@ export function LeadDetail({ data, propertySection, salesSection, callSection }:
         <HeaderFact icon={<MapPin />} label="Location">{lead.preferredLocation || <span className="font-normal text-muted-foreground">Not provided</span>}</HeaderFact>
         <HeaderFact icon={<UserRound />} label="Agent">{agent || <span className="font-normal text-muted-foreground">Unassigned</span>}</HeaderFact>
         <HeaderFact icon={<CalendarClock />} label="Next follow-up">{lead.followUpAt ? <time dateTime={lead.followUpAt}>{formatLeadDate(lead.followUpAt, true)}</time> : <span className="font-normal text-muted-foreground">Not scheduled</span>}</HeaderFact>
-        <HeaderFact icon={<Clock3 />} label="Created"><time dateTime={lead.createdAt}>{formatLeadDate(lead.createdAt)}</time></HeaderFact>
+        <HeaderFact icon={<Clock3 />} label="Created"><time dateTime={lead.createdAt}>{formatLeadDate(lead.createdAt, true)}</time></HeaderFact>
       </div>
     </Card>
     {lead.archivedAt && <div role="status" className="rounded-xl border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">Archived on {formatLeadDate(lead.archivedAt, true)}. This record and its history are available for reference.</div>}

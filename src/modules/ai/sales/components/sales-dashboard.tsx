@@ -11,6 +11,7 @@ import { selectClassName } from "@/modules/leads/components/lead-ui";
 import type { PipelineSummaryOutput } from "../analysis";
 import { errorMessage, salesGet, salesSend, type PipelineSummaryView, type SalesDashboardView } from "../client";
 import { PRIORITY_LABELS } from "../scoring";
+import { formatDubaiShort, formatLeadDate } from "@/modules/leads/format-date";
 
 const label = (status: string) => status.replaceAll("_", " ").toLowerCase().replace(/^./, char => char.toUpperCase());
 
@@ -117,7 +118,7 @@ export function SalesDashboard({organizationId}: {organizationId: string}) {
           <Tile title="Not assessed" value={metrics.aiPriority.notAssessed} hint="Open a lead and click Evaluate score" />
         </div>{metrics.aiPriority.overriddenByReview > 0 && <p className="mt-2 text-xs text-muted-foreground">{metrics.aiPriority.overriddenByReview} priority(ies) changed by a person&apos;s review.</p>}</CardContent></Card>
 
-      <p className="text-[11px] text-muted-foreground">Counts of stored records at {new Date(metrics.asOf).toLocaleString("en-GB", {timeZone: "Asia/Dubai"})} (Dubai). {view.coverage.leadsComplete ? "" : `Only the first ${view.coverage.leadsLoaded} of ${view.coverage.leadsInScope} leads were loaded. `}No forecasts or conversion probabilities are shown: EstateOS does not yet have the historical outcomes needed to validate them.</p>
+      <p className="text-[11px] text-muted-foreground">Counts of stored records at {formatLeadDate(metrics.asOf, true)} (Dubai). {view.coverage.leadsComplete ? "" : `Only the first ${view.coverage.leadsLoaded} of ${view.coverage.leadsInScope} leads were loaded. `}No forecasts or conversion probabilities are shown: EstateOS does not yet have the historical outcomes needed to validate them.</p>
     </section>
 
     <section aria-labelledby="ai-insights" className="space-y-3">
@@ -126,7 +127,7 @@ export function SalesDashboard({organizationId}: {organizationId: string}) {
       {!view.aiAvailable && <p className="text-sm text-muted-foreground">Claude is not configured for this environment. The recorded metrics above are unaffected.</p>}
       {summaryError && <p role="alert" className="text-sm text-destructive">{summaryError}</p>}
       {summary && <Card className="border-primary/20 bg-primary/5 shadow-xs"><CardContent className="space-y-3 py-5 text-sm">
-        <div className="flex flex-wrap items-center gap-2"><Badge variant="outline">AI-generated</Badge><span className="text-[11px] text-muted-foreground">{summary.scope} · {new Date(summary.createdAt).toLocaleString("en-GB", {timeZone: "Asia/Dubai"})}</span></div>
+        <div className="flex flex-wrap items-center gap-2"><Badge variant="outline">AI-generated</Badge><span className="text-[11px] text-muted-foreground">{summary.scope} · {formatLeadDate(summary.createdAt, true)}</span></div>
         <p className="font-medium">{summary.summary.headline}</p>
         {summary.summary.observations.length > 0 && <ul className="list-disc space-y-1 pl-5">{summary.summary.observations.map((item, index) => <li key={index}>{item}</li>)}</ul>}
         {summary.summary.suggestedFocus.length > 0 && <><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Suggested focus</p><ul className="list-disc space-y-1 pl-5">{summary.summary.suggestedFocus.map((item, index) => <li key={index}>{item}</li>)}</ul></>}
@@ -134,7 +135,7 @@ export function SalesDashboard({organizationId}: {organizationId: string}) {
         {summary.unverifiedFigures.length > 0 && <p className="flex gap-1 text-[11px] text-amber-700 dark:text-amber-300"><AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden="true" />Figures not found in the recorded metrics: {summary.unverifiedFigures.join(", ")}. Treat them as unverified.</p>}
         <p className="text-[11px] text-muted-foreground">Written by Claude from the recorded metrics above. The metrics are the source of truth.</p>
       </CardContent></Card>}
-      {view.recentSummaries.length > 0 && <div className="text-xs text-muted-foreground">Your recent summaries: {view.recentSummaries.map(item => <button key={item.id} type="button" className="ml-2 text-primary hover:underline" onClick={() => void openSummary(item.id)}>{new Date(item.createdAt).toLocaleString("en-GB", {timeZone: "Asia/Dubai", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"})}</button>)}</div>}
+      {view.recentSummaries.length > 0 && <div className="text-xs text-muted-foreground">Your recent summaries: {view.recentSummaries.map(item => <button key={item.id} type="button" className="ml-2 text-primary hover:underline" onClick={() => void openSummary(item.id)}>{formatDubaiShort(item.createdAt)}</button>)}</div>}
     </section>
   </div>;
 }

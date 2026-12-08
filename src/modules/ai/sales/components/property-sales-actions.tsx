@@ -8,13 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ViewingBriefOutput } from "../analysis";
 import { errorMessage, salesGet, salesSend, type LeadIntelligenceView } from "../client";
+import { formatDubaiShort } from "@/modules/leads/format-date";
 
 type MatchingLeads = {propertyAvailable: boolean; matches: Array<{leadId: string; name: string; status: string; reasons: string[]; listingTitle: string; link: string}>;
   totalMatches: number; coverage: {leadsReviewed: number; leadsInScope: number}; note: string | null};
 type PropertyViewing = {id: string; leadId: string; leadName: string; scheduledAt: string; status: string; customerConfirmation: string};
 type StoredBrief = {brief: ViewingBriefOutput; propertyReference: string};
 
-const dubai = (iso: string) => new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Dubai", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}).format(new Date(iso));
+const dubai = (iso: string) => formatDubaiShort(iso);
 
 /**
  * Property page actions. Matching leads are found by EstateOS rules over the

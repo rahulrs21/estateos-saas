@@ -14,8 +14,9 @@ import type { LeadAnalysisOutput, ViewingBriefOutput } from "../analysis";
 import { errorMessage, salesGet, salesSend, type LeadIntelligenceView } from "../client";
 import type { FollowUpSuggestion, SuggestionAction } from "../follow-ups";
 import { LEAD_READINESS, LEAD_TIMELINES, PRIORITY_LABELS, type AiLeadPriority } from "../scoring";
+import { formatLeadDate } from "@/modules/leads/format-date";
 
-const dubai = (iso: string | null | undefined) => iso ? new Intl.DateTimeFormat("en-GB", {timeZone: "Asia/Dubai", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"}).format(new Date(iso)) : "";
+const dubai = (iso: string | null | undefined) => iso ? formatLeadDate(iso, true) : "";
 const priorityTone: Record<AiLeadPriority, string> = {
   HIGH: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
   MEDIUM: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
@@ -248,7 +249,7 @@ function ViewingBrief({brief, createdAt, leadId, propertyId}: {brief: StoredBrie
   const [copied, setCopied] = useState(false);
   const list = (title: string, items: string[]) => items.length ? <div><h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h4><ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{items.map((item, index) => <li key={index}>{item}</li>)}</ul></div> : null;
   return <div className="mt-3 space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">Viewing summary: {brief.propertyReference} <Badge variant="outline" className="ml-1">AI-generated</Badge></p><p className="text-[11px] text-muted-foreground">{new Date(createdAt).toLocaleString("en-GB", {timeZone: "Asia/Dubai"})} · facts read {new Date(brief.factsReadAt).toLocaleString("en-GB", {timeZone: "Asia/Dubai"})}</p></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">Viewing summary: {brief.propertyReference} <Badge variant="outline" className="ml-1">AI-generated</Badge></p><p className="text-[11px] text-muted-foreground">{dubai(createdAt)} · facts read {dubai(brief.factsReadAt)}</p></div>
     <p className="text-sm leading-6">{brief.brief.summary}</p>
     <div className="grid gap-3 md:grid-cols-2">{list("Client requirements", brief.brief.clientRequirements)}{list("Property highlights", brief.brief.propertyHighlights)}{list("Questions to clarify", brief.brief.questionsToClarify)}{list("Comparison notes", brief.brief.comparisonNotes)}{list("Watch-outs", brief.brief.watchOuts)}</div>
     <div className="space-y-1.5"><Label htmlFor="post-viewing-message">Post-viewing WhatsApp draft (editable, not sent)</Label>

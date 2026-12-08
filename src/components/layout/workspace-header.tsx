@@ -61,6 +61,6 @@ function LiveClock() {
   const now = useLiveClock();
   return <div className="hidden items-center gap-2 border-r pr-3 text-right leading-tight lg:flex" aria-hidden="true">
     <span className="min-w-[88px] text-[11px] text-muted-foreground">{now ? clockDate.format(now) : " "}</span>
-    <span className="min-w-[84px] font-mono text-[13px] font-medium tabular-nums">{now ? clockTime.format(now) : " "}<span className="ml-1 font-sans text-[10px] font-normal text-muted-foreground">GST</span></span>
+    <span className="min-w-[124px] whitespace-nowrap font-mono text-[13px] font-medium tabular-nums">{now ? clockTime.format(now) : " "}<span className="ml-1 font-sans text-[10px] font-normal text-muted-foreground">GST</span></span>
   </div>;
 }
