@@ -72,7 +72,7 @@ export function LandingFooter() {
     <div className="mx-auto max-w-6xl px-5 pt-16 pb-10 sm:px-8">
       <div className="flex flex-col gap-10 border-b border-white/15 pb-12 lg:flex-row lg:justify-between">
         <div className="max-w-sm">
-          <Link href="/" className="flex items-center gap-2"><LogoMark className="bg-white/15" /><span className="text-xl font-semibold tracking-[-0.04em]">EstateOS</span></Link>
+          <Link href="/" className="flex items-center gap-2"><LogoMark className="size-9 rounded-[10px] ring-1 ring-white/25" /><span className="text-xl font-semibold tracking-[-0.04em]">EstateOS</span></Link>
           <p className="mt-4 text-[15px] leading-7 text-white/75">The real estate CRM for UAE agencies: leads, inventory, conversations and your team in one place.</p>
         </div>
         <nav aria-label="Footer" className="grid grid-cols-2 gap-10 sm:grid-cols-3">{columns.map(column => <div key={column.title}>

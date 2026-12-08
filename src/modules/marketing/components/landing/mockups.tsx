@@ -1,8 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import { motion, useReducedMotion } from "motion/react";
 import { Bell, Building2, CalendarClock, Check, CheckCheck, Globe, LayoutDashboard, Mail, MapPin, MessageCircle, Phone, Search, Sparkles, UsersRound, Workflow } from "lucide-react";
 import { cn } from "@/lib/utils";
+import logoMark from "../../assets/estateos-mark.svg";
 import { EASE } from "./primitives";
 
 /*
@@ -10,10 +12,9 @@ import { EASE } from "./primitives";
  * The names, prices and times are sample data for illustration only.
  */
 
+/** The EstateOS logo mark: the same image file as the favicon (src/app/icon.svg), never redrawn. */
 export function LogoMark({className}: {className?: string}) {
-  return <span aria-hidden="true" className={cn("flex size-8 shrink-0 items-end justify-center gap-[3px] rounded-[9px] bg-[#087563] p-[7px] text-white", className)}>
-    <span className="h-2.5 w-[3px] rounded-t-sm bg-current" /><span className="h-[18px] w-[3px] rounded-t-sm bg-current" /><span className="h-3.5 w-[3px] rounded-t-sm bg-current" />
-  </span>;
+  return <Image src={logoMark} alt="" aria-hidden="true" unoptimized className={cn("size-8 shrink-0 select-none", className)} draggable={false} />;
 }
 
 const initials = (name: string) => name.split(" ").map(part => part[0]).slice(0, 2).join("");
@@ -27,7 +28,7 @@ const BARS = [38, 52, 44, 66, 58, 74, 62, 88, 70, 82, 94, 78];
 export function DashboardMock() {
   return <div className="flex h-full w-full overflow-hidden rounded-[inherit] bg-[#f6f8fa] text-left text-[#182c34]">
     <aside className="hidden w-44 shrink-0 flex-col gap-1 border-r border-[#e3e9ed] bg-white p-3 sm:flex">
-      <div className="mb-3 flex items-center gap-2 px-1"><LogoMark className="size-6 rounded-md p-[5px]" /><span className="text-[13px] font-semibold">Estate<span className="text-[#087563]">OS</span></span></div>
+      <div className="mb-3 flex items-center gap-2 px-1"><LogoMark className="size-6" /><span className="text-[13px] font-semibold">Estate<span className="text-[#087563]">OS</span></span></div>
       {[[LayoutDashboard, "Dashboard", true], [UsersRound, "Leads"], [MessageCircle, "Inbox"], [Building2, "Projects"], [MapPin, "Map"], [CalendarClock, "Tasks"], [Workflow, "Automation"], [Sparkles, "AI Copilot"]].map(([Icon, label, active]) => {
         const I = Icon as typeof LayoutDashboard;
         return <span key={label as string} className={cn("flex items-center gap-2 rounded-md px-2 py-1.5 text-[11px]", active ? "bg-[#e9f3ef] font-semibold text-[#075f50]" : "text-[#526670]")}><I className="size-3.5" />{label as string}</span>;

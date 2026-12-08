@@ -6,6 +6,8 @@
 @import "../modules/websites/page-looks.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Landing page sky: set on <html> from the visitor's clock (src/app/(public)/page.tsx). */
+@custom-variant night (&:where([data-daypart="night"], [data-daypart="night"] *));
 
 @theme inline {
   --color-background: var(--background);

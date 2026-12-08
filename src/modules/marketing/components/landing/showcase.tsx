@@ -75,9 +75,9 @@ export function Integrations() {
     <SectionHeading eyebrow="Connected" title={<>Works with the channels<br className="hidden sm:block" /> your leads already use</>}>
       Connect your WhatsApp Business number, ad accounts and mailboxes once. Every enquiry and reply then lands on the right lead.
     </SectionHeading>
-    <ul className="mx-auto mt-10 flex max-w-md flex-wrap justify-center gap-2 px-5 sm:hidden">{INTEGRATIONS.map(item => <li key={item.label} className="flex items-center gap-2 rounded-full border border-black/5 bg-white py-1.5 pr-3.5 pl-1.5 text-[13px] font-semibold text-[#0b1f1c] shadow-sm">
+    <ul className="mx-auto mt-10 flex max-w-xl flex-wrap justify-center gap-2 px-5 lg:hidden">{INTEGRATIONS.map(item => <li key={item.label} className="flex items-center gap-2 rounded-full border border-black/5 bg-white py-1.5 pr-3.5 pl-1.5 text-[13px] font-semibold text-[#0b1f1c] shadow-sm">
       <span className="flex size-6 items-center justify-center rounded-full bg-[#e9f3ef] text-[#087563]"><item.icon className="size-3" aria-hidden="true" /></span>{item.label}</li>)}</ul>
-    <div ref={area} className="relative mx-auto mt-14 hidden aspect-[16/9] w-full max-w-4xl sm:block">
+    <div ref={area} className="relative mx-auto mt-14 hidden aspect-[16/9] w-full max-w-4xl lg:block">
       <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         {[34, 46].map(r => <ellipse key={r} cx="50" cy="50" rx={r} ry={r * 0.82} fill="none" stroke="#087563" strokeOpacity="0.14" strokeDasharray="1 1.6" vectorEffect="non-scaling-stroke" />)}
       </svg>
@@ -95,9 +95,9 @@ export function Integrations() {
         })}
       </motion.div>
       <Reveal className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
-        <div className="relative flex size-28 items-center justify-center rounded-[30px] bg-[#087563] shadow-[0_30px_60px_-20px_rgba(8,117,99,0.7)] sm:size-36">
-          <span className="absolute inset-0 rounded-[30px] bg-[#087563] motion-safe:animate-ping [animation-duration:3s] opacity-20" aria-hidden="true" />
-          <LogoMark className="size-16 rounded-2xl bg-white/15 p-4 sm:size-20" />
+        <div className="relative">
+          <span className="absolute inset-0 rounded-[26%] bg-[#087563] opacity-25 motion-safe:animate-ping [animation-duration:3s]" aria-hidden="true" />
+          <LogoMark className="relative size-24 drop-shadow-[0_24px_40px_rgba(8,117,99,0.45)] sm:size-28" />
         </div>
       </Reveal>
     </div>

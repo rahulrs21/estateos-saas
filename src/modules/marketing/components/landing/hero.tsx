@@ -1,11 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
-import { ArrowRight, Bell, Building2, CalendarClock, KeyRound, Menu, MessageCircle, Sparkles, UsersRound, Workflow, X } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Image from "next/image";
+import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { ArrowRight, Menu, X } from "lucide-react";
+import { Aurora } from "@/components/ui/aurora";
+import { Fog } from "@/components/ui/fog";
+import { ShootingStars } from "@/components/ui/shooting-stars";
 import { cn } from "@/lib/utils";
-import { AppFrame, DashboardMock, LogoMark } from "./mockups";
+import dashboardPreview from "../../assets/dashboard-preview.jpg";
+import skylineDay from "@/modules/preferences/assets/wallpapers/downtown-burj.jpg";
+import skylineNight from "@/modules/preferences/assets/wallpapers/skyline-sunset.jpg";
+import { AppFrame, LogoMark } from "./mockups";
 import { EASE, WordsIn } from "./primitives";
 
 const LINKS = [["Platform", "#platform"], ["Features", "#features"], ["AI", "#ai"], ["Automation", "#automation"], ["Security", "#security"]] as const;
@@ -46,83 +53,73 @@ export function LandingNav() {
   </header>;
 }
 
-const FLOATERS = [
-  {icon: UsersRound, className: "left-[7%] top-[22%] size-16", depth: 26, delay: 0},
-  {icon: MessageCircle, className: "left-[19%] top-[12%] size-12", depth: 14, delay: 0.6},
-  {icon: Building2, className: "left-[4%] top-[48%] size-20", depth: 34, delay: 1.2},
-  {icon: CalendarClock, className: "left-[17%] top-[60%] size-12", depth: 18, delay: 0.3},
-  {icon: Sparkles, className: "right-[8%] top-[14%] size-20", depth: 30, delay: 0.9},
-  {icon: KeyRound, className: "right-[4%] top-[40%] size-16", depth: 22, delay: 0.2},
-  {icon: Workflow, className: "right-[18%] top-[56%] size-12", depth: 16, delay: 1.5},
-  {icon: Bell, className: "right-[21%] top-[24%] size-11", depth: 12, delay: 0.4},
-];
-
-/** A frosted icon tile that drifts with the pointer and bobs gently. */
-function Floater({item, mouseX, mouseY, index}: {item: (typeof FLOATERS)[number]; mouseX: MotionValue<number>; mouseY: MotionValue<number>; index: number}) {
-  const reduce = useReducedMotion();
-  const x = useTransform(mouseX, value => value * item.depth);
-  const y = useTransform(mouseY, value => value * item.depth);
-  const Icon = item.icon;
-  return <motion.div aria-hidden="true" style={reduce ? undefined : {x, y}} className={cn("absolute hidden md:block", item.className)}
-    initial={reduce ? false : {opacity: 0, scale: 0.6}} animate={{opacity: 1, scale: 1}} transition={{duration: 0.9, delay: 0.4 + index * 0.08, ease: EASE}}>
-    <motion.div animate={reduce ? undefined : {y: [0, -10, 0]}} transition={{duration: 6 + (index % 3), repeat: Infinity, ease: "easeInOut", delay: item.delay}}
-      className="flex size-full items-center justify-center rounded-[28%] border border-white/35 bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.5),0_20px_40px_-20px_rgba(0,40,30,0.5)] backdrop-blur-md">
-      <Icon className="size-[42%]" strokeWidth={1.6} />
-    </motion.div>
-  </motion.div>;
+/**
+ * "day" or "night" on the visitor's own clock. An inline script in the page
+ * (src/app/(public)/page.tsx) sets it on <html> before the first paint, so the
+ * colours never flash; this hook reads it after hydration to start the right
+ * animated sky.
+ */
+function useDaypart() {
+  return useSyncExternalStore(() => () => undefined, () => document.documentElement.dataset.daypart === "night" ? "night" : "day", () => null);
 }
 
-/** The hero: brand gradient with light beams, floating tiles, the headline and a dashboard that flattens as you scroll. */
+/**
+ * The hero: a real Dubai skyline under the sky of the moment (drifting fog by
+ * day, aurora and shooting stars by night), the headline, and a real
+ * screenshot of the EstateOS dashboard that settles flat as you scroll.
+ */
 export function Hero() {
   const reduce = useReducedMotion();
+  const daypart = useDaypart();
   const stage = useRef<HTMLDivElement>(null);
-  const mouseX = useMotionValue(0);
-  const mouseY = useMotionValue(0);
-  const smoothX = useSpring(mouseX, {stiffness: 60, damping: 20});
-  const smoothY = useSpring(mouseY, {stiffness: 60, damping: 20});
   const {scrollYProgress} = useScroll({target: stage, offset: ["start end", "end start"]});
-  // The dashboard starts tilted back and settles flat as it reaches the middle of the screen.
-  const rotateX = useTransform(scrollYProgress, [0, 0.42], [28, 0]);
-  const scale = useTransform(scrollYProgress, [0, 0.42], [0.88, 1]);
-  const translateY = useTransform(scrollYProgress, [0, 0.42], [40, 0]);
+  const rotateX = useTransform(scrollYProgress, [0, 0.42], [24, 0]);
+  const scale = useTransform(scrollYProgress, [0, 0.42], [0.9, 1]);
+  const translateY = useTransform(scrollYProgress, [0, 0.42], [30, 0]);
+  const photoY = useTransform(scrollYProgress, [0, 1], [0, 90]);
 
-  return <section className="relative isolate overflow-hidden" onPointerMove={event => {
-    if (reduce || event.pointerType !== "mouse") return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    mouseX.set((event.clientX - rect.left) / rect.width - 0.5);
-    mouseY.set((event.clientY - rect.top) / rect.height - 0.5);
-  }}>
-    {/* Brand gradient, soft light beams and a fade into the page below. */}
-    <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-[92%] bg-[linear-gradient(135deg,#05584b_0%,#087563_38%,#0c9a77_70%,#19b98a_100%)]">
-      <div className="absolute inset-0 opacity-50 [background:repeating-linear-gradient(105deg,transparent_0_70px,rgba(255,255,255,0.09)_70px_120px,transparent_120px_220px)] [mask-image:linear-gradient(to_bottom,#000,transparent_85%)] motion-safe:animate-[landing-beams_18s_linear_infinite]" />
-      <div className="absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-[#9ff5d4]/20 blur-3xl" />
-      <div className="absolute inset-x-0 bottom-0 h-48 bg-linear-to-b from-transparent to-[#f7f9f8]" />
+  return <section className="relative isolate overflow-hidden">
+    {/* The sky, the skyline and the weather, back to front. Purely decorative. */}
+    <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-[min(1180px,100%)] overflow-hidden">
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,#cfe3ec_0%,#e6f0f1_42%,#f3f7f6_74%,#f7f9f8_100%)] night:bg-[linear-gradient(180deg,#01070c_0%,#041820_38%,#08302f_72%,#0d3d39_100%)]" />
+      {daypart === "night" && <>
+        <Aurora className="absolute inset-0 bg-transparent" colors={["#19b98a", "#19d3c5", "#3d7fd9", "#7b6cff"]} height={0.5} intensity={0.75} layers={2} reach={0.45} fade="bottom" interactive={false} />
+        <ShootingStars className="absolute inset-0 bg-transparent" haze={0.25} hazeColor="#0f8a74" starDensity={1.1} frequency={1.2} trailColor="#7ff2c8" interactive={false} />
+      </>}
+      <motion.div style={reduce ? undefined : {y: photoY}} className="absolute inset-x-0 top-[44%] h-[60%] sm:top-[47%]">
+        <Image src={skylineDay} alt="" fill priority sizes="100vw" placeholder="blur"
+          className="object-cover object-[50%_70%] [mask-image:linear-gradient(to_bottom,transparent,#000_28%,#000_62%,transparent)] night:hidden" />
+        <Image src={skylineNight} alt="" fill sizes="100vw" placeholder="blur"
+          className="hidden object-cover object-bottom opacity-80 brightness-[0.28] saturate-[0.6] [mask-image:linear-gradient(to_bottom,transparent,#000_35%,#000_70%,transparent)] night:block" />
+      </motion.div>
+      {daypart === "day" && <Fog className="absolute inset-0 bg-transparent" colors={["#ffffff", "#f1f6f7", "#dce8ec"]} height={0.5} density={0.95} layers={4} holes={0.55} light={0.75} lightColor="#ffd7b5" drift={0.8} interactive={false} />}
+      <div className="absolute inset-x-0 bottom-0 h-56 bg-linear-to-b from-transparent to-[#f7f9f8]" />
     </div>
 
-    {FLOATERS.map((item, index) => <Floater key={index} item={item} index={index} mouseX={smoothX} mouseY={smoothY} />)}
-
-    <div className="relative mx-auto max-w-5xl px-5 pt-36 text-center sm:pt-44">
-      <div className="landing-rise inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-4 py-1.5 text-[13px] font-medium text-white backdrop-blur">
-        <span className="size-1.5 rounded-full bg-[#7ff2c8]" aria-hidden="true" />The real estate CRM for UAE agencies
+    <div className="relative mx-auto max-w-5xl px-5 pt-32 text-center sm:pt-44">
+      <div className="landing-rise inline-flex items-center gap-2 rounded-full border border-[#0b1f1c]/10 bg-white/70 px-4 py-1.5 text-[13px] font-medium text-[#0b1f1c]/80 backdrop-blur night:border-white/20 night:bg-white/10 night:text-white">
+        <span className="size-1.5 rounded-full bg-[#10b981] night:bg-[#7ff2c8]" aria-hidden="true" />The real estate CRM for UAE agencies
       </div>
-      <h1 className="mt-6 text-[2.9rem] leading-[0.98] font-semibold tracking-[-0.055em] text-white text-balance sm:text-7xl lg:text-[5.6rem]">
-        <WordsIn text="Your agency," delay={0.1} /><br className="hidden sm:block" /> <WordsIn text="connected." delay={0.3} className="text-[#b9f7df]" />
+      <h1 className="mt-6 text-[2.75rem] leading-[0.98] font-semibold tracking-[-0.055em] text-balance text-[#0b1f1c] sm:text-7xl lg:text-[5.4rem] night:text-white">
+        <WordsIn text="Your agency," delay={0.1} /><br className="hidden sm:block" /> <WordsIn text="connected." delay={0.3} className="text-[#087563] night:text-[#7ff2c8]" />
       </h1>
-      <p style={{animationDelay: "0.55s"}} className="landing-rise mx-auto mt-6 max-w-2xl text-base leading-7 text-white/85 text-pretty sm:text-xl sm:leading-8">
+      <p style={{animationDelay: "0.55s"}} className="landing-rise mx-auto mt-6 max-w-2xl text-base leading-7 text-pretty text-[#33463f] sm:text-xl sm:leading-8 night:text-white/80">
         Enquiries from WhatsApp, Meta and your website land in one place, reach the right agent automatically and move through a pipeline your whole team can see.
       </p>
       <div style={{animationDelay: "0.7s"}} className="landing-rise mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-        <Link href="/signup" className="group inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 text-base font-semibold text-[#075f50] shadow-[0_14px_30px_-12px_rgba(0,30,25,0.6)] transition-transform hover:-translate-y-0.5 active:scale-[0.97]">
+        <Link href="/signup" className="group inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#087563] px-7 text-base font-semibold text-white shadow-[0_14px_30px_-12px_rgba(8,117,99,0.7)] transition-transform hover:-translate-y-0.5 active:scale-[0.97] sm:w-auto night:bg-white night:text-[#075f50]">
           Start with EstateOS<ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
         </Link>
-        <a href="#platform" className="inline-flex h-12 items-center rounded-full border border-white/40 px-7 text-base font-semibold text-white transition-colors hover:bg-white/10">See how it works</a>
+        <a href="#platform" className="inline-flex h-12 w-full items-center justify-center rounded-full border border-[#0b1f1c]/15 bg-white/60 px-7 text-base font-semibold text-[#0b1f1c] backdrop-blur transition-colors hover:bg-white sm:w-auto night:border-white/30 night:bg-white/5 night:text-white night:hover:bg-white/10">See how it works</a>
       </div>
     </div>
 
-    <div ref={stage} className="relative mx-auto mt-16 max-w-6xl px-4 pb-10 sm:mt-20 sm:px-8 [perspective:1600px]">
-      <motion.div style={reduce ? undefined : {rotateX, scale, y: translateY, transformOrigin: "50% 100%"}}
-        initial={reduce ? false : {opacity: 0}} animate={{opacity: 1}} transition={{duration: 1, delay: 0.5, ease: EASE}}>
-        <AppFrame className="rounded-[22px]"><DashboardMock /></AppFrame>
+    <div ref={stage} className="relative mx-auto mt-14 max-w-6xl px-3 pb-10 sm:mt-24 sm:px-8 lg:mt-56 [perspective:1600px]">
+      <motion.div style={reduce ? undefined : {rotateX, scale, y: translateY, transformOrigin: "50% 100%"}}>
+        <AppFrame className="rounded-[14px] sm:rounded-[22px]" label="EstateOS · Dashboard">
+          <Image src={dashboardPreview} alt="The EstateOS dashboard for a sample agency: new leads, deals won, tasks due, lead performance over 30 days and lead sources by channel"
+            priority placeholder="blur" sizes="(min-width: 1200px) 1100px, 100vw" className="h-auto w-full" />
+        </AppFrame>
       </motion.div>
     </div>
   </section>;
