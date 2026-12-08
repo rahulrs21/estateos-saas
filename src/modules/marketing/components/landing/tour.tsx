@@ -15,7 +15,7 @@ const STEPS = [
 ];
 
 export function Statement() {
-  return <section className="mx-auto max-w-5xl px-5 py-24 sm:py-36">
+  return <section className="mx-auto max-w-5xl px-5 pt-10 pb-24 sm:pt-16 sm:pb-36">
     <ScrollWords className="text-center text-[1.9rem] leading-[1.18] font-semibold tracking-[-0.035em] text-[#0b1f1c] sm:text-5xl sm:leading-[1.12]"
       text="Stop juggling spreadsheets, WhatsApp groups and inboxes. EstateOS brings your enquiries, inventory and team into one calm workspace, so nothing slips through." />
   </section>;

@@ -62,7 +62,7 @@ export function Eyebrow({children, tone = "light"}: {children: ReactNode; tone?:
 
 /** Eyebrow, heading and one line of context, centred. */
 export function SectionHeading({eyebrow, title, children, tone = "light", className}: {eyebrow: string; title: ReactNode; children?: ReactNode; tone?: "light" | "dark"; className?: string}) {
-  return <div className={cn("mx-auto max-w-3xl text-center", className)}>
+  return <div className={cn("mx-auto max-w-3xl px-5 text-center sm:px-8", className)}>
     <Reveal><Eyebrow tone={tone}>{eyebrow}</Eyebrow></Reveal>
     <Reveal delay={0.05}><h2 className={cn("mt-5 text-[2.35rem] leading-[1.04] font-semibold tracking-[-0.045em] text-balance sm:text-5xl lg:text-[3.6rem]", tone === "light" ? "text-[#0b1f1c]" : "text-white")}>{title}</h2></Reveal>
     {children && <Reveal delay={0.1}><p className={cn("mx-auto mt-5 max-w-xl text-base leading-7 text-pretty sm:text-lg", tone === "light" ? "text-[#4a5b58]" : "text-white/80")}>{children}</p></Reveal>}
