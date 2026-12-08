@@ -365,3 +365,11 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root:has([data-wallpaper-kind="photo"]) { --glass-card: 95%; --glass-popover: 96%; --glass-sidebar: 92%; --glass-muted: 80%; }
 }
+
+/* Landing page (src/modules/marketing/components/landing): an endless ticker and slow light beams. */
+@keyframes landing-marquee { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+@keyframes landing-beams { from { background-position: 0 0; } to { background-position: 440px 0; } }
+@keyframes landing-rise { from { opacity: 0; transform: translateY(0.4em); filter: blur(10px); } to { opacity: 1; transform: none; filter: none; } }
+/* Hero entrance: CSS rather than JavaScript, so it plays from first paint. */
+.landing-rise { animation: landing-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@media (prefers-reduced-motion: reduce) { .landing-rise { animation: none; } }
