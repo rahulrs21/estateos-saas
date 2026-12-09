@@ -398,7 +398,7 @@ export function Composer({replies, conversationId, channel, recipient, notice, t
           {busy === "compose" ? <Loader2 aria-hidden className="size-[18px] animate-spin" /> : <Sparkles aria-hidden className="size-[18px]" />}<span className="sr-only">Draft with Claude</span></Button>}
       </div>
       {view.templateOnly && !template ? <div className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-2 rounded-2xl border border-dashed bg-background px-3 py-1.5" data-testid="template-composer">
-        <p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground">The customer has not written in the last 24 hours, so WhatsApp allows only an approved template. Meta may charge for template messages.</p>
+        <p className="min-w-0 flex-[1_1_15rem] text-xs leading-5 text-muted-foreground">The customer has not written in the last 24 hours, so WhatsApp allows only an approved template. Meta may charge for template messages.</p>
         {templates ? <Button type="button" size="sm" variant="outline" disabled={working} onClick={() => setTemplateOpen(true)}><FileText aria-hidden />Choose a template</Button>
           : <span className="text-xs text-muted-foreground">Templates are only for real WhatsApp conversations.</span>}
       </div>
@@ -410,7 +410,7 @@ export function Composer({replies, conversationId, channel, recipient, notice, t
             if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
             if (chat ? !event.shiftKey : event.ctrlKey || event.metaKey) { event.preventDefault(); void primary(); }
           }}
-          className="block max-h-40 min-h-9 w-full resize-none bg-transparent px-3.5 py-2 text-sm leading-5 outline-none field-sizing-content placeholder:text-muted-foreground disabled:opacity-60"
+          className="block max-h-32 min-h-9 w-full resize-none bg-transparent px-3.5 py-2 text-base leading-5 sm:max-h-40 sm:text-sm outline-none field-sizing-content placeholder:text-muted-foreground disabled:opacity-60"
           placeholder={busy === "compose" ? "Claude is drafting a reply…" : template ? "The template above is ready to send" : media.length ? (media.length > 1 ? "Add a caption to the first file (optional)" : "Add a caption (optional)")
             : channel === "EMAIL" ? `Reply to ${recipient}` : channel === "WHATSAPP" ? "Type a message" : "Write a reply"} />
       </div>}
@@ -419,8 +419,9 @@ export function Composer({replies, conversationId, channel, recipient, notice, t
           title={historyOpen ? "Hide sent and cancelled replies" : `Show sent and cancelled replies (${finished})`}><History aria-hidden className="size-[18px]" /><span className="sr-only">History ({finished})</span></Button>}
         {mode !== "DRAFT" && <Button type="button" variant="ghost" className={tool} disabled={working || !hasContent} title="Save it in Replies without sending" onClick={() => void saveDraft()}>
           {busy === "new" ? <Loader2 aria-hidden className="size-[18px] animate-spin" /> : <PenLine aria-hidden className="size-[18px]" />}<span className="sr-only">Save draft</span></Button>}
-        <Button type="submit" className="h-9 shrink-0 rounded-full px-3.5" disabled={working || !hasContent} data-testid="composer-send">
-          {busy === "send-now" || (mode === "DRAFT" && busy === "new") ? <Loader2 aria-hidden className="animate-spin" /> : mode === "DRAFT" ? <PenLine aria-hidden /> : <Send aria-hidden />}{primaryLabel}</Button>
+        {/* Phones: a round icon button (the label stays for screen readers), so the message box keeps its width. */}
+        <Button type="submit" className="size-9 shrink-0 rounded-full px-0 sm:w-auto sm:px-3.5" disabled={working || !hasContent} data-testid="composer-send" title={primaryLabel}>
+          {busy === "send-now" || (mode === "DRAFT" && busy === "new") ? <Loader2 aria-hidden className="animate-spin" /> : mode === "DRAFT" ? <PenLine aria-hidden /> : <Send aria-hidden />}<span className="sr-only sm:not-sr-only">{primaryLabel}</span></Button>
       </div>
     </form>
     {fromInsight && !template && <p className="mt-1 px-12 text-[11px] text-muted-foreground">Claude&apos;s draft: check it before sending.</p>}

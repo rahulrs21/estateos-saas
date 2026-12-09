@@ -34,11 +34,27 @@ function frameDocument(html: string, showImages: boolean) {
 </head><body>${html}</body></html>`;
 }
 
-/** The cleaned HTML in a sandboxed frame that grows to its content. */
+/** Smallest scale for a wide email: below this the text is too small to read, and the frame scrolls sideways instead. */
+const MIN_FIT = 0.4;
+
+/**
+ * The cleaned HTML in a sandboxed frame that grows to its content. An email laid out wider than the frame (most
+ * newsletters are a fixed 600px or more) is scaled down to fit its width, as phone mail apps do, instead of
+ * scrolling sideways.
+ */
 function SafeEmailFrame({html, showImages, title}: {html: string; showImages: boolean; title: string}) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(120);
   const srcDoc = useMemo(() => frameDocument(html, showImages), [html, showImages]);
+  const fit = useCallback(() => {
+    const document = frame.current?.contentDocument;
+    const root = document?.documentElement;
+    if (!root || !document.body) return;
+    document.body.style.zoom = "";
+    const natural = root.scrollWidth;
+    const room = root.clientWidth;
+    if (room > 0 && natural > room + 1) document.body.style.zoom = String(Math.max(MIN_FIT, room / natural));
+  }, []);
   const measure = useCallback(() => {
     // allow-same-origin (without allow-scripts) lets EstateOS measure the frame; the email still cannot run code.
     const document = frame.current?.contentDocument;
@@ -50,14 +66,24 @@ function SafeEmailFrame({html, showImages, title}: {html: string; showImages: bo
     if (!node) return;
     let observer: ResizeObserver | null = null;
     const onLoad = () => {
+      fit();
       measure();
       observer?.disconnect();
       const body = node.contentDocument?.body;
       if (body && typeof ResizeObserver !== "undefined") { observer = new ResizeObserver(measure); observer.observe(body); }
     };
     node.addEventListener("load", onLoad);
-    return () => { node.removeEventListener("load", onLoad); observer?.disconnect(); };
-  }, [measure, srcDoc]);
+    // Fit again when the frame itself changes width (phone rotation, the details panel opening, a wider window).
+    let width = node.clientWidth;
+    const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      if (node.clientWidth === width) return;
+      width = node.clientWidth;
+      fit();
+      measure();
+    });
+    resized?.observe(node);
+    return () => { node.removeEventListener("load", onLoad); observer?.disconnect(); resized?.disconnect(); };
+  }, [fit, measure, srcDoc]);
   return <iframe ref={frame} title={title} srcDoc={srcDoc} sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer"
     data-testid="email-html" className="block w-full rounded-lg border bg-white" style={{height}} />;
 }

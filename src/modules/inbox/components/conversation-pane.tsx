@@ -37,7 +37,10 @@ function attachmentState(item: Attachment) {
 type Message = MessageListView["messages"][number];
 type Assignee = {id: string; name: string; role: string};
 
-const TOOLBAR_SELECT = "h-7 min-w-0 max-w-44 rounded-md border border-input bg-background px-2 text-xs shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60";
+// Phones: full-width cells at 16px (smaller text makes iPhone zoom in on tap); wider screens: compact inline selects.
+const TOOLBAR_SELECT = "h-8 w-full min-w-0 rounded-md border border-input bg-background px-1.5 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60 sm:h-7 sm:w-auto sm:max-w-44 sm:px-2 sm:text-xs";
+
+const TOOLBAR_LABEL = "flex min-w-0 flex-col gap-0.5 font-medium text-muted-foreground sm:flex-row sm:items-center sm:gap-1.5";
 
 function DeliveryMark({status, inverted}: {status: string; inverted: boolean}) {
   const label = DELIVERY_LABELS[status as DeliveryStatus] ?? status;
@@ -324,10 +327,10 @@ export function ConversationPane({conversationId, organizationId, refreshKey, ex
         <ContactAvatar name={name} channel={channel} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold leading-tight">{name}</h2>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
-            <span className={cn("font-medium", CHANNEL_TEXT_TONES[channel])}>{CHANNEL_LABELS[channel]}</span><span className="min-w-0 truncate">· {conversation.customerIdentity}</span>
+          <p className="mt-0.5 flex items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground sm:flex-wrap">
+            <span className={cn("shrink-0 font-medium", CHANNEL_TEXT_TONES[channel])}>{CHANNEL_LABELS[channel]}</span><span className="min-w-0 truncate">· {conversation.customerIdentity}</span>
             {email && conversation.channelConnection?.externalAccountReference && <span className="hidden min-w-0 truncate 2xl:inline">· via {conversation.channelConnection.externalAccountReference}</span>}
-            {conversation.identityVerified && <Badge variant="secondary" className="h-5 gap-1 text-[10px]"><ShieldCheck aria-hidden className="size-3" />Matches the customer record</Badge>}
+            {conversation.identityVerified && <Badge variant="secondary" className="h-5 gap-1 px-1 text-[10px] sm:px-1.5" title="Matches the customer record"><ShieldCheck aria-hidden className="size-3" /><span className="sr-only sm:not-sr-only">Matches the customer record</span></Badge>}
             {conversation.simulated && <Badge variant="destructive" className="h-5 text-[10px]">SIMULATED</Badge>}{conversation.optedOut && <Badge variant="destructive" className="h-5 text-[10px]">Opted out</Badge>}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1 2xl:order-last">
@@ -337,21 +340,22 @@ export function ConversationPane({conversationId, organizationId, refreshKey, ex
           <Button size="icon-sm" variant={detailsOpen ? "secondary" : "ghost"} title={detailsOpen ? "Hide customer details" : "Show customer details"} aria-label={detailsOpen ? "Hide customer details" : "Show customer details"} aria-pressed={detailsOpen}
             onClick={() => setDetails(!detailsOpen)}><PanelRight aria-hidden /></Button>
         </div>
-      <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 pb-0.5 pl-0 text-xs sm:pl-[2.875rem] 2xl:w-auto 2xl:pb-0 2xl:pl-0 [&>*]:shrink-0">
-        <label className="flex items-center gap-1.5 font-medium text-muted-foreground">Status<select className={TOOLBAR_SELECT} value={conversation.status} disabled={busy !== null} aria-label="Status"
+      {/* Phones: the three controls side by side with small labels above; wider screens: one labelled row. */}
+      <div className="grid w-full grid-cols-3 gap-2 pb-1 text-[11px] sm:flex sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1 sm:pb-0.5 sm:pl-[2.875rem] sm:text-xs 2xl:w-auto 2xl:pb-0 2xl:pl-0 sm:[&>*]:shrink-0">
+        <label className={TOOLBAR_LABEL}>Status<select className={TOOLBAR_SELECT} value={conversation.status} disabled={busy !== null} aria-label="Status"
           onChange={event => void state(event.target.value as ConversationStatus, conversation.priority as Priority)}>
           <option value={conversation.status}>{STATUS_LABELS[conversation.status as ConversationStatus]}</option>
           {conversation.permissions.statuses.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select></label>
-        <label className="flex items-center gap-1.5 font-medium text-muted-foreground">Priority<select className={TOOLBAR_SELECT} value={conversation.priority} disabled={busy !== null} aria-label="Priority"
+        <label className={TOOLBAR_LABEL}>Priority<select className={TOOLBAR_SELECT} value={conversation.priority} disabled={busy !== null} aria-label="Priority"
           onChange={event => void state(conversation.status as ConversationStatus, event.target.value as Priority)}>
           {PRIORITIES.map(priority => <option key={priority} value={priority}>{PRIORITY_LABELS[priority]}</option>)}</select></label>
-        {conversation.permissions.assignOthers ? <label className="flex items-center gap-1.5 font-medium text-muted-foreground">Assigned to<select className={TOOLBAR_SELECT} value={conversation.assignedMembershipId ?? ""} disabled={busy !== null} aria-label="Assigned to"
+        {conversation.permissions.assignOthers ? <label className={TOOLBAR_LABEL}>Assigned to<select className={TOOLBAR_SELECT} value={conversation.assignedMembershipId ?? ""} disabled={busy !== null} aria-label="Assigned to"
           onChange={event => void act("assign", `/api/inbox/conversations/${conversation.id}/assign`, {expectedRevision: conversation.revision, toMembershipId: event.target.value || null}, event.target.value ? "Conversation assigned." : "Conversation unassigned.")}>
           <option value="">Unassigned</option>{assigneeOptions.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>
-          : <span className="flex items-center gap-1.5 text-muted-foreground"><span className="font-medium">Assigned to</span><span className="text-foreground">{conversation.assignedMembership?.userProfile?.displayName ?? "Unassigned"}</span></span>}
+          : <span className={cn(TOOLBAR_LABEL, "font-normal")}><span className="font-medium">Assigned to</span><span className="truncate text-foreground">{conversation.assignedMembership?.userProfile?.displayName ?? "Unassigned"}</span></span>}
         {conversation.permissions.takeForSelf && !conversation.permissions.assignOthers && <Button size="sm" variant="outline" disabled={busy !== null}
           onClick={() => void act("take", `/api/inbox/conversations/${conversation.id}/assign`, {expectedRevision: conversation.revision, toMembershipId: conversation.permissions.me}, "Assigned to you.")}><UserPlus aria-hidden />Assign to me</Button>}
-        {busy && <Loader2 aria-label="Saving" className="size-3.5 animate-spin text-muted-foreground" />}
+        {busy && <Loader2 aria-label="Saving" className="hidden size-3.5 animate-spin text-muted-foreground sm:block" />}
       </div>
       </div>
       <AdStrip conversation={conversation} />

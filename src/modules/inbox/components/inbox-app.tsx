@@ -131,7 +131,10 @@ export function InboxApp({organizationId, conversationId: initialConversation, m
     </button></li>;
   };
 
-  return <div className="flex h-[calc(100svh-6.5rem)] min-h-[520px] md:h-[calc(100svh-11rem)] lg:min-h-[560px] min-w-0 overflow-hidden rounded-xl border bg-card shadow-xs">
+  // Phones: edge to edge, sized to the space between the top bar and the tab bar (less the actions row, which hides
+  // while a conversation is open), so the composer always sits just above the tab bar and the page never scrolls.
+  return <div data-conversation-open={conversationId ? "" : undefined}
+    className="-mx-3 flex h-[calc(100dvh-11rem-env(safe-area-inset-bottom))] min-h-[22rem] min-w-0 overflow-hidden border-y bg-card max-md:data-conversation-open:h-[calc(100dvh-8.5rem-env(safe-area-inset-bottom))] sm:-mx-4 md:mx-0 md:h-[calc(100svh-11rem)] md:min-h-[520px] md:rounded-xl md:border md:shadow-xs lg:min-h-[560px]">
     {/* Folders: queues, status and channels */}
     <nav aria-label="Inbox views" className={cn("hidden shrink-0 flex-col border-r bg-muted/25 lg:flex", compact ? "w-14" : "w-14 xl:w-56", reading && "lg:hidden")}>
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-2 py-3">
