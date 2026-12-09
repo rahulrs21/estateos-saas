@@ -128,11 +128,13 @@ export function Hero() {
       {daypart === "night" && <>
         <ShootingStars className="absolute inset-0 bg-transparent" haze={0.2} hazeColor="#0f8a74" starDensity={1} frequency={1.1} trailColor="#7ff2c8" interactive={false} />
       </>}
-      {/* By day: a soft mist that rises a little as the page scrolls (a GPU-only transform, so scrolling stays smooth). */}
-      {daypart === "day" && <motion.div className="absolute inset-0 will-change-transform" style={reduce ? undefined : {y: fogY}}>
+      {/* By day: a soft mist that rises a little as the page scrolls (a GPU-only transform, so scrolling stays smooth).
+          The layer reaches 160px below the sky, more than it rises, so its bottom edge never shows as a line. */}
+      {daypart === "day" && <motion.div className="absolute inset-x-0 top-0 -bottom-40 will-change-transform" style={reduce ? undefined : {y: fogY}}>
         <Fog className="absolute inset-0 bg-transparent" colors={["#ffffff", "#e9f8f2", "#cdeee3"]} height={0.5} density={0.9} layers={3} holes={0.55} light={0.35} lightColor="#e3fff4" drift={0.6} opacity={0.6} quality={0.5} interactive={false} />
       </motion.div>}
-      <div className="absolute inset-x-0 bottom-0 h-48 bg-linear-to-b from-transparent to-[#f7f9f8]" />
+      {/* A long, eased blend from the sky into the page colour, so there is no visible edge. */}
+      <div className="absolute inset-x-0 bottom-0 h-80 bg-[linear-gradient(to_bottom,rgb(247_249_248/0)_0%,rgb(247_249_248/0.12)_22%,rgb(247_249_248/0.38)_45%,rgb(247_249_248/0.7)_68%,rgb(247_249_248/0.92)_86%,#f7f9f8_100%)]" />
     </div>
 
     {TILES.map((tile, index) => <Tile key={index} tile={tile} index={index} mouseX={smoothX} mouseY={smoothY} />)}
