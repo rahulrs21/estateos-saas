@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
 /**
@@ -15,12 +17,14 @@ const VARIANTS = {
     scheme: "estateos-dev",
     // The Android emulator reaches the computer running `npm run dev` at 10.0.2.2.
     apiUrl: "http://10.0.2.2:3000",
+    firebaseProject: "estateos-development-f8c93",
   },
   staging: {
     name: "EstateOS Staging",
     appId: "com.estateos.app.staging",
     scheme: "estateos-staging",
     apiUrl: "https://estateos-staging--estateos-staging.us-east4.hosted.app",
+    firebaseProject: "estateos-staging",
   },
   production: {
     name: "EstateOS",
@@ -28,6 +32,7 @@ const VARIANTS = {
     scheme: "estateos",
     // There is no production backend yet; a production build must name it explicitly.
     apiUrl: null,
+    firebaseProject: null,
   },
 } as const;
 
@@ -37,6 +42,19 @@ function variantFrom(value: string | undefined): Variant {
   const variant = value ?? "development";
   if (!(variant in VARIANTS)) throw new Error(`APP_VARIANT must be one of ${Object.keys(VARIANTS).join(", ")}; got "${variant}".`);
   return variant as Variant;
+}
+
+/**
+ * The Firebase app config for this variant's app ID, downloaded from the Firebase console. These
+ * files hold public identifiers, not secrets, but stay out of git: EAS builds receive them as file
+ * environment variables (GOOGLE_SERVICES_JSON, GOOGLE_SERVICE_INFO_PLIST), and local builds read
+ * firebase/<variant>/. Native builds fail at prebuild without them; JS-only commands do not.
+ */
+function firebaseConfigFile(envName: string, variant: Variant, fileName: string): string | undefined {
+  const fromEnv = process.env[envName];
+  if (fromEnv) return fromEnv;
+  const local = `./firebase/${variant}/${fileName}`;
+  return fs.existsSync(path.join(__dirname, local)) ? local : undefined;
 }
 
 export default ({ config }: ConfigContext): ExpoConfig => {
@@ -59,11 +77,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     platforms: ["ios", "android"],
     ios: {
       bundleIdentifier: settings.appId,
+      googleServicesFile: firebaseConfigFile("GOOGLE_SERVICE_INFO_PLIST", variant, "GoogleService-Info.plist"),
       icon: "./assets/expo.icon",
       supportsTablet: true,
     },
     android: {
       package: settings.appId,
+      googleServicesFile: firebaseConfigFile("GOOGLE_SERVICES_JSON", variant, "google-services.json"),
       adaptiveIcon: {
         backgroundColor: "#087563",
         foregroundImage: "./assets/images/android-icon-foreground.png",
@@ -74,6 +94,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     plugins: [
       "expo-router",
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth",
+      // React Native Firebase v27 needs dynamic frameworks on iOS (static ones fail to build).
+      ["expo-build-properties", { ios: { useFrameworks: "dynamic" } }],
       [
         "expo-splash-screen",
         {
@@ -91,6 +115,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     extra: {
       variant,
       apiUrl,
+      firebaseProject: settings.firebaseProject,
     },
   };
 };

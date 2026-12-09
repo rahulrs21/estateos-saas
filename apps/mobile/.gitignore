@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Firebase app config per variant (public identifiers, supplied to EAS as file variables)
+/firebase/

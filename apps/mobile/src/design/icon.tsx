@@ -1,0 +1,27 @@
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import type { ColorValue } from "react-native";
+
+/** The icons the app uses: an SF Symbol on iOS and its Material Symbol on Android. */
+export const ICONS = {
+  home: { ios: "house", android: "home" },
+  account: { ios: "person.crop.circle", android: "account_circle" },
+  building: { ios: "building.2", android: "apartment" },
+  chevronRight: { ios: "chevron.right", android: "chevron_right" },
+  check: { ios: "checkmark", android: "check" },
+  chat: { ios: "bubble.left.and.bubble.right", android: "forum" },
+  personBadge: { ios: "person.crop.circle.badge.checkmark", android: "assignment_ind" },
+  tasks: { ios: "checklist", android: "checklist" },
+  offline: { ios: "wifi.slash", android: "wifi_off" },
+  warning: { ios: "exclamationmark.triangle", android: "warning" },
+  signOut: { ios: "rectangle.portrait.and.arrow.right", android: "logout" },
+  eye: { ios: "eye", android: "visibility" },
+  eyeSlash: { ios: "eye.slash", android: "visibility_off" },
+  update: { ios: "arrow.down.app", android: "system_update" },
+  mail: { ios: "envelope", android: "mail" },
+} as const satisfies Record<string, { ios: SymbolViewProps["name"] & string; android: NonNullable<Extract<SymbolViewProps["name"], object>["android"]> }>;
+
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, size = 20, color }: { name: IconName; size?: number; color: ColorValue }) {
+  return <SymbolView name={ICONS[name]} size={size} tintColor={color} accessibilityElementsHidden importantForAccessibility="no" />;
+}

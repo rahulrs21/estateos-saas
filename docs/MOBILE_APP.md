@@ -8,8 +8,8 @@ A native iOS and Android app for agents in the field. It is built with Expo (SDK
 |---|---|---|
 | M0 | Foundation: `apps/mobile`, `packages/shared`, purity guard, app variants, tokens | Done |
 | M1 | Server accepts Firebase ID tokens (`Authorization: Bearer`) next to session cookies; public `/api/mobile/config` | Done |
-| M2 | App shell: design system, sign-in, organization switcher, tabs, API client | Next |
-| M3 | Leads and pipeline | Planned |
+| M2 | App shell: design system, sign-in, company switcher, tabs, API client | Done (device test pending Firebase app registration) |
+| M3 | Leads and pipeline | Next |
 | M4 | Inbox (WhatsApp and email) | Planned |
 | M5 | Tasks and push notifications (FCM through firebase-admin), including device registration | Planned |
 | M6 | AI Copilot: chat, then voice after a spike | Planned |
@@ -49,6 +49,40 @@ Import them in the app as `@estateos/shared/<module>`, for example `import { lea
 To share another file, first make sure it only uses relative imports and plain TypeScript. Re-export it from the right `packages/shared/src/*.ts`, then run `npm run test:shared`. When a web file mixes UI and logic, move the logic into its own `.ts` file and re-export it from the old place. `leads/status.ts`, re-exported by `components/lead-ui.tsx`, is an example.
 
 Metro resolves packages imported by shared files from `apps/mobile/node_modules`, so the app bundles one copy of `zod`, at its own version.
+
+## The app shell (M2)
+
+**Screens**
+- Sign in, and Reset password.
+- Home: a Dubai-time greeting, plus today's unread conversations, conversations assigned to you, and open tasks.
+- Account: profile, company, build details and sign out.
+- A company switcher sheet.
+- Blocking screens: no company yet, choose a company, workspace did not load, and update required.
+
+Leads, Inbox and Tasks join the native tab bar as they ship (M3 to M5), so no tab opens a placeholder.
+
+| Concern | Where | Notes |
+|---|---|---|
+| Sign-in | `src/auth/firebase.ts`, `src/auth/session.tsx` | React Native Firebase keeps the sign-in in the platform's secure storage. Unverified emails are signed out with an explanation. Signing out clears every cached query. |
+| Sign-in rules and messages | `src/auth/policy.ts` | Messages never reveal whether an account exists, and the reset screen always says "if an account uses…". |
+| API client | `src/api/client.ts` | Sends the ID token only to `<apiUrl>/api/...`. On a 401 it retries once with a forced refresh; if that also fails, the session ends. Requests time out after 20 seconds. Every response is checked against the shared zod schemas (`@estateos/shared/mobile`). |
+| Data | `src/api/queries.ts` | TanStack Query. Keys are `["me", uid]` and `[companyId, ...]`, so switching company drops the previous company's cache. Queries refetch when the app returns to the foreground and pause while offline. |
+| Who am I | `GET /api/me` | Returns the person, their active companies, and the active one, using the web's `resolveCompanyWorkspace` rules. |
+| Update gate | `src/app/_layout.tsx` | Builds older than `MOBILE_MIN_SUPPORTED_VERSION` show "Update EstateOS". A failed policy request never blocks the app. |
+| Design system | `src/design/` | Text, Button, TextField, ListSection/ListRow, Badge, Avatar, Skeleton, Empty/Error/Blocking states, OfflineBanner, and Icon (SF Symbols on iOS, Material Symbols on Android). All components follow Dynamic Type (capped at 1.6x), have 44 pt or larger targets, carry screen-reader labels, and use start/end spacing. |
+
+Deferred: the biometric app lock moves to M7 (hardening), and toasts arrive with the first screen that needs them (M3).
+
+## Firebase setup for device builds
+
+Each variant signs in against its own Firebase project, and the app needs that project's config files. Do this once per variant in the Firebase console (Project settings, then Your apps, then Add app):
+
+| Variant | Firebase project | Android package / iOS bundle ID | Save the files to |
+|---|---|---|---|
+| development | `estateos-development-f8c93` (the one `npm run dev` uses) | `com.estateos.app.dev` | `apps/mobile/firebase/development/` |
+| staging | `estateos-staging` | `com.estateos.app.staging` | `apps/mobile/firebase/staging/` |
+
+Each folder holds `google-services.json` (Android) and `GoogleService-Info.plist` (iOS). The `firebase/` folder is git-ignored. For EAS cloud builds, upload the same files as EAS file environment variables named `GOOGLE_SERVICES_JSON` and `GOOGLE_SERVICE_INFO_PLIST`; `app.config.ts` reads those first. Email and password sign-in needs no SHA fingerprints.
 
 ## Variants
 

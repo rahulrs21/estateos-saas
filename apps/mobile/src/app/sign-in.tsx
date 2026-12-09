@@ -1,0 +1,122 @@
+import { radius, spacing } from "@estateos/shared/tokens";
+import { router } from "expo-router";
+import { useRef, useState, type ComponentRef } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type TextInput } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { validateSignIn, type FieldErrors } from "@/auth/policy";
+import { useSession } from "@/auth/session";
+import { Button } from "@/design/button";
+import { Text } from "@/design/text";
+import { TextField } from "@/design/text-field";
+import { useTheme } from "@/design/theme";
+
+export default function SignInScreen() {
+  const { colors, tiles } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { state, signIn } = useSession();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors<"email" | "password">>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const notice = state.status === "signedOut" ? state.notice : null;
+
+  async function submit() {
+    if (submitting) return;
+    const valid = validateSignIn({ email, password });
+    setFormError(null);
+    if (!valid.ok) {
+      setFieldErrors(valid.errors);
+      return;
+    }
+    setFieldErrors({});
+    setSubmitting(true);
+    const error = await signIn(valid.data.email, valid.data.password);
+    // On success the navigator replaces this screen; only failures need handling here.
+    if (error) {
+      setFormError(error);
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing[12], paddingBottom: insets.bottom + spacing[6] }]}
+      >
+        <View style={styles.brand}>
+          <View style={[styles.mark, { backgroundColor: colors.primary }]}>
+            <Text variant="title2" tone="inverse" maxFontSizeMultiplier={1}>E</Text>
+          </View>
+          <Text variant="title3" tone="primary">EstateOS</Text>
+        </View>
+
+        <View style={styles.heading}>
+          <Text variant="title1" accessibilityRole="header">Sign in</Text>
+          <Text tone="muted">Use the email and password you use for EstateOS on the web.</Text>
+        </View>
+
+        {notice ? (
+          <View style={[styles.notice, { backgroundColor: tiles.amber.bg }]} accessibilityRole="alert">
+            <Text variant="footnote" style={{ color: tiles.amber.fg }}>{notice}</Text>
+          </View>
+        ) : null}
+
+        <View style={styles.form}>
+          <TextField
+            label="Email"
+            value={email}
+            onChangeText={setEmail}
+            error={fieldErrors.email}
+            autoCapitalize="none"
+            autoComplete="email"
+            autoCorrect={false}
+            keyboardType="email-address"
+            textContentType="username"
+            returnKeyType="next"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+            editable={!submitting}
+          />
+          <TextField
+            ref={passwordRef}
+            label="Password"
+            password
+            value={password}
+            onChangeText={setPassword}
+            error={fieldErrors.password}
+            autoComplete="current-password"
+            textContentType="password"
+            returnKeyType="go"
+            onSubmitEditing={submit}
+            editable={!submitting}
+          />
+          {formError ? <Text variant="footnote" tone="destructive" accessibilityLiveRegion="assertive">{formError}</Text> : null}
+          <Button title="Sign in" loading={submitting} onPress={submit} />
+          <Button
+            title="Forgot password?"
+            variant="plain"
+            disabled={submitting}
+            onPress={() => router.push({ pathname: "/forgot-password", params: email.trim() ? { email: email.trim() } : {} })}
+          />
+        </View>
+
+        <Text variant="footnote" tone="muted" align="center" style={styles.footer}>
+          New to EstateOS? Create your company account on the web first, then sign in here.
+        </Text>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { flexGrow: 1, paddingHorizontal: spacing[6], gap: spacing[6], maxWidth: 520, width: "100%", alignSelf: "center" },
+  brand: { flexDirection: "row", alignItems: "center", gap: spacing[3] },
+  mark: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  heading: { gap: spacing[2] },
+  notice: { borderRadius: radius.md, padding: spacing[3] },
+  form: { gap: spacing[4] },
+  footer: { marginTop: "auto" },
+});

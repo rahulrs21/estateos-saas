@@ -1,0 +1,96 @@
+import { spacing } from "@estateos/shared/tokens";
+import { Stack } from "expo-router";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { ApiError } from "@/api/client";
+import { useMe } from "@/api/queries";
+import { useSession } from "@/auth/session";
+import { Button } from "@/design/button";
+import { BlockingScreen, FullScreenLoader } from "@/design/states";
+import { Text } from "@/design/text";
+import { useTheme } from "@/design/theme";
+import { ActiveCompanyProvider } from "@/features/company/active-company";
+import { CompanyPicker } from "@/features/company/company-picker";
+
+/**
+ * Everything after sign-in. The server decides which companies the person belongs to and which
+ * one is active; nothing inside renders until it has answered.
+ */
+export default function SignedInLayout() {
+  const theme = useTheme();
+  const { signOut } = useSession();
+  const me = useMe();
+
+  if (me.isPending) return <FullScreenLoader label="Loading your workspace" />;
+
+  if (me.isError) {
+    return (
+      <BlockingScreen
+        icon="warning"
+        title="Your workspace did not load"
+        message={me.error instanceof ApiError ? me.error.message : "Try again in a moment."}
+      >
+        <Button title="Try again" loading={me.isRefetching} onPress={() => me.refetch()} />
+        <Button title="Sign out" variant="plain" onPress={() => signOut()} />
+      </BlockingScreen>
+    );
+  }
+
+  const { data } = me;
+  if (!data.companies.length) {
+    return (
+      <BlockingScreen
+        icon="building"
+        title="No company yet"
+        message={data.hasPendingInvitations
+          ? "You have an invitation waiting. Accept it in EstateOS on the web, then check again here."
+          : "Create your company in EstateOS on the web, or ask your administrator to invite you. Then check again here."}
+      >
+        <Button title="Check again" loading={me.isRefetching} onPress={() => me.refetch()} />
+        <Button title="Sign out" variant="plain" onPress={() => signOut()} />
+      </BlockingScreen>
+    );
+  }
+
+  if (!data.activeCompany) return <ChooseCompany companies={data.companies} onSignOut={() => signOut()} />;
+
+  return (
+    <ActiveCompanyProvider value={{ company: data.activeCompany, me: data }}>
+      <Stack screenOptions={{ contentStyle: { backgroundColor: theme.colors.background } }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="switch-company"
+          options={{
+            presentation: "formSheet",
+            sheetAllowedDetents: "fitToContents",
+            sheetGrabberVisible: true,
+            title: "Switch company",
+            headerShadowVisible: false,
+            headerStyle: { backgroundColor: theme.colors.background },
+            headerTitleStyle: { color: theme.colors.foreground },
+          }}
+        />
+      </Stack>
+    </ActiveCompanyProvider>
+  );
+}
+
+function ChooseCompany({ companies, onSignOut }: { companies: Parameters<typeof CompanyPicker>[0]["companies"]; onSignOut: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <ScrollView contentContainerStyle={[styles.choose, { paddingTop: insets.top + spacing[10], paddingBottom: insets.bottom + spacing[6] }]}>
+      <View style={styles.chooseHeading}>
+        <Text variant="title1" accessibilityRole="header">Choose a company</Text>
+        <Text tone="muted">You belong to more than one company. Pick the one to work in; you can switch later from Account.</Text>
+      </View>
+      <CompanyPicker companies={companies} activeId={null} />
+      <Button title="Sign out" variant="plain" onPress={onSignOut} />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  choose: { paddingHorizontal: spacing[4], gap: spacing[6], maxWidth: 560, width: "100%", alignSelf: "center" },
+  chooseHeading: { gap: spacing[2], paddingHorizontal: spacing[2] },
+});
