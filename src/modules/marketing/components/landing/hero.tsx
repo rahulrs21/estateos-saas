@@ -6,6 +6,7 @@ import Image from "next/image";
 import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
 import { ArrowRight, Bell, Building2, CalendarClock, KeyRound, Menu, MessageCircle, Sparkles, UsersRound, Workflow, X } from "lucide-react";
 import { Aurora } from "@/components/ui/aurora";
+import { Beams } from "@/components/ui/beams";
 import { Fog } from "@/components/ui/fog";
 import { ShootingStars } from "@/components/ui/shooting-stars";
 import { cn } from "@/lib/utils";
@@ -115,15 +116,17 @@ export function Hero() {
     {/* The sky: brand gradient, slow light beams, then mist by day or aurora and stars by night. Purely decorative. */}
     <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-[92%] overflow-hidden">
       <div className="absolute inset-0 bg-[linear-gradient(135deg,#05584b_0%,#087563_38%,#0c9a77_70%,#19b98a_100%)] night:bg-[linear-gradient(160deg,#01110e_0%,#03271f_40%,#064a3e_75%,#087563_100%)]" />
-      <div className="absolute inset-0 opacity-40 [background:repeating-linear-gradient(105deg,transparent_0_70px,rgba(255,255,255,0.08)_70px_120px,transparent_120px_220px)] [mask-image:linear-gradient(to_bottom,#000,transparent_80%)] night:opacity-15 motion-safe:animate-[landing-beams_22s_linear_infinite]" />
       <div className="absolute -top-48 left-1/2 h-[560px] w-[min(1000px,120vw)] -translate-x-1/2 rounded-full bg-[#9ff5d4]/20 blur-3xl night:bg-[#19b98a]/10" />
-      {/* A faint aurora hanging from the top of the sky, day and night. */}
-      {daypart && <Aurora className="absolute inset-x-0 top-0 h-[62%] bg-transparent" colors={["#7ff2c8", "#19d3c5", "#3d7fd9", "#8b7cff"]} height={0.5} reach={0.4} amplitude={0.7}
-        intensity={daypart === "night" ? 0.6 : 0.45} opacity={daypart === "night" ? 0.5 : 0.32} layers={2} fade="bottom" interactive={false} />}
+      {/* Fountain beams rising from behind the dashboard: green, and faint so the text stays clear. Day and night. */}
+      {daypart && <Beams className="absolute inset-0 bg-transparent" angle={90} fan={1} curve={0.3} count={26} spread={1.1} length={0.32} width={1.1} glow={0.8} tracks={0.35}
+        frequency={0.8} colors={["#d9fff0", "#7ff2c8", "#19b98a"]} opacity={daypart === "night" ? 0.32 : 0.24} fade="top" interactive={false} />}
+      {/* By night only: a faint aurora hanging from the top of the sky. */}
+      {daypart === "night" && <Aurora className="absolute inset-x-0 top-0 h-[62%] bg-transparent" colors={["#7ff2c8", "#19d3c5", "#3d7fd9", "#8b7cff"]} height={0.5} reach={0.4} amplitude={0.7}
+        intensity={0.6} opacity={0.5} layers={2} fade="bottom" interactive={false} />}
       {daypart === "night" && <>
         <ShootingStars className="absolute inset-0 bg-transparent" haze={0.2} hazeColor="#0f8a74" starDensity={1} frequency={1.1} trailColor="#7ff2c8" interactive={false} />
       </>}
-      {daypart === "day" && <Fog className="absolute inset-0 bg-transparent" colors={["#ffffff", "#e6f6f1", "#c9ece0"]} height={0.32} density={0.7} layers={3} holes={0.6} light={0.35} lightColor="#d9fff0" drift={0.7} opacity={0.75} interactive={false} />}
+      {daypart === "day" && <Fog className="absolute inset-0 bg-transparent" colors={["#ffffff", "#e9f8f2", "#cdeee3"]} height={0.52} density={1} layers={3} holes={0.5} light={0.4} lightColor="#e3fff4" drift={0.7} opacity={0.92} interactive={false} />}
       <div className="absolute inset-x-0 bottom-0 h-48 bg-linear-to-b from-transparent to-[#f7f9f8]" />
     </div>
 
