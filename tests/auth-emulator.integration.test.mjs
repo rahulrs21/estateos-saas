@@ -93,6 +93,23 @@ test("real Firebase Auth Emulator registration and session lifecycle", async t =
         assert.ok(html.includes("/login") && (html.includes("NEXT_REDIRECT") || html.includes("Welcome back")), "Anonymous workspace rendering redirects before private content");
       }
       assert.equal((await call("/api/auth/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken: token }) })).status, 403);
+      // The mobile app: a Firebase ID token in the Authorization header, with no cookie and no CSRF token.
+      const bearer = { Authorization: `Bearer ${token}` };
+      const errorCode = async response => (await response.json()).error?.code;
+      const me = await call("/api/auth/session", { headers: bearer });
+      assert.equal(me.status, 200);
+      assert.equal((await me.json()).user.email, email);
+      assert.equal((await call("/api/auth/session", { headers: { Authorization: "Bearer not-a-token" } })).status, 401);
+      assert.equal((await call("/api/auth/session", { headers: { Authorization: "Bearer aaa.bbb.ccc" } })).status, 401);
+      const bearerExchange = await call("/api/auth/session", { method: "POST", headers: { ...bearer, "Content-Type": "application/json" }, body: JSON.stringify({ idToken: token }) });
+      assert.equal(bearerExchange.status, 403, "a bearer request cannot create a cookie session");
+      assert.equal(await errorCode(bearerExchange), "COOKIE_SESSION_ONLY");
+      const crossSite = await call("/api/leads", { method: "POST", headers: { ...bearer, "Sec-Fetch-Site": "cross-site", "Content-Type": "application/json" }, body: "{}" });
+      assert.equal(crossSite.status, 403);
+      assert.equal(await errorCode(crossSite), "UNTRUSTED_ORIGIN");
+      const nativeMutation = await call("/api/leads", { method: "POST", headers: { ...bearer, "Content-Type": "application/json" }, body: "{}" });
+      const nativeCode = await errorCode(nativeMutation);
+      assert.ok(!["INVALID_CSRF", "UNTRUSTED_ORIGIN", "UNAUTHENTICATED"].includes(nativeCode), `a native bearer mutation passes the browser checks and sign-in (got ${nativeMutation.status} ${nativeCode})`);
       async function csrf(session = "") {
         const response = await call("/api/auth/csrf");
         assert.equal(response.status, 200);
@@ -107,6 +124,7 @@ test("real Firebase Auth Emulator registration and session lifecycle", async t =
       assert.match(cookieHeader, /Max-Age=432000/i);
       const sessionCookie = pair(session, "estateos_session");
       assert.equal((await call("/api/auth/session", { headers: { Cookie: sessionCookie } })).status, 200);
+      assert.equal((await call("/api/auth/session", { headers: { Cookie: sessionCookie, Authorization: "Bearer not-a-token" } })).status, 401, "a bad bearer header never falls back to the cookie");
       const dashboard = await call("/workspace/dashboard", { headers: { Cookie: sessionCookie } });
       assert.equal(dashboard.status, 200);
       assert.ok((await dashboard.text()).includes("Dashboard"));
@@ -118,6 +136,7 @@ test("real Firebase Auth Emulator registration and session lifecycle", async t =
       assert.equal(logout.status, 200);
       assert.match(logout.headers.getSetCookie().find(value => value.startsWith("estateos_session=")), /Max-Age=0/i);
       assert.equal((await call("/api/auth/session", { headers: { Cookie: sessionCookie } })).status, 401);
+      assert.equal((await call("/api/auth/session", { headers: bearer })).status, 401, "signing out everywhere also ends the mobile app's token");
       const absentLogout = await call("/api/auth/logout", { method: "POST", headers: await csrf() });
       assert.equal(absentLogout.status, 200);
       // Refresh the direct-provider session after all-device logout for the next case.

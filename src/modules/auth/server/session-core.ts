@@ -1,4 +1,5 @@
 import { classifyAuthConfigurationError } from "./configuration-error";
+import type { RequestCredential } from "./credentials";
 import {
   assertSessionClaims,
   authenticatedUserFromClaims,
@@ -59,6 +60,15 @@ export async function exchangeSessionToken(
   }
 }
 
+/** A rejected credential is "not signed in"; configuration and provider failures fail closed loudly. */
+function unauthenticatedOrThrow(error: unknown): null {
+  const configurationError = classifyAuthConfigurationError(error);
+  if (configurationError) throw configurationError;
+  if (isInvalidCredentialError(error) ||
+      (error instanceof SessionPolicyError && error.status !== 503)) return null;
+  throw authServiceUnavailable();
+}
+
 export async function verifyAuthenticationSession(
   cookie: string | undefined,
   auth: SessionAuthGateway,
@@ -67,12 +77,36 @@ export async function verifyAuthenticationSession(
   try {
     return authenticatedUserFromClaims(await auth.verifySessionCookie(cookie, true));
   } catch (error) {
-    const configurationError = classifyAuthConfigurationError(error);
-    if (configurationError) throw configurationError;
-    if (isInvalidCredentialError(error) ||
-        (error instanceof SessionPolicyError && error.status !== 503)) return null;
-    throw authServiceUnavailable();
+    return unauthenticatedOrThrow(error);
   }
+}
+
+/**
+ * The mobile app's credential: a Firebase ID token, verified with the revocation check on every
+ * request, under the same identity policy as a session cookie (password sign-in, verified email).
+ * Unlike issuing a cookie, it needs no recent sign-in: the Firebase SDK refreshes the token hourly,
+ * and signing out everywhere (revoking refresh tokens) ends it.
+ */
+export async function verifyBearerToken(
+  idToken: string | null,
+  auth: SessionAuthGateway,
+): Promise<AuthUser | null> {
+  if (!idToken) return null;
+  try {
+    return authenticatedUserFromClaims(await auth.verifyIdToken(idToken, true));
+  } catch (error) {
+    return unauthenticatedOrThrow(error);
+  }
+}
+
+/** Verifies exactly one credential: a bearer request never falls back to the session cookie. */
+export function verifyRequestCredential(
+  credential: RequestCredential,
+  auth: SessionAuthGateway,
+): Promise<AuthUser | null> {
+  return credential.kind === "bearer"
+    ? verifyBearerToken(credential.idToken, auth)
+    : verifyAuthenticationSession(credential.cookie, auth);
 }
 
 /** Logout revokes every session for this verified identity, including copied cookies. */

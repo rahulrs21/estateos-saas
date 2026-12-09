@@ -70,6 +70,28 @@ Session cookies are `HttpOnly`, `SameSite=Strict`, `Path=/`, and expire after fi
 
 CSRF tokens expire after ten minutes. The server sends the token in a non-cacheable JSON response and stores a matching HttpOnly cookie (`__Host-estateos_csrf` in production, `estateos_csrf` in development). Session mutations require the CSRF request header and exact allowed `Origin`. Production requires HTTPS. Do not relax these controls to work around an incorrect host configuration.
 
+### Mobile app (bearer tokens)
+
+The mobile app (docs/MOBILE_APP.md) has no cookie jar. It sends its Firebase ID token on every request as `Authorization: Bearer <token>`. The rules live in `src/modules/auth/server/credentials.ts`, `session-core.ts` and `request-policy.ts`.
+
+**One credential per request.** If a request has an `Authorization` header at all, `getSession()` verifies only that token and never reads the session cookie, even when the header is malformed.
+
+**Same identity rules as the web.**
+- `verifyIdToken(token, true)` checks the token's signature, expiry and revocation on every request.
+- The account must have signed in with email and password, and its email must be verified.
+- No recent sign-in is required, because the Firebase SDK refreshes the token every hour.
+- Signing out everywhere (the logout endpoint revokes refresh tokens) also ends the app's tokens.
+- Role and organization claims inside a token are ignored. Organization and role still come from the server, as for cookies.
+
+**CSRF.** Bearer requests skip the CSRF token and Origin requirement. This is safe because:
+- They never use the ambient cookie.
+- A web page on another site cannot add an `Authorization` header to a cross-origin request without a CORS preflight, and EstateOS sends no CORS headers.
+- `Sec-Fetch-Site: cross-site` and any foreign `Origin` are still refused.
+
+**Cookie-only endpoints.** The endpoints that create or end the cookie session (`POST`/`DELETE /api/auth/session`, `POST /api/auth/logout`) pass `cookieSessionOnly` and answer bearer requests with `403 COOKIE_SESSION_ONLY`.
+
+**Public mobile config.** `GET /api/mobile/config` is public and returns `{data: {minSupportedVersion, latestVersion}}`. The values come from the optional `MOBILE_MIN_SUPPORTED_VERSION` and `MOBILE_LATEST_VERSION` (format `x.y.z`, default `0.1.0`). A malformed value returns `503` rather than guessing.
+
 ## Protected routes and APIs
 
 | Boundary | Behavior |
@@ -80,6 +102,8 @@ CSRF tokens expire after ten minutes. The server sends the token in a non-cachea
 | `POST /api/auth/session` | Validate origin, CSRF and ID token before issuing a session |
 | `POST /api/auth/logout` | Validate origin/CSRF, clear cookies, and revoke the authenticated user's sessions |
 | `DELETE /api/auth/session` | Compatible logout endpoint sharing the same server implementation |
+| Any API with `Authorization: Bearer` | Mobile app: ID token verified with revocation, cookie ignored, CSRF not required, cross-site signals refused; the cookie session endpoints above refuse it |
+| `GET /api/mobile/config` | Public mobile version policy, no user data |
 
 A cookie's presence alone grants no access. The shared server helper verifies Firebase identity. Future operations must invoke it and independently verify membership/capabilities at the operation boundary; a layout guard cannot secure an API or server action. See [Next.js authentication guidance](https://nextjs.org/docs/app/guides/authentication) and [the server cookie API](https://nextjs.org/docs/app/api-reference/functions/cookies).
 

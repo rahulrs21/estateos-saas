@@ -13,7 +13,7 @@ export async function logoutResponse(request: Request) {
   try {
     const config = authCookies();
     const cookieStore = await cookies();
-    validateMutationRequest(request, { origin: getAppOrigin(), csrfToken: cookieStore.get(config.csrf.name)?.value });
+    validateMutationRequest(request, { origin: getAppOrigin(), csrfToken: cookieStore.get(config.csrf.name)?.value, cookieSessionOnly: true });
     const cookie = cookieStore.get(config.session.name)?.value;
     const user = cookie ? await revokeAuthenticationSession(cookie, getFirebaseAdminAuth()) : null;
     const response = authJson({ success: true });

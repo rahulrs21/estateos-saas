@@ -7,11 +7,11 @@ A native iOS and Android app for agents in the field. It is built with Expo (SDK
 | Phase | Scope | State |
 |---|---|---|
 | M0 | Foundation: `apps/mobile`, `packages/shared`, purity guard, app variants, tokens | Done |
-| M1 | Server accepts Firebase ID tokens (`Authorization: Bearer`) next to session cookies; `/api/mobile/config`; device registration | Next |
-| M2 | App shell: design system, sign-in, organization switcher, tabs, API client | Planned |
+| M1 | Server accepts Firebase ID tokens (`Authorization: Bearer`) next to session cookies; public `/api/mobile/config` | Done |
+| M2 | App shell: design system, sign-in, organization switcher, tabs, API client | Next |
 | M3 | Leads and pipeline | Planned |
 | M4 | Inbox (WhatsApp and email) | Planned |
-| M5 | Tasks and push notifications (FCM through firebase-admin) | Planned |
+| M5 | Tasks and push notifications (FCM through firebase-admin), including device registration | Planned |
 | M6 | AI Copilot: chat, then voice after a spike | Planned |
 | M7 | Hardening, store listings, TestFlight and Play internal testing | Planned |
 
@@ -81,7 +81,10 @@ The app uses native modules (expo-dev-client now, React Native Firebase from M1 
 ## Security rules for the app
 
 - The app holds no secrets. Everything in `app.config.ts` `extra` and `EXPO_PUBLIC_*` ships inside the app binary.
-- From M1, the app signs in with Firebase Auth and sends a fresh ID token as `Authorization: Bearer`. The server verifies it, including the revocation check, and derives the organization and role itself, exactly as for the web. Client-supplied organization IDs remain a stale-form check only.
+- The app signs in with Firebase Auth and sends a fresh ID token as `Authorization: Bearer`. The server verifies it, including the revocation check, and derives the organization and role itself, exactly as for the web. Client-supplied organization IDs remain a stale-form check only. The full rules are in [AUTHENTICATION.md](AUTHENTICATION.md#mobile-app-bearer-tokens).
+- A request with an `Authorization` header never uses the session cookie. Only such requests skip the browser CSRF token, and the cookie sign-in and logout endpoints refuse them.
+- `GET /api/mobile/config` (public) gives the app its version policy. Set `MOBILE_MIN_SUPPORTED_VERSION` to force old builds to update, and `MOBILE_LATEST_VERSION` to suggest it. Both default to `0.1.0`. The app applies them with `updateRequirement()` from `@estateos/shared/mobile`.
+- Device registration for push (a `MobileDevice` table) moved from M1 to M5, where push needs it. That keeps schema and connector changes, and a staging migration, out of this branch until they are used.
 - Push notification payloads will carry only record IDs and a short title, never lead details. The record is authorized again when it opens.
 
 ## Accounts needed before store builds

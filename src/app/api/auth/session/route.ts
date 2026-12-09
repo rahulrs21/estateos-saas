@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     const config = authCookies();
     const cookieStore = await cookies();
     validateMutationRequest(request, {
-      origin: getAppOrigin(), csrfToken: cookieStore.get(config.csrf.name)?.value,
+      origin: getAppOrigin(), csrfToken: cookieStore.get(config.csrf.name)?.value, cookieSessionOnly: true,
     });
     const { idToken } = await parseSessionRequest(request);
     const { cookie, user } = await exchangeSessionToken(idToken, getFirebaseAdminAuth());

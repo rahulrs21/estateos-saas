@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { usesAuthorizationHeader } from "./credentials";
 
 export const MAX_SESSION_BODY_BYTES = 16 * 1024;
 const CSRF_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -23,10 +24,25 @@ export function validateCsrfRequest(request: Request, origin: string): void {
   rejectCrossOrigin(request, origin, false);
 }
 
+/**
+ * Browser mutations need a same-origin Origin header and the double-submit CSRF token.
+ *
+ * Bearer requests (the mobile app; see credentials.ts) authenticate only with their token, never
+ * the ambient cookie, so the CSRF token does not apply. Native apps send no Origin; any explicit
+ * cross-site browser signal is still refused. Endpoints that create or end the cookie session
+ * itself pass `cookieSessionOnly` and refuse bearer requests outright.
+ */
 export function validateMutationRequest(
   request: Request,
-  options: { origin: string; csrfToken: string | undefined },
+  options: { origin: string; csrfToken: string | undefined; cookieSessionOnly?: boolean },
 ): void {
+  if (usesAuthorizationHeader(request)) {
+    if (options.cookieSessionOnly) {
+      throw new AuthRequestError("COOKIE_SESSION_ONLY", 403, "This request is only available in the web app.");
+    }
+    rejectCrossOrigin(request, options.origin, false);
+    return;
+  }
   rejectCrossOrigin(request, options.origin, true);
   const token = request.headers.get("x-csrf-token");
   if (!token || !options.csrfToken || !CSRF_TOKEN_PATTERN.test(token) ||

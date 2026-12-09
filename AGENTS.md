@@ -82,8 +82,9 @@ the lead detail page.
 
 Mobile app (in progress): an Expo React Native app in
 `apps/mobile`, sharing pure code through `packages/shared`.
-Plan, phases and rules: docs/MOBILE_APP.md. M0 foundation is
-done; next is M1 (Bearer ID-token auth on the server).
+Plan, phases and rules: docs/MOBILE_APP.md. Work happens on
+branch feature/mobile-app. M0 and M1 (Bearer ID-token auth)
+are done; next is M2 (app shell).
 Keep files re-exported by `packages/shared` free of React,
 Next.js, Node and browser APIs (`npm run test:shared`).
 
