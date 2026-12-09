@@ -54,7 +54,7 @@ describe("Voice mode settings", () => {
   });
 
   it("builds provider URLs that carry only a short-lived token, never a key", () => {
-    assert.equal(deepgramFluxUrl(), "wss://api.deepgram.com/v2/listen?model=flux-general-en&encoding=linear16&sample_rate=16000&eot_threshold=0.8");
+    assert.equal(deepgramFluxUrl(), "wss://api.deepgram.com/v2/listen?model=flux-general-en&encoding=linear16&sample_rate=16000&eot_threshold=0.7&eager_eot_threshold=0.5&eot_timeout_ms=3000");
     const url = new URL(elevenLabsStreamUrl("21m00Tcm4TlvDq8ikWAM", "single-use-token"));
     assert.equal(url.origin, "wss://api.elevenlabs.io");
     assert.equal(url.pathname, "/v1/text-to-speech/21m00Tcm4TlvDq8ikWAM/stream-input");

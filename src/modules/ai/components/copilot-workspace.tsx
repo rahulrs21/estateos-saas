@@ -284,8 +284,9 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
   );
 
   return (
-    // Fills the screen under the one-line title: phones keep room for the bottom tab bar.
-    <div className="flex h-[calc(100dvh-12.5rem)] min-h-[30rem] overflow-hidden rounded-xl border bg-card shadow-xs md:h-[calc(100dvh-9.5rem)]">
+    // Desktop: a card under the one-line title. Phones: edge to edge between the top bar and the bottom tab bar
+    // (3.5rem header + the main area's top and bottom padding, which already makes room for the tab bar).
+    <div className="-mx-3 -mt-3 flex h-[calc(100dvh-8.5rem-env(safe-area-inset-bottom))] min-h-[24rem] overflow-hidden border-y bg-card sm:-mx-4 md:mx-0 md:mt-0 md:h-[calc(100dvh-9.5rem)] md:min-h-[30rem] md:rounded-xl md:border md:shadow-xs">
       <aside className="hidden w-72 shrink-0 flex-col border-r lg:flex" aria-label="Conversation history">{history}</aside>
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
         <SheetContent side="left" className="w-[min(88vw,20rem)] gap-0 p-0">
@@ -295,20 +296,24 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
       </Sheet>
 
       <section className="relative flex min-w-0 flex-1 flex-col" aria-label="AI Copilot chat">
-        <header className="flex items-center justify-between gap-3 border-b px-4 py-3">
-          <div className="flex min-w-0 items-center gap-2">
+        <header className="flex items-center justify-between gap-2 border-b px-2 py-2 sm:gap-3 sm:px-4 sm:py-3">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setHistoryOpen(true)} aria-label="Show conversations"><History aria-hidden="true" /></Button>
-            <Bot className="size-5 shrink-0 text-primary" aria-hidden="true" />
+            <Bot className="hidden size-5 shrink-0 text-primary sm:block" aria-hidden="true" />
             <div className="min-w-0">
               <h2 className="truncate text-sm font-semibold">{activeId ? conversations?.find(item => item.id === activeId)?.title ?? "Conversation" : "New conversation"}</h2>
-              <p className="truncate text-xs text-muted-foreground">Read-only answers from {companyName}&apos;s CRM, limited to what your role can see.</p>
+              <p className="hidden truncate text-xs text-muted-foreground sm:block">Read-only answers from {companyName}&apos;s CRM, limited to what your role can see.</p>
             </div>
           </div>
-          <StatusBadge status={status} error={statusError} />
+          <div className="flex shrink-0 items-center gap-1">
+            <StatusBadge status={status} error={statusError} />
+            {/* Phones: start a new chat without opening the conversation list. */}
+            <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={newChat} disabled={pending || voiceOpen} aria-label="New chat"><MessageSquarePlus aria-hidden="true" /></Button>
+          </div>
         </header>
 
         <div className="relative min-h-0 flex-1">
-          <div ref={scrollRef} onScroll={onScroll} className="h-full overflow-y-auto px-4 py-5 sm:px-6" role="log" aria-live="polite" aria-relevant="additions text" aria-busy={pending}>
+          <div ref={scrollRef} onScroll={onScroll} className="h-full overflow-y-auto px-3 py-4 sm:px-6 sm:py-5" role="log" aria-live="polite" aria-relevant="additions text" aria-busy={pending}>
             {loadingConversation ? <ConversationSkeleton />
               : conversationError ? <InlineError message={conversationError} onRetry={activeId ? () => { const id = activeId; setActiveId(null); void openConversation(id); } : undefined} />
               : messages.length === 0 ? <Welcome status={status} statusError={statusError} disabled={!available || pending} onPick={text => { setInput(text); inputRef.current?.focus(); }} onRetryStatus={refreshStatus} />
@@ -322,7 +327,7 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
           )}
         </div>
 
-        <form className="border-t p-3 sm:p-4" onSubmit={event => { event.preventDefault(); void send(input); }}>
+        <form className="border-t p-2 sm:p-4" onSubmit={event => { event.preventDefault(); void send(input); }}>
           <div className="mx-auto max-w-3xl">
             <div className={cn("flex items-end gap-2 rounded-xl border bg-background p-2 focus-within:ring-3 focus-within:ring-ring/50", !available && "opacity-70")}>
               <label htmlFor="copilot-input" className="sr-only">Ask the AI Copilot</label>
@@ -330,7 +335,7 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
                 id="copilot-input" ref={inputRef} rows={1} value={input} maxLength={maxChars + 500}
                 onChange={event => setInput(event.target.value)} onKeyDown={onKeyDown}
                 disabled={!available} placeholder={available ? "Ask about your leads, properties, projects or follow-ups…" : "The AI Copilot is unavailable."}
-                className="max-h-[260px] min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed md:min-h-14 md:text-[15px]"
+                className="max-h-[160px] min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-base outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed sm:max-h-[260px] md:min-h-14 md:text-[15px]"
                 aria-describedby="copilot-input-help"
               />
               {voiceAvailable && !pending && <Button type="button" variant="ghost" size="icon" onClick={openVoice} aria-label="Talk to the Copilot" title="Voice mode" data-testid="copilot-voice-button"><Mic aria-hidden="true" /></Button>}
@@ -339,7 +344,7 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
                 : <Button type="submit" size="icon" disabled={!available || !input.trim() || input.trim().length > maxChars} aria-label="Send"><Send aria-hidden="true" /></Button>}
             </div>
             <div id="copilot-input-help" className="mt-1.5 flex justify-between gap-3 px-1 text-[11px] text-muted-foreground">
-              <span>Enter to send · Shift+Enter for a new line{pending ? " · Esc to stop" : ""}. Claude can make mistakes; check important details in the record.</span>
+              <span><span className="hidden sm:inline">Enter to send · Shift+Enter for a new line{pending ? " · Esc to stop" : ""}. </span>Claude can make mistakes; check important details in the record.</span>
               <span className={cn("shrink-0 tabular-nums", input.length > maxChars && "font-medium text-destructive")} aria-live="polite">
                 {input.length > maxChars * 0.8 ? `${input.length.toLocaleString("en-US")} / ${maxChars.toLocaleString("en-US")}` : ""}
               </span>
@@ -372,7 +377,7 @@ export function CopilotWorkspace({organizationId, companyName, initialPrompt}: {
 
 function StatusBadge({status, error}: {status: CopilotStatus | null; error: string | null}) {
   if (error) return <Badge variant="destructive">Unavailable</Badge>;
-  if (!status) return <Skeleton className="h-5 w-24" />;
+  if (!status) return <Skeleton className="hidden h-5 w-24 sm:block" />;
   if (!status.enabled) return <Badge variant="outline">Not configured</Badge>;
   if (!status.model.available) return <Badge variant="destructive">Model unavailable</Badge>;
   const used = status.usage.user;
@@ -414,17 +419,17 @@ function ConversationList(props: {
 
 function Welcome({status, statusError, disabled, onPick, onRetryStatus}: {status: CopilotStatus | null; statusError: string | null; disabled: boolean; onPick: (text: string) => void; onRetryStatus: () => void}) {
   const unavailable = statusError ?? (status && !status.enabled ? status.message : status?.enabled && !status.model.available ? status.model.message : null);
-  return <div className="mx-auto flex max-w-2xl flex-col items-center py-6 text-center">
-    <span className="mb-4 flex size-12 items-center justify-center rounded-xl border bg-background text-primary"><Sparkles className="size-5" aria-hidden="true" /></span>
+  return <div className="mx-auto flex max-w-2xl flex-col items-center py-2 text-center sm:py-6">
+    <span className="mb-3 flex size-10 items-center justify-center rounded-xl border bg-background text-primary sm:mb-4 sm:size-12"><Sparkles className="size-5" aria-hidden="true" /></span>
     <h3 className="text-lg font-semibold">Ask about your agency&apos;s CRM</h3>
     <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">EstateOS Copilot answers from your company&apos;s real leads, properties, projects and follow-ups, within your permissions. It can&apos;t change records yet.</p>
     {unavailable && <div role="alert" className="mt-5 flex max-w-md items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-left text-sm">
       <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
       <div><p>{unavailable}</p>{statusError && <Button variant="link" size="sm" className="h-auto px-0" onClick={onRetryStatus}>Try again</Button>}</div>
     </div>}
-    <div className="mt-6 grid w-full gap-2 sm:grid-cols-2">
+    <div className="mt-5 grid w-full gap-2 sm:mt-6 sm:grid-cols-2">
       {SUGGESTIONS.map(text => <button key={text} type="button" disabled={disabled} onClick={() => onPick(text)}
-        className="rounded-lg border bg-background px-3 py-2.5 text-left text-sm transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60">{text}</button>)}
+        className="rounded-lg border bg-background px-3 py-2 text-left text-[13px] leading-5 transition-colors sm:py-2.5 sm:text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60">{text}</button>)}
     </div>
   </div>;
 }
@@ -443,7 +448,7 @@ function MessageItem({message, pending, onRetry}: {message: ChatMessage; pending
       {message.via === "voice" && <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground"><Mic className="size-3" aria-hidden="true" />Spoken</span>}
     </li>;
   }
-  return <li className="flex gap-3">
+  return <li className="flex gap-2.5 sm:gap-3">
     <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg border bg-background text-primary"><Bot className="size-4" aria-hidden="true" /><span className="sr-only">Copilot:</span></span>
     <div className="min-w-0 flex-1">
       {Boolean(message.tools?.length) && <ul className="mb-2 flex flex-wrap gap-1.5" aria-label="CRM lookups">

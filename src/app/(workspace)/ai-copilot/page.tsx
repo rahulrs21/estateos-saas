@@ -24,8 +24,9 @@ async function AuthenticatedCopilot({searchParams}: {searchParams: SearchParams}
   const preset = (await searchParams).preset;
   const initialPrompt = typeof preset === "string" && Object.hasOwn(PRESETS, preset) ? PRESETS[preset] : undefined;
   // A one-line title so the chat gets the height of the screen.
-  return <div className="space-y-3">
-    <div className="flex min-w-0 items-baseline gap-3">
+  // Phones: the top bar already names the page, so the title is for screen readers only and the chat fills the screen.
+  return <div className="md:space-y-3">
+    <div className="sr-only flex min-w-0 items-baseline gap-3 md:not-sr-only">
       <h1 className="shrink-0 text-lg font-semibold tracking-tight">AI Copilot</h1>
       <p className="hidden truncate text-xs text-muted-foreground sm:block">Live answers from your CRM within your permissions. The Copilot cannot change records.</p>
     </div>

@@ -32,9 +32,13 @@ export function readVoiceConfig(env: Env): {ok: true; config: VoiceConfig} | {ok
  * Keyterms (repeated `keyterm` parameters) help it recognise the company's names.
  */
 export function deepgramFluxUrl(keyterms: readonly string[] = []) {
-  // eot_threshold 0.8 (default 0.7): Flux waits for more confidence before ending a turn, so a pause
-  // ("near, uh, ...") is less often taken as the end of the question.
-  const query = new URLSearchParams({model: "flux-general-en", encoding: "linear16", sample_rate: "16000", eot_threshold: "0.8"});
+  // End of turn, tuned for a quick reply (Deepgram's documented ranges):
+  // - eot_threshold 0.7 (the default): how sure Flux must be that the question is finished.
+  // - eager_eot_threshold 0.5: Flux also says early when the question is probably finished; the engine starts
+  //   the answer then, holds it silently and shows it only once EndOfTurn confirms the same words (TurnResumed
+  //   cancels it), so answers start sooner without changing what is answered.
+  // - eot_timeout_ms 3000 (default 5000): the longest silence before the turn is ended anyway.
+  const query = new URLSearchParams({model: "flux-general-en", encoding: "linear16", sample_rate: "16000", eot_threshold: "0.7", eager_eot_threshold: "0.5", eot_timeout_ms: "3000"});
   for (const term of keyterms) query.append("keyterm", term);
   return `wss://api.deepgram.com/v2/listen?${query}`;
 }

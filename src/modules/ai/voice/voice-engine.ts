@@ -64,6 +64,15 @@ interface Turn {
   ttsFinal: boolean;
   /** Speak this turn's message, then end the session (monthly allowance used up). */
   endAfter: string | null;
+  /** The question as heard. */
+  question: string;
+  /**
+   * False while the answer was started early (Flux EagerEndOfTurn): its events are held, unseen and unspoken,
+   * until EndOfTurn confirms the same words, or the draft is dropped if the speaker carries on (TurnResumed).
+   */
+  confirmed: boolean;
+  held: ChatStreamEvent[];
+  pendingError: unknown;
 }
 
 interface Session {
@@ -259,6 +268,7 @@ export function createVoiceEngine(callbacks: VoiceCallbacks) {
 
   function onChatEvent(current: Session, turn: Turn, event: ChatStreamEvent) {
     if (current.turn !== turn) return;
+    if (!turn.confirmed) { turn.held.push(event); return; }
     if (event.type === "text") {
       turn.textBuffer += event.text;
       const {sentences, rest} = takeSentences(turn.textBuffer);
@@ -278,29 +288,51 @@ export function createVoiceEngine(callbacks: VoiceCallbacks) {
     }
   }
 
-  async function submit(current: Session, text: string) {
+  /** Reports a failed chat request for a confirmed turn (the monthly allowance case is spoken, then ends the session). */
+  function chatFailed(current: Session, turn: Turn, error: unknown) {
+    if (current.turn !== turn) return;
+    if (error instanceof CopilotRequestError && error.code === "AI_QUOTA_EXCEEDED") {
+      // Say it once, then end: no more questions can be answered this month.
+      turn.endAfter = error.message;
+      callbacks.onCaption(error.message);
+      queueSpeech(turn, error.message);
+      closeTtsInput(turn);
+      return;
+    }
+    answerFailed(current, turn, error instanceof CopilotRequestError ? error.message : "The Copilot could not answer. Try again.");
+  }
+
+  /** The question is final: show it, open the speech socket straight away and release anything the early answer already produced. */
+  function confirm(current: Session, turn: Turn) {
+    if (turn.confirmed || current.turn !== turn) return;
+    turn.confirmed = true;
     dispatch("END_OF_TURN");
     clearSilence(current);
-    callbacks.onCaption(text);
+    callbacks.onCaption(turn.question);
     callbacks.onCards([]);
     callbacks.onNotice(null);
+    // Connect text-to-speech now rather than when the first sentence is ready, so the handshake is already done.
+    if (!turn.tts && !turn.ttsOpening) { turn.ttsOpening = true; void openTts(current, turn); }
+    for (const event of turn.held.splice(0)) {
+      if (current.turn !== turn) return;
+      onChatEvent(current, turn, event);
+    }
+    if (turn.pendingError !== null && current.turn === turn) chatFailed(current, turn, turn.pendingError);
+  }
+
+  /** Starts answering `text`. An early (speculative) answer stays silent until confirm(). */
+  async function submit(current: Session, text: string, speculative = false) {
     const turn: Turn = {chat: new AbortController(), ttsToken: takeTtsToken(current), tts: null, ttsOpening: false, pending: [], textBuffer: "", carry: null, sources: new Set(), timers: new Set(),
-      playhead: 0, spoken: "", heardAudio: false, chatDone: false, ttsFinal: false, endAfter: null};
+      playhead: 0, spoken: "", heardAudio: false, chatDone: false, ttsFinal: false, endAfter: null, question: text, confirmed: false, held: [], pendingError: null};
     current.turn = turn;
+    if (!speculative) confirm(current, turn);
     try {
       await streamCopilotChat({message: text, conversationId: context.conversationId, organizationId: context.organizationId,
         signal: turn.chat.signal, mode: "voice", onEvent: event => onChatEvent(current, turn, event)});
     } catch (error) {
-      if (current.turn !== turn) return; // interrupted or ended
-      if (error instanceof CopilotRequestError && error.code === "AI_QUOTA_EXCEEDED") {
-        // Say it once, then end: no more questions can be answered this month.
-        turn.endAfter = error.message;
-        callbacks.onCaption(error.message);
-        queueSpeech(turn, error.message);
-        closeTtsInput(turn);
-        return;
-      }
-      answerFailed(current, turn, error instanceof CopilotRequestError ? error.message : "The Copilot could not answer. Try again.");
+      if (current.turn !== turn) return; // interrupted, dropped or ended
+      if (!turn.confirmed) { turn.pendingError = error ?? new Error("The Copilot could not answer."); return; }
+      chatFailed(current, turn, error);
     }
   }
 
@@ -334,10 +366,23 @@ export function createVoiceEngine(callbacks: VoiceCallbacks) {
     if (state !== "listening" || turnIndex <= current.blockedTurn) return;
     current.transcript = transcript;
     if (isQuestion(transcript)) { armSilence(current); callbacks.onCaption(transcript); callbacks.onNotice(null); }
+    const draft = current.turn && !current.turn.confirmed ? current.turn : null;
+    if (message.event === "TurnResumed" && draft) {
+      // The speaker carried on after a pause: drop the early answer (nothing of it was shown or spoken).
+      stopTurn(draft);
+      current.turn = null;
+    }
+    if (message.event === "EagerEndOfTurn") {
+      // Probably the end of the question: start answering now, silently, to save time if EndOfTurn confirms it.
+      const question = cleanTranscript(transcript);
+      if (isQuestion(question) && !current.turn) void submit(current, question, true);
+    }
     if (message.event === "EndOfTurn") {
       current.transcript = "";
       // Silence or noise read as "." never reaches the Copilot (or the monthly allowance).
       const question = cleanTranscript(transcript);
+      if (draft && draft.question === question) { confirm(current, draft); return; }
+      if (draft) { stopTurn(draft); current.turn = null; }
       if (isQuestion(question)) void submit(current, question);
       else callbacks.onCaption("");
     }
@@ -398,16 +443,20 @@ export function createVoiceEngine(callbacks: VoiceCallbacks) {
       // iPhone Safari: keep the answer on the loudspeaker while the microphone is open.
       const audioSession = (navigator as Navigator & {audioSession?: {type: string}}).audioSession;
       if (audioSession) audioSession.type = "play-and-record";
+      // Ask for the speech-to-text token and load the capture worklet while the microphone opens, not after.
+      const tokenRequest = getVoiceToken<{token: string; keyterms?: string[]}>("deepgram", context.organizationId);
+      const workletReady = ctx.audioWorklet.addModule("/voice/pcm-worklet.js");
+      tokenRequest.catch(() => undefined);
+      workletReady.catch(() => undefined);
       try {
-        current.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1}});
+        // Echo cancellation keeps the Copilot's own voice out; browser noise suppression is off because it clips
+        // quiet word beginnings and endings (Deepgram's guidance for speech recognition).
+        current.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: false, autoGainControl: true, channelCount: 1}});
       } catch (error) {
         throw new VoiceError(microphoneErrorMessage(error));
       }
       if (current.closed) return;
-      const [{token, keyterms}] = await Promise.all([
-        getVoiceToken<{token: string; keyterms?: string[]}>("deepgram", context.organizationId),
-        ctx.audioWorklet.addModule("/voice/pcm-worklet.js"),
-      ]);
+      await workletReady;
       if (current.closed) return;
       current.nextTts = fetchTtsToken();
 
@@ -419,7 +468,18 @@ export function createVoiceEngine(callbacks: VoiceCallbacks) {
       current.micSource.connect(current.worklet);
       current.worklet.connect(current.sink);
       current.sink.connect(ctx.destination);
+      // Speech captured before the socket is open is kept (up to 12 s) and sent the moment it opens,
+      // so the first words after tapping the orb are never lost.
+      const early: ArrayBuffer[] = [];
+      current.worklet.port.onmessage = event => {
+        const socket = current.stt;
+        if (socket?.readyState === WebSocket.OPEN) socket.send(event.data as ArrayBuffer);
+        else if (early.length < 150) early.push(event.data as ArrayBuffer);
+      };
+      dispatch("START");
 
+      const {token, keyterms} = await tokenRequest;
+      if (current.closed) return;
       const socket = new WebSocket(deepgramFluxUrl(Array.isArray(keyterms) ? keyterms : []), ["bearer", token]);
       current.stt = socket;
       socket.binaryType = "arraybuffer";
@@ -432,9 +492,8 @@ export function createVoiceEngine(callbacks: VoiceCallbacks) {
       socket.onerror = null;
       socket.onclose = () => { if (session === current) end(DROPPED); };
       socket.onmessage = event => onSttMessage(current, event.data);
-      current.worklet.port.onmessage = event => { if (socket.readyState === WebSocket.OPEN) socket.send(event.data as ArrayBuffer); };
+      for (const chunk of early.splice(0)) socket.send(chunk);
       current.sessionTimer = window.setTimeout(() => { if (session === current) end("Voice mode ended after 15 minutes. Tap the orb to start again."); }, VOICE_LIMITS.sessionMs);
-      dispatch("START");
       armSilence(current);
     } catch (error) {
       if (session !== current) return;
