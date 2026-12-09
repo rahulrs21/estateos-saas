@@ -1,6 +1,6 @@
 # EstateOS Mobile App
 
-A native iOS and Android app for agents in the field. It is built with Expo (SDK 58) and React Native, and talks to the same EstateOS server, permissions and tenant rules as the web.
+A native iOS and Android app for agents in the field. For the plan, the decisions made, progress and what comes next, see [mobile/PLAN.md](mobile/PLAN.md). It is built with Expo (SDK 58) and React Native, and talks to the same EstateOS server, permissions and tenant rules as the web.
 
 ## Status
 
