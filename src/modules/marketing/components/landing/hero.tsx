@@ -106,6 +106,8 @@ export function Hero() {
   const rotateX = useTransform(scrollYProgress, [0, 0.42], [24, 0]);
   const scale = useTransform(scrollYProgress, [0, 0.42], [0.9, 1]);
   const translateY = useTransform(scrollYProgress, [0, 0.42], [30, 0]);
+  // The mist rises gently while the hero scrolls away.
+  const fogY = useTransform(scrollYProgress, [0, 1], [0, -120]);
 
   return <section className="relative isolate overflow-hidden" onPointerMove={event => {
     if (reduce || event.pointerType !== "mouse") return;
@@ -126,7 +128,10 @@ export function Hero() {
       {daypart === "night" && <>
         <ShootingStars className="absolute inset-0 bg-transparent" haze={0.2} hazeColor="#0f8a74" starDensity={1} frequency={1.1} trailColor="#7ff2c8" interactive={false} />
       </>}
-      {daypart === "day" && <Fog className="absolute inset-0 bg-transparent" colors={["#ffffff", "#e9f8f2", "#cdeee3"]} height={0.45} density={0.75} layers={3} holes={0.55} light={0.3} lightColor="#e3fff4" drift={0.6} opacity={0.38} quality={0.5} interactive={false} />}
+      {/* By day: a soft mist that rises a little as the page scrolls (a GPU-only transform, so scrolling stays smooth). */}
+      {daypart === "day" && <motion.div className="absolute inset-0 will-change-transform" style={reduce ? undefined : {y: fogY}}>
+        <Fog className="absolute inset-0 bg-transparent" colors={["#ffffff", "#e9f8f2", "#cdeee3"]} height={0.5} density={0.9} layers={3} holes={0.55} light={0.35} lightColor="#e3fff4" drift={0.6} opacity={0.6} quality={0.5} interactive={false} />
+      </motion.div>}
       <div className="absolute inset-x-0 bottom-0 h-48 bg-linear-to-b from-transparent to-[#f7f9f8]" />
     </div>
 
