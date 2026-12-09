@@ -82,7 +82,7 @@ function Tile({tile, index, mouseX, mouseY}: {tile: (typeof TILES)[number]; inde
   return <motion.div aria-hidden="true" style={reduce ? undefined : {x, y}} className={cn("absolute hidden size-14 lg:block xl:size-16", tile.className)}
     initial={reduce ? false : {opacity: 0, scale: 0.85}} animate={{opacity: 1, scale: 1}} transition={{duration: 1, delay: 0.5 + index * 0.07, ease: EASE}}>
     <motion.div animate={reduce ? undefined : {y: [0, -8, 0]}} transition={{duration: 7 + (index % 3), repeat: Infinity, ease: "easeInOut", delay: tile.delay}}
-      className="flex size-full items-center justify-center rounded-2xl border border-white/20 bg-white/[0.08] text-white/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_18px_40px_-22px_rgba(0,25,20,0.7)] backdrop-blur-md">
+      className="flex size-full items-center justify-center rounded-2xl border border-white/20 bg-white/[0.08] text-white/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_18px_40px_-22px_rgba(0,25,20,0.7)]">
       <Icon className="size-[38%]" strokeWidth={1.6} />
     </motion.div>
   </motion.div>;
@@ -122,18 +122,18 @@ export function Hero() {
         color="#d9fff0" accentColor="#7ff2c8" opacity={daypart === "night" ? 0.42 : 0.34} fade="radial" interactive={false} />}
       {/* By night only: a faint aurora hanging from the top of the sky. */}
       {daypart === "night" && <Aurora className="absolute inset-x-0 top-0 h-[62%] bg-transparent" colors={["#7ff2c8", "#19d3c5", "#3d7fd9", "#8b7cff"]} height={0.5} reach={0.4} amplitude={0.7}
-        intensity={0.6} opacity={0.5} layers={2} fade="bottom" interactive={false} />}
+        intensity={0.6} opacity={0.5} layers={2} fade="bottom" quality={0.5} interactive={false} />}
       {daypart === "night" && <>
         <ShootingStars className="absolute inset-0 bg-transparent" haze={0.2} hazeColor="#0f8a74" starDensity={1} frequency={1.1} trailColor="#7ff2c8" interactive={false} />
       </>}
-      {daypart === "day" && <Fog className="absolute inset-0 bg-transparent" colors={["#ffffff", "#e9f8f2", "#cdeee3"]} height={0.45} density={0.75} layers={3} holes={0.55} light={0.3} lightColor="#e3fff4" drift={0.6} opacity={0.38} interactive={false} />}
+      {daypart === "day" && <Fog className="absolute inset-0 bg-transparent" colors={["#ffffff", "#e9f8f2", "#cdeee3"]} height={0.45} density={0.75} layers={3} holes={0.55} light={0.3} lightColor="#e3fff4" drift={0.6} opacity={0.38} quality={0.5} interactive={false} />}
       <div className="absolute inset-x-0 bottom-0 h-48 bg-linear-to-b from-transparent to-[#f7f9f8]" />
     </div>
 
     {TILES.map((tile, index) => <Tile key={index} tile={tile} index={index} mouseX={smoothX} mouseY={smoothY} />)}
 
     <div className="relative mx-auto max-w-5xl px-5 pt-32 text-center sm:pt-44">
-      <div className="landing-rise inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-1.5 text-[13px] font-medium text-white backdrop-blur">
+      <div className="landing-rise inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-1.5 text-[13px] font-medium text-white">
         <span className="size-1.5 rounded-full bg-[#7ff2c8]" aria-hidden="true" />The real estate CRM for UAE agencies
       </div>
       <h1 className="mt-6 text-[2.75rem] leading-[0.98] font-semibold tracking-[-0.055em] text-balance text-white sm:text-7xl lg:text-[5.4rem]">
@@ -152,7 +152,7 @@ export function Hero() {
 
     {/* Bottom padding leaves room for the frame's shadow, which the section would otherwise clip. */}
     <div ref={stage} className="relative mx-auto mt-16 max-w-6xl px-3 pb-28 sm:mt-20 sm:px-8 sm:pb-36 [perspective:1600px]">
-      <motion.div style={reduce ? undefined : {rotateX, scale, y: translateY, transformOrigin: "50% 100%"}}>
+      <motion.div className="will-change-transform" style={reduce ? undefined : {rotateX, scale, y: translateY, transformOrigin: "50% 100%"}}>
         <AppFrame className="rounded-[14px] sm:rounded-[22px]" label="EstateOS · Dashboard">
           <Image src={dashboardPreview} alt="The EstateOS dashboard for a sample agency: new leads, deals won, tasks due, lead performance over 30 days and lead sources by channel"
             priority placeholder="blur" sizes="(min-width: 1200px) 1100px, 100vw" className="h-auto w-full" />

@@ -64,6 +64,7 @@ uniform float uIntro;
 uniform float uDark;
 uniform float uGrain;
 uniform float uOpacity;
+uniform float uFade;
 out vec4 outColor;
 
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -131,7 +132,16 @@ void main() {
     float n = grainHash(gl_FragCoord.xy + fract(uTime) * 100.0) - 0.5;
     c.rgb = clamp(c.rgb + n * uGrain * 0.12 * c.a, 0.0, 1.0);
   }
-  outColor = c * uOpacity;
+  // Edge fade, drawn here rather than as a CSS mask so the browser does not recomposite a masked canvas every frame.
+  // Matches the CSS gradients it replaced: radial 35% to 80%, and linear edges over the outer 40%.
+  vec2 fuv = gl_FragCoord.xy / uResolution;
+  float fade = 1.0;
+  if (uFade > 0.5 && uFade < 1.5) fade = 1.0 - clamp((length((fuv - 0.5) / 0.5) / 1.41421356 - 0.35) / 0.45, 0.0, 1.0);
+  else if (uFade > 1.5 && uFade < 2.5) fade = clamp((1.0 - fuv.y) / 0.4, 0.0, 1.0);
+  else if (uFade > 2.5 && uFade < 3.5) fade = clamp(fuv.y / 0.4, 0.0, 1.0);
+  else if (uFade > 3.5 && uFade < 4.5) fade = clamp(fuv.x / 0.4, 0.0, 1.0);
+  else if (uFade > 4.5) fade = clamp((1.0 - fuv.x) / 0.4, 0.0, 1.0);
+  outColor = c * uOpacity * fade;
 }
 `;
 
@@ -140,14 +150,8 @@ in vec2 aPosition;
 void main() { gl_Position = vec4(aPosition, 0.0, 1.0); }
 `;
 
-const FADES: Record<NonNullable<BackgroundCanvasProps["fade"]>, string | undefined> = {
-  none: undefined,
-  radial: "radial-gradient(ellipse at center, #000 35%, transparent 80%)",
-  top: "linear-gradient(to bottom, transparent, #000 40%)",
-  bottom: "linear-gradient(to top, transparent, #000 40%)",
-  left: "linear-gradient(to right, transparent, #000 40%)",
-  right: "linear-gradient(to left, transparent, #000 40%)",
-};
+/** Edge fades, applied in the shader (see MAIN): none, radial, top, bottom, left, right. */
+const FADES: Record<NonNullable<BackgroundCanvasProps["fade"]>, number> = {none: 0, radial: 1, top: 2, bottom: 3, left: 4, right: 5};
 
 /** A CSS colour (hex, rgb, oklch, a theme variable…) as sRGB 0..1, resolved inside `host` so variables follow the theme. */
 function resolveColor(value: string, host: HTMLElement, scratch: CanvasRenderingContext2D): [number, number, number] {
@@ -199,8 +203,8 @@ export function BackgroundCanvas(props: BackgroundCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // Live settings read by the frame loop without restarting WebGL.
-  const live = useRef({uniforms, palettes, still, time, speed, paused, opacity, quality, interactive, grain});
-  useEffect(() => { live.current = {uniforms, palettes, still, time, speed, paused, opacity, quality, interactive, grain}; });
+  const live = useRef({uniforms, palettes, still, time, speed, paused, opacity, quality, interactive, grain, fade});
+  useEffect(() => { live.current = {uniforms, palettes, still, time, speed, paused, opacity, quality, interactive, grain, fade}; });
   const paletteKey = JSON.stringify(palettes);
 
   useEffect(() => {
@@ -235,7 +239,12 @@ export function BackgroundCanvas(props: BackgroundCanvasProps) {
     gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const at = (name: string) => gl.getUniformLocation(program, name);
+    // Uniform locations are looked up once, not every frame.
+    const locations = new Map<string, WebGLUniformLocation | null>();
+    const at = (name: string) => {
+      if (!locations.has(name)) locations.set(name, gl.getUniformLocation(program, name));
+      return locations.get(name) ?? null;
+    };
 
     // Palettes and the surface tone are resolved from CSS, and again when the theme changes.
     let dark = 0;
@@ -291,6 +300,7 @@ export function BackgroundCanvas(props: BackgroundCanvasProps) {
       gl.uniform1f(at("uDark"), dark);
       gl.uniform1f(at("uGrain"), Math.min(Math.max(settings.grain, 0), 1));
       gl.uniform1f(at("uOpacity"), Math.min(Math.max(settings.opacity, 0), 1));
+      gl.uniform1f(at("uFade"), FADES[settings.fade] ?? 0);
       for (const [name, value] of Object.entries(settings.uniforms)) gl.uniform1f(at(name), typeof value === "boolean" ? (value ? 1 : 0) : value);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -319,11 +329,9 @@ export function BackgroundCanvas(props: BackgroundCanvasProps) {
     // The program depends on the scene and palette list; other settings are read live.
   }, [scene, paletteKey]);
 
-  const mask = FADES[fade];
   return <div ref={hostRef} className={cn("relative isolate overflow-hidden bg-background", className)}
     style={{...(fallback ? {background: fallback} : {}), ...style} as CSSProperties} {...rest}>
-    <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 size-full opacity-0 transition-opacity duration-700"
-      style={mask ? {maskImage: mask, WebkitMaskImage: mask} : undefined} />
+    <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 size-full opacity-0 transition-opacity duration-700" />
     {children}
   </div>;
 }
