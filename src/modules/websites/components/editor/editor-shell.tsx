@@ -6,6 +6,7 @@ import {
   ArrowDown, ArrowLeft, ArrowUp, BookmarkPlus, Shapes, ClipboardPaste, Copy, CopyPlus, Eye, PaintBucket, EyeOff, GripVertical, Layers, LayoutGrid, Loader2, Monitor, Paintbrush, PanelLeftClose, PanelLeftOpen, Plus,
   Keyboard, Redo2, Rocket, Save, Settings2, Smartphone, Sparkles, Tablet, Trash2, Undo2, X, RotateCcw,
 } from "lucide-react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { STATUS_LABELS, WebsiteRequestError, errorMessage, websitesGet, websitesSend } from "../../client";
 import { sectionAvailability } from "../../linked";
@@ -71,7 +72,22 @@ function setPath(target: Record<string, unknown>, path: string, value: string): 
   return container;
 }
 
-export function EditorShell({organizationId, pageId, fontClassName}: {organizationId: string; pageId: string; fontClassName: string}) {
+type EditorShellProps = {organizationId: string; pageId: string; fontClassName: string};
+const subscribeNothing = () => () => {};
+
+/**
+ * The editor fills the whole window, over the workspace's sidebar, header and tab bar. It is rendered on the page
+ * body rather than inside the workspace column: that column is its own stacking layer (it keeps the wallpaper behind
+ * the page), which would otherwise leave the editor underneath the sidebar. Until the browser takes over, the same
+ * loading screen shows in place, so the editor itself mounts (and loads the page) once.
+ */
+export function EditorShell(props: EditorShellProps) {
+  const inBrowser = useSyncExternalStore(subscribeNothing, () => true, () => false);
+  if (!inBrowser) return <div className="fixed inset-0 z-50 grid place-items-center bg-zinc-950 text-zinc-300" aria-busy="true"><Loader2 className="size-6 animate-spin" aria-label="Loading editor" /></div>;
+  return createPortal(<PageEditor {...props} />, document.body);
+}
+
+function PageEditor({organizationId, pageId, fontClassName}: EditorShellProps) {
   const [payload, setPayload] = useState<EditorPayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
