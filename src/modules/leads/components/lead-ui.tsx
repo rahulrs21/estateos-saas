@@ -2,20 +2,9 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { leadStatusLabels } from "../status";
 
-export const leadStatusLabels = {
-  NEW: "New",
-  CONTACTED: "Contacted",
-  QUALIFIED: "Qualified",
-  VIEWING_SCHEDULED: "Viewing Scheduled",
-  VIEWING_COMPLETED: "Viewing Completed",
-  NEGOTIATION: "Negotiation",
-  WON: "Won",
-  CONVERTED: "Converted",
-  LOST: "Lost",
-} as const;
-
-export const leadStatusOptions = ["NEW", "CONTACTED", "QUALIFIED", "VIEWING_SCHEDULED", "VIEWING_COMPLETED", "NEGOTIATION", "WON", "LOST", "CONVERTED"] as const;
+export { leadStatusLabels, leadStatusOptions } from "../status";
 
 const statusClasses = {
   NEW: "border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-300",

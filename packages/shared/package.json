@@ -1,0 +1,13 @@
+{
+  "name": "@estateos/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure TypeScript shared by the EstateOS web and mobile apps. No React, Next.js, Node or browser APIs.",
+  "exports": {
+    "./leads": "./src/leads.ts",
+    "./inbox": "./src/inbox.ts",
+    "./ai": "./src/ai.ts",
+    "./notifications": "./src/notifications.ts",
+    "./tokens": "./src/tokens.ts"
+  }
+}

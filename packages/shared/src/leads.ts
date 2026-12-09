@@ -1,0 +1,10 @@
+/**
+ * Lead vocabulary and formatting shared with the mobile app. These re-export the web's own
+ * files so both apps always agree; scripts/check-shared-purity.mjs keeps them free of
+ * framework, server and browser code.
+ */
+export * from "../../../src/modules/leads/types";
+export * from "../../../src/modules/leads/format-date";
+export * from "../../../src/modules/leads/presentation";
+export { LEAD_CHANNELS, LEAD_CHANNEL_LABELS, type LeadChannel } from "../../../src/modules/lead-capture/attribution";
+export * from "../../../src/modules/leads/status";

@@ -80,6 +80,13 @@ Next, in order: 7D lead capture from ads (Meta Lead Ads first),
 Alongside: a polished, interactive UI for settings, leads and
 the lead detail page.
 
+Mobile app (in progress): an Expo React Native app in
+`apps/mobile`, sharing pure code through `packages/shared`.
+Plan, phases and rules: docs/MOBILE_APP.md. M0 foundation is
+done; next is M1 (Bearer ID-token auth on the server).
+Keep files re-exported by `packages/shared` free of React,
+Next.js, Node and browser APIs (`npm run test:shared`).
+
 Advertising integrations are allowed for lead capture,
 attribution and campaigns, through official provider APIs
 with server-side credentials and verified webhooks.
