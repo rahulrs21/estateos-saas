@@ -28,15 +28,18 @@ export function WorkspaceShell({ children, user, workspace, wallpaper: saved = n
     <WallpaperContext.Provider value={context}>
     <SidebarProvider key={workspace.activeCompany?.id ?? "workspace"} defaultOpen style={{ "--sidebar-width": "15.5rem", "--sidebar-width-icon": "3.5rem" } as CSSProperties}>
       <WorkspaceSidebar workspace={workspace} />
-      {/* isolate: the wallpaper layer sits behind this column's content only; the sidebar stays on top. */}
-      <div className="isolate flex min-w-0 flex-1 flex-col" data-wallpaper={on ? "on" : undefined}>
+      {/* Layering without a layer of its own: the wallpaper is fixed at the base (z-0), and the header, main and footer
+          are positioned, so they paint above it in order. This column must not become a stacking layer itself (no
+          isolate, z-index, transform or filter): the full-screen views pages open inside it (the page editor, design
+          previews, lightboxes) have to rank against the sidebar (z-10), or the sidebar shows over them. */}
+      <div className="flex min-w-0 flex-1 flex-col" data-wallpaper={on ? "on" : undefined}>
         <WorkspaceWallpaper id={wallpaper} />
         <WorkspaceHeader user={user} company={workspace.activeCompany} />
         {/* Page gutters are set here once for every module; pages add no outer padding of their own. */}
-        <main id="main-content" tabIndex={-1} className="w-full min-w-0 flex-1 px-3 pt-3 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none sm:px-4 md:py-5 lg:px-5">
+        <main id="main-content" tabIndex={-1} className="relative w-full min-w-0 flex-1 px-3 pt-3 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none sm:px-4 md:py-5 lg:px-5">
           <div className="mx-auto w-full max-w-[1920px]">{children}</div>
         </main>
-        <footer className="hidden flex-wrap items-center justify-between gap-2 px-4 pb-4 text-[11px] text-muted-foreground md:flex lg:px-5">
+        <footer className="relative hidden flex-wrap items-center justify-between gap-2 px-4 pb-4 text-[11px] text-muted-foreground md:flex lg:px-5">
           <p>EstateOS <span aria-hidden="true">·</span> Built around your agency</p><p className="truncate">{workspace.activeCompany?.name}</p>
         </footer>
         <MobileTabBar />

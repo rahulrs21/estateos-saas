@@ -15,7 +15,7 @@ export function WorkspaceWallpaper({id}: {id: string | null}) {
   if (!wallpaper) return null;
   if (wallpaper.kind === "colour") {
     return <div aria-hidden="true" data-testid="workspace-wallpaper" data-wallpaper-id={wallpaper.id} data-wallpaper-kind="colour"
-      className="pointer-events-none fixed inset-0 -z-10 bg-(--wallpaper-light) transition-colors duration-500 dark:bg-(--wallpaper-dark)"
+      className="pointer-events-none fixed inset-0 z-0 bg-(--wallpaper-light) transition-colors duration-500 dark:bg-(--wallpaper-dark)"
       style={{"--wallpaper-light": wallpaper.light, "--wallpaper-dark": wallpaper.dark} as React.CSSProperties} />;
   }
   return <PhotoLayer id={wallpaper.id} />;
@@ -24,7 +24,7 @@ export function WorkspaceWallpaper({id}: {id: string | null}) {
 function PhotoLayer({id}: {id: string}) {
   const image = WALLPAPER_IMAGES[id as keyof typeof WALLPAPER_IMAGES];
   if (!image) return null;
-  return <div aria-hidden="true" data-testid="workspace-wallpaper" data-wallpaper-id={id} data-wallpaper-kind="photo" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-background">
+  return <div aria-hidden="true" data-testid="workspace-wallpaper" data-wallpaper-id={id} data-wallpaper-kind="photo" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-background">
     {/* The blurred placeholder shows at once and sharpens when the photo arrives. */}
     <Image src={image} alt="" fill sizes="100vw" placeholder="blur" className="object-cover" />
     {/* The shade: page colour over the photo, a little stronger on phones. With a photo the
