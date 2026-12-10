@@ -1,13 +1,17 @@
 import { NativeTabs } from "expo-router/native-tabs";
 
+import { useInboxCounts } from "@/api/queries";
 import { useTheme } from "@/design/theme";
+import { useActiveCompany } from "@/features/company/active-company";
 
 /**
- * The platform's own tab bar (UITabBar / Material bottom navigation). Inbox and Tasks
- * join as their screens ship (M4 and M5), so no tab ever opens an empty placeholder.
+ * The platform's own tab bar (UITabBar / Material bottom navigation). Tasks joins when its
+ * screens ship (M5), so no tab ever opens an empty placeholder.
  */
 export default function TabsLayout() {
   const { colors } = useTheme();
+  const { company } = useActiveCompany();
+  const unread = useInboxCounts(company.id).data?.UNREAD ?? 0;
   return (
     <NativeTabs tintColor={colors.primary} iconColor={{ default: colors.mutedForeground, selected: colors.primary }} backgroundColor={colors.card}>
       <NativeTabs.Trigger name="index">
@@ -17,6 +21,11 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="leads">
         <NativeTabs.Trigger.Label>Leads</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "person.2", selected: "person.2.fill" }} md="group" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="inbox">
+        <NativeTabs.Trigger.Label>Inbox</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "tray", selected: "tray.fill" }} md="inbox" />
+        <NativeTabs.Trigger.Badge hidden={unread === 0}>{unread > 99 ? "99+" : String(unread)}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="account">
         <NativeTabs.Trigger.Label>Account</NativeTabs.Trigger.Label>

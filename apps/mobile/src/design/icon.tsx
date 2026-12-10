@@ -36,6 +36,10 @@ export const ICONS = {
   checkCircle: { ios: "checkmark.circle.fill", android: "check_circle" },
   chevronDown: { ios: "chevron.down", android: "expand_more" },
   plus: { ios: "plus", android: "add" },
+  send: { ios: "paperplane.fill", android: "send" },
+  attachment: { ios: "paperclip", android: "attach_file" },
+  lock: { ios: "lock", android: "lock" },
+  inbox: { ios: "tray", android: "inbox" },
 } as const satisfies Record<string, { ios: SymbolViewProps["name"] & string; android: NonNullable<Extract<SymbolViewProps["name"], object>["android"]> }>;
 
 export type IconName = keyof typeof ICONS;

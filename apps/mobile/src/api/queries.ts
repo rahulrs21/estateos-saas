@@ -4,6 +4,8 @@ import { z } from "zod";
 
 import { useIdentity, useSession } from "@/auth/session";
 
+import { includeSimulated } from "./inbox";
+
 /*
  * Query keys: ["me", uid] for the person, and [companyId, ...] for everything inside a company,
  * so switching company drops every cached record of the previous one in one call.
@@ -35,7 +37,8 @@ export function useInboxCounts(companyId: string) {
   const { api } = useSession();
   return useQuery({
     queryKey: [companyId, "inbox-counts"],
-    queryFn: ({ signal }) => api.request("/api/inbox/counts", { schema: inboxCountsSchema, organizationId: companyId, signal }),
+    // Development builds count the developer-simulator conversations they list (see api/inbox.ts).
+    queryFn: ({ signal }) => api.request(`/api/inbox/counts${includeSimulated() ? "?includeSimulated=1" : ""}`, { schema: inboxCountsSchema, organizationId: companyId, signal }),
   });
 }
 

@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  mobileConversationSchema, mobileInboxListSchema, mobileMessagesSchema, sendNowMessage, sendNowOutcomeSchema,
+  toMobileConversation, toMobileInboxList, toMobileMessages,
+} from "../src/modules/mobile/inbox";
+
+const company = "11111111-1111-4111-8111-111111111111";
+const row = {
+  id: "aaaaaaaabbbb4ccc8dddeeeeeeeeeeee", channel: "WHATSAPP", customerIdentity: "+971501234567", customerName: "Omar", subject: null,
+  status: "OPEN", priority: "NORMAL", lastMessageAt: "2026-12-09T10:00:00.000Z", lastMessagePreview: "Is the villa still available?", unreadCount: 2,
+  optedOut: false, adHeadline: " Marina villas ", contact: { id: "77777777-7777-4777-8777-777777777777", fullName: "Omar Haddad" },
+  lead: { id: "33333333333343338333333333333333", fullName: "Omar Haddad" }, assignedMembership: { id: "44444444-4444-4444-8444-444444444444", userProfile: { displayName: "Aisha Rahman" } },
+};
+
+test("GET /api/mobile/inbox matches the app's schema, with dashed IDs and the contact's name first", () => {
+  const view = toMobileInboxList(company, { conversations: [row, { ...row, id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", contact: null, customerName: "  ", lead: null, assignedMembership: null }], nextCursor: "abc", view: "MINE", role: "AGENT" });
+  assert.deepEqual(mobileInboxListSchema.parse(view), view);
+  const [first, second] = view.conversations;
+  assert.equal(first?.id, "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
+  assert.equal(first?.title, "Omar Haddad");
+  assert.equal(first?.lead?.id, "33333333-3333-4333-8333-333333333333");
+  assert.equal(first?.adHeadline, "Marina villas");
+  assert.equal(second?.title, "+971501234567", "with no contact and no name, the number is the title");
+  assert.equal(second?.assignee, null);
+});
+
+test("GET /api/mobile/inbox/[id] carries the web reply panel's rules and counts unsent replies", () => {
+  const view = toMobileConversation(company, {
+    ...row, revision: 4, lead: { ...row.lead, status: "QUALIFIED" }, channelConnection: { displayName: "Sales WhatsApp" },
+    serviceWindow: { open: false, closesAt: "2026-12-08T10:00:00.000Z" },
+    permissions: { me: "44444444444444448444444444444444", assignOthers: false, takeForSelf: true, statuses: ["PENDING", "RESOLVED", "CLOSED"] },
+  }, {
+    sendMode: "WHATSAPP", approvalRequired: true, templateOnly: true, sendingNote: "WhatsApp (test mode)",
+    replies: [{ stage: "PENDING_APPROVAL" }, { stage: "SENT" }, { stage: "FAILED" }, { stage: "CANCELLED" }],
+  });
+  assert.deepEqual(mobileConversationSchema.parse(view), view);
+  assert.equal(view.permissions.me, "44444444-4444-4444-8444-444444444444");
+  assert.equal(view.composer.templateOnly, true);
+  assert.equal(view.openReplies, 2, "waiting for approval and failed replies are open; sent and cancelled are done");
+  assert.equal(view.conversation.channelName, "Sales WhatsApp");
+});
+
+test("messages hide redacted text and keep only what the app shows of attachments", () => {
+  const view = toMobileMessages({
+    earlierCursor: null,
+    messages: [
+      { id: "m1", direction: "INBOUND", messageType: "TEXT", content: "Hello", deliveryStatus: "RECEIVED", createdAt: "2026-12-09T09:00:00.000Z", attachments: [] },
+      { id: "m2", direction: "OUTBOUND", messageType: "TEXT", content: "secret", contentRedactedAt: "2026-12-09T09:30:00.000Z", deliveryStatus: "READ", createdAt: "2026-12-09T09:10:00.000Z", author: { displayName: "Aisha" }, attachments: [] },
+      { id: "m3", direction: "INBOUND", messageType: "DOCUMENT", content: null, contentHtmlBytes: 0, deliveryStatus: "RECEIVED", createdAt: "2026-12-09T09:20:00.000Z",
+        attachments: [{ id: "a1", fileName: "floor-plan.pdf", mimeType: "application/pdf", sizeBytes: 1200, available: true, downloading: false, storagePath: "orgs/x/y" } as never] },
+    ],
+  });
+  assert.deepEqual(mobileMessagesSchema.parse(view), view);
+  assert.equal(view.messages[1]?.text, null);
+  assert.equal(view.messages[1]?.redacted, true);
+  assert.equal(view.messages[1]?.author, "Aisha");
+  assert.ok(!JSON.stringify(view).includes("orgs/x/y"), "storage paths stay on the server");
+});
+
+test("Send outcomes read like the web's", () => {
+  assert.equal(sendNowMessage(sendNowOutcomeSchema.parse({ id: "r1", outcome: "SENT", messageId: "m1" }), "WHATSAPP").message, "Sent on WhatsApp.");
+  assert.equal(sendNowMessage({ outcome: "PENDING_APPROVAL" }, "EMAIL").tone, "success");
+  const blocked = sendNowMessage({ outcome: "NEEDS_CHANGES", problems: [{ message: "Too long.", blocksApproval: false }, { message: "The customer opted out.", blocksApproval: true }] }, "WHATSAPP");
+  assert.equal(blocked.message, "Not sent: The customer opted out. It is kept in Replies on the web.");
+  assert.equal(sendNowMessage({ outcome: "FAILED", reason: "Meta refused it." }, "WHATSAPP").tone, "error");
+});

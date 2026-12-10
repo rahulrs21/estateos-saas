@@ -1,0 +1,139 @@
+import {
+  mobileConversationSchema,
+  mobileInboxListSchema,
+  mobileMessagesSchema,
+  sendNowOutcomeSchema,
+  type MOBILE_INBOX_VIEWS,
+  type MobileInboxList,
+  type MobileMessages,
+} from "@estateos/shared/mobile";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { z } from "zod";
+
+import { useIdentity, useSession } from "@/auth/session";
+import { appConfig } from "@/lib/app-config";
+
+import { ApiError } from "./client";
+import { isLeadId, queryString } from "./leads";
+
+/*
+ * The inbox in the active company. Keys start with the company ID (see queries.ts):
+ * [companyId, "inbox", "list", filters], [companyId, "inbox", "conversation", id] and
+ * [companyId, "inbox", "messages", id]. The counts on Home and the tab badge are
+ * [companyId, "inbox-counts"] (queries.ts).
+ */
+
+export type MobileInboxView = (typeof MOBILE_INBOX_VIEWS)[number];
+
+export interface InboxFilters {
+  view: MobileInboxView;
+  search: string;
+}
+
+/** Push notifications arrive in M5; until then open screens check for new messages on these intervals. */
+export const LIST_REFRESH_MS = 30_000;
+export const THREAD_REFRESH_MS = 10_000;
+
+export const inboxKeys = {
+  all: (companyId: string) => [companyId, "inbox"] as const,
+  list: (companyId: string, filters: InboxFilters) => [companyId, "inbox", "list", filters] as const,
+  conversation: (companyId: string, id: string) => [companyId, "inbox", "conversation", id] as const,
+  messages: (companyId: string, id: string) => [companyId, "inbox", "messages", id] as const,
+};
+
+export const isConversationId = isLeadId;
+
+function inCompany<T extends { companyId: string }>(view: T, companyId: string, queryClient: QueryClient, uid: string): T {
+  if (view.companyId !== companyId) {
+    void queryClient.invalidateQueries({ queryKey: ["me", uid] });
+    throw new ApiError(409, "COMPANY_CHANGED", "Your active company changed on another device. Reloading your workspace.");
+  }
+  return view;
+}
+
+/**
+ * Development builds also ask for the web's developer-simulator conversations, so the inbox can be
+ * tried without a real WhatsApp or email channel. The server includes them only where developer
+ * tools are on; staging and production builds never ask.
+ */
+export const includeSimulated = () => appConfig().variant === "development";
+
+export function inboxListPath(filters: InboxFilters, cursor: string | null, simulated = false) {
+  return `/api/mobile/inbox?${queryString({ view: filters.view, search: filters.search.trim(), cursor, includeSimulated: simulated ? "1" : null })}`;
+}
+
+export function useInboxList(companyId: string, filters: InboxFilters) {
+  const { api } = useSession();
+  const { uid } = useIdentity();
+  const queryClient = useQueryClient();
+  return useInfiniteQuery({
+    queryKey: inboxKeys.list(companyId, filters),
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam, signal }) =>
+      inCompany(await api.request(inboxListPath(filters, pageParam, includeSimulated()), { schema: mobileInboxListSchema, signal }), companyId, queryClient, uid),
+    getNextPageParam: (last: MobileInboxList) => last.nextCursor,
+    placeholderData: keepPreviousData,
+    refetchInterval: LIST_REFRESH_MS,
+  });
+}
+
+export function useConversation(companyId: string, id: string) {
+  const { api } = useSession();
+  const { uid } = useIdentity();
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: inboxKeys.conversation(companyId, id),
+    enabled: isConversationId(id),
+    queryFn: async ({ signal }) =>
+      inCompany(await api.request(`/api/mobile/inbox/${id}`, { schema: mobileConversationSchema, signal }), companyId, queryClient, uid),
+    refetchInterval: THREAD_REFRESH_MS * 3,
+  });
+}
+
+/** Newest page first; each further page is older. The screen shows them newest at the bottom. */
+export function useMessages(companyId: string, id: string) {
+  const { api } = useSession();
+  return useInfiniteQuery({
+    queryKey: inboxKeys.messages(companyId, id),
+    enabled: isConversationId(id),
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) =>
+      api.request(`/api/mobile/inbox/${id}/messages${pageParam ? `?${queryString({ cursor: pageParam })}` : ""}`, { schema: mobileMessagesSchema, signal }),
+    getNextPageParam: (page: MobileMessages) => page.earlierCursor,
+    refetchInterval: THREAD_REFRESH_MS,
+  });
+}
+
+/** Marks the conversation read for this member, as opening it on the web does. */
+export function useMarkRead(companyId: string, id: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.request(`/api/inbox/conversations/${id}/read`, { method: "POST", body: {}, schema: z.unknown(), organizationId: companyId }),
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: [companyId, "inbox", "list"] }),
+      queryClient.invalidateQueries({ queryKey: [companyId, "inbox-counts"] }),
+    ]),
+  });
+}
+
+/**
+ * The message box's Send, through the web's own endpoint: the reply is drafted, checked and sent,
+ * or goes for approval when the company requires it. Every step and rule is the server's.
+ */
+export function useSendReply(companyId: string, id: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (content: string) =>
+      api.request(`/api/inbox/conversations/${id}/replies/send-now`, { method: "POST", body: { content: content.trim() }, schema: sendNowOutcomeSchema, organizationId: companyId }),
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: inboxKeys.messages(companyId, id) }),
+      queryClient.invalidateQueries({ queryKey: inboxKeys.conversation(companyId, id) }),
+      queryClient.invalidateQueries({ queryKey: [companyId, "inbox", "list"] }),
+    ]),
+  });
+}
+
+/** The web's limit for a reply (MAX_OUTBOUND_CHARS). */
+export const MAX_REPLY_LENGTH = 4000;
