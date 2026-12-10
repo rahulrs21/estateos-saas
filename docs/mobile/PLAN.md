@@ -72,7 +72,7 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 | M1 | Bearer ID-token auth, `cookieSessionOnly`, `/api/mobile/config`, version policy | Done | `d11d747` |
 | M2 | `/api/me`, sign-in and reset, API client, Query setup, native tabs (Home, Account), company switcher, blocking screens, design system | Done; verified on an Android phone (EAS development build) on 2026-12-10 | `825eb71` |
 | M3 | Leads and pipeline: list, lead screen, stages, notes, toasts, create and edit, follow-ups, assignment, Home leads card | Done in code; tested by unit and server tests, not yet checked on a phone | `df46c0c`, `ee5c092`, `785b6e2`, `688f302`, and the Home card |
-| M4 | Inbox (WhatsApp and email) | **In progress:** list, conversation, text replies and read marks done | |
+| M4 | Inbox (WhatsApp and email) | **In progress:** list, conversation, text replies, read marks, assignment and status done | `0a62e7b` (list to replies) |
 | M5 | Tasks, device registration, push (FCM through firebase-admin) | Planned | |
 | M6 | AI Copilot: chat (`expo/fetch` streaming), then a voice spike | Planned | |
 | M7 | Hardening: Crashlytics, accessibility, performance, Maestro, biometric lock, icons and splash, store listings, TestFlight and Play internal testing | Planned | |
@@ -103,12 +103,13 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 
 **Done** (details in [../MOBILE_APP.md](../MOBILE_APP.md#inbox-m4)): `GET /api/mobile/inbox`, `/api/mobile/inbox/[conversationId]` and `/messages`, built from the web inbox's own member-scoped reads by `src/modules/mobile/inbox.ts`; the Inbox tab with a badge; the conversation thread; text replies through the web's Send; read marks. Tests: `tests/mobile-inbox.test.ts` (4) and app tests for the row, bubbles, reply rules and request paths.
 
+- Assignment and status: the `conversation-manage` modal (status, priority, assignment) and "Assign to me" for agents, through the web's `.../state` and `.../assign` with `expectedRevision`.
+
 **Next, in order:**
-1. **Assignment and status:** take a conversation (agents), assign or unassign (owners, admins, managers) through `POST .../assign` with `expectedRevision`, and status changes through `POST .../state` (`STATUS_ACTIONS` in `inbox/policy.ts`, already shared).
-2. **Internal notes** (`POST .../notes`) and the lead link (`POST .../link`, or create a lead from the conversation with the lead form's `fromConversationId`).
-3. **WhatsApp templates** outside the 24-hour window (`GET .../templates`, then Send with `template`).
-4. **Files:** open received attachments (`GET .../attachments/[attachmentId]`, with the bearer token) and send photos and documents (`.../replies/media`).
-5. Then M5: push notifications replace the 10 and 30 second checks.
+1. **Internal notes** (`POST .../notes`) and the lead link (`POST .../link`, or create a lead from the conversation with the lead form's `fromConversationId`).
+2. **WhatsApp templates** outside the 24-hour window (`GET .../templates`, then Send with `template`).
+3. **Files:** open received attachments (`GET .../attachments/[attachmentId]`, with the bearer token) and send photos and documents (`.../replies/media`).
+4. Then M5: push notifications replace the 10 and 30 second checks.
 
 All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-date.ts` helpers.
 
@@ -117,7 +118,7 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
 1. **Register the staging app in Firebase:** `com.estateos.app.staging` in `estateos-staging`. (The dev app, `com.estateos.app.dev`, is registered, and its `google-services.json` is uploaded to EAS as the secret file variable `GOOGLE_SERVICES_JSON`.) iOS needs `GoogleService-Info.plist` per variant, uploaded as `GOOGLE_SERVICE_INFO_PLIST`.
 2. **Confirm the app IDs** before any store upload.
 3. **Approve the paid accounts** before M7: Apple Developer ($99 per year) and Google Play ($25 one-time).
-4. **Approve merging `feature/mobile-app` into `main`** when wanted. No database migration so far; the new routes are `/api/me`, `/api/mobile/config` and `/api/mobile/leads`.
+4. **Approve merging `feature/mobile-app` into `main`** when wanted. No database migration so far; the new routes are `/api/me` and `/api/mobile/...` (config, leads, lead-form, inbox).
 
 ## How to work here
 

@@ -10,7 +10,7 @@ A native iOS and Android app for agents in the field. For the plan, the decision
 | M1 | Server accepts Firebase ID tokens (`Authorization: Bearer`) next to session cookies; public `/api/mobile/config` | Done |
 | M2 | App shell: design system, sign-in, company switcher, tabs, API client | Done (verified on an Android phone) |
 | M3 | Leads and pipeline: list, lead screen, stages, notes, create and edit, follow-ups, assignment, Home leads card | Done |
-| M4 | Inbox (WhatsApp and email) | In progress: list, conversation, text replies and read marks done; assignment, status, notes, templates and files next |
+| M4 | Inbox (WhatsApp and email) | In progress: list, conversation, text replies, read marks, assignment and status done; notes, lead link, templates and files next |
 | M5 | Tasks and push notifications (FCM through firebase-admin), including device registration | Planned |
 | M6 | AI Copilot: chat, then voice after a spike | Planned |
 | M7 | Hardening, store listings, TestFlight and Play internal testing | Planned |
@@ -109,6 +109,7 @@ Deferred: the biometric app lock moves to M7 (hardening). Toasts shipped with th
 - Inbox tab (with the unread count as its badge): All, Unread, Mine and Unassigned (with counts), search, infinite scroll by cursor, pull-to-refresh, and empty and error states. Rows show the channel, unread count, latest message, assignee and linked lead. The list checks for new messages every 30 seconds until push arrives in M5.
 - Conversation: the thread, newest at the bottom with Dubai day labels, older messages loaded on scroll, and a check for new messages every 10 seconds. The header shows the channel, number or address, status, assignee, the linked lead (tap to open it) and the ad the customer came from. Opening a conversation marks it read, as on the web.
 - Message box: Send goes through the web's own Send (`POST /api/inbox/conversations/[id]/replies/send-now`): the reply is drafted, checked and sent, or goes for approval when the company requires it, and the outcome is shown in the web's words. The box is closed, with the reason, when the customer opted out, when the channel cannot send, or when WhatsApp's 24-hour window has closed (templates are on the web for now). Unsent replies are counted and handled on the web.
+- Manage (top right of a conversation): status (only the moves the current status allows, `STATUS_ACTIONS`), priority, and assignment: owners, admins and managers pick any member or Unassigned (`GET /api/inbox/assignees`); agents get "Assign to me", also shown in the conversation header. Changes use the web's `POST .../state` and `.../assign` with the conversation's `revision`, so a change made meanwhile by someone else is refused and the conversation reloads.
 - Files are named with their size; opening them, formatted email and templates stay on the web for now.
 
 **Server**

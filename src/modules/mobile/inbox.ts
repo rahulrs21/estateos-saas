@@ -249,3 +249,13 @@ export function toMobileMessages(data: { messages: MessageRow[]; earlierCursor: 
     earlierCursor: data.earlierCursor,
   };
 }
+
+/** GET /api/inbox/assignees: members a conversation can be assigned to (owners, admins and managers choose). */
+export const inboxAssigneesSchema = z.array(z.object({ id, name: z.string(), role: z.enum(COMPANY_ROLES) }));
+export type InboxAssignee = z.infer<typeof inboxAssigneesSchema>[number];
+
+/** The web's confirmations for assignment changes. */
+export function assignmentMessage(toMembershipId: string | null, me: string) {
+  if (toMembershipId === null) return "Conversation unassigned.";
+  return toMembershipId === me ? "Assigned to you." : "Conversation assigned.";
+}

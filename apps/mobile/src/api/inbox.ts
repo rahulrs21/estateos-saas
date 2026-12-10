@@ -1,9 +1,12 @@
 import {
+  assignmentMessage,
+  inboxAssigneesSchema,
   mobileConversationSchema,
   mobileInboxListSchema,
   mobileMessagesSchema,
   sendNowOutcomeSchema,
   type MOBILE_INBOX_VIEWS,
+  type MobileConversation,
   type MobileInboxList,
   type MobileMessages,
 } from "@estateos/shared/mobile";
@@ -11,6 +14,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { z } from "zod";
 
 import { useIdentity, useSession } from "@/auth/session";
+import { useToast } from "@/design/toast";
 import { appConfig } from "@/lib/app-config";
 
 import { ApiError } from "./client";
@@ -133,6 +137,59 @@ export function useSendReply(companyId: string, id: string) {
       queryClient.invalidateQueries({ queryKey: [companyId, "inbox", "list"] }),
     ]),
   });
+}
+
+/** Members a conversation can be assigned to; only fetched for members who assign others. */
+export function useInboxAssignees(companyId: string, enabled: boolean) {
+  const { api } = useSession();
+  return useQuery({
+    queryKey: [companyId, "inbox", "assignees"],
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: ({ signal }) => api.request("/api/inbox/assignees", { schema: inboxAssigneesSchema, signal }),
+  });
+}
+
+/**
+ * Changes to a conversation (status, priority, assignment) through the web's endpoints. Each
+ * carries the revision the member saw, so a change made meanwhile by someone else is refused
+ * rather than overwritten; the conversation then reloads.
+ */
+function useConversationChange<T>(companyId: string, id: string, run: (data: MobileConversation, change: T) => Promise<unknown>, message: (change: T, data: MobileConversation) => string) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: async ({ data, change }: { data: MobileConversation; change: T }) => run(data, change),
+    onSuccess: (_result, { data, change }) => toast(message(change, data)),
+    onError: error => toast(error instanceof ApiError ? error.message : "The conversation could not be changed. Try again.", "error"),
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: inboxKeys.conversation(companyId, id) }),
+      queryClient.invalidateQueries({ queryKey: [companyId, "inbox", "list"] }),
+      queryClient.invalidateQueries({ queryKey: [companyId, "inbox-counts"] }),
+    ]),
+  });
+}
+
+export type ConversationState = Pick<MobileConversation["conversation"], "status" | "priority">;
+
+export function useConversationState(companyId: string, id: string) {
+  const { api } = useSession();
+  return useConversationChange<ConversationState>(
+    companyId,
+    id,
+    (data, state) => api.request(`/api/inbox/conversations/${id}/state`, { method: "POST", body: { expectedRevision: data.conversation.revision, ...state }, schema: z.unknown(), organizationId: companyId }),
+    () => "Conversation updated.",
+  );
+}
+
+export function useAssignConversation(companyId: string, id: string) {
+  const { api } = useSession();
+  return useConversationChange<string | null>(
+    companyId,
+    id,
+    (data, toMembershipId) => api.request(`/api/inbox/conversations/${id}/assign`, { method: "POST", body: { expectedRevision: data.conversation.revision, toMembershipId }, schema: z.unknown(), organizationId: companyId }),
+    (toMembershipId, data) => assignmentMessage(toMembershipId, data.permissions.me),
+  );
 }
 
 /** The web's limit for a reply (MAX_OUTBOUND_CHARS). */

@@ -65,3 +65,11 @@ test("Send outcomes read like the web's", () => {
   assert.equal(blocked.message, "Not sent: The customer opted out. It is kept in Replies on the web.");
   assert.equal(sendNowMessage({ outcome: "FAILED", reason: "Meta refused it." }, "WHATSAPP").tone, "error");
 });
+
+test("assignment confirmations and the assignee list read like the web's", async () => {
+  const { assignmentMessage, inboxAssigneesSchema } = await import("../src/modules/mobile/inbox");
+  assert.equal(assignmentMessage(null, "me"), "Conversation unassigned.");
+  assert.equal(assignmentMessage("me", "me"), "Assigned to you.");
+  assert.equal(assignmentMessage("someone", "me"), "Conversation assigned.");
+  assert.deepEqual(inboxAssigneesSchema.parse([{ id: "m1", name: "Sam", role: "AGENT", email: "dropped@example.test" }]), [{ id: "m1", name: "Sam", role: "AGENT" }]);
+});

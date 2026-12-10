@@ -7,7 +7,7 @@ import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable,
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
-import { isConversationId, MAX_REPLY_LENGTH, useConversation, useMarkRead, useMessages, useSendReply } from "@/api/inbox";
+import { isConversationId, MAX_REPLY_LENGTH, useAssignConversation, useConversation, useMarkRead, useMessages, useSendReply } from "@/api/inbox";
 import { Button } from "@/design/button";
 import { Icon } from "@/design/icon";
 import { Skeleton } from "@/design/skeleton";
@@ -77,7 +77,22 @@ function Thread({ data }: { data: MobileConversation }) {
 
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 96 : 0}>
-      <Stack.Screen options={{ title: conversation.title }} />
+      <Stack.Screen
+        options={{
+          title: conversation.title,
+          headerRight: () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Manage conversation"
+              accessibilityHint="Status, priority and assignment"
+              hitSlop={12}
+              onPress={() => router.push({ pathname: "/conversation-manage", params: { conversationId: conversation.id } })}
+            >
+              <Text tone="primary" weight="600">Manage</Text>
+            </Pressable>
+          ),
+        }}
+      />
       <Header data={data} />
       <View style={styles.banner}><OfflineBanner /></View>
       {messages.isPending ? (
@@ -110,7 +125,10 @@ function Thread({ data }: { data: MobileConversation }) {
 
 function Header({ data }: { data: MobileConversation }) {
   const { colors } = useTheme();
-  const { conversation } = data;
+  const { conversation, permissions } = data;
+  const assign = useAssignConversation(data.companyId, conversation.id);
+  // Agents take an unowned or someone else's visible conversation for themselves in one tap, as on the web.
+  const canTake = permissions.takeForSelf && !permissions.assignOthers;
   const facts = [
     CHANNEL_LABELS[conversation.channel],
     conversation.customerIdentity !== conversation.title ? conversation.customerIdentity : null,
@@ -136,6 +154,9 @@ function Header({ data }: { data: MobileConversation }) {
         </Pressable>
       ) : null}
       {conversation.adHeadline ? <Text variant="caption" tone="muted" numberOfLines={1}>From an ad: {conversation.adHeadline}</Text> : null}
+      {canTake ? (
+        <Button title="Assign to me" variant="secondary" block={false} loading={assign.isPending} onPress={() => assign.mutate({ data, change: permissions.me })} />
+      ) : null}
     </View>
   );
 }
