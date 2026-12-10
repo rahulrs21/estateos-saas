@@ -2,7 +2,9 @@ import { isLeadId, leadListPath, NO_LEAD_FILTERS, queryString } from "@/api/lead
 
 import { callUrl, emailUrl, whatsAppUrl } from "./contact";
 import { compactTime, dubaiDaysFrom, followUpState } from "./dates";
-import { followUpPresets } from "./follow-up-presets";
+import { createFollowUpSchema } from "@estateos/shared/leads";
+
+import { dubaiDateTime, FOLLOW_UP_TIMES, followUpDays, followUpPresets } from "./follow-up-presets";
 
 jest.mock("@/auth/session", () => ({}));
 jest.mock("@/design/toast", () => ({}));
@@ -95,5 +97,31 @@ describe("follow-up presets", () => {
     expect(followUpPresets(new Date("2026-12-09T17:30:00.000Z")).map(preset => preset.key)).toEqual(["TOMORROW", "IN_3_DAYS", "NEXT_WEEK"]);
     // 12:30 AM on 10 Dec in Dubai (still 9 Dec in UTC): tomorrow is 11 Dec.
     expect(followUpPresets(new Date("2026-12-09T20:30:00.000Z")).find(preset => preset.key === "TOMORROW")?.at).toBe("2026-12-11T06:00:00.000Z");
+  });
+});
+
+describe("custom follow-up times", () => {
+  it("lists Dubai days from today, with weekday and date after tomorrow", () => {
+    const days = followUpDays(now, 5);
+    expect(days.map(day => day.label)).toEqual(["Today", "Tomorrow", "Fri 11 Dec", "Sat 12 Dec", "Sun 13 Dec"]);
+  });
+
+  it("offers half hours from 7 AM to 10 PM", () => {
+    expect(FOLLOW_UP_TIMES[0]).toEqual({ minutes: 420, label: "7:00 AM" });
+    expect(FOLLOW_UP_TIMES.find(time => time.minutes === 750)?.label).toBe("12:30 PM");
+    expect(FOLLOW_UP_TIMES.at(-1)).toEqual({ minutes: 1320, label: "10:00 PM" });
+  });
+
+  it("turns a Dubai day and time into the instant the server stores", () => {
+    expect(dubaiDateTime(1, 10 * 60, now)).toBe("2026-12-10T06:00:00.000Z");
+    expect(dubaiDateTime(0, 21 * 60 + 30, now)).toBe("2026-12-09T17:30:00.000Z");
+  });
+
+  it("produces what the web's follow-up schema accepts", () => {
+    const leadId = "33333333-3333-4333-8333-333333333333";
+    const dueAt = dubaiDateTime(2, 9 * 60);
+    expect(createFollowUpSchema.safeParse({ leadId, title: "Call back", dueAt }).success).toBe(true);
+    expect(createFollowUpSchema.safeParse({ leadId, title: "Call back", dueAt: "2020-01-01T06:00:00.000Z" }).success).toBe(false);
+    expect(createFollowUpSchema.safeParse({ leadId, title: " ", dueAt }).success).toBe(false);
   });
 });

@@ -9,7 +9,7 @@ A native iOS and Android app for agents in the field. For the plan, the decision
 | M0 | Foundation: `apps/mobile`, `packages/shared`, purity guard, app variants, tokens | Done |
 | M1 | Server accepts Firebase ID tokens (`Authorization: Bearer`) next to session cookies; public `/api/mobile/config` | Done |
 | M2 | App shell: design system, sign-in, company switcher, tabs, API client | Done (verified on an Android phone) |
-| M3 | Leads and pipeline | In progress: list, lead screen, stage changes, notes, create and edit done; follow-ups and assignment next |
+| M3 | Leads and pipeline | In progress: list, lead screen, stage changes, notes, create and edit, follow-ups done; assignment next |
 | M4 | Inbox (WhatsApp and email) | Planned |
 | M5 | Tasks and push notifications (FCM through firebase-admin), including device registration | Planned |
 | M6 | AI Copilot: chat, then voice after a spike | Planned |
@@ -69,6 +69,7 @@ Inbox and Tasks join the native tab bar as they ship (M4 and M5), so no tab open
 - Change stage: a native sheet. The screen updates at once and goes back, with a message, if the server refuses.
 - Add note: a modal with the web's 4,000-character limit.
 - New lead (the + on the Leads tab) and Edit (on the lead screen): one form with the web's fields and rules. Quick chips for buy/rent/invest, property type, bedrooms, priority and existing campaigns; pickers for source, branch and agent; a first follow-up from Dubai-time presets (later today, tomorrow, in 3 days, next week) and a first note when creating. Errors show on their fields, and leaving with unsaved changes asks first. Agents (and managers editing) save leads as their own, as on the web.
+- Follow-ups on the lead screen: pending ones have a round button that completes them at once (and comes back, with the reason, if the server refuses); overdue and due-today ones are marked. "Schedule a follow-up" opens a form with a title, quick times (later today, tomorrow, in 3 days, next week) and a custom day (next 30) and half-hour time from 7 AM to 10 PM, all in Dubai time and checked with the web's `createFollowUpSchema`. It uses `POST /api/leads/[leadId]/follow-ups` (adds, never replaces) and `POST .../follow-ups/[followUpId]/complete`, as on the web.
 - Toasts confirm changes ("Moved to Qualified", "Note added").
 
 **Server**

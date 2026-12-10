@@ -97,6 +97,17 @@ export default function SignedInLayout() {
             }}
           />
           <Stack.Screen
+            name="lead-follow-up"
+            options={{
+              presentation: "modal",
+              title: "Schedule follow-up",
+              headerShadowVisible: false,
+              headerTintColor: theme.colors.primary,
+              headerStyle: { backgroundColor: theme.colors.background },
+              headerTitleStyle: { color: theme.colors.foreground },
+            }}
+          />
+          <Stack.Screen
             name="lead-note"
             options={{
               presentation: "modal",

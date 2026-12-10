@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
 import { ApiError } from "@/api/client";
-import { isLeadId, useLead, useLeadPreview } from "@/api/leads";
+import { isLeadId, useCompleteFollowUp, useLead, useLeadPreview } from "@/api/leads";
 import { Avatar } from "@/design/avatar";
 import { Button } from "@/design/button";
 import { Icon, type IconName } from "@/design/icon";
@@ -18,6 +18,7 @@ import { useTheme } from "@/design/theme";
 import { useToast } from "@/design/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { FollowUpBadge, PriorityBadge, StagePill } from "@/features/leads/lead-badges";
+import { FollowUpRow } from "@/features/leads/follow-up-row";
 import { LeadTimeline } from "@/features/leads/lead-timeline";
 import { callUrl, emailUrl, whatsAppUrl } from "@/lib/contact";
 import { followUpState } from "@/lib/dates";
@@ -26,7 +27,6 @@ type Lead = MobileLeadDetail["lead"];
 
 const TRANSACTION_LABELS = { BUY: "Buy", RENT: "Rent", INVEST: "Invest" } as const;
 const LANGUAGE_LABELS: Record<string, string> = { en: "English", ar: "Arabic", ru: "Russian", hi: "Hindi", ur: "Urdu", fr: "French", zh: "Chinese", de: "German", fa: "Persian" };
-const FOLLOW_UP_STATUS = { PENDING: "Pending", COMPLETED: "Completed", CANCELLED: "Cancelled" } as const;
 
 export default function LeadScreen() {
   const { leadId = "" } = useLocalSearchParams<{ leadId: string }>();
@@ -149,18 +149,7 @@ function LeadBody({ data }: { data: MobileLeadDetail }) {
         <ListRow title="Created" detail={formatLeadDate(lead.createdAt, true)} />
       </ListSection>
 
-      {data.followUps.length ? (
-        <ListSection title={`Follow-ups (${data.followUpTotal})`}>
-          {data.followUps.map(followUp => (
-            <ListRow
-              key={followUp.id}
-              title={followUp.title}
-              subtitle={[formatLeadDate(followUp.dueAt, true), followUp.assignee].filter(Boolean).join(" · ")}
-              detail={FOLLOW_UP_STATUS[followUp.status]}
-            />
-          ))}
-        </ListSection>
-      ) : null}
+      <FollowUps data={data} />
 
       <ListSection title="Activity" footer={data.hasMoreActivities ? "Showing the latest 25 entries. The full history is on the web." : undefined}>
         <View style={styles.timeline}>
@@ -168,6 +157,34 @@ function LeadBody({ data }: { data: MobileLeadDetail }) {
         </View>
       </ListSection>
     </>
+  );
+}
+
+function FollowUps({ data }: { data: MobileLeadDetail }) {
+  const { lead } = data;
+  const complete = useCompleteFollowUp(data.companyId, lead.id);
+  const archived = Boolean(lead.archivedAt);
+  if (archived && !data.followUps.length) return null;
+  const more = data.followUpTotal - data.followUps.length;
+  return (
+    <ListSection title={data.followUpTotal ? `Follow-ups (${data.followUpTotal})` : "Follow-ups"} footer={more > 0 ? `${more} older follow-ups are on the web.` : undefined}>
+      {data.followUps.map(followUp => (
+        <FollowUpRow
+          key={followUp.id}
+          followUp={followUp}
+          onComplete={archived ? undefined : () => complete.mutate(followUp.id)}
+          completing={complete.isPending && complete.variables === followUp.id}
+        />
+      ))}
+      {archived ? null : (
+        <ListRow
+          title="Schedule a follow-up"
+          icon="calendar"
+          onPress={() => router.push({ pathname: "/lead-follow-up", params: { leadId: lead.id } })}
+          accessibilityHint="Opens the follow-up form"
+        />
+      )}
+    </ListSection>
   );
 }
 

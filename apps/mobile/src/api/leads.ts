@@ -208,6 +208,53 @@ export function useSaveLead(companyId: string) {
   });
 }
 
+/** Adds a follow-up without replacing others, like the web (POST .../follow-ups, createFollowUpSchema). */
+export function useScheduleFollowUp(companyId: string, leadId: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (input: { title: string; dueAt: string }) =>
+      api.request(`/api/leads/${leadId}/follow-ups`, { method: "POST", body: { title: input.title.trim(), dueAt: input.dueAt }, schema: z.unknown(), organizationId: companyId }),
+    onSuccess: async () => {
+      toast("Follow-up scheduled");
+      await queryClient.invalidateQueries({ queryKey: leadKeys.all(companyId) });
+    },
+  });
+}
+
+/** Marks a follow-up done at once; puts it back, with the reason, if the server refuses. */
+export function useCompleteFollowUp(companyId: string, leadId: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const key = leadKeys.detail(companyId, leadId);
+  return useMutation({
+    mutationFn: (followUpId: string) => {
+      if (!isLeadId(followUpId)) throw new ApiError(0, "INVALID_PATH", "This follow-up is unavailable.");
+      return api.request(`/api/leads/${leadId}/follow-ups/${followUpId}/complete`, { method: "POST", body: {}, schema: z.unknown(), organizationId: companyId });
+    },
+    onMutate: async followUpId => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<MobileLeadDetail>(key);
+      if (previous) {
+        queryClient.setQueryData<MobileLeadDetail>(key, {
+          ...previous,
+          followUps: previous.followUps.map(followUp => followUp.id === followUpId ? { ...followUp, status: "COMPLETED", completedAt: new Date().toISOString() } : followUp),
+        });
+      }
+      return { previous };
+    },
+    onError: (error, _id, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+      toast(error instanceof ApiError ? error.message : "The follow-up could not be completed. Try again.", "error");
+    },
+    onSuccess: () => toast("Follow-up completed"),
+    // The server moves the lead's next follow-up and records the completion in the timeline.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: leadKeys.all(companyId) }),
+  });
+}
+
 /** The same limits as the web's note form (leadNoteInputSchema). */
 export const NOTE_MAX_LENGTH = 4000;
 

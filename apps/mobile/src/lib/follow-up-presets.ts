@@ -40,3 +40,40 @@ export function followUpPresets(now: Date = new Date()): FollowUpPreset[] {
   );
   return presets.map(preset => ({ ...preset, when: formatDubaiShort(preset.at) }));
 }
+
+const SHORT_WEEKDAY = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+
+export interface FollowUpDay {
+  /** Days from today in Dubai: 0 is today. */
+  offset: number;
+  label: string;
+}
+
+/** The next `count` Dubai days for a custom follow-up: "Today", "Tomorrow", then "Fri 12 Dec". */
+export function followUpDays(now: Date = new Date(), count = 30): FollowUpDay[] {
+  const today = dubaiDay(now.getTime());
+  return Array.from({ length: count }, (_, offset) => ({
+    offset,
+    // A Dubai day number read as a UTC date gives that day's calendar date.
+    label: offset === 0 ? "Today" : offset === 1 ? "Tomorrow" : SHORT_WEEKDAY.format(new Date((today + offset) * DAY_MS)).replace(",", ""),
+  }));
+}
+
+export interface FollowUpTime {
+  /** Minutes after midnight, Dubai time. */
+  minutes: number;
+  label: string;
+}
+
+/** Half-hour times from 7:00 AM to 10:00 PM, the hours agents call customers. */
+export const FOLLOW_UP_TIMES: FollowUpTime[] = Array.from({ length: 31 }, (_, index) => {
+  const minutes = 7 * 60 + index * 30;
+  const hour = Math.floor(minutes / 60);
+  const minute = minutes % 60;
+  return { minutes, label: `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}` };
+});
+
+/** The ISO time of a Dubai day (offset from today) and time of day. */
+export function dubaiDateTime(offset: number, minutes: number, now: Date = new Date()): string {
+  return new Date((dubaiDay(now.getTime()) + offset) * DAY_MS - DUBAI_OFFSET_MS + minutes * 60_000).toISOString();
+}

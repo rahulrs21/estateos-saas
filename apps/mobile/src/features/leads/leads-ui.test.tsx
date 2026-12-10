@@ -7,6 +7,7 @@ import { FilterChip } from "@/design/chip";
 import { OptionField } from "@/design/option-field";
 import { TOAST_DURATION_MS, ToastProvider, useToast } from "@/design/toast";
 
+import { FollowUpRow } from "./follow-up-row";
 import { LeadRow } from "./lead-row";
 
 const now = new Date("2026-12-09T10:00:00.000Z");
@@ -90,5 +91,28 @@ describe("OptionField", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Assigned agent: Unassigned" }));
     await fireEvent.press(screen.getByRole("radio", { name: "Aisha Rahman" }));
     expect(onChange).toHaveBeenCalledWith("m1");
+  });
+});
+
+describe("FollowUpRow", () => {
+  const followUp = { id: "f1", title: "Call back", dueAt: "2020-01-01T06:00:00.000Z", status: "PENDING" as const, completedAt: null, assignee: "Aisha Rahman" };
+
+  it("completes a pending follow-up with one tap, and says it is overdue", async () => {
+    const onComplete = jest.fn();
+    await render(<FollowUpRow followUp={followUp} onComplete={onComplete} />);
+    expect(screen.getByText("Overdue")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Complete follow-up: Call back" }));
+    expect(onComplete).toHaveBeenCalled();
+  });
+
+  it("keeps completed follow-ups for the record, without a button", async () => {
+    await render(<FollowUpRow followUp={{ ...followUp, status: "COMPLETED", completedAt: "2020-01-01T07:00:00.000Z" }} onComplete={jest.fn()} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText("Completed")).toBeOnTheScreen();
+  });
+
+  it("is busy while the completion is being saved", async () => {
+    await render(<FollowUpRow followUp={followUp} onComplete={jest.fn()} completing />);
+    expect(screen.getByRole("button", { name: "Complete follow-up: Call back" })).toBeBusy();
   });
 });
