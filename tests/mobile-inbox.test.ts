@@ -30,6 +30,7 @@ test("GET /api/mobile/inbox/[id] carries the web reply panel's rules and counts 
     ...row, revision: 4, lead: { ...row.lead, status: "QUALIFIED" }, channelConnection: { displayName: "Sales WhatsApp" },
     serviceWindow: { open: false, closesAt: "2026-12-08T10:00:00.000Z" },
     permissions: { me: "44444444444444448444444444444444", assignOthers: false, takeForSelf: true, statuses: ["PENDING", "RESOLVED", "CLOSED"] },
+    notes: [{ id: "cccccccccccc4ccc8ccccccccccccccc", body: "Prefers calls after 6 PM", createdAt: "2026-12-09T08:00:00.000Z", author: { displayName: "Aisha Rahman" } }],
   }, {
     sendMode: "WHATSAPP", approvalRequired: true, templateOnly: true, sendingNote: "WhatsApp (test mode)",
     replies: [{ stage: "PENDING_APPROVAL" }, { stage: "SENT" }, { stage: "FAILED" }, { stage: "CANCELLED" }],
@@ -39,6 +40,7 @@ test("GET /api/mobile/inbox/[id] carries the web reply panel's rules and counts 
   assert.equal(view.composer.templateOnly, true);
   assert.equal(view.openReplies, 2, "waiting for approval and failed replies are open; sent and cancelled are done");
   assert.equal(view.conversation.channelName, "Sales WhatsApp");
+  assert.deepEqual(view.notes, [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", body: "Prefers calls after 6 PM", createdAt: "2026-12-09T08:00:00.000Z", author: "Aisha Rahman" }]);
 });
 
 test("messages hide redacted text and keep only what the app shows of attachments", () => {
@@ -72,4 +74,11 @@ test("assignment confirmations and the assignee list read like the web's", async
   assert.equal(assignmentMessage("me", "me"), "Assigned to you.");
   assert.equal(assignmentMessage("someone", "me"), "Conversation assigned.");
   assert.deepEqual(inboxAssigneesSchema.parse([{ id: "m1", name: "Sam", role: "AGENT", email: "dropped@example.test" }]), [{ id: "m1", name: "Sam", role: "AGENT" }]);
+});
+
+test("linking reads like the web: whether the sender's number or email is on the customer's record", async () => {
+  const { linkMessage, linkResultSchema } = await import("../src/modules/mobile/inbox");
+  assert.equal(linkMessage(linkResultSchema.parse({ id: "c", identityMatches: true, sourceAdded: false }), true), "Linked; the sender's number or email matches this customer.");
+  assert.match(linkMessage({ identityMatches: false }, true), /check it is the same person/);
+  assert.equal(linkMessage({ identityMatches: false }, false), "Unlinked.");
 });

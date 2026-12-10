@@ -1,24 +1,27 @@
 import { PRIORITIES, PRIORITY_LABELS, STATUS_LABELS } from "@estateos/shared/inbox";
-import type { MobileConversation } from "@estateos/shared/mobile";
+import { formatLeadDate } from "@estateos/shared/leads";
+import { MAX_NOTE_LENGTH, type MobileConversation } from "@estateos/shared/mobile";
 import { minTouchTarget, radius, spacing } from "@estateos/shared/tokens";
-import { useLocalSearchParams } from "expo-router";
-import type { ReactNode } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
-import { useAssignConversation, useConversation, useConversationState, useInboxAssignees } from "@/api/inbox";
+import { useAddConversationNote, useAssignConversation, useConversation, useConversationState, useInboxAssignees, useLinkConversation } from "@/api/inbox";
 import { Avatar } from "@/design/avatar";
 import { Button } from "@/design/button";
 import { FilterChip } from "@/design/chip";
 import { Icon } from "@/design/icon";
+import { ListRow, ListSection } from "@/design/list";
 import { EmptyState } from "@/design/states";
 import { Text } from "@/design/text";
+import { TextField } from "@/design/text-field";
 import { useTheme } from "@/design/theme";
 import { useActiveCompany } from "@/features/company/active-company";
 
 /**
- * Status, priority and assignment of a conversation, with the web's choices: any status the
- * current one allows, any priority, and assignment for owners, admins and managers (agents can
- * take a conversation for themselves).
+ * A conversation's details: the customer it is linked to, status, priority, assignment and
+ * internal notes, with the web's choices: any status the current one allows, any priority, and
+ * assignment for owners, admins and managers (agents can take a conversation for themselves).
  */
 export default function ConversationManageScreen() {
   const { conversationId = "" } = useLocalSearchParams<{ conversationId: string }>();
@@ -42,8 +45,10 @@ function Manage({ data }: { data: MobileConversation }) {
     state.mutate({ data, change: { status: conversation.status, priority: conversation.priority, ...change } });
 
   return (
-    <ScrollView contentContainerStyle={styles.content} accessibilityState={{ busy }}>
+    <ScrollView contentContainerStyle={styles.content} accessibilityState={{ busy }} keyboardShouldPersistTaps="handled">
       <Text tone="muted">{conversation.title}</Text>
+
+      <Customer data={data} />
 
       <Group title="Status">
         {statuses.map(status => (
@@ -105,7 +110,77 @@ function Manage({ data }: { data: MobileConversation }) {
           </>
         )}
       </View>
+
+      <Notes data={data} />
     </ScrollView>
+  );
+}
+
+/** The lead this conversation is linked to, and the ways to link, change, unlink or create one (as in the web's link dialog). */
+function Customer({ data }: { data: MobileConversation }) {
+  const { conversation } = data;
+  const link = useLinkConversation(data.companyId, conversation.id);
+  const canCreate = !conversation.lead && (conversation.channel === "WHATSAPP" || conversation.channel === "EMAIL");
+  const openLink = () => router.push({ pathname: "/conversation-link", params: { conversationId: conversation.id } });
+  return (
+    <ListSection
+      title="Customer"
+      footer={conversation.contact ? undefined : "Not linked to a customer. Link it to the lead once you have checked who this is; EstateOS never links by name alone."}
+    >
+      {conversation.lead ? (
+        <ListRow
+          title={conversation.lead.name}
+          subtitle="Linked lead"
+          icon="leads"
+          onPress={() => { router.back(); router.navigate({ pathname: "/leads/[leadId]", params: { leadId: conversation.lead!.id } }); }}
+          accessibilityHint="Opens the lead"
+        />
+      ) : conversation.contact ? <ListRow title={conversation.contact.name} subtitle="Linked contact" icon="person" /> : null}
+      <ListRow title={conversation.lead || conversation.contact ? "Change the link" : "Link to a lead"} icon="search" onPress={openLink} />
+      {canCreate ? (
+        <ListRow
+          title="Create a lead from this conversation"
+          icon="plus"
+          onPress={() => router.push({ pathname: "/lead-form", params: { fromConversationId: conversation.id } })}
+          accessibilityHint="Opens a new lead, filled in from this conversation"
+        />
+      ) : null}
+      {conversation.contact ? (
+        <ListRow title="Unlink" icon="clear" tone="destructive" chevron={false} onPress={() => { if (!link.isPending) link.mutate({ data, leadId: null }); }} />
+      ) : null}
+    </ListSection>
+  );
+}
+
+/** Internal notes: for the team only, never sent to the customer. */
+function Notes({ data }: { data: MobileConversation }) {
+  const { colors } = useTheme();
+  const add = useAddConversationNote(data.companyId, data.conversation.id);
+  const [note, setNote] = useState("");
+  const body = note.trim();
+  return (
+    <View style={styles.group}>
+      <Text variant="footnote" weight="600" tone="muted">Internal notes</Text>
+      <TextField
+        label="Add a note for the team"
+        value={note}
+        onChangeText={setNote}
+        multiline
+        maxLength={MAX_NOTE_LENGTH}
+        textAlignVertical="top"
+        style={styles.note}
+        placeholder="Never sent to the customer"
+        editable={!add.isPending}
+        error={add.error ? "The note could not be added. Try again." : null}
+      />
+      <Button title="Add note" variant="secondary" block={false} loading={add.isPending} disabled={!body} onPress={() => add.mutate(body, { onSuccess: () => setNote("") })} />
+      {data.notes.length ? data.notes.map(item => (
+        <View key={item.id} style={[styles.noteCard, { backgroundColor: colors.muted }]} accessible accessibilityLabel={`Note by ${item.author ?? "a team member"}, ${formatLeadDate(item.createdAt, true)}: ${item.body}`}>
+          <Text selectable>{item.body}</Text>
+          <Text variant="caption" tone="muted">{[item.author ?? "Team member", formatLeadDate(item.createdAt, true)].join(" · ")}</Text>
+        </View>
+      )) : <Text variant="footnote" tone="muted">No notes yet.</Text>}
+    </View>
   );
 }
 
@@ -127,4 +202,6 @@ const styles = StyleSheet.create({
   none: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   name: { flex: 1 },
   spinner: { alignSelf: "flex-start" },
+  note: { minHeight: 88 },
+  noteCard: { borderRadius: radius.md, padding: spacing[3], gap: spacing[1] },
 });

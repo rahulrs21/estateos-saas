@@ -76,6 +76,8 @@ export const mobileConversationSchema = z.object({
   }),
   /** Replies not yet sent (drafts, waiting for approval, failed), which are handled on the web for now. */
   openReplies: count,
+  /** Internal notes, newest first (the latest 50); never sent to the customer. */
+  notes: z.array(z.object({ id, body: z.string(), createdAt: z.string(), author: text })),
 });
 export type MobileConversation = z.infer<typeof mobileConversationSchema>;
 
@@ -180,6 +182,7 @@ interface ConversationDetailRow extends Omit<ConversationRow, "lead"> {
   channelConnection?: { displayName?: string | null } | null;
   serviceWindow: { open: boolean; closesAt: string | null } | null;
   permissions: { me: string; assignOthers: boolean; takeForSelf: boolean; statuses: readonly string[] };
+  notes: { id: string; body: string; createdAt: string; author?: { displayName: string } | null }[];
 }
 
 interface RepliesRow {
@@ -216,6 +219,7 @@ export function toMobileConversation(companyId: string, conversation: Conversati
       note: replies.sendingNote,
     },
     openReplies: replies.replies.filter(reply => OPEN_REPLY_STAGES.includes(reply.stage)).length,
+    notes: conversation.notes.map(note => ({ id: canonical(note.id), body: note.body, createdAt: note.createdAt, author: clean(note.author?.displayName) })),
   };
 }
 
@@ -259,3 +263,16 @@ export function assignmentMessage(toMembershipId: string | null, me: string) {
   if (toMembershipId === null) return "Conversation unassigned.";
   return toMembershipId === me ? "Assigned to you." : "Conversation assigned.";
 }
+
+/** The web's limit for an internal note. */
+export const MAX_NOTE_LENGTH = 4000;
+
+/** The web's confirmation after linking: whether the sender's number or email is on the customer's record. */
+export function linkMessage(result: { identityMatches: boolean }, linked: boolean) {
+  if (!linked) return "Unlinked.";
+  return result.identityMatches
+    ? "Linked; the sender's number or email matches this customer."
+    : "Linked. The sender's number or email is not on this customer's record; check it is the same person.";
+}
+
+export const linkResultSchema = z.object({ identityMatches: z.boolean() });

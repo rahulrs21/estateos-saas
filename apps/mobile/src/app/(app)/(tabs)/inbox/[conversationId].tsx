@@ -83,12 +83,12 @@ function Thread({ data }: { data: MobileConversation }) {
           headerRight: () => (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Manage conversation"
-              accessibilityHint="Status, priority and assignment"
+              accessibilityLabel="Conversation details"
+              accessibilityHint="Customer, status, priority, assignment and notes"
               hitSlop={12}
               onPress={() => router.push({ pathname: "/conversation-manage", params: { conversationId: conversation.id } })}
             >
-              <Text tone="primary" weight="600">Manage</Text>
+              <Text tone="primary" weight="600">Details</Text>
             </Pressable>
           ),
         }}

@@ -34,9 +34,9 @@ const BEDROOMS = ["Studio", "1", "2", "3", "4", "5+"];
 
 /** Create a lead, or edit one (`?leadId=`). Same fields, rules and endpoints as the web's lead form. */
 export default function LeadFormScreen() {
-  const { leadId } = useLocalSearchParams<{ leadId?: string }>();
+  const { leadId, fromConversationId } = useLocalSearchParams<{ leadId?: string; fromConversationId?: string }>();
   const { company } = useActiveCompany();
-  const form = useLeadForm(company.id, leadId || undefined);
+  const form = useLeadForm(company.id, leadId || undefined, leadId ? undefined : fromConversationId || undefined);
   const title = leadId ? "Edit lead" : "New lead";
 
   if (form.isPending) {
@@ -115,9 +115,11 @@ function LeadEditor({ form, title }: { form: MobileLeadForm; title: string }) {
     save.mutate(request, {
       onSuccess: saved => {
         allowLeave();
-        toast(saved.notice ? `${creating ? "Lead created" : "Lead updated"}. ${saved.notice}` : creating ? "Lead created" : "Lead updated");
+        const done = saved.linkedConversation ? "Lead created and linked to the conversation" : creating ? "Lead created" : "Lead updated";
+        toast(saved.notice ? `${done}. ${saved.notice}` : done);
         router.back();
-        if (saved.leadId) router.push({ pathname: "/leads/[leadId]", params: { leadId: saved.leadId } });
+        // From a conversation, the member stays in the inbox; otherwise the new lead opens.
+        if (saved.leadId && !form.fromConversation) router.push({ pathname: "/leads/[leadId]", params: { leadId: saved.leadId } });
       },
       onError: error => {
         setMessage(error instanceof ApiError ? error.message : "The lead could not be saved. Try again.");
@@ -139,6 +141,15 @@ function LeadEditor({ form, title }: { form: MobileLeadForm; title: string }) {
           <View style={[styles.banner, { backgroundColor: colors.muted }]} accessibilityRole="alert" accessibilityLiveRegion="assertive">
             <Icon name="warning" size={16} color={colors.destructive} />
             <Text variant="footnote" tone="destructive" style={styles.bannerText}>{message}</Text>
+          </View>
+        ) : null}
+
+        {form.fromConversation ? (
+          <View style={[styles.banner, { backgroundColor: colors.muted }]} accessibilityRole="text">
+            <Icon name={form.fromConversation.channel === "EMAIL" ? "mail" : "message"} size={16} color={colors.mutedForeground} />
+            <Text variant="footnote" tone="muted" style={styles.bannerText}>
+              {`From the ${form.fromConversation.channel === "EMAIL" ? "email" : "WhatsApp"} conversation with ${form.fromConversation.customerIdentity}. The conversation is linked to the new lead${form.fromConversation.adHeadline ? `, and the lead's source is the ad the customer came from (${form.fromConversation.adHeadline})` : ""}.`}
+            </Text>
           </View>
         ) : null}
 
@@ -181,7 +192,7 @@ function LeadEditor({ form, title }: { form: MobileLeadForm; title: string }) {
 
         <Section title="Source and responsibility">
           <OptionField label="Lead source" value={values.sourceId} options={sourceOptions} emptyLabel="Manual / not specified" onChange={set("sourceId")} disabled={save.isPending} />
-          {creating ? (
+          {creating && !form.fromConversation ? (
             <>
               <TextField label="Campaign" {...text("campaign")} maxLength={200} autoCorrect={false} placeholder="Optional: the campaign or ad" />
               {form.campaigns.length ? (

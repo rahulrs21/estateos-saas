@@ -26,6 +26,8 @@ export const mobileLeadFormSchema = z.object({
   branches: z.array(z.object({ id, name: z.string() })),
   assignees: z.array(z.object({ id, name: z.string() })),
   campaigns: z.array(z.object({ key: z.string(), label: z.string() })),
+  /** Creating a lead from an inbox conversation: it is prefilled from it and the conversation is linked to the new lead. */
+  fromConversation: z.object({ id, channel: z.string(), customerIdentity: z.string(), customerName: text, adHeadline: text }).nullable(),
   /** The lead being edited; null when creating one. */
   lead: z.object({
     id,
@@ -67,6 +69,13 @@ export function toMobileLeadForm(data: LeadFormData): MobileLeadForm {
     branches: data.branches.map(({ id: branchId, name }) => ({ id: branchId, name })),
     assignees: data.assignees.map(member => ({ id: member.id, name: memberName(member) })),
     campaigns: data.campaigns,
+    fromConversation: !lead && data.fromConversation ? {
+      id: data.fromConversation.id,
+      channel: data.fromConversation.channel,
+      customerIdentity: data.fromConversation.customerIdentity,
+      customerName: data.fromConversation.customerName,
+      adHeadline: data.fromConversation.adHeadline,
+    } : null,
     lead: lead ? {
       id: lead.id,
       status: lead.status,
@@ -125,12 +134,13 @@ export type LeadFormField = keyof MobileLeadFormValues;
 
 /** The starting values: the lead's own when editing, the web form's defaults when creating. */
 export function initialLeadFormValues(form: MobileLeadForm): MobileLeadFormValues {
-  const { lead } = form;
+  const { lead, fromConversation } = form;
   const amount = (value: number | null | undefined) => (value == null ? "" : String(value));
   return {
-    fullName: lead?.fullName ?? "",
-    phone: lead?.phone ?? "",
-    email: lead?.email ?? "",
+    // As on the web: a lead from a conversation starts with the customer's name and their number or address.
+    fullName: lead?.fullName ?? fromConversation?.customerName ?? "",
+    phone: lead?.phone ?? (fromConversation?.channel === "WHATSAPP" ? fromConversation.customerIdentity : ""),
+    email: lead?.email ?? (fromConversation?.channel === "EMAIL" ? fromConversation.customerIdentity : ""),
     alternatePhone: lead?.alternatePhone ?? "",
     nationality: lead?.nationality ?? "",
     propertyInterest: lead?.propertyInterest ?? "",
@@ -201,8 +211,10 @@ export function leadFormRequest(values: MobileLeadFormValues, form: MobileLeadFo
     branchId: values.branchId || null,
     // As on the web: only members who manage assignments choose; everyone else saves the lead as their own.
     assignedMembershipId: form.canManageAssignments ? values.assignedMembershipId || null : form.membershipId,
+    ...(form.fromConversation && !lead ? { fromConversationId: form.fromConversation.id } : {}),
     ...(!lead ? {
-      campaign: optional(values.campaign),
+      // The conversation gives a lead from the inbox its source, so it takes no campaign (as on the web).
+      ...(form.fromConversation ? {} : { campaign: optional(values.campaign) }),
       initialNote: optional(values.initialNote),
       initialFollowUpAt: values.initialFollowUpAt,
       initialFollowUpNote: optional(values.initialFollowUpNote),
@@ -235,4 +247,6 @@ export const createdLeadSchema = z.object({
   lead: z.object({ id }),
   possibleDuplicates: z.array(z.unknown()).optional(),
   warnings: z.array(z.string()).optional(),
+  /** Set when the lead was created from a conversation and linked to it. */
+  conversation: z.object({ id, sourceAdded: z.boolean() }).optional(),
 });

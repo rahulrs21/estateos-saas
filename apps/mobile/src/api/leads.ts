@@ -180,17 +180,17 @@ export function useMoveLeadStage(companyId: string, leadId: string) {
 }
 
 /** The form's choices, and the lead's values when editing. Fetched fresh each time the form opens. */
-export function useLeadForm(companyId: string, leadId: string | undefined) {
+export function useLeadForm(companyId: string, leadId: string | undefined, fromConversationId?: string) {
   const { api } = useSession();
   const { uid } = useIdentity();
   const queryClient = useQueryClient();
   return useQuery({
-    queryKey: [companyId, "leads", "form", leadId ?? "new"],
-    enabled: leadId === undefined || isLeadId(leadId),
+    queryKey: [companyId, "leads", "form", leadId ?? "new", fromConversationId ?? null],
+    enabled: (leadId === undefined || isLeadId(leadId)) && (fromConversationId === undefined || isLeadId(fromConversationId)),
     staleTime: 0,
     queryFn: async ({ signal }) =>
       inCompany(
-        await api.request(`/api/mobile/lead-form${leadId ? `?${queryString({ leadId })}` : ""}`, { schema: mobileLeadFormSchema, signal }),
+        await api.request(`/api/mobile/lead-form${leadId || fromConversationId ? `?${queryString({ leadId, fromConversationId })}` : ""}`, { schema: mobileLeadFormSchema, signal }),
         companyId,
         queryClient,
         uid,
@@ -202,6 +202,8 @@ export function useLeadForm(companyId: string, leadId: string | undefined) {
 export interface SavedLead {
   leadId: string | null;
   notice: string | null;
+  /** The lead was created from a conversation and linked to it. */
+  linkedConversation: boolean;
 }
 
 /** Saves the lead form through the web's own endpoints; the server checks access and values again. */
@@ -212,16 +214,20 @@ export function useSaveLead(companyId: string) {
     mutationFn: async (request: Extract<LeadFormRequest, { ok: true }>): Promise<SavedLead> => {
       if (request.method === "PATCH") {
         await api.request(request.path, { method: "PATCH", body: request.body, schema: z.unknown(), organizationId: companyId });
-        return { leadId: null, notice: null };
+        return { leadId: null, notice: null, linkedConversation: false };
       }
       const created = await api.request(request.path, { method: "POST", body: request.body, schema: createdLeadSchema, organizationId: companyId });
       const notices = [
         created.possibleDuplicates?.length ? "A contact with the same email or phone already exists; review both records." : null,
         ...(created.warnings ?? []),
       ].filter(Boolean);
-      return { leadId: canonicalUuid(created.lead.id), notice: notices.join(" ") || null };
+      return { leadId: canonicalUuid(created.lead.id), notice: notices.join(" ") || null, linkedConversation: Boolean(created.conversation) };
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: leadKeys.all(companyId) }),
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: leadKeys.all(companyId) }),
+      // A lead created from a conversation is linked to it.
+      queryClient.invalidateQueries({ queryKey: [companyId, "inbox"] }),
+    ]),
   });
 }
 

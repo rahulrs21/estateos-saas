@@ -122,7 +122,18 @@ export default function SignedInLayout() {
             name="conversation-manage"
             options={{
               presentation: "modal",
-              title: "Manage conversation",
+              title: "Conversation details",
+              headerShadowVisible: false,
+              headerTintColor: theme.colors.primary,
+              headerStyle: { backgroundColor: theme.colors.background },
+              headerTitleStyle: { color: theme.colors.foreground },
+            }}
+          />
+          <Stack.Screen
+            name="conversation-link"
+            options={{
+              presentation: "modal",
+              title: "Link to a lead",
               headerShadowVisible: false,
               headerTintColor: theme.colors.primary,
               headerStyle: { backgroundColor: theme.colors.background },

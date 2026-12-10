@@ -101,3 +101,23 @@ test("mistakes are reported on their fields, in plain words", () => {
   assert.ok(!past.ok);
   assert.equal(past.fieldErrors.initialFollowUpAt, "Choose a future time within one year.");
 });
+
+test("a lead created from a WhatsApp conversation is prefilled from it, linked to it, and takes no campaign", () => {
+  const conversationId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const form = toMobileLeadForm({ ...workspace("OWNER", true), fromConversation: { id: conversationId, channel: "WHATSAPP", customerIdentity: "+971501234567", customerName: "Omar", adHeadline: "Marina villas" } });
+  assert.deepEqual(mobileLeadFormSchema.parse(form), form);
+  const values = initialLeadFormValues(form);
+  assert.equal(values.fullName, "Omar");
+  assert.equal(values.phone, "+971501234567");
+  assert.equal(values.email, "");
+  const request = leadFormRequest({ ...values, campaign: "Ignored" }, form);
+  assert.ok(request.ok);
+  assert.equal(request.body.fromConversationId, conversationId);
+  assert.ok(!("campaign" in request.body));
+  assert.ok(createLeadSchema.safeParse(request.body).success);
+});
+
+test("editing never carries a conversation, even if one was asked for", () => {
+  const form = toMobileLeadForm({ ...workspace("OWNER", true), lead: existing, fromConversation: { id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", channel: "EMAIL", customerIdentity: "x@example.test", customerName: null, adHeadline: null } });
+  assert.equal(form.fromConversation, null);
+});

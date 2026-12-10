@@ -54,6 +54,7 @@ describe("reply rules", () => {
     permissions: { me: "m", assignOthers: true, takeForSelf: false, statuses: [] },
     composer: { sendMode: "WHATSAPP", approvalRequired: false, templateOnly: false, note: "WhatsApp (test mode)", ...overrides.composer },
     openReplies: 0,
+    notes: [],
   }) as MobileConversation;
 
   it("lets the member write when the server allows a free-form reply", () => {

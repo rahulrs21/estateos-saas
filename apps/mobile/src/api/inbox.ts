@@ -1,6 +1,8 @@
 import {
   assignmentMessage,
   inboxAssigneesSchema,
+  linkMessage,
+  linkResultSchema,
   mobileConversationSchema,
   mobileInboxListSchema,
   mobileMessagesSchema,
@@ -190,6 +192,46 @@ export function useAssignConversation(companyId: string, id: string) {
     (data, toMembershipId) => api.request(`/api/inbox/conversations/${id}/assign`, { method: "POST", body: { expectedRevision: data.conversation.revision, toMembershipId }, schema: z.unknown(), organizationId: companyId }),
     (toMembershipId, data) => assignmentMessage(toMembershipId, data.permissions.me),
   );
+}
+
+/** Adds an internal note (never sent to the customer), as in the web's details panel. */
+export function useAddConversationNote(companyId: string, id: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (body: string) => api.request(`/api/inbox/conversations/${id}/notes`, { method: "POST", body: { body: body.trim() }, schema: z.unknown(), organizationId: companyId }),
+    onSuccess: async () => {
+      toast("Note added.");
+      await queryClient.invalidateQueries({ queryKey: inboxKeys.conversation(companyId, id) });
+    },
+  });
+}
+
+/**
+ * Links the conversation to a lead the member can access, or unlinks it (null). The server checks
+ * the lead, records whether the sender's number or email is on its record, and may give a new
+ * lead the conversation's source; the lead's assignment never changes.
+ */
+export function useLinkConversation(companyId: string, id: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: ({ data, leadId }: { data: MobileConversation; leadId: string | null }) =>
+      api.request(`/api/inbox/conversations/${id}/link`, {
+        method: "POST",
+        body: { expectedRevision: data.conversation.revision, ...(leadId ? { leadId } : {}) },
+        schema: linkResultSchema,
+        organizationId: companyId,
+      }),
+    onSuccess: (result, { leadId }) => toast(linkMessage(result, leadId !== null)),
+    onError: error => toast(error instanceof ApiError ? error.message : "The conversation could not be linked.", "error"),
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: inboxKeys.all(companyId) }),
+      queryClient.invalidateQueries({ queryKey: [companyId, "leads"] }),
+    ]),
+  });
 }
 
 /** The web's limit for a reply (MAX_OUTBOUND_CHARS). */
