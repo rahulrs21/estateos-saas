@@ -2,6 +2,7 @@ import { isLeadId, leadListPath, NO_LEAD_FILTERS, queryString } from "@/api/lead
 
 import { callUrl, emailUrl, whatsAppUrl } from "./contact";
 import { compactTime, dubaiDaysFrom, followUpState } from "./dates";
+import { followUpPresets } from "./follow-up-presets";
 
 jest.mock("@/auth/session", () => ({}));
 jest.mock("@/design/toast", () => ({}));
@@ -73,5 +74,26 @@ describe("lead requests", () => {
     expect(isLeadId("33333333333343338333333333333333")).toBe(true);
     expect(isLeadId("../me")).toBe(false);
     expect(isLeadId(undefined)).toBe(false);
+  });
+});
+
+describe("follow-up presets", () => {
+  it("offers later today on the hour, then 10 AM Dubai tomorrow, in 3 days and next week", () => {
+    const presets = followUpPresets(now); // 2:00 PM in Dubai
+    expect(presets.map(preset => preset.key)).toEqual(["LATER_TODAY", "TOMORROW", "IN_3_DAYS", "NEXT_WEEK"]);
+    expect(presets.map(preset => preset.at)).toEqual([
+      "2026-12-09T11:00:00.000Z", // 3:00 PM Dubai
+      "2026-12-10T06:00:00.000Z", // 10:00 AM Dubai
+      "2026-12-12T06:00:00.000Z",
+      "2026-12-16T06:00:00.000Z",
+    ]);
+    expect(presets[1]?.when).toBe("10 Dec, 10:00 AM");
+  });
+
+  it("drops later today in the evening, and counts days from the Dubai date after midnight", () => {
+    // 9:30 PM on 9 Dec in Dubai.
+    expect(followUpPresets(new Date("2026-12-09T17:30:00.000Z")).map(preset => preset.key)).toEqual(["TOMORROW", "IN_3_DAYS", "NEXT_WEEK"]);
+    // 12:30 AM on 10 Dec in Dubai (still 9 Dec in UTC): tomorrow is 11 Dec.
+    expect(followUpPresets(new Date("2026-12-09T20:30:00.000Z")).find(preset => preset.key === "TOMORROW")?.at).toBe("2026-12-11T06:00:00.000Z");
   });
 });

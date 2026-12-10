@@ -71,7 +71,7 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 | M0 | Expo app, variants, `packages/shared`, purity guard, design tokens, docs | Done | `4c53e37` |
 | M1 | Bearer ID-token auth, `cookieSessionOnly`, `/api/mobile/config`, version policy | Done | `d11d747` |
 | M2 | `/api/me`, sign-in and reset, API client, Query setup, native tabs (Home, Account), company switcher, blocking screens, design system | Done; verified on an Android phone (EAS development build) on 2026-12-10 | `825eb71` |
-| M3 | Leads and pipeline | **In progress:** list, lead screen, stage changes, notes and toasts done; create and edit, follow-ups and assignment next | |
+| M3 | Leads and pipeline | **In progress:** list, lead screen, stage changes, notes, toasts, create and edit done; follow-ups and assignment next | `df46c0c` (list to notes) |
 | M4 | Inbox (WhatsApp and email) | Planned | |
 | M5 | Tasks, device registration, push (FCM through firebase-admin) | Planned | |
 | M6 | AI Copilot: chat (`expo/fetch` streaming), then a voice spike | Planned | |
@@ -88,14 +88,14 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 - `GET /api/mobile/leads` and `GET /api/mobile/leads/[leadId]`, built from the web's own lead views by `toMobileLeadList()` and `toMobileLeadDetail()` in `src/modules/mobile/leads.ts`, with zod schemas the app parses.
 - Shared rules extracted from the web, which now uses them too: `leads/stage-options.ts` (stage choices and the endpoint to use) and `leads/activity.ts` (timeline text). `normalizePhone` is shared for WhatsApp links.
 - App: Leads tab (FlashList, search, Mine, Overdue and stage chips, infinite scroll, pull-to-refresh, skeletons, empty and error states), lead screen (quick actions, follow-up, enquiry, requirements, contact, details, follow-ups, timeline), stage sheet with an optimistic update and rollback, note modal, toasts.
-- Tests: `tests/mobile-leads.test.ts` (7 server tests: responses parse with the app's schemas, stage rules match the web) and app tests for links, Dubai dates, request paths, the lead row, chips and toasts.
+- Create and edit: `GET /api/mobile/lead-form` (from `getLeadFormData()`), `leadFormRequest()` in `src/modules/mobile/lead-form.ts` (the web form's body and assignment rule, checked with the shared `createLeadSchema`/`updateLeadSchema`), and the `lead-form` modal with chips, pickers (`design/option-field.tsx`), Dubai follow-up presets and an unsaved-changes guard (`usePreventRemove`).
+- Tests: `tests/mobile-leads.test.ts` and `tests/mobile-lead-form.test.ts` (13 server tests: responses parse with the app's schemas, stage rules and form bodies match the web, role rules) and app tests for links, Dubai dates, presets, request paths, the lead row, chips, pickers and toasts.
 
 **Next, in order:**
-1. **Create and edit a lead** with the shared `createLeadSchema` and `updateLeadSchema` (`leads/validation.ts` imports `organizations/server/identifiers`, which is pure; share it and run `npm run test:shared`). Use `POST /api/leads` and `PATCH /api/leads/[leadId]`. The form needs the workspace choices (sources, branches, assignees); add them to a small `GET /api/mobile/leads/form` view or reuse `getLeadFormData()`.
-2. **Follow-ups:** schedule (`POST /api/leads/[leadId]/follow-ups`, `createFollowUpSchema`, Dubai time) and complete (`POST .../follow-ups/[followUpId]/complete`).
-3. **Assignment** for owners, admins and managers (`PATCH /api/leads/[leadId]/assignment`, `leadAssignmentInputSchema`), mirroring `LeadAssignment` in `lead-actions.tsx`.
-4. **Home:** a leads card (new today, overdue follow-ups) linking into the filtered list.
-5. Older timeline entries (`activityPage`) if agents ask for them.
+1. **Follow-ups:** schedule (`POST /api/leads/[leadId]/follow-ups`, `createFollowUpSchema`, Dubai time; reuse the presets and add a custom date and time) and complete (`POST .../follow-ups/[followUpId]/complete`). A native date picker needs `@expo/ui` (already in the build) or a new native package and EAS build.
+2. **Assignment** for owners, admins and managers (`PATCH /api/leads/[leadId]/assignment`, `leadAssignmentInputSchema`), mirroring `LeadAssignment` in `lead-actions.tsx`.
+3. **Home:** a leads card (new today, overdue follow-ups) linking into the filtered list.
+4. Older timeline entries (`activityPage`) if agents ask for them.
 
 All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-date.ts` helpers.
 

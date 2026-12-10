@@ -86,6 +86,17 @@ export default function SignedInLayout() {
             }}
           />
           <Stack.Screen
+            name="lead-form"
+            options={{
+              presentation: "modal",
+              title: "Lead",
+              headerShadowVisible: false,
+              headerTintColor: theme.colors.primary,
+              headerStyle: { backgroundColor: theme.colors.background },
+              headerTitleStyle: { color: theme.colors.foreground },
+            }}
+          />
+          <Stack.Screen
             name="lead-note"
             options={{
               presentation: "modal",

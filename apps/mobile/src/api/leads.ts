@@ -1,5 +1,14 @@
-import { leadStageRequest, type LeadStageChoice, type LeadStageOption, type LeadStatus } from "@estateos/shared/leads";
-import { mobileLeadDetailSchema, mobileLeadListSchema, type MobileLeadDetail, type MobileLeadList, type MobileLeadSummary } from "@estateos/shared/mobile";
+import { canonicalUuid, leadStageRequest, type LeadStageChoice, type LeadStageOption, type LeadStatus } from "@estateos/shared/leads";
+import {
+  createdLeadSchema,
+  mobileLeadDetailSchema,
+  mobileLeadFormSchema,
+  mobileLeadListSchema,
+  type LeadFormRequest,
+  type MobileLeadDetail,
+  type MobileLeadList,
+  type MobileLeadSummary,
+} from "@estateos/shared/mobile";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 
@@ -150,6 +159,52 @@ export function useMoveLeadStage(companyId: string, leadId: string) {
     onSuccess: (_data, { option }) => toast(`Moved to ${option.name}`),
     // The lists and this lead reload from the server, which also records the change in the timeline.
     onSettled: () => queryClient.invalidateQueries({ queryKey: leadKeys.all(companyId) }),
+  });
+}
+
+/** The form's choices, and the lead's values when editing. Fetched fresh each time the form opens. */
+export function useLeadForm(companyId: string, leadId: string | undefined) {
+  const { api } = useSession();
+  const { uid } = useIdentity();
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: [companyId, "leads", "form", leadId ?? "new"],
+    enabled: leadId === undefined || isLeadId(leadId),
+    staleTime: 0,
+    queryFn: async ({ signal }) =>
+      inCompany(
+        await api.request(`/api/mobile/lead-form${leadId ? `?${queryString({ leadId })}` : ""}`, { schema: mobileLeadFormSchema, signal }),
+        companyId,
+        queryClient,
+        uid,
+      ),
+  });
+}
+
+/** What saving the form told the person: the new lead's ID, and anything worth a second look. */
+export interface SavedLead {
+  leadId: string | null;
+  notice: string | null;
+}
+
+/** Saves the lead form through the web's own endpoints; the server checks access and values again. */
+export function useSaveLead(companyId: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (request: Extract<LeadFormRequest, { ok: true }>): Promise<SavedLead> => {
+      if (request.method === "PATCH") {
+        await api.request(request.path, { method: "PATCH", body: request.body, schema: z.unknown(), organizationId: companyId });
+        return { leadId: null, notice: null };
+      }
+      const created = await api.request(request.path, { method: "POST", body: request.body, schema: createdLeadSchema, organizationId: companyId });
+      const notices = [
+        created.possibleDuplicates?.length ? "A contact with the same email or phone already exists; review both records." : null,
+        ...(created.warnings ?? []),
+      ].filter(Boolean);
+      return { leadId: canonicalUuid(created.lead.id), notice: notices.join(" ") || null };
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: leadKeys.all(companyId) }),
   });
 }
 

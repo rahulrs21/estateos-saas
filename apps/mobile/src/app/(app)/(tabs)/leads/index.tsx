@@ -65,12 +65,23 @@ export default function LeadsScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <Text variant="title1" accessibilityRole="header">Leads</Text>
-          {firstPage ? (
-            <Text variant="footnote" tone="muted" accessibilityLiveRegion="polite">
-              {firstPage.total === 1 ? "1 lead" : `${firstPage.total.toLocaleString("en-GB")} leads`}
-            </Text>
-          ) : null}
+          <View style={styles.titleText}>
+            <Text variant="title1" accessibilityRole="header">Leads</Text>
+            {firstPage ? (
+              <Text variant="footnote" tone="muted" accessibilityLiveRegion="polite">
+                {firstPage.total === 1 ? "1 lead" : `${firstPage.total.toLocaleString("en-GB")} leads`}
+              </Text>
+            ) : null}
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="New lead"
+            onPress={() => router.push("/lead-form")}
+            hitSlop={6}
+            style={({ pressed }) => [styles.add, { backgroundColor: colors.primary }, pressed ? styles.pressed : null]}
+          >
+            <Icon name="plus" size={20} color={colors.primaryForeground} />
+          </Pressable>
         </View>
 
         <View style={[styles.search, { backgroundColor: colors.muted }]}>
@@ -170,7 +181,10 @@ function OfflineBannerRow() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: { gap: spacing[3], paddingTop: spacing[3], paddingBottom: spacing[2] },
-  titleRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: spacing[5] },
+  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingStart: spacing[5], paddingEnd: spacing[4] },
+  titleText: { flexDirection: "row", alignItems: "baseline", gap: spacing[2] },
+  add: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  pressed: { opacity: 0.75 },
   search: { flexDirection: "row", alignItems: "center", gap: spacing[2], marginHorizontal: spacing[4], paddingHorizontal: spacing[3], borderRadius: radius.lg, minHeight: 44 },
   searchInput: { ...typography.body, flex: 1, paddingVertical: spacing[2] },
   chips: { gap: spacing[2], paddingHorizontal: spacing[4], alignItems: "center" },

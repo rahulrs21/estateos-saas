@@ -2,3 +2,4 @@
 export * from "../../../src/modules/mobile/versions";
 export * from "../../../src/modules/mobile/api";
 export * from "../../../src/modules/mobile/leads";
+export * from "../../../src/modules/mobile/lead-form";

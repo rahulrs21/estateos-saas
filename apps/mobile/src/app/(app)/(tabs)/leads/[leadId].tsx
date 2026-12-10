@@ -60,7 +60,23 @@ export default function LeadScreen() {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />}
     >
-      <Stack.Screen options={{ title: data?.lead.name ?? preview?.name ?? "" }} />
+      <Stack.Screen
+        options={{
+          title: data?.lead.name ?? preview?.name ?? "",
+          headerRight: data && !data.lead.archivedAt
+            ? () => (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Edit lead"
+                hitSlop={12}
+                onPress={() => router.push({ pathname: "/lead-form", params: { leadId: data.lead.id } })}
+              >
+                <Text tone="primary" weight="600">Edit</Text>
+              </Pressable>
+            )
+            : undefined,
+        }}
+      />
       <OfflineBanner />
       {data ? (
         <LeadBody data={data} />
