@@ -4,6 +4,7 @@ import { Pressable, Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { FilterChip } from "@/design/chip";
+import { StatTile } from "@/features/home/stat-tile";
 import { OptionField } from "@/design/option-field";
 import { TOAST_DURATION_MS, ToastProvider, useToast } from "@/design/toast";
 
@@ -114,5 +115,20 @@ describe("FollowUpRow", () => {
   it("is busy while the completion is being saved", async () => {
     await render(<FollowUpRow followUp={followUp} onComplete={jest.fn()} completing />);
     expect(screen.getByRole("button", { name: "Complete follow-up: Call back" })).toBeBusy();
+  });
+});
+
+describe("StatTile", () => {
+  it("is a button with its number when it opens a list", async () => {
+    const onPress = jest.fn();
+    await render(<StatTile label="Overdue follow-ups" icon="clock" tone="rose" value={3} onPress={onPress} />);
+    await fireEvent.press(screen.getByRole("button", { name: "Overdue follow-ups, 3" }));
+    expect(onPress).toHaveBeenCalled();
+  });
+
+  it("stays plain text when it does nothing", async () => {
+    await render(<StatTile label="Unread conversations" icon="chat" tone="blue" value={null} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByLabelText("Unread conversations, unavailable")).toBeOnTheScreen();
   });
 });

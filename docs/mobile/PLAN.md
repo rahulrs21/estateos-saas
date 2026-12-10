@@ -71,8 +71,8 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 | M0 | Expo app, variants, `packages/shared`, purity guard, design tokens, docs | Done | `4c53e37` |
 | M1 | Bearer ID-token auth, `cookieSessionOnly`, `/api/mobile/config`, version policy | Done | `d11d747` |
 | M2 | `/api/me`, sign-in and reset, API client, Query setup, native tabs (Home, Account), company switcher, blocking screens, design system | Done; verified on an Android phone (EAS development build) on 2026-12-10 | `825eb71` |
-| M3 | Leads and pipeline | **In progress:** list, lead screen, stage changes, notes, toasts, create and edit, follow-ups and assignment done; a Home leads card next | `df46c0c` (list to notes), `ee5c092` (create and edit), `785b6e2` (follow-ups) |
-| M4 | Inbox (WhatsApp and email) | Planned | |
+| M3 | Leads and pipeline: list, lead screen, stages, notes, toasts, create and edit, follow-ups, assignment, Home leads card | Done in code; tested by unit and server tests, not yet checked on a phone | `df46c0c`, `ee5c092`, `785b6e2`, `688f302`, and the Home card |
+| M4 | Inbox (WhatsApp and email) | **Next** | |
 | M5 | Tasks, device registration, push (FCM through firebase-admin) | Planned | |
 | M6 | AI Copilot: chat (`expo/fetch` streaming), then a voice spike | Planned | |
 | M7 | Hardening: Crashlytics, accessibility, performance, Maestro, biometric lock, icons and splash, store listings, TestFlight and Play internal testing | Planned | |
@@ -82,7 +82,7 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 - The Auth Emulator HTTP suite passes 9 of 9.
 - Mobile: `tsc`, `expo lint`, 35 Jest tests, `expo-doctor` (20/20), and Android and iOS `expo export` bundles all pass.
 
-## M3 Leads and pipeline
+## M3 Leads and pipeline (done)
 
 **Done** (details in [../MOBILE_APP.md](../MOBILE_APP.md#leads-m3)):
 - `GET /api/mobile/leads` and `GET /api/mobile/leads/[leadId]`, built from the web's own lead views by `toMobileLeadList()` and `toMobileLeadDetail()` in `src/modules/mobile/leads.ts`, with zod schemas the app parses.
@@ -95,10 +95,11 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 
 - Assignment: `lead-assign` modal (agents, Unassigned, reason, closed-lead override for owners and admins) through `PATCH /api/leads/[leadId]/assignment`. `leads/assignment.ts` holds the rules for both apps; the lead response includes `assignees` only for members who manage assignments.
 
-**Next, in order:**
-1. **Home:** a leads card (new today, overdue follow-ups) linking into the filtered list. This closes M3.
-2. Older timeline entries (`activityPage`) and follow-ups (`followUpPage`) if agents ask for them.
-3. Then M4, the inbox (WhatsApp and email).
+- Home: a Leads section with "New leads today" and "Overdue follow-ups", counted by `GET /api/mobile/leads` (`range=TODAY`, `followUp=OVERDUE`, page size 10, total only). Each tile opens the Leads tab with that filter on (`?filter=today|overdue&at=`); the tab also has a Today chip.
+
+**Later, if agents ask:** older timeline entries (`activityPage`) and follow-ups (`followUpPage`).
+
+**Next: M4, the inbox (WhatsApp and email).** Start from the existing `/api/inbox/...` routes and the pure `inbox/model.ts` already shared through `@estateos/shared/inbox`, following the M3 pattern: mobile views built on the server from the web's own reads, zod schemas in `src/modules/mobile`, and changes through the web's endpoints.
 
 All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-date.ts` helpers.
 

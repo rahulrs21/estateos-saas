@@ -9,8 +9,8 @@ A native iOS and Android app for agents in the field. For the plan, the decision
 | M0 | Foundation: `apps/mobile`, `packages/shared`, purity guard, app variants, tokens | Done |
 | M1 | Server accepts Firebase ID tokens (`Authorization: Bearer`) next to session cookies; public `/api/mobile/config` | Done |
 | M2 | App shell: design system, sign-in, company switcher, tabs, API client | Done (verified on an Android phone) |
-| M3 | Leads and pipeline | In progress: list, lead screen, stage changes, notes, create and edit, follow-ups and assignment done; a Home leads card next |
-| M4 | Inbox (WhatsApp and email) | Planned |
+| M3 | Leads and pipeline: list, lead screen, stages, notes, create and edit, follow-ups, assignment, Home leads card | Done |
+| M4 | Inbox (WhatsApp and email) | Next |
 | M5 | Tasks and push notifications (FCM through firebase-admin), including device registration | Planned |
 | M6 | AI Copilot: chat, then voice after a spike | Planned |
 | M7 | Hardening, store listings, TestFlight and Play internal testing | Planned |
@@ -54,7 +54,7 @@ Metro resolves packages imported by shared files from `apps/mobile/node_modules`
 
 **Screens**
 - Sign in, and Reset password.
-- Home: a Dubai-time greeting, plus today's unread conversations, conversations assigned to you, and open tasks.
+- Home: a Dubai-time greeting, plus today's unread conversations, conversations assigned to you, and open tasks. From M3, a Leads section: new leads today and overdue follow-ups, each opening the Leads tab with that filter on.
 - Account: profile, company, build details and sign out.
 - A company switcher sheet.
 - Blocking screens: no company yet, choose a company, workspace did not load, and update required.
@@ -64,7 +64,7 @@ Inbox and Tasks join the native tab bar as they ship (M4 and M5), so no tab open
 ## Leads (M3)
 
 **Screens**
-- Leads tab: search (name, email or phone), filter chips (Mine, Overdue, and each pipeline stage), the total, pull-to-refresh, infinite scroll (25 per page), skeleton rows, and empty and error states. Rows show the stage colour, High and Urgent priority, overdue or due-today follow-ups, and the assignee.
+- Leads tab: search (name, email or phone), filter chips (Mine, Today, Overdue, and each pipeline stage), the total, pull-to-refresh, infinite scroll (25 per page), skeleton rows, and empty and error states. Rows show the stage colour, High and Urgent priority, overdue or due-today follow-ups, and the assignee.
 - Lead screen: the header with the stage, quick actions (Call, WhatsApp, Email, Note), the next follow-up, the enquiry message, requirements, contact, lead details, follow-ups and the activity timeline (latest 25).
 - Change stage: a native sheet. The screen updates at once and goes back, with a message, if the server refuses.
 - Add note: a modal with the web's 4,000-character limit.

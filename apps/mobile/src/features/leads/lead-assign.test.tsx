@@ -5,7 +5,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import LeadAssignScreen from "@/app/(app)/lead-assign";
 
 const mockMutate = jest.fn();
-let mockDetail: Partial<MobileLeadDetail> & { lead: Partial<MobileLeadDetail["lead"]> };
+// Only the fields the screen reads; the rest of the lead is irrelevant here.
+let mockDetail: Omit<Partial<MobileLeadDetail>, "lead"> & { lead: Partial<MobileLeadDetail["lead"]> };
 
 jest.mock("expo-router", () => ({ router: { back: jest.fn() }, useLocalSearchParams: () => ({ leadId: "33333333-3333-4333-8333-333333333333" }) }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "ProPixel", role: "OWNER" } }) }));

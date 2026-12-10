@@ -64,9 +64,13 @@ describe("lead requests", () => {
     expect(leadListPath({ ...NO_LEAD_FILTERS, search: "o'neil (jr)" }, 1)).toMatch(/^\/api\/[A-Za-z0-9/_\-.?=&%]*$/);
   });
 
+  it("asks for today's leads with the web's date range, and any page size the server allows", () => {
+    expect(leadListPath({ ...NO_LEAD_FILTERS, createdToday: true }, 1, 10)).toBe("/api/mobile/leads?page=1&pageSize=10&range=TODAY&sort=CREATED_DESC");
+  });
+
   it("asks for the web list's filters, and sorts overdue leads by follow-up", () => {
     expect(leadListPath(NO_LEAD_FILTERS, 1)).toBe("/api/mobile/leads?page=1&pageSize=25&sort=CREATED_DESC");
-    expect(leadListPath({ search: " Omar ", status: "QUALIFIED", assignedTo: "member-1", overdue: true }, 3)).toBe(
+    expect(leadListPath({ search: " Omar ", status: "QUALIFIED", assignedTo: "member-1", overdue: true, createdToday: false }, 3)).toBe(
       "/api/mobile/leads?page=3&pageSize=25&search=Omar&status=QUALIFIED&assignedMembershipId=member-1&followUp=OVERDUE&sort=FOLLOW_UP_ASC",
     );
   });

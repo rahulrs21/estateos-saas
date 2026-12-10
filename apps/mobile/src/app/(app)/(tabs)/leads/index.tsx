@@ -2,7 +2,7 @@ import type { LeadStatus } from "@estateos/shared/leads";
 import type { MobileLeadList, MobileLeadSummary } from "@estateos/shared/mobile";
 import { leadStatusDots, radius, spacing, typography } from "@estateos/shared/tokens";
 import { FlashList } from "@shopify/flash-list";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -32,8 +32,16 @@ export default function LeadsScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { company } = useActiveCompany();
+  const { filter, at } = useLocalSearchParams<{ filter?: string; at?: string }>();
   const [searchText, setSearchText] = useState("");
-  const [choices, setChoices] = useState<Omit<LeadListFilters, "search">>(NO_LEAD_FILTERS);
+  const [choices, setChoices] = useState<Omit<LeadListFilters, "search">>(() => filtersFromLink(filter));
+  // A link from Home ("New leads today", "Overdue follow-ups") replaces the filters, each time it is followed.
+  const [appliedLink, setAppliedLink] = useState(at);
+  if (at !== appliedLink) {
+    setAppliedLink(at);
+    setChoices(filtersFromLink(filter));
+    setSearchText("");
+  }
   const search = useDebounced(searchText.trim());
   const filters = useMemo<LeadListFilters>(() => ({ ...choices, search }), [choices, search]);
   const list = useLeadList(company.id, filters);
@@ -47,7 +55,7 @@ export default function LeadsScreen() {
     // A lead created while scrolling can shift later pages by one; never show it twice.
     return (list.data?.pages.flatMap(page => page.leads) ?? []).filter(lead => !seen.has(lead.id) && Boolean(seen.add(lead.id)));
   }, [list.data]);
-  const filtered = Boolean(filters.search || filters.status || filters.assignedTo || filters.overdue);
+  const filtered = Boolean(filters.search || filters.status || filters.assignedTo || filters.overdue || filters.createdToday);
 
   const openLead = useCallback((id: string) => router.push({ pathname: "/leads/[leadId]", params: { leadId: id } }), []);
   const renderItem = useCallback(({ item }: { item: MobileLeadSummary }) => <LeadRow lead={item} onPress={openLead} now={now} />, [openLead, now]);
@@ -109,6 +117,7 @@ export default function LeadsScreen() {
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityLabel="Filters">
           <FilterChip label="Mine" icon="person" selected={Boolean(choices.assignedTo)} disabled={!firstPage && !choices.assignedTo} onPress={toggleMine} />
+          <FilterChip label="Today" icon="calendar" selected={choices.createdToday} onPress={() => setChoices(current => ({ ...current, createdToday: !current.createdToday }))} />
           <FilterChip label="Overdue" icon="clock" selected={choices.overdue} onPress={() => setChoices(current => ({ ...current, overdue: !current.overdue }))} />
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
           {(firstPage?.stages ?? []).map(stage => (
@@ -167,6 +176,12 @@ export default function LeadsScreen() {
       )}
     </View>
   );
+}
+
+function filtersFromLink(filter: string | undefined): Omit<LeadListFilters, "search"> {
+  if (filter === "today") return { ...NO_LEAD_FILTERS, createdToday: true };
+  if (filter === "overdue") return { ...NO_LEAD_FILTERS, overdue: true };
+  return NO_LEAD_FILTERS;
 }
 
 function Separator() {

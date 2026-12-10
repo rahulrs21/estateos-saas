@@ -30,14 +30,17 @@ export interface LeadListFilters {
   /** The member whose leads to show ("Assigned to me"), or null for every lead the member may see. */
   assignedTo: string | null;
   overdue: boolean;
+  /** Only leads created today (Dubai day). */
+  createdToday: boolean;
 }
 
-export const NO_LEAD_FILTERS: LeadListFilters = { search: "", status: "", assignedTo: null, overdue: false };
+export const NO_LEAD_FILTERS: LeadListFilters = { search: "", status: "", assignedTo: null, overdue: false, createdToday: false };
 
 export const leadKeys = {
   all: (companyId: string) => [companyId, "leads"] as const,
   list: (companyId: string, filters: LeadListFilters) => [companyId, "leads", "list", filters] as const,
   detail: (companyId: string, leadId: string) => [companyId, "leads", "detail", leadId] as const,
+  count: (companyId: string, filters: LeadListFilters) => [companyId, "leads", "count", filters] as const,
 };
 
 /**
@@ -53,14 +56,15 @@ export function queryString(values: Record<string, string | number | null | unde
 }
 
 /** The list request for a page, with the web list's filter names. */
-export function leadListPath(filters: LeadListFilters, page: number) {
+export function leadListPath(filters: LeadListFilters, page: number, pageSize: 10 | 25 | 50 = LEADS_PAGE_SIZE) {
   return `/api/mobile/leads?${queryString({
     page,
-    pageSize: LEADS_PAGE_SIZE,
+    pageSize,
     search: filters.search.trim(),
     status: filters.status,
     assignedMembershipId: filters.assignedTo,
     followUp: filters.overdue ? "OVERDUE" : null,
+    range: filters.createdToday ? "TODAY" : null,
     sort: filters.overdue ? "FOLLOW_UP_ASC" : "CREATED_DESC",
   })}`;
 }
@@ -104,6 +108,19 @@ export function useLead(companyId: string, leadId: string) {
     enabled: isLeadId(leadId),
     queryFn: async ({ signal }) =>
       inCompany(await api.request(`/api/mobile/leads/${leadId}`, { schema: mobileLeadDetailSchema, signal }), companyId, queryClient, uid),
+  });
+}
+
+/** How many leads match the filters (for Home). Only the total is kept; the smallest page is asked for. */
+export function useLeadCount(companyId: string, filters: LeadListFilters) {
+  const { api } = useSession();
+  const { uid } = useIdentity();
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: leadKeys.count(companyId, filters),
+    queryFn: async ({ signal }) =>
+      inCompany(await api.request(leadListPath(filters, 1, 10), { schema: mobileLeadListSchema, signal }), companyId, queryClient, uid),
+    select: list => list.total,
   });
 }
 
