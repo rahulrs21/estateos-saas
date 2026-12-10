@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { LeadActivity, LeadDetailData } from "@/modules/leads/types";
+import type { LeadDetailData } from "@/modules/leads/types";
 import { LeadAssignment, LeadFollowUp, LeadFollowUpCompletion, LeadNoteForm, LeadStatusPipeline } from "./lead-actions";
 import { LeadEditorDialog } from "./lead-form";
 import { LeadAdEnquiryCard } from "./lead-ad-enquiry";
@@ -14,41 +14,7 @@ import { formatLeadDate, LeadAvatar, LeadStatusBadge, leadStatusLabels } from ".
 import { enquiryFields, leadBudget, leadPriorityLabels } from "../presentation";
 import { cn } from "@/lib/utils";
 import { AiContentLink } from "@/modules/ai/content/components/ai-content-link";
-import { CALL_DIRECTION_LABELS, CALL_OUTCOME_LABELS, CALL_STATUS_LABELS, type CallDirection, type CallOutcome, type CallStatus } from "@/modules/communications/model";
-
-const activityLabels: Record<string, string> = {
-  WEBSITE_LEAD_CAPTURED: "Website enquiry received",
-  AD_LEAD_CAPTURED: "Meta ad lead received",
-  LEAD_CREATED: "Lead created", LEAD_UPDATED: "Lead details updated", LEAD_ARCHIVED: "Lead archived",
-  LEAD_NOTE_ADDED: "Note added", LEAD_STATUS_CHANGED: "Pipeline changed", LEAD_ASSIGNED: "Assignment changed",
-  FOLLOW_UP_SCHEDULED: "Follow-up scheduled", FOLLOW_UP_COMPLETED: "Follow-up completed",
-  LEAD_PROPERTY_INTEREST_CHANGED: "Property shortlist updated", LEAD_PRIMARY_INTEREST_CHANGED: "Interested inventory updated",
-  LEAD_PROPERTY_VIEWING_SCHEDULED: "Property viewing scheduled", LEAD_PROPERTY_VIEWING_UPDATED: "Property viewing updated",
-  CALL_LOGGED: "Call logged", CALL_UPDATED: "Call updated",
-};
-
-function activityDescription(activity: LeadActivity, data: LeadDetailData) {
-  const metadata = typeof activity.metadata === "object" && activity.metadata !== null ? activity.metadata as Record<string, unknown> : {};
-  if (activity.kind === "LEAD_STATUS_CHANGED" && typeof metadata.status === "string" && metadata.status in leadStatusLabels) return `Moved to ${leadStatusLabels[metadata.status as keyof typeof leadStatusLabels].toLowerCase()}.`;
-  if (activity.kind === "LEAD_ASSIGNED") {
-    if (metadata.assignedMembershipId === null) return "The lead is now unassigned.";
-    const member = data.assignees.find(entry => entry.id === metadata.assignedMembershipId);
-    if (member) return `Assigned to ${member.userProfile?.displayName || member.email}.`;
-  }
-  if (activity.kind === "FOLLOW_UP_SCHEDULED" && typeof metadata.followUpAt === "string") return `Scheduled for ${formatLeadDate(metadata.followUpAt, true)} (Dubai time).`;
-  if (activity.kind === "CALL_LOGGED" && typeof metadata.callStatus === "string") {
-    const direction = CALL_DIRECTION_LABELS[metadata.direction as CallDirection] ?? "Call";
-    const outcome = typeof metadata.outcome === "string" ? CALL_OUTCOME_LABELS[metadata.outcome as CallOutcome] : null;
-    return [`${direction} call`, CALL_STATUS_LABELS[metadata.callStatus as CallStatus]?.toLowerCase(), outcome?.toLowerCase()].filter(Boolean).join(", ") + ". Details are in Calls.";
-  }
-  if (activity.kind === "AD_LEAD_CAPTURED") {
-    const platform = metadata.platform === "instagram" ? "Instagram" : metadata.platform === "facebook" ? "Facebook" : null;
-    const form = typeof metadata.formName === "string" && metadata.formName.trim() ? metadata.formName.trim().slice(0, 200) : null;
-    if (platform || form) return [platform && `Submitted on ${platform}`, form && `form ${form}`].filter(Boolean).join(", ") + ". The answers are in Lead ad enquiry.";
-  }
-  if (activity.kind === "CALL_UPDATED" && typeof metadata.outcome === "string") return `Outcome recorded: ${CALL_OUTCOME_LABELS[metadata.outcome as CallOutcome]?.toLowerCase() ?? "updated"}.`;
-  return null;
-}
+import { leadActivityActor, leadActivityDescription, leadActivityLabel } from "../activity";
 
 function DetailValue({ label, icon, children }: { label: string; icon?: ReactNode; children?: ReactNode }) {
   return <div className="min-w-0"><dt className="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5">{icon}{label}</dt><dd className="mt-1.5 break-words text-sm font-medium">{children || <span className="font-normal text-muted-foreground">Not provided</span>}</dd></div>;
@@ -176,9 +142,9 @@ export function LeadDetail({ data, propertySection, salesSection, callSection }:
 
         <Card id="timeline" className="scroll-mt-24 gap-0 py-5 shadow-xs ring-border"><CardHeader className="border-b px-5 pb-5 sm:px-6"><div className="flex items-center gap-2"><Activity className="size-4 text-muted-foreground" aria-hidden="true" /><CardTitle role="heading" aria-level={2}>Notes and activity</CardTitle></div><CardDescription>Conversations and changes, most recent first. Times are in Dubai.</CardDescription></CardHeader><CardContent className="border-b px-5 py-5 sm:px-6"><LeadNoteForm lead={lead} /></CardContent>
           <CardContent className="px-5 pt-6 sm:px-6">{activities.length === 0 ? <EmptyState icon={MessageSquareText} title="No activity on this page" description="Notes and lead updates will appear here as your team works on this opportunity." className="py-8" /> : <ol aria-label="Lead activity timeline">{activities.map((entry, index) => {
-            const description = activityDescription(entry, data);
+            const description = leadActivityDescription(entry, data.assignees);
             const marker = timelineTone(entry.kind);
-            return <li key={entry.id} className="relative flex gap-3 pb-6 last:pb-0">{index !== activities.length - 1 && <span className="absolute top-8 bottom-0 left-3.5 w-px bg-border" aria-hidden="true" />}<span className={cn("relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border", marker.tone)}>{marker.icon}</span><div className="min-w-0 flex-1 pt-0.5"><div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><h3 className="text-xs font-semibold">{activityLabels[entry.kind] || "Lead activity"}</h3><time dateTime={entry.createdAt} className="text-[11px] text-muted-foreground">{formatLeadDate(entry.createdAt, true)}</time></div><p className="mt-1 text-[11px] text-muted-foreground">{entry.kind === "WEBSITE_LEAD_CAPTURED" ? "From the website form" : entry.kind === "AD_LEAD_CAPTURED" ? "From a Facebook or Instagram lead ad" : entry.actor?.displayName || "Company member"}</p>{description && <p className="mt-2 text-xs leading-6 text-muted-foreground">{description}</p>}{entry.note && <p className="mt-3 whitespace-pre-wrap break-words rounded-lg border bg-muted/25 px-3 py-2.5 text-sm leading-6">{entry.note}</p>}</div></li>;
+            return <li key={entry.id} className="relative flex gap-3 pb-6 last:pb-0">{index !== activities.length - 1 && <span className="absolute top-8 bottom-0 left-3.5 w-px bg-border" aria-hidden="true" />}<span className={cn("relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border", marker.tone)}>{marker.icon}</span><div className="min-w-0 flex-1 pt-0.5"><div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><h3 className="text-xs font-semibold">{leadActivityLabel(entry.kind)}</h3><time dateTime={entry.createdAt} className="text-[11px] text-muted-foreground">{formatLeadDate(entry.createdAt, true)}</time></div><p className="mt-1 text-[11px] text-muted-foreground">{leadActivityActor(entry)}</p>{description && <p className="mt-2 text-xs leading-6 text-muted-foreground">{description}</p>}{entry.note && <p className="mt-3 whitespace-pre-wrap break-words rounded-lg border bg-muted/25 px-3 py-2.5 text-sm leading-6">{entry.note}</p>}</div></li>;
           })}</ol>}</CardContent>
           {(activityPage > 1 || hasMoreActivities) && <nav aria-label="Activity pagination" className="mt-5 flex items-center justify-between gap-3 border-t px-5 pt-4 sm:px-6"><span className="text-xs text-muted-foreground">Activity page {activityPage}</span><div className="flex gap-2">{activityPage > 1 && <Link href={historyHref(activityPage - 1, followUpPage, "timeline")} className={buttonVariants({ variant: "outline", size: "sm" })}><ChevronLeft aria-hidden="true" />Newer</Link>}{hasMoreActivities && <Link href={historyHref(activityPage + 1, followUpPage, "timeline")} className={buttonVariants({ variant: "outline", size: "sm" })}>Older<ChevronRight aria-hidden="true" /></Link>}</div></nav>}
         </Card>

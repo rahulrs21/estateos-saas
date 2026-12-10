@@ -8,8 +8,8 @@ A native iOS and Android app for agents in the field. For the plan, the decision
 |---|---|---|
 | M0 | Foundation: `apps/mobile`, `packages/shared`, purity guard, app variants, tokens | Done |
 | M1 | Server accepts Firebase ID tokens (`Authorization: Bearer`) next to session cookies; public `/api/mobile/config` | Done |
-| M2 | App shell: design system, sign-in, company switcher, tabs, API client | Done (device test pending Firebase app registration) |
-| M3 | Leads and pipeline | Next |
+| M2 | App shell: design system, sign-in, company switcher, tabs, API client | Done (verified on an Android phone) |
+| M3 | Leads and pipeline | In progress: list, lead screen, stage changes and notes done; create and edit next |
 | M4 | Inbox (WhatsApp and email) | Planned |
 | M5 | Tasks and push notifications (FCM through firebase-admin), including device registration | Planned |
 | M6 | AI Copilot: chat, then voice after a spike | Planned |
@@ -59,7 +59,32 @@ Metro resolves packages imported by shared files from `apps/mobile/node_modules`
 - A company switcher sheet.
 - Blocking screens: no company yet, choose a company, workspace did not load, and update required.
 
-Leads, Inbox and Tasks join the native tab bar as they ship (M3 to M5), so no tab opens a placeholder.
+Inbox and Tasks join the native tab bar as they ship (M4 and M5), so no tab opens a placeholder.
+
+## Leads (M3)
+
+**Screens**
+- Leads tab: search (name, email or phone), filter chips (Mine, Overdue, and each pipeline stage), the total, pull-to-refresh, infinite scroll (25 per page), skeleton rows, and empty and error states. Rows show the stage colour, High and Urgent priority, overdue or due-today follow-ups, and the assignee.
+- Lead screen: the header with the stage, quick actions (Call, WhatsApp, Email, Note), the next follow-up, the enquiry message, requirements, contact, lead details, follow-ups and the activity timeline (latest 25).
+- Change stage: a native sheet. The screen updates at once and goes back, with a message, if the server refuses.
+- Add note: a modal with the web's 4,000-character limit.
+- Toasts confirm changes ("Moved to Qualified", "Note added").
+
+**Server**
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/mobile/leads` | One page of leads plus filter choices, built by `toMobileLeadList()` from the web list's `getLeadsPageData()`. Same filters and validation as the web (`search`, `status`, `assignedMembershipId`, `followUp`, `sort`, `page`, `pageSize` of 10, 25 or 50); the date range defaults to all time. |
+| `GET /api/mobile/leads/[leadId]` | One lead, built by `toMobileLeadDetail()` from the web's `getLeadDetailData()`. Timeline entries carry the web's titles and descriptions. |
+
+Both shapes and their zod schemas live in `src/modules/mobile/leads.ts` (shared with the app). Contact notes and other fields the app does not show stay on the server. Changes go through the web's own endpoints (`/api/leads/[leadId]/stage`, `/status` and `/notes`) with the `x-estateos-organization` check.
+
+**Shared rules**
+- `leads/stage-options.ts`: which stages a lead can move to, and through which endpoint. The web's pipeline control and the app both use it.
+- `leads/activity.ts`: timeline titles, actors and descriptions, used by the web's lead page and the mobile endpoint.
+- `leads/normalization.ts` (`normalizePhone`): WhatsApp links get the same international number the server stores; local numbers with no known country get no WhatsApp link.
+
+Each response carries `companyId`. If it differs from the company the app shows (the active company changed on the web or another phone), the app reloads `/api/me` instead of showing the other company's leads.
 
 | Concern | Where | Notes |
 |---|---|---|
@@ -71,7 +96,7 @@ Leads, Inbox and Tasks join the native tab bar as they ship (M3 to M5), so no ta
 | Update gate | `src/app/_layout.tsx` | Builds older than `MOBILE_MIN_SUPPORTED_VERSION` show "Update EstateOS". A failed policy request never blocks the app. |
 | Design system | `src/design/` | Text, Button, TextField, ListSection/ListRow, Badge, Avatar, Skeleton, Empty/Error/Blocking states, OfflineBanner, and Icon (SF Symbols on iOS, Material Symbols on Android). All components follow Dynamic Type (capped at 1.6x), have 44 pt or larger targets, carry screen-reader labels, and use start/end spacing. |
 
-Deferred: the biometric app lock moves to M7 (hardening), and toasts arrive with the first screen that needs them (M3).
+Deferred: the biometric app lock moves to M7 (hardening). Toasts shipped with the Leads screens (M3).
 
 ## Firebase setup for device builds
 
@@ -88,12 +113,13 @@ Each folder holds `google-services.json` (Android) and `GoogleService-Info.plist
 
 | Variant | App name | App ID | Deep-link scheme | Server |
 |---|---|---|---|---|
-| development | EstateOS Dev | `com.estateos.app.dev` | `estateos-dev` | `http://10.0.2.2:3000` (the Android emulator's address for this computer) |
+| development | EstateOS Dev | `com.estateos.app.dev` | `estateos-dev` | `http://localhost:3000`, reached from a USB phone through `adb reverse` |
 | staging | EstateOS Staging | `com.estateos.app.staging` | `estateos-staging` | estateos-staging App Hosting |
 | production | EstateOS | `com.estateos.app` | `estateos` | must be set with `EXPO_PUBLIC_API_URL` (no production backend yet) |
 
 - `APP_VARIANT` selects the variant. EAS sets it per build profile, and it defaults to `development`.
-- `EXPO_PUBLIC_API_URL` overrides the server, for example your computer's LAN address when testing on a physical phone.
+- `EXPO_PUBLIC_API_URL` overrides the server, for example your computer's LAN address when the phone is on Wi-Fi instead of USB.
+- A development build reads `extra` (including the server) from Metro when it launches, so changing the server needs a Metro restart, not a new build.
 - Staging and production refuse non-https servers, both in `app.config.ts` and at runtime (`src/lib/app-config.ts`).
 - **The production app IDs become permanent with the first App Store or Play upload. Confirm them before that.**
 
@@ -111,6 +137,15 @@ npm run mobile:test        # jest-expo
 On Windows PowerShell, set variables first, for example `$env:APP_VARIANT="staging"; npx expo export --platform android`.
 
 The app uses native modules (expo-dev-client now, React Native Firebase from M1 and M2), so it runs in a **development build**, not Expo Go. Build one with `npx eas-cli@latest build --profile development --platform android` (or `ios`). Android can also build locally with `npm run android` if Android Studio is installed. iOS builds run in EAS's cloud, so no Mac is needed.
+
+### Testing on a real Android phone
+
+1. **Once per project:** `npx eas-cli@latest login`, then `npx eas-cli@latest init` in `apps/mobile`, and put the printed project ID in `extra.eas.projectId` in `app.config.ts`.
+2. **Once per Firebase file:** upload it as an EAS file variable instead of committing it:
+   `npx eas-cli@latest env:set --name GOOGLE_SERVICES_JSON --type file --value ./firebase/development/google-services.json --environment development --visibility secret`
+3. **Build** (only when native code or packages change): `npx eas-cli@latest build --profile development --platform android`. Install the APK on the phone from the link or QR code it prints.
+4. **Each session, over USB** (USB debugging on): run `npm run dev:local` at the repo root, then `npm run mobile:start:usb`. It runs `adb reverse` for ports 8081 (Metro) and 3000 (the web server), so the phone reaches both as `localhost`. Run it again after reconnecting the cable.
+5. **Or over Wi-Fi** (same network): `$env:EXPO_PUBLIC_API_URL="http://<computer's IPv4>:3000"; npm run mobile:start`. Windows Firewall must allow Node.js on private networks for ports 8081 and 3000.
 
 ## Security rules for the app
 

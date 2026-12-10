@@ -3,12 +3,14 @@ import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { operationNames, routedDataConnect } from "../src/lib/firebase/connector-routing.mjs";
 
 const require = createRequire(import.meta.url);
 const example = require("@dataconnect/admin-generated");
 const messaging = require("@dataconnect/admin-generated-messaging");
-const root = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+// fileURLToPath decodes the path (a folder named "Rahul RS" would otherwise stay "Rahul%20RS").
+const root = fileURLToPath(new URL("..", import.meta.url));
 /** Operation names declared in a connector folder's .gql files. */
 const declared = folder => new Set(readdirSync(join(root, "dataconnect", folder)).filter(file => file.endsWith(".gql"))
   .flatMap(file => [...readFileSync(join(root, "dataconnect", folder, file), "utf8").matchAll(/^[ \t]*(?:query|mutation) ([A-Za-z0-9_]+)/gm)].map(match => match[1])));

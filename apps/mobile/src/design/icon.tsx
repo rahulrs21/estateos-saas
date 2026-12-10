@@ -18,6 +18,23 @@ export const ICONS = {
   eyeSlash: { ios: "eye.slash", android: "visibility_off" },
   update: { ios: "arrow.down.app", android: "system_update" },
   mail: { ios: "envelope", android: "mail" },
+  leads: { ios: "person.2", android: "group" },
+  phone: { ios: "phone", android: "call" },
+  message: { ios: "message", android: "chat" },
+  note: { ios: "square.and.pencil", android: "edit_note" },
+  calendar: { ios: "calendar", android: "event" },
+  clock: { ios: "clock", android: "schedule" },
+  flag: { ios: "flag", android: "flag" },
+  globe: { ios: "globe", android: "public" },
+  megaphone: { ios: "megaphone", android: "campaign" },
+  search: { ios: "magnifyingglass", android: "search" },
+  clear: { ios: "xmark.circle.fill", android: "cancel" },
+  location: { ios: "mappin.and.ellipse", android: "location_on" },
+  money: { ios: "banknote", android: "payments" },
+  bed: { ios: "bed.double", android: "bed" },
+  person: { ios: "person", android: "person" },
+  checkCircle: { ios: "checkmark.circle.fill", android: "check_circle" },
+  chevronDown: { ios: "chevron.down", android: "expand_more" },
 } as const satisfies Record<string, { ios: SymbolViewProps["name"] & string; android: NonNullable<Extract<SymbolViewProps["name"], object>["android"]> }>;
 
 export type IconName = keyof typeof ICONS;

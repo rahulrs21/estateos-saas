@@ -8,3 +8,5 @@ export * from "../../../src/modules/leads/format-date";
 export * from "../../../src/modules/leads/presentation";
 export { LEAD_CHANNELS, LEAD_CHANNEL_LABELS, type LeadChannel } from "../../../src/modules/lead-capture/attribution";
 export * from "../../../src/modules/leads/status";
+export * from "../../../src/modules/leads/stage-options";
+export { normalizePhone } from "../../../src/modules/leads/normalization";

@@ -15,8 +15,10 @@ const VARIANTS = {
     name: "EstateOS Dev",
     appId: "com.estateos.app.dev",
     scheme: "estateos-dev",
-    // The Android emulator reaches the computer running `npm run dev` at 10.0.2.2.
-    apiUrl: "http://10.0.2.2:3000",
+    // A phone on USB reaches the computer's dev server through `adb reverse tcp:3000 tcp:3000`
+    // (npm run start:usb sets it up). Over Wi-Fi, start Metro with EXPO_PUBLIC_API_URL set to
+    // the computer's LAN address instead. A development build reads this from Metro at launch.
+    apiUrl: "http://localhost:3000",
     firebaseProject: "estateos-development-f8c93",
   },
   staging: {
@@ -69,6 +71,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     name: settings.name,
     slug: "estateos",
+    // The EAS project (expo.dev/@estateosapp/estateos). Public identifiers, not secrets.
+    owner: "estateosapp",
     version: "0.1.0",
     orientation: "portrait",
     icon: "./assets/images/icon.png",
@@ -97,7 +101,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       "@react-native-firebase/app",
       "@react-native-firebase/auth",
       // React Native Firebase v27 needs dynamic frameworks on iOS (static ones fail to build).
-      ["expo-build-properties", { ios: { useFrameworks: "dynamic" } }],
+      // On Android, its Firebase BoM (35.2.0) ships firebase-auth built with Kotlin 2.4, which
+      // React Native's default Kotlin 2.2 compiler cannot read. Kotlin 2.3 reads it; Expo then
+      // picks KSP 2.3.x by itself.
+      ["expo-build-properties", { ios: { useFrameworks: "dynamic" }, android: { kotlinVersion: "2.3.21" } }],
       [
         "expo-splash-screen",
         {
@@ -116,6 +123,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       variant,
       apiUrl,
       firebaseProject: settings.firebaseProject,
+      eas: { projectId: "ccbba11e-33b5-4321-b7af-6c2e1b73c02e" },
     },
   };
 };

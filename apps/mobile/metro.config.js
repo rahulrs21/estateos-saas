@@ -12,6 +12,16 @@ const config = getDefaultConfig(projectRoot);
 
 config.watchFolders = [sharedRoot, path.join(repoRoot, "src/modules")];
 
+// Native build output is never bundled. On Windows, Metro's fallback watcher walks and watches
+// every folder; Gradle creates thousands of folders here (android/, and build, .cxx and .gradle
+// inside each native package), and a build running alongside Metro made watch mode time out.
+const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+config.resolver.blockList = [
+  ...[config.resolver.blockList ?? []].flat(),
+  new RegExp(`^${escapeRegExp(path.join(projectRoot, "android"))}(?:[\\\\/]|$)`),
+  /[\\/]node_modules[\\/](?:.*[\\/])?android[\\/](?:build|\.cxx|\.gradle)(?:[\\/]|$)/,
+];
+
 // "@estateos/shared/<module>" maps to packages/shared/src/<module>.ts (as in tsconfig.json).
 const SHARED_PREFIX = "@estateos/shared/";
 const isOutsideApp = file => path.relative(projectRoot, file).startsWith("..");

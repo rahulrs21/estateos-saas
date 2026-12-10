@@ -7,11 +7,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { leadRequest } from "@/modules/leads/client";
-import type { LeadDetailData, LeadFollowUpRecord, LeadPipeline, LeadRecord, LeadStatus } from "@/modules/leads/types";
+import type { LeadDetailData, LeadFollowUpRecord, LeadPipeline, LeadRecord } from "@/modules/leads/types";
+import { leadStageChoice, leadStageRequest } from "@/modules/leads/stage-options";
 import { leadAssignmentInputSchema, leadNoteInputSchema } from "@/modules/leads/validation";
 import { createFollowUpSchema } from "@/modules/leads/crm-validation";
 import { cn } from "@/lib/utils";
-import { formatLeadDate, fromDubaiDateTimeInput, LeadField, LeadFormMessage, leadStatusLabels, leadStatusOptions, selectClassName, textareaClassName } from "./lead-ui";
+import { formatLeadDate, fromDubaiDateTimeInput, LeadField, LeadFormMessage, selectClassName, textareaClassName } from "./lead-ui";
 
 function useLeadMutation(lead: LeadRecord) {
   const router = useRouter();
@@ -32,15 +33,13 @@ function useLeadMutation(lead: LeadRecord) {
 
 export function LeadStatusPipeline({ lead, pipelines = [] }: { lead: LeadRecord; pipelines?: LeadPipeline[] }) {
   const action = useLeadMutation(lead);
-  const pipeline = pipelines.find(entry => entry.id === lead.pipelineId) ?? (!lead.pipelineId ? pipelines.find(entry => entry.isDefault) : undefined);
-  const terminal = ["WON", "LOST", "CONVERTED"].includes(lead.status);
-  const stages = pipeline?.stages.slice().sort((a, b) => a.position - b.position);
   // Legacy rows acquire their default pipeline through the compatibility status
   // mutation. Only linked rows send stage identifiers to the stage endpoint.
-  const usesStageIds = Boolean(lead.pipelineId && stages?.length);
+  const choice = leadStageChoice(lead, pipelines);
+  const terminal = choice.closed;
   return <div className="space-y-4" aria-busy={action.pending}>
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8" role="group" aria-label="Change lead status">
-      {(stages?.length ? stages.map(stage => ({ id: stage.id, name: stage.name, selected: stage.id === lead.pipelineStageId || (!lead.pipelineStageId && stage.status === lead.status) || (lead.status === "CONVERTED" && stage.status === "WON"), status: stage.status })) : leadStatusOptions.filter(status => status !== "CONVERTED" || lead.status === "CONVERTED").map(status => ({ id: status, name: leadStatusLabels[status], selected: status === lead.status, status }))).map(stage => <button type="button" key={stage.id} aria-pressed={stage.selected} disabled={action.pending || stage.selected || terminal || Boolean(lead.archivedAt)} onClick={() => action.save(usesStageIds ? "stage" : "status", usesStageIds ? "POST" : "PATCH", usesStageIds ? { pipelineStageId: stage.id } : { status: stage.status as LeadStatus }, `Pipeline moved to ${stage.name.toLowerCase()}.`)} className={cn("flex min-h-12 items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-[11px] font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default", stage.selected ? "border-primary/30 bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/30 hover:bg-muted disabled:opacity-50")}>
+      {choice.options.map(stage => <button type="button" key={stage.id} aria-pressed={stage.selected} disabled={action.pending || stage.selected || terminal || choice.archived} onClick={() => { const move = leadStageRequest(choice, stage); void action.save(move.path, move.method, move.body, `Pipeline moved to ${stage.name.toLowerCase()}.`); }} className={cn("flex min-h-12 items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-[11px] font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default", stage.selected ? "border-primary/30 bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/30 hover:bg-muted disabled:opacity-50")}>
         {stage.selected && <Check className="size-3 shrink-0" aria-hidden="true" />}{stage.name}
       </button>)}
     </div>

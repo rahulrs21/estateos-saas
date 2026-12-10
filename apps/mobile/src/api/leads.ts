@@ -1,0 +1,171 @@
+import { leadStageRequest, type LeadStageChoice, type LeadStageOption, type LeadStatus } from "@estateos/shared/leads";
+import { mobileLeadDetailSchema, mobileLeadListSchema, type MobileLeadDetail, type MobileLeadList, type MobileLeadSummary } from "@estateos/shared/mobile";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
+import { z } from "zod";
+
+import { useIdentity, useSession } from "@/auth/session";
+import { useToast } from "@/design/toast";
+
+import { ApiError } from "./client";
+
+/*
+ * Leads in the active company. Keys start with the company ID (see queries.ts), so switching
+ * company drops them all: [companyId, "leads", "list", filters] and [companyId, "leads", "detail", leadId].
+ */
+
+export const LEADS_PAGE_SIZE = 25;
+
+export interface LeadListFilters {
+  search: string;
+  status: LeadStatus | "";
+  /** The member whose leads to show ("Assigned to me"), or null for every lead the member may see. */
+  assignedTo: string | null;
+  overdue: boolean;
+}
+
+export const NO_LEAD_FILTERS: LeadListFilters = { search: "", status: "", assignedTo: null, overdue: false };
+
+export const leadKeys = {
+  all: (companyId: string) => [companyId, "leads"] as const,
+  list: (companyId: string, filters: LeadListFilters) => [companyId, "leads", "list", filters] as const,
+  detail: (companyId: string, leadId: string) => [companyId, "leads", "detail", leadId] as const,
+};
+
+/**
+ * A query string the API client accepts: every value percent-encoded, including the characters
+ * encodeURIComponent leaves alone, and empty values left out.
+ */
+export function queryString(values: Record<string, string | number | null | undefined>) {
+  const encode = (value: string) => encodeURIComponent(value).replace(/[!'()*~]/g, character => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
+  return Object.entries(values)
+    .filter((entry): entry is [string, string | number] => entry[1] !== null && entry[1] !== undefined && entry[1] !== "")
+    .map(([key, value]) => `${encode(key)}=${encode(String(value))}`)
+    .join("&");
+}
+
+/** The list request for a page, with the web list's filter names. */
+export function leadListPath(filters: LeadListFilters, page: number) {
+  return `/api/mobile/leads?${queryString({
+    page,
+    pageSize: LEADS_PAGE_SIZE,
+    search: filters.search.trim(),
+    status: filters.status,
+    assignedMembershipId: filters.assignedTo,
+    followUp: filters.overdue ? "OVERDUE" : null,
+    sort: filters.overdue ? "FOLLOW_UP_ASC" : "CREATED_DESC",
+  })}`;
+}
+
+/** Lead IDs are UUIDs; anything else never reaches the server. */
+export const isLeadId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(value);
+
+/**
+ * The server answers for the company that is active on the server. When that changed elsewhere
+ * (on the web, or on another phone), reload who the person is instead of showing it here.
+ */
+function inCompany<T extends { companyId: string }>(view: T, companyId: string, queryClient: QueryClient, uid: string): T {
+  if (view.companyId !== companyId) {
+    void queryClient.invalidateQueries({ queryKey: ["me", uid] });
+    throw new ApiError(409, "COMPANY_CHANGED", "Your active company changed on another device. Reloading your workspace.");
+  }
+  return view;
+}
+
+export function useLeadList(companyId: string, filters: LeadListFilters) {
+  const { api } = useSession();
+  const { uid } = useIdentity();
+  const queryClient = useQueryClient();
+  return useInfiniteQuery({
+    queryKey: leadKeys.list(companyId, filters),
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) =>
+      inCompany(await api.request(leadListPath(filters, pageParam), { schema: mobileLeadListSchema, signal }), companyId, queryClient, uid),
+    getNextPageParam: (last: MobileLeadList) => (last.hasNext ? last.page + 1 : undefined),
+    // Changing a filter keeps the current rows on screen until the new ones arrive.
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useLead(companyId: string, leadId: string) {
+  const { api } = useSession();
+  const { uid } = useIdentity();
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: leadKeys.detail(companyId, leadId),
+    enabled: isLeadId(leadId),
+    queryFn: async ({ signal }) =>
+      inCompany(await api.request(`/api/mobile/leads/${leadId}`, { schema: mobileLeadDetailSchema, signal }), companyId, queryClient, uid),
+  });
+}
+
+/** The lead's row from any loaded list page, to show its name and stage while the full record loads. */
+export function useLeadPreview(companyId: string, leadId: string): MobileLeadSummary | undefined {
+  const queryClient = useQueryClient();
+  for (const [, data] of queryClient.getQueriesData<InfiniteData<MobileLeadList>>({ queryKey: [companyId, "leads", "list"] })) {
+    const found = data?.pages.flatMap(page => page.leads).find(lead => lead.id === leadId);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+interface StageMove {
+  choice: Pick<LeadStageChoice, "usesStageIds">;
+  option: LeadStageOption;
+}
+
+/**
+ * Moves a lead to another stage. The screen changes at once; if the server refuses, it goes back
+ * and says why. The server checks the member's access to the lead again.
+ */
+export function useMoveLeadStage(companyId: string, leadId: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const key = leadKeys.detail(companyId, leadId);
+  return useMutation({
+    mutationFn: ({ choice, option }: StageMove) => {
+      const move = leadStageRequest(choice, option);
+      return api.request(`/api/leads/${leadId}/${move.path}`, { method: move.method, body: move.body, schema: z.unknown(), organizationId: companyId });
+    },
+    onMutate: async ({ choice, option }) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<MobileLeadDetail>(key);
+      if (previous) {
+        queryClient.setQueryData<MobileLeadDetail>(key, {
+          ...previous,
+          lead: {
+            ...previous.lead,
+            status: option.status,
+            stage: option.name,
+            pipelineStageId: choice.usesStageIds ? option.id : previous.lead.pipelineStageId,
+          },
+        });
+      }
+      return { previous };
+    },
+    onError: (error, _move, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+      toast(error instanceof ApiError ? error.message : "The stage could not be changed. Try again.", "error");
+    },
+    onSuccess: (_data, { option }) => toast(`Moved to ${option.name}`),
+    // The lists and this lead reload from the server, which also records the change in the timeline.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: leadKeys.all(companyId) }),
+  });
+}
+
+/** The same limits as the web's note form (leadNoteInputSchema). */
+export const NOTE_MAX_LENGTH = 4000;
+
+export function useAddLeadNote(companyId: string, leadId: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (note: string) =>
+      api.request(`/api/leads/${leadId}/notes`, { method: "POST", body: { note: note.trim() }, schema: z.unknown(), organizationId: companyId }),
+    onSuccess: async () => {
+      toast("Note added");
+      await queryClient.invalidateQueries({ queryKey: leadKeys.detail(companyId, leadId) });
+    },
+  });
+}

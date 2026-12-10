@@ -1,0 +1,77 @@
+import { isLeadId, leadListPath, NO_LEAD_FILTERS, queryString } from "@/api/leads";
+
+import { callUrl, emailUrl, whatsAppUrl } from "./contact";
+import { compactTime, dubaiDaysFrom, followUpState } from "./dates";
+
+jest.mock("@/auth/session", () => ({}));
+jest.mock("@/design/toast", () => ({}));
+
+// 9 Dec 2026, 2:00 PM in Dubai (10:00 UTC).
+const now = new Date("2026-12-09T10:00:00.000Z");
+
+describe("contact links", () => {
+  it("dials the digits of a number, keeping the plus", () => {
+    expect(callUrl("+971 (50) 123-4567")).toBe("tel:+971501234567");
+    expect(callUrl("")).toBeNull();
+    expect(callUrl(null)).toBeNull();
+  });
+
+  it("opens WhatsApp only with a full international number", () => {
+    expect(whatsAppUrl("+971 50 123 4567")).toBe("https://wa.me/971501234567");
+    expect(whatsAppUrl("050 123 4567")).toBe("https://wa.me/971501234567"); // a recognisable UAE mobile, as the server normalizes it
+    expect(whatsAppUrl("0044 20 7946 0958")).toBe("https://wa.me/442079460958");
+    expect(whatsAppUrl("12345")).toBeNull(); // no country can be assumed
+  });
+
+  it("writes email only to something that looks like an address", () => {
+    expect(emailUrl(" omar@example.test ")).toBe("mailto:omar@example.test");
+    expect(emailUrl("not an email")).toBeNull();
+  });
+});
+
+describe("Dubai dates", () => {
+  it("counts Dubai calendar days, not UTC days", () => {
+    // 11:30 PM on 8 Dec in Dubai is still the day before, although it is 19:30 UTC on the 8th.
+    expect(dubaiDaysFrom("2026-12-08T19:30:00.000Z", now)).toBe(-1);
+    // 12:30 AM on 9 Dec in Dubai is 20:30 UTC on the 8th: already today.
+    expect(dubaiDaysFrom("2026-12-08T20:30:00.000Z", now)).toBe(0);
+    expect(dubaiDaysFrom("broken", now)).toBeNull();
+  });
+
+  it("shows a compact time for list rows", () => {
+    expect(compactTime("2026-12-09T06:41:00.000Z", now)).toBe("10:41 AM");
+    expect(compactTime("2026-12-08T06:00:00.000Z", now)).toBe("Yesterday");
+    expect(compactTime("2026-12-05T06:00:00.000Z", now)).toBe("Sat");
+    expect(compactTime("2026-11-20T06:00:00.000Z", now)).toBe("20 Nov");
+    expect(compactTime("2025-11-20T06:00:00.000Z", now)).toBe("20 Nov 2025");
+    expect(compactTime(null, now)).toBe("");
+  });
+
+  it("knows when a follow-up is overdue, due today or later", () => {
+    expect(followUpState("2026-12-09T09:00:00.000Z", now)).toBe("overdue");
+    expect(followUpState("2026-12-09T15:00:00.000Z", now)).toBe("today");
+    expect(followUpState("2026-12-10T05:00:00.000Z", now)).toBe("upcoming");
+    expect(followUpState(null, now)).toBeNull();
+  });
+});
+
+describe("lead requests", () => {
+  it("encodes every value so the API client accepts the path", () => {
+    expect(queryString({ search: "o'neil (jr)! & co", empty: "", none: null, page: 2 })).toBe("search=o%27neil%20%28jr%29%21%20%26%20co&page=2");
+    expect(leadListPath({ ...NO_LEAD_FILTERS, search: "o'neil (jr)" }, 1)).toMatch(/^\/api\/[A-Za-z0-9/_\-.?=&%]*$/);
+  });
+
+  it("asks for the web list's filters, and sorts overdue leads by follow-up", () => {
+    expect(leadListPath(NO_LEAD_FILTERS, 1)).toBe("/api/mobile/leads?page=1&pageSize=25&sort=CREATED_DESC");
+    expect(leadListPath({ search: " Omar ", status: "QUALIFIED", assignedTo: "member-1", overdue: true }, 3)).toBe(
+      "/api/mobile/leads?page=3&pageSize=25&search=Omar&status=QUALIFIED&assignedMembershipId=member-1&followUp=OVERDUE&sort=FOLLOW_UP_ASC",
+    );
+  });
+
+  it("only sends real lead IDs to the server", () => {
+    expect(isLeadId("33333333-3333-4333-8333-333333333333")).toBe(true);
+    expect(isLeadId("33333333333343338333333333333333")).toBe(true);
+    expect(isLeadId("../me")).toBe(false);
+    expect(isLeadId(undefined)).toBe(false);
+  });
+});

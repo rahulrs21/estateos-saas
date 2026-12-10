@@ -2,7 +2,7 @@
 
 This is the handoff document for the mobile app. Read it first, then [../MOBILE_APP.md](../MOBILE_APP.md) for architecture details, and [../AUTHENTICATION.md](../AUTHENTICATION.md#mobile-app-bearer-tokens) for the server-side token rules.
 
-Last updated: 2026-12-09, after M2.
+Last updated: 2026-12-10, M3 in progress (M2 verified on an Android phone).
 
 ## Goal
 
@@ -18,12 +18,13 @@ A native iOS and Android app for agents in the field, as polished as apps from l
 
 | What | Value |
 |---|---|
-| Branch | `feature/mobile-app`, created from main at `26a4248` |
-| Folder | A separate git worktree, `C:\Users\Rifam\Desktop\estateos-mobile` |
-| Shared folder | `C:\Users\Rifam\Desktop\estateos` is used by another session for web work (on `main`). Do not edit or commit there. |
-| Status | Not pushed and not merged. Pushing `main` auto-deploys staging, so merging needs the owner's approval. |
+| Branch | `feature/mobile-app`, created from main at `26a4248`, pushed to GitHub |
+| Folder | A normal clone (on the owner's Windows laptop: `C:\Users\Rahul RS\estateos-mobile`) |
+| Status | Not merged. Pushing `main` auto-deploys staging, so merging needs the owner's approval. |
 
-The worktree has its own `node_modules` (installed with `npm ci`) and `apps/mobile/node_modules`. `next-env.d.ts` was copied over. There is no `.env.local`; never copy secrets.
+The owner supplies `.env.local` themselves; read only its variable names, never its values, and never copy secrets.
+
+**Local server for the app:** run `npm run dev:local`, not plain `npm run dev`. It keeps real Firebase Auth (`estateos-development-f8c93`, the project the dev app signs in to) but runs the database locally (SQL Connect emulator, data in the git-ignored `.local-data/`). Plain `npm run dev` targets the hosted database, which is not deployed in the dev project ("Connect your company database").
 
 ## Decisions (and why)
 
@@ -44,7 +45,7 @@ The worktree has its own `node_modules` (installed with `npm ci`) and `apps/mobi
 
    | Variant | App ID | Firebase project | Server |
    |---|---|---|---|
-   | development | `com.estateos.app.dev` | `estateos-development-f8c93` | `http://10.0.2.2:3000` |
+   | development | `com.estateos.app.dev` | `estateos-development-f8c93` | `http://localhost:3000` (USB phone via `adb reverse`) |
    | staging | `com.estateos.app.staging` | `estateos-staging` | staging App Hosting |
    | production | `com.estateos.app` | none yet | must be set with `EXPO_PUBLIC_API_URL` |
 
@@ -69,8 +70,8 @@ The worktree has its own `node_modules` (installed with `npm ci`) and `apps/mobi
 |---|---|---|---|
 | M0 | Expo app, variants, `packages/shared`, purity guard, design tokens, docs | Done | `4c53e37` |
 | M1 | Bearer ID-token auth, `cookieSessionOnly`, `/api/mobile/config`, version policy | Done | `d11d747` |
-| M2 | `/api/me`, sign-in and reset, API client, Query setup, native tabs (Home, Account), company switcher, blocking screens, design system | Done in code; **not yet run on a device** | `825eb71` |
-| M3 | Leads and pipeline | **Next** | |
+| M2 | `/api/me`, sign-in and reset, API client, Query setup, native tabs (Home, Account), company switcher, blocking screens, design system | Done; verified on an Android phone (EAS development build) on 2026-12-10 | `825eb71` |
+| M3 | Leads and pipeline | **In progress:** list, lead screen, stage changes, notes and toasts done; create and edit, follow-ups and assignment next | |
 | M4 | Inbox (WhatsApp and email) | Planned | |
 | M5 | Tasks, device registration, push (FCM through firebase-admin) | Planned | |
 | M6 | AI Copilot: chat (`expo/fetch` streaming), then a voice spike | Planned | |
@@ -81,53 +82,37 @@ The worktree has its own `node_modules` (installed with `npm ci`) and `apps/mobi
 - The Auth Emulator HTTP suite passes 9 of 9.
 - Mobile: `tsc`, `expo lint`, 35 Jest tests, `expo-doctor` (20/20), and Android and iOS `expo export` bundles all pass.
 
-## Next: M3 Leads and pipeline
+## M3 Leads and pipeline
 
-Existing endpoints, all bearer-ready, under `/api/leads`:
-- List and create: `GET`/`POST /api/leads` (filters through `parseLeadApiQuery`)
-- Configuration: `/api/leads/configuration` (pipelines and stages)
-- One lead: `GET`/`PATCH /api/leads/[leadId]`
-- Status and stage: `/status` (PATCH) and `/stage` (POST, by `pipelineStageId`)
-- Details: `/activities`, `/notes`, `/follow-up(s)`, `/viewings`, `/assignment`, `/archive`, `/properties`, `/property-interest`
+**Done** (details in [../MOBILE_APP.md](../MOBILE_APP.md#leads-m3)):
+- `GET /api/mobile/leads` and `GET /api/mobile/leads/[leadId]`, built from the web's own lead views by `toMobileLeadList()` and `toMobileLeadDetail()` in `src/modules/mobile/leads.ts`, with zod schemas the app parses.
+- Shared rules extracted from the web, which now uses them too: `leads/stage-options.ts` (stage choices and the endpoint to use) and `leads/activity.ts` (timeline text). `normalizePhone` is shared for WhatsApp links.
+- App: Leads tab (FlashList, search, Mine, Overdue and stage chips, infinite scroll, pull-to-refresh, skeletons, empty and error states), lead screen (quick actions, follow-up, enquiry, requirements, contact, details, follow-ups, timeline), stage sheet with an optimistic update and rollback, note modal, toasts.
+- Tests: `tests/mobile-leads.test.ts` (7 server tests: responses parse with the app's schemas, stage rules match the web) and app tests for links, Dubai dates, request paths, the lead row, chips and toasts.
 
-Suggested order:
-1. **Shared shapes.** Add zod response schemas for the list and detail views to `src/modules/mobile/api.ts`, built from the real server return types. Prefer re-exporting existing pure lead files (`leads/types.ts`, `presentation.ts`, `format-date.ts`, `status.ts` are already shared).
-   - `leads/validation.ts` and `crm-validation.ts` import `../organizations/server/identifiers`, which is pure (6 lines), so they can probably be shared. Run `npm run test:shared` to confirm.
-2. **Leads list.**
-   - A Leads tab using `@shopify/flash-list` (install with `npx expo install`).
-   - Search, stage and assignee filters, infinite scroll, and pull-to-refresh.
-   - Skeleton rows and an empty state.
-   - Query keys: `[companyId, "leads", filters]`.
-3. **Lead detail.**
-   - A header with the stage.
-   - Quick actions: call (`tel:`), WhatsApp (in-app inbox later; for now the lead's phone), and email.
-   - Timeline (activities), notes, follow-ups, and property matches.
-4. **Stage changes** from a native form sheet. Mirror the web's logic in `src/modules/leads/components/lead-actions.tsx`: stage IDs when pipelines exist, otherwise statuses. Use an optimistic update with haptics, and roll back on error.
-5. **Create and edit a lead** with the shared zod schemas, so validation matches the web exactly.
-6. **Toast component** for "Lead updated" style feedback.
-7. **Tests:** schema tests, component tests, and a server test proving the list and detail responses parse with the app's schemas.
+**Next, in order:**
+1. **Create and edit a lead** with the shared `createLeadSchema` and `updateLeadSchema` (`leads/validation.ts` imports `organizations/server/identifiers`, which is pure; share it and run `npm run test:shared`). Use `POST /api/leads` and `PATCH /api/leads/[leadId]`. The form needs the workspace choices (sources, branches, assignees); add them to a small `GET /api/mobile/leads/form` view or reuse `getLeadFormData()`.
+2. **Follow-ups:** schedule (`POST /api/leads/[leadId]/follow-ups`, `createFollowUpSchema`, Dubai time) and complete (`POST .../follow-ups/[followUpId]/complete`).
+3. **Assignment** for owners, admins and managers (`PATCH /api/leads/[leadId]/assignment`, `leadAssignmentInputSchema`), mirroring `LeadAssignment` in `lead-actions.tsx`.
+4. **Home:** a leads card (new today, overdue follow-ups) linking into the filtered list.
+5. Older timeline entries (`activityPage`) if agents ask for them.
 
 All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-date.ts` helpers.
 
 ## Owner actions pending
 
-1. **Register the apps in Firebase** (Project settings, then Your apps, then Add app):
-   - `com.estateos.app.dev` in `estateos-development-f8c93`
-   - `com.estateos.app.staging` in `estateos-staging`
-
-   Save `google-services.json` and `GoogleService-Info.plist` to `apps/mobile/firebase/<variant>/` (git-ignored). For EAS builds, add them as file variables `GOOGLE_SERVICES_JSON` and `GOOGLE_SERVICE_INFO_PLIST`.
-2. **Decide how to make the first development build:** locally with Android Studio (`npm run android` in `apps/mobile`), or EAS with a free Expo account.
-3. **Confirm the app IDs** before any store upload.
-4. **Approve the paid accounts** before M7: Apple Developer ($99 per year) and Google Play ($25 one-time).
-5. **Approve merging `feature/mobile-app` into `main`** when wanted. M0 to M2 need no database migration; `/api/me` and `/api/mobile/config` are new routes only.
+1. **Register the staging app in Firebase:** `com.estateos.app.staging` in `estateos-staging`. (The dev app, `com.estateos.app.dev`, is registered, and its `google-services.json` is uploaded to EAS as the secret file variable `GOOGLE_SERVICES_JSON`.) iOS needs `GoogleService-Info.plist` per variant, uploaded as `GOOGLE_SERVICE_INFO_PLIST`.
+2. **Confirm the app IDs** before any store upload.
+3. **Approve the paid accounts** before M7: Apple Developer ($99 per year) and Google Play ($25 one-time).
+4. **Approve merging `feature/mobile-app` into `main`** when wanted. No database migration so far; the new routes are `/api/me`, `/api/mobile/config` and `/api/mobile/leads`.
 
 ## How to work here
 
-- Run commands from the worktree.
 - **Web checks:** `npx tsc --noEmit`, `npx eslint`, `npm run build`, `npm test`.
 - **Mobile checks** (run in `apps/mobile`): `npm run typecheck`, `npm run lint`, `npm test`, `npx expo-doctor`.
 - **Bundle check:** `APP_VARIANT=staging npx expo export --platform android --output-dir <scratch dir>`.
-- **Emulator suites:** give each run its own TEMP/TMP, because the other session's emulators wipe the shared temp folder:
+- **Testing on the owner's phone** (the laptop has too little memory for the emulator): EAS development build, installed once; then `npm run dev:local` and `npm run mobile:start:usb` each session. A new build is only needed when native code or packages with native code change. Check new packages for an `android/` or `ios/` folder first.
+- **Emulator suites:** give each run its own TEMP/TMP:
 
   ```bash
   W=$(cygpath -w "$PWD/.tmp/e2e-temp-mobile-$$-$RANDOM"); mkdir -p "$W"
@@ -146,4 +131,9 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
 - **React Native Testing Library v14** made `render` and `fireEvent` async, so `await` them. Use `toBeDisabled()` and `toBeBusy()`; `toHaveAccessibilityState` was removed.
 - **React Compiler lint** (`react-hooks/refs`) refuses refs read during render. Keep such values in state, as the session `notice` does.
 - **Windows file locks.** Renaming a folder that the editor is watching can fail with "Permission denied"; copy, then delete.
-- **Shared git index.** Never commit in the shared `estateos` folder. Its git index is shared with the other session.
+- **Kotlin for React Native Firebase on Android.** Its Firebase BoM ships `firebase-auth` built with Kotlin 2.4, which React Native 0.88's default Kotlin 2.2 cannot read (`compileDebugKotlin` fails on metadata 2.4.0). `app.config.ts` sets `expo-build-properties` `android.kotlinVersion: "2.3.21"`; Expo then picks KSP 2.3.x itself.
+- **Local Android builds on Windows need long paths.** `react-native-worklets` creates C++ object paths near 300 characters. Enable `LongPathsEnabled` (admin), install CMake 3.31 or later from Android Studio's SDK Tools (its Ninja supports long paths; 3.22.1 does not), and point the build at it with `cmake.dir` in the git-ignored `apps/mobile/android/local.properties`. `expo prebuild --clean` rewrites that file.
+- **Metro "Failed to start watch mode" on Windows.** Metro's fallback watcher walks every folder and gives up after 4 minutes; a Gradle build running alongside made it time out. `metro.config.js` blocks native build output (`android/`, and `build`, `.cxx` and `.gradle` inside packages).
+- **`eas init` cannot write to `app.config.ts`.** With a dynamic config, add `owner` and `extra.eas.projectId` by hand (project `@estateosapp/estateos`).
+- **Reanimated under Jest** needs `resolver: "react-native-reanimated/jest/resolver.js"` and the `react-native-reanimated/mock` in `jest.setup.js` (both in `apps/mobile/package.json`).
+- **Toggle chips in tests:** React Native Testing Library's `toBeChecked()` does not accept the `togglebutton` role; check `accessibilityState` instead.

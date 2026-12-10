@@ -1,0 +1,49 @@
+import { CALL_DIRECTION_LABELS, CALL_OUTCOME_LABELS, CALL_STATUS_LABELS, type CallDirection, type CallOutcome, type CallStatus } from "../communications/model";
+import { formatLeadDate } from "./format-date";
+import { leadStatusLabels } from "./status";
+import type { LeadActivity, LeadAssignee } from "./types";
+
+/** The heading of each lead timeline entry, on the web and in the mobile app. */
+export const leadActivityLabels: Record<string, string> = {
+  WEBSITE_LEAD_CAPTURED: "Website enquiry received",
+  AD_LEAD_CAPTURED: "Meta ad lead received",
+  LEAD_CREATED: "Lead created", LEAD_UPDATED: "Lead details updated", LEAD_ARCHIVED: "Lead archived",
+  LEAD_NOTE_ADDED: "Note added", LEAD_STATUS_CHANGED: "Pipeline changed", LEAD_ASSIGNED: "Assignment changed",
+  FOLLOW_UP_SCHEDULED: "Follow-up scheduled", FOLLOW_UP_COMPLETED: "Follow-up completed",
+  LEAD_PROPERTY_INTEREST_CHANGED: "Property shortlist updated", LEAD_PRIMARY_INTEREST_CHANGED: "Interested inventory updated",
+  LEAD_PROPERTY_VIEWING_SCHEDULED: "Property viewing scheduled", LEAD_PROPERTY_VIEWING_UPDATED: "Property viewing updated",
+  CALL_LOGGED: "Call logged", CALL_UPDATED: "Call updated",
+};
+
+export const leadActivityLabel = (kind: string) => leadActivityLabels[kind] || "Lead activity";
+
+/** Who an entry is from: the capture channel for automatic entries, otherwise the member. */
+export function leadActivityActor(activity: Pick<LeadActivity, "kind" | "actor">) {
+  if (activity.kind === "WEBSITE_LEAD_CAPTURED") return "From the website form";
+  if (activity.kind === "AD_LEAD_CAPTURED") return "From a Facebook or Instagram lead ad";
+  return activity.actor?.displayName || "Company member";
+}
+
+/** A one-line explanation of an entry, built only from fields EstateOS recorded; null when there is nothing to add. */
+export function leadActivityDescription(activity: Pick<LeadActivity, "kind" | "metadata">, assignees: readonly LeadAssignee[]) {
+  const metadata = typeof activity.metadata === "object" && activity.metadata !== null ? activity.metadata as Record<string, unknown> : {};
+  if (activity.kind === "LEAD_STATUS_CHANGED" && typeof metadata.status === "string" && metadata.status in leadStatusLabels) return `Moved to ${leadStatusLabels[metadata.status as keyof typeof leadStatusLabels].toLowerCase()}.`;
+  if (activity.kind === "LEAD_ASSIGNED") {
+    if (metadata.assignedMembershipId === null) return "The lead is now unassigned.";
+    const member = assignees.find(entry => entry.id === metadata.assignedMembershipId);
+    if (member) return `Assigned to ${member.userProfile?.displayName || member.email}.`;
+  }
+  if (activity.kind === "FOLLOW_UP_SCHEDULED" && typeof metadata.followUpAt === "string") return `Scheduled for ${formatLeadDate(metadata.followUpAt, true)} (Dubai time).`;
+  if (activity.kind === "CALL_LOGGED" && typeof metadata.callStatus === "string") {
+    const direction = CALL_DIRECTION_LABELS[metadata.direction as CallDirection] ?? "Call";
+    const outcome = typeof metadata.outcome === "string" ? CALL_OUTCOME_LABELS[metadata.outcome as CallOutcome] : null;
+    return [`${direction} call`, CALL_STATUS_LABELS[metadata.callStatus as CallStatus]?.toLowerCase(), outcome?.toLowerCase()].filter(Boolean).join(", ") + ". Details are in Calls.";
+  }
+  if (activity.kind === "AD_LEAD_CAPTURED") {
+    const platform = metadata.platform === "instagram" ? "Instagram" : metadata.platform === "facebook" ? "Facebook" : null;
+    const form = typeof metadata.formName === "string" && metadata.formName.trim() ? metadata.formName.trim().slice(0, 200) : null;
+    if (platform || form) return [platform && `Submitted on ${platform}`, form && `form ${form}`].filter(Boolean).join(", ") + ". The answers are in Lead ad enquiry.";
+  }
+  if (activity.kind === "CALL_UPDATED" && typeof metadata.outcome === "string") return `Outcome recorded: ${CALL_OUTCOME_LABELS[metadata.outcome as CallOutcome]?.toLowerCase() ?? "updated"}.`;
+  return null;
+}

@@ -8,6 +8,7 @@ import { useMe } from "@/api/queries";
 import { useSession } from "@/auth/session";
 import { Button } from "@/design/button";
 import { BlockingScreen, FullScreenLoader } from "@/design/states";
+import { ToastProvider } from "@/design/toast";
 import { Text } from "@/design/text";
 import { useTheme } from "@/design/theme";
 import { ActiveCompanyProvider } from "@/features/company/active-company";
@@ -57,21 +58,46 @@ export default function SignedInLayout() {
 
   return (
     <ActiveCompanyProvider value={{ company: data.activeCompany, me: data }}>
-      <Stack screenOptions={{ contentStyle: { backgroundColor: theme.colors.background } }}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="switch-company"
-          options={{
-            presentation: "formSheet",
-            sheetAllowedDetents: "fitToContents",
-            sheetGrabberVisible: true,
-            title: "Switch company",
-            headerShadowVisible: false,
-            headerStyle: { backgroundColor: theme.colors.background },
-            headerTitleStyle: { color: theme.colors.foreground },
-          }}
-        />
-      </Stack>
+      <ToastProvider>
+        <Stack screenOptions={{ contentStyle: { backgroundColor: theme.colors.background } }}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="switch-company"
+            options={{
+              presentation: "formSheet",
+              sheetAllowedDetents: "fitToContents",
+              sheetGrabberVisible: true,
+              title: "Switch company",
+              headerShadowVisible: false,
+              headerStyle: { backgroundColor: theme.colors.background },
+              headerTitleStyle: { color: theme.colors.foreground },
+            }}
+          />
+          <Stack.Screen
+            name="lead-stage"
+            options={{
+              presentation: "formSheet",
+              sheetAllowedDetents: "fitToContents",
+              sheetGrabberVisible: true,
+              title: "Change stage",
+              headerShadowVisible: false,
+              headerStyle: { backgroundColor: theme.colors.background },
+              headerTitleStyle: { color: theme.colors.foreground },
+            }}
+          />
+          <Stack.Screen
+            name="lead-note"
+            options={{
+              presentation: "modal",
+              title: "Add note",
+              headerShadowVisible: false,
+              headerTintColor: theme.colors.primary,
+              headerStyle: { backgroundColor: theme.colors.background },
+              headerTitleStyle: { color: theme.colors.foreground },
+            }}
+          />
+        </Stack>
+      </ToastProvider>
     </ActiveCompanyProvider>
   );
 }
