@@ -9,7 +9,7 @@ A native iOS and Android app for agents in the field. For the plan, the decision
 | M0 | Foundation: `apps/mobile`, `packages/shared`, purity guard, app variants, tokens | Done |
 | M1 | Server accepts Firebase ID tokens (`Authorization: Bearer`) next to session cookies; public `/api/mobile/config` | Done |
 | M2 | App shell: design system, sign-in, company switcher, tabs, API client | Done (verified on an Android phone) |
-| M3 | Leads and pipeline | In progress: list, lead screen, stage changes, notes, create and edit, follow-ups done; assignment next |
+| M3 | Leads and pipeline | In progress: list, lead screen, stage changes, notes, create and edit, follow-ups and assignment done; a Home leads card next |
 | M4 | Inbox (WhatsApp and email) | Planned |
 | M5 | Tasks and push notifications (FCM through firebase-admin), including device registration | Planned |
 | M6 | AI Copilot: chat, then voice after a spike | Planned |
@@ -70,6 +70,7 @@ Inbox and Tasks join the native tab bar as they ship (M4 and M5), so no tab open
 - Add note: a modal with the web's 4,000-character limit.
 - New lead (the + on the Leads tab) and Edit (on the lead screen): one form with the web's fields and rules. Quick chips for buy/rent/invest, property type, bedrooms, priority and existing campaigns; pickers for source, branch and agent; a first follow-up from Dubai-time presets (later today, tomorrow, in 3 days, next week) and a first note when creating. Errors show on their fields, and leaving with unsaved changes asks first. Agents (and managers editing) save leads as their own, as on the web.
 - Follow-ups on the lead screen: pending ones have a round button that completes them at once (and comes back, with the reason, if the server refuses); overdue and due-today ones are marked. "Schedule a follow-up" opens a form with a title, quick times (later today, tomorrow, in 3 days, next week) and a custom day (next 30) and half-hour time from 7 AM to 10 PM, all in Dubai time and checked with the web's `createFollowUpSchema`. It uses `POST /api/leads/[leadId]/follow-ups` (adds, never replaces) and `POST .../follow-ups/[followUpId]/complete`, as on the web.
+- Assign lead (owners, admins and managers): tap "Assigned to" on the lead screen. Pick an agent or Unassigned, give a reason (default "Manual assignment"), and, on a closed lead, owners and admins can turn on the explicit override. Uses `PATCH /api/leads/[leadId]/assignment` and the shared `leadAssignmentInputSchema`. Agents see the assignee only; the lead response carries the agent list only for members who manage assignments.
 - Toasts confirm changes ("Moved to Qualified", "Note added").
 
 **Server**
@@ -85,6 +86,7 @@ The shapes and their zod schemas live in `src/modules/mobile/leads.ts` and `lead
 **Shared rules**
 - `leads/stage-options.ts`: which stages a lead can move to, and through which endpoint. The web's pipeline control and the app both use it.
 - `leads/activity.ts`: timeline titles, actors and descriptions, used by the web's lead page and the mobile endpoint.
+- `leads/assignment.ts`: who may reassign a lead and who may override a closed one, used by the web's assignment form and the app.
 - `leads/normalization.ts` (`normalizePhone`): WhatsApp links get the same international number the server stores; local numbers with no known country get no WhatsApp link.
 
 Each response carries `companyId`. If it differs from the company the app shows (the active company changed on the web or another phone), the app reloads `/api/me` instead of showing the other company's leads.

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { leadRequest } from "@/modules/leads/client";
 import type { LeadDetailData, LeadFollowUpRecord, LeadPipeline, LeadRecord } from "@/modules/leads/types";
 import { leadStageChoice, leadStageRequest } from "@/modules/leads/stage-options";
+import { canOverrideClosedLead, canReassignLead, DEFAULT_ASSIGNMENT_REASON } from "@/modules/leads/assignment";
 import { leadAssignmentInputSchema, leadNoteInputSchema } from "@/modules/leads/validation";
 import { createFollowUpSchema } from "@/modules/leads/crm-validation";
 import { cn } from "@/lib/utils";
@@ -71,12 +72,12 @@ export function LeadAssignment({ data }: { data: LeadDetailData }) {
       overrideClosed: parsed.data.overrideClosed,
     }, parsed.data.assignedMembershipId ? "Lead assignment updated." : "Lead moved to the unassigned queue.");
   }
-  if (!canManageAssignments || lead.archivedAt) return <div><p className="text-sm font-medium">{lead.assignedMembership?.userProfile?.displayName || lead.assignedMembership?.email || "Unassigned"}</p><p className="mt-2 text-xs leading-5 text-muted-foreground">{lead.archivedAt ? "This lead is archived." : "An owner, administrator or a manager with access to this lead can change its assignment."}</p></div>;
+  if (!canReassignLead({ canManageAssignments, archived: Boolean(lead.archivedAt) })) return <div><p className="text-sm font-medium">{lead.assignedMembership?.userProfile?.displayName || lead.assignedMembership?.email || "Unassigned"}</p><p className="mt-2 text-xs leading-5 text-muted-foreground">{lead.archivedAt ? "This lead is archived." : "An owner, administrator or a manager with access to this lead can change its assignment."}</p></div>;
   const closed = ["WON", "LOST", "CONVERTED"].includes(lead.status);
-  const canOverrideClosed = ["OWNER", "ADMIN"].includes(data.membership.role);
+  const canOverrideClosed = canOverrideClosedLead(data.membership.role);
   return <form onSubmit={submit} className="space-y-3" aria-busy={action.pending}>
     <LeadField id={id} label="Assigned agent"><select key={`${lead.id}:${lead.assignedMembershipId ?? "unassigned"}`} id={id} name="assignedMembershipId" defaultValue={lead.assignedMembershipId ?? ""} disabled={action.pending} className={selectClassName}><option value="">Unassigned</option>{assignees.map(assignee => <option key={assignee.id} value={assignee.id}>{assignee.userProfile?.displayName || assignee.email}</option>)}</select></LeadField>
-    <LeadField id={`${id}-reason`} label="Assignment reason"><Input id={`${id}-reason`} name="reason" maxLength={500} defaultValue="Manual assignment" required disabled={action.pending} className="h-10" /></LeadField>
+    <LeadField id={`${id}-reason`} label="Assignment reason"><Input id={`${id}-reason`} name="reason" maxLength={500} defaultValue={DEFAULT_ASSIGNMENT_REASON} required disabled={action.pending} className="h-10" /></LeadField>
     {closed && canOverrideClosed && <label className="flex items-start gap-2 text-xs leading-5 text-muted-foreground"><input type="checkbox" name="overrideClosed" className="mt-0.5 size-4 accent-primary" disabled={action.pending} />Allow this explicit reassignment on a closed lead</label>}
     <p className="text-xs leading-5 text-muted-foreground">Only active agents in this company can be assigned. Managers can reassign leads they are authorized to access.</p>
     <Button type="submit" variant="outline" disabled={action.pending} className="w-full">{action.pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <UserRoundCheck aria-hidden="true" />}{action.pending ? "Saving…" : "Save assignment"}</Button>

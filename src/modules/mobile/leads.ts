@@ -115,6 +115,8 @@ export const mobileLeadDetailSchema = z.object({
   /** What the visitor wrote, when the lead came from a website form or landing page. */
   enquiry: z.object({ message: text, receivedAt: z.string() }).nullable(),
   canManageAssignments: z.boolean(),
+  /** Agents the lead can be assigned to (with its current one, even if no longer assignable). */
+  assignees: z.array(memberSchema),
 });
 export type MobileLeadDetail = z.infer<typeof mobileLeadDetailSchema>;
 
@@ -225,5 +227,6 @@ export function toMobileLeadDetail(data: LeadDetailData): MobileLeadDetail {
     followUpTotal: data.followUpTotal,
     enquiry: data.enquiry ? { message: clean(data.enquiry.message), receivedAt: data.enquiry.receivedAt } : null,
     canManageAssignments: data.canManageAssignments,
+    assignees: data.canManageAssignments ? data.assignees.map(member => ({ id: member.id, name: memberName(member) })) : [],
   };
 }

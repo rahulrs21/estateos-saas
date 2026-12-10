@@ -71,7 +71,7 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 | M0 | Expo app, variants, `packages/shared`, purity guard, design tokens, docs | Done | `4c53e37` |
 | M1 | Bearer ID-token auth, `cookieSessionOnly`, `/api/mobile/config`, version policy | Done | `d11d747` |
 | M2 | `/api/me`, sign-in and reset, API client, Query setup, native tabs (Home, Account), company switcher, blocking screens, design system | Done; verified on an Android phone (EAS development build) on 2026-12-10 | `825eb71` |
-| M3 | Leads and pipeline | **In progress:** list, lead screen, stage changes, notes, toasts, create and edit, follow-ups done; assignment next | `df46c0c` (list to notes), `ee5c092` (create and edit) |
+| M3 | Leads and pipeline | **In progress:** list, lead screen, stage changes, notes, toasts, create and edit, follow-ups and assignment done; a Home leads card next | `df46c0c` (list to notes), `ee5c092` (create and edit), `785b6e2` (follow-ups) |
 | M4 | Inbox (WhatsApp and email) | Planned | |
 | M5 | Tasks, device registration, push (FCM through firebase-admin) | Planned | |
 | M6 | AI Copilot: chat (`expo/fetch` streaming), then a voice spike | Planned | |
@@ -93,10 +93,12 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 
 - Follow-ups: schedule (`lead-follow-up` modal: presets plus a custom Dubai day and half-hour time, a JavaScript picker so times are always Dubai time whatever the phone's time zone) and complete (one tap, optimistic with rollback) through the web's endpoints.
 
+- Assignment: `lead-assign` modal (agents, Unassigned, reason, closed-lead override for owners and admins) through `PATCH /api/leads/[leadId]/assignment`. `leads/assignment.ts` holds the rules for both apps; the lead response includes `assignees` only for members who manage assignments.
+
 **Next, in order:**
-1. **Assignment** for owners, admins and managers (`PATCH /api/leads/[leadId]/assignment`, `leadAssignmentInputSchema`), mirroring `LeadAssignment` in `lead-actions.tsx`: an agent picker, a reason (default "Manual assignment"), and the closed-lead override for owners and admins.
-2. **Home:** a leads card (new today, overdue follow-ups) linking into the filtered list.
-3. Older timeline entries (`activityPage`) and follow-ups (`followUpPage`) if agents ask for them.
+1. **Home:** a leads card (new today, overdue follow-ups) linking into the filtered list. This closes M3.
+2. Older timeline entries (`activityPage`) and follow-ups (`followUpPage`) if agents ask for them.
+3. Then M4, the inbox (WhatsApp and email).
 
 All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-date.ts` helpers.
 

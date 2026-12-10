@@ -1,4 +1,4 @@
-import { canChangeLeadStage, formatLeadDate, LEAD_CHANNEL_LABELS, leadStageChoice } from "@estateos/shared/leads";
+import { canChangeLeadStage, canReassignLead, formatLeadDate, LEAD_CHANNEL_LABELS, leadStageChoice } from "@estateos/shared/leads";
 import type { MobileLeadDetail, MobileLeadSummary } from "@estateos/shared/mobile";
 import { radius, spacing } from "@estateos/shared/tokens";
 import { router, Stack, useLocalSearchParams } from "expo-router";
@@ -141,7 +141,14 @@ function LeadBody({ data }: { data: MobileLeadDetail }) {
       </ListSection>
 
       <ListSection title="Lead">
-        <ListRow title="Assigned to" detail={lead.assignee?.name ?? "Unassigned"} />
+        <ListRow
+          title="Assigned to"
+          detail={lead.assignee?.name ?? "Unassigned"}
+          onPress={canReassignLead({ canManageAssignments: data.canManageAssignments, archived: Boolean(lead.archivedAt) })
+            ? () => router.push({ pathname: "/lead-assign", params: { leadId: lead.id } })
+            : undefined}
+          accessibilityHint="Changes who works on this lead"
+        />
         <ListRow title="Source" detail={lead.channel ? LEAD_CHANNEL_LABELS[lead.channel] : lead.source ?? "Not recorded"} />
         {lead.campaign ? <ListRow title="Campaign" detail={lead.campaign} /> : null}
         {lead.branch ? <ListRow title="Branch" detail={lead.branch} /> : null}

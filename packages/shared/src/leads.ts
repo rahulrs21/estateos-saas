@@ -12,3 +12,5 @@ export * from "../../../src/modules/leads/stage-options";
 export { normalizePhone } from "../../../src/modules/leads/normalization";
 export { canonicalUuid } from "../../../src/modules/organizations/server/identifiers";
 export { createFollowUpSchema } from "../../../src/modules/leads/crm-validation";
+export { leadAssignmentInputSchema } from "../../../src/modules/leads/validation";
+export * from "../../../src/modules/leads/assignment";

@@ -120,3 +120,20 @@ test("stage choices: closed and archived leads keep their stage", () => {
   const converted = leadStageChoice({ ...lead, status: "CONVERTED", pipelineStageId: null }, [pipeline]);
   assert.deepEqual(converted.options.filter(option => option.selected).map(option => option.status), ["WON"], "a converted lead shows as won in the pipeline");
 });
+
+test("only members who manage assignments receive the list of agents", () => {
+  const base = { lead, activities: [], hasMoreActivities: false, activityPage: 1, followUps: [], followUpPage: 1, hasMoreFollowUps: false, followUpTotal: 0 };
+  const agentView = toMobileLeadDetail({ ...workspace, ...base });
+  assert.deepEqual(agentView.assignees, []);
+  const ownerView = toMobileLeadDetail({ ...workspace, ...base, membership: { id: member, role: "OWNER" }, canManageAssignments: true });
+  assert.deepEqual(mobileLeadDetailSchema.parse(ownerView), ownerView);
+  assert.deepEqual(ownerView.assignees, [{ id: member, name: "Aisha Rahman" }]);
+});
+
+test("assignment rules: managers and up reassign; only owners and admins override a closed lead", async () => {
+  const { canOverrideClosedLead, canReassignLead } = await import("../src/modules/leads/assignment");
+  assert.equal(canReassignLead({ canManageAssignments: true, archived: false }), true);
+  assert.equal(canReassignLead({ canManageAssignments: true, archived: true }), false);
+  assert.equal(canReassignLead({ canManageAssignments: false, archived: false }), false);
+  assert.deepEqual((["OWNER", "ADMIN", "MANAGER", "AGENT"] as const).map(canOverrideClosedLead), [true, true, false, false]);
+});

@@ -255,6 +255,27 @@ export function useCompleteFollowUp(companyId: string, leadId: string) {
   });
 }
 
+export interface AssignmentChange {
+  assignedMembershipId: string | null;
+  reason: string;
+  overrideClosed: boolean;
+}
+
+/** Reassigns a lead (owners, admins and managers), like the web's assignment form. The server checks the role again. */
+export function useAssignLead(companyId: string, leadId: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (change: AssignmentChange) =>
+      api.request(`/api/leads/${leadId}/assignment`, { method: "PATCH", body: change, schema: z.unknown(), organizationId: companyId }),
+    onSuccess: async (_data, change) => {
+      toast(change.assignedMembershipId ? "Lead assignment updated" : "Lead moved to the unassigned queue");
+      await queryClient.invalidateQueries({ queryKey: leadKeys.all(companyId) });
+    },
+  });
+}
+
 /** The same limits as the web's note form (leadNoteInputSchema). */
 export const NOTE_MAX_LENGTH = 4000;
 

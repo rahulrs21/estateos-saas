@@ -108,6 +108,17 @@ export default function SignedInLayout() {
             }}
           />
           <Stack.Screen
+            name="lead-assign"
+            options={{
+              presentation: "modal",
+              title: "Assign lead",
+              headerShadowVisible: false,
+              headerTintColor: theme.colors.primary,
+              headerStyle: { backgroundColor: theme.colors.background },
+              headerTitleStyle: { color: theme.colors.foreground },
+            }}
+          />
+          <Stack.Screen
             name="lead-note"
             options={{
               presentation: "modal",
