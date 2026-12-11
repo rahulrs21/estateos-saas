@@ -7,6 +7,146 @@ export type UUIDString = string;
 export type Int64String = string;
 export type DateString = string;
 
+export enum ActivityKind {
+  ORGANIZATION_CREATED = "ORGANIZATION_CREATED",
+  ORGANIZATION_SWITCHED = "ORGANIZATION_SWITCHED",
+  ORGANIZATION_UPDATED = "ORGANIZATION_UPDATED",
+  BRANCH_CREATED = "BRANCH_CREATED",
+  MEMBERSHIP_INVITED = "MEMBERSHIP_INVITED",
+  INVITATION_ACCEPTED = "INVITATION_ACCEPTED",
+  MEMBERSHIP_APPROVED = "MEMBERSHIP_APPROVED",
+  MEMBERSHIP_SUSPENDED = "MEMBERSHIP_SUSPENDED",
+  MEMBERSHIP_REVOKED = "MEMBERSHIP_REVOKED",
+  MEMBERSHIP_REMOVED = "MEMBERSHIP_REMOVED",
+  MEMBERSHIP_ROLE_CHANGED = "MEMBERSHIP_ROLE_CHANGED",
+  INVITATION_REVOKED = "INVITATION_REVOKED",
+  INVITATION_REISSUED = "INVITATION_REISSUED",
+  INVITATION_DELIVERY_PREVIEW = "INVITATION_DELIVERY_PREVIEW",
+  INVITATION_DELIVERY_ACCEPTED = "INVITATION_DELIVERY_ACCEPTED",
+  INVITATION_DELIVERY_FAILED = "INVITATION_DELIVERY_FAILED",
+  LEAD_CREATED = "LEAD_CREATED",
+  LEAD_UPDATED = "LEAD_UPDATED",
+  LEAD_DISTRIBUTION_RULE_UPDATED = "LEAD_DISTRIBUTION_RULE_UPDATED",
+  AGENT_AVAILABILITY_UPDATED = "AGENT_AVAILABILITY_UPDATED",
+  LEAD_NOTE_ADDED = "LEAD_NOTE_ADDED",
+  LEAD_STATUS_CHANGED = "LEAD_STATUS_CHANGED",
+  LEAD_ASSIGNED = "LEAD_ASSIGNED",
+  FOLLOW_UP_SCHEDULED = "FOLLOW_UP_SCHEDULED",
+  FOLLOW_UP_COMPLETED = "FOLLOW_UP_COMPLETED",
+  CONTACT_CREATED = "CONTACT_CREATED",
+  CONTACT_UPDATED = "CONTACT_UPDATED",
+  PIPELINE_INITIALIZED = "PIPELINE_INITIALIZED",
+  LEAD_ARCHIVED = "LEAD_ARCHIVED",
+  LEAD_FORM_CREATED = "LEAD_FORM_CREATED",
+  LEAD_FORM_UPDATED = "LEAD_FORM_UPDATED",
+  WEBSITE_LEAD_CAPTURED = "WEBSITE_LEAD_CAPTURED",
+  DEVELOPER_CREATED = "DEVELOPER_CREATED",
+  DEVELOPER_UPDATED = "DEVELOPER_UPDATED",
+  DEVELOPER_ARCHIVED = "DEVELOPER_ARCHIVED",
+  PROJECT_CREATED = "PROJECT_CREATED",
+  PROJECT_UPDATED = "PROJECT_UPDATED",
+  PROJECT_ARCHIVED = "PROJECT_ARCHIVED",
+  BUILDING_CREATED = "BUILDING_CREATED",
+  BUILDING_UPDATED = "BUILDING_UPDATED",
+  BUILDING_ARCHIVED = "BUILDING_ARCHIVED",
+  PROPERTY_CREATED = "PROPERTY_CREATED",
+  PROPERTY_UPDATED = "PROPERTY_UPDATED",
+  PROPERTY_ARCHIVED = "PROPERTY_ARCHIVED",
+  PROPERTY_LISTING_CREATED = "PROPERTY_LISTING_CREATED",
+  PROPERTY_LISTING_UPDATED = "PROPERTY_LISTING_UPDATED",
+  PROPERTY_LISTING_ARCHIVED = "PROPERTY_LISTING_ARCHIVED",
+  FLOOR_PLAN_CREATED = "FLOOR_PLAN_CREATED",
+  FLOOR_PLAN_UPDATED = "FLOOR_PLAN_UPDATED",
+  FLOOR_PLAN_ARCHIVED = "FLOOR_PLAN_ARCHIVED",
+  PAYMENT_PLAN_CREATED = "PAYMENT_PLAN_CREATED",
+  PAYMENT_PLAN_UPDATED = "PAYMENT_PLAN_UPDATED",
+  PAYMENT_PLAN_ARCHIVED = "PAYMENT_PLAN_ARCHIVED",
+  PROPERTY_AMENITY_CHANGED = "PROPERTY_AMENITY_CHANGED",
+  PROPERTY_FEATURE_CREATED = "PROPERTY_FEATURE_CREATED",
+  PROPERTY_FEATURE_UPDATED = "PROPERTY_FEATURE_UPDATED",
+  PROPERTY_FEATURE_ARCHIVED = "PROPERTY_FEATURE_ARCHIVED",
+  LEAD_PROPERTY_INTEREST_CHANGED = "LEAD_PROPERTY_INTEREST_CHANGED",
+  LEAD_PRIMARY_INTEREST_CHANGED = "LEAD_PRIMARY_INTEREST_CHANGED",
+  LEAD_PROPERTY_VIEWING_SCHEDULED = "LEAD_PROPERTY_VIEWING_SCHEDULED",
+  LEAD_PROPERTY_VIEWING_UPDATED = "LEAD_PROPERTY_VIEWING_UPDATED",
+  PORTAL_CONNECTION_UPDATED = "PORTAL_CONNECTION_UPDATED",
+  PORTAL_FIELD_MAPPING_CHANGED = "PORTAL_FIELD_MAPPING_CHANGED",
+  LISTING_PUBLICATION_VALIDATED = "LISTING_PUBLICATION_VALIDATED",
+  FEED_GENERATION_RECORDED = "FEED_GENERATION_RECORDED",
+  AI_CONVERSATION_DELETED = "AI_CONVERSATION_DELETED",
+  AI_CONTENT_DRAFT_CREATED = "AI_CONTENT_DRAFT_CREATED",
+  AI_CONTENT_DRAFT_STATUS_CHANGED = "AI_CONTENT_DRAFT_STATUS_CHANGED",
+  AI_CONTENT_DRAFT_DELETED = "AI_CONTENT_DRAFT_DELETED",
+  AI_CONTENT_TEMPLATE_CHANGED = "AI_CONTENT_TEMPLATE_CHANGED",
+  AI_BRAND_PROFILE_UPDATED = "AI_BRAND_PROFILE_UPDATED",
+  LEAD_QUALIFICATION_UPDATED = "LEAD_QUALIFICATION_UPDATED",
+  AI_LEAD_PRIORITY_REVIEWED = "AI_LEAD_PRIORITY_REVIEWED",
+  WEBSITE_UPDATED = "WEBSITE_UPDATED",
+  WEBSITE_PAGE_CREATED = "WEBSITE_PAGE_CREATED",
+  WEBSITE_PAGE_STATUS_CHANGED = "WEBSITE_PAGE_STATUS_CHANGED",
+  WEBSITE_PAGE_PUBLISHED = "WEBSITE_PAGE_PUBLISHED",
+  WEBSITE_PAGE_UNPUBLISHED = "WEBSITE_PAGE_UNPUBLISHED",
+  WEBSITE_PAGE_FORM_CHANGED = "WEBSITE_PAGE_FORM_CHANGED",
+  WEBSITE_PAGE_ARCHIVED = "WEBSITE_PAGE_ARCHIVED",
+  WEBSITE_ENQUIRY_RECOVERED = "WEBSITE_ENQUIRY_RECOVERED",
+  WEBSITE_ENQUIRY_DISMISSED = "WEBSITE_ENQUIRY_DISMISSED",
+  WEBSITE_AGENT_CARD_UPDATED = "WEBSITE_AGENT_CARD_UPDATED",
+  WEBSITE_MEDIA_UPLOADED = "WEBSITE_MEDIA_UPLOADED",
+  WEBSITE_MEDIA_UPDATED = "WEBSITE_MEDIA_UPDATED",
+  WEBSITE_MEDIA_ARCHIVED = "WEBSITE_MEDIA_ARCHIVED",
+  WEBSITE_SECTION_TEMPLATE_SAVED = "WEBSITE_SECTION_TEMPLATE_SAVED",
+  WEBSITE_SECTION_TEMPLATE_DELETED = "WEBSITE_SECTION_TEMPLATE_DELETED",
+  AUTOMATION_WORKFLOW_CHANGED = "AUTOMATION_WORKFLOW_CHANGED",
+  AUTOMATION_EXECUTION_CHANGED = "AUTOMATION_EXECUTION_CHANGED",
+  AUTOMATION_APPROVAL_CHANGED = "AUTOMATION_APPROVAL_CHANGED",
+  WORK_TASK_CHANGED = "WORK_TASK_CHANGED",
+  CALL_LOGGED = "CALL_LOGGED",
+  CALL_UPDATED = "CALL_UPDATED",
+  COMMUNICATION_SETTINGS_UPDATED = "COMMUNICATION_SETTINGS_UPDATED",
+  COMMUNICATION_SUPPRESSION_CHANGED = "COMMUNICATION_SUPPRESSION_CHANGED",
+  COMMUNICATION_PROVIDER_CHANGED = "COMMUNICATION_PROVIDER_CHANGED",
+  PHONE_LINE_CHANGED = "PHONE_LINE_CHANGED",
+  LIVE_CALLING_ATTESTATION_CHANGED = "LIVE_CALLING_ATTESTATION_CHANGED",
+  CALL_STARTED = "CALL_STARTED",
+  CALL_CONSENT_CHANGED = "CALL_CONSENT_CHANGED",
+  CALL_RECORDING_CHANGED = "CALL_RECORDING_CHANGED",
+  CALL_TRANSCRIPT_CHANGED = "CALL_TRANSCRIPT_CHANGED",
+  CALL_MEDIA_ACCESSED = "CALL_MEDIA_ACCESSED",
+  CALL_AI_SUMMARY_CHANGED = "CALL_AI_SUMMARY_CHANGED",
+  VOICE_ASSISTANT_UPDATED = "VOICE_ASSISTANT_UPDATED",
+  VOICE_ASSISTANT_TEST_STARTED = "VOICE_ASSISTANT_TEST_STARTED",
+  MEETING_SCHEDULED = "MEETING_SCHEDULED",
+  MEETING_UPDATED = "MEETING_UPDATED",
+  MEETING_COMPLETED = "MEETING_COMPLETED",
+  MEETING_SUMMARY_CHANGED = "MEETING_SUMMARY_CHANGED",
+  COMMUNICATION_SIMULATION_CHANGED = "COMMUNICATION_SIMULATION_CHANGED",
+  INBOX_CONVERSATION_CHANGED = "INBOX_CONVERSATION_CHANGED",
+  INBOX_ASSIGNED = "INBOX_ASSIGNED",
+  INBOX_NOTE_ADDED = "INBOX_NOTE_ADDED",
+  INBOX_LINKED = "INBOX_LINKED",
+  CHANNEL_CONNECTION_CHANGED = "CHANNEL_CONNECTION_CHANGED",
+  INBOX_OUTBOUND_CHANGED = "INBOX_OUTBOUND_CHANGED",
+  INBOX_SETTINGS_UPDATED = "INBOX_SETTINGS_UPDATED",
+  INBOX_ATTACHMENT_ACCESSED = "INBOX_ATTACHMENT_ACCESSED",
+  INBOX_AI_GENERATED = "INBOX_AI_GENERATED",
+  AD_LEAD_CAPTURED = "AD_LEAD_CAPTURED",
+  META_LEAD_PAGE_CONNECTED = "META_LEAD_PAGE_CONNECTED",
+  META_LEAD_PAGE_DISCONNECTED = "META_LEAD_PAGE_DISCONNECTED",
+  META_LEAD_FORM_UPDATED = "META_LEAD_FORM_UPDATED",
+  LEAD_SOURCES_FILLED = "LEAD_SOURCES_FILLED",
+  CAMPAIGN_CHANGED = "CAMPAIGN_CHANGED",
+  CAMPAIGN_SPEND_CHANGED = "CAMPAIGN_SPEND_CHANGED",
+  META_AD_ACCOUNT_CONNECTED = "META_AD_ACCOUNT_CONNECTED",
+  META_AD_ACCOUNT_DISCONNECTED = "META_AD_ACCOUNT_DISCONNECTED",
+  AD_PLATFORM_ACCOUNT_CONNECTED = "AD_PLATFORM_ACCOUNT_CONNECTED",
+  AD_PLATFORM_ACCOUNT_DISCONNECTED = "AD_PLATFORM_ACCOUNT_DISCONNECTED",
+  LEAD_RESPONSE_MARKED = "LEAD_RESPONSE_MARKED",
+  AI_CALL_SETTINGS_UPDATED = "AI_CALL_SETTINGS_UPDATED",
+  AI_CALL_STARTED = "AI_CALL_STARTED",
+  AI_CALL_COMPLETED = "AI_CALL_COMPLETED",
+  AI_CALL_SKIPPED = "AI_CALL_SKIPPED",
+  LEAD_REQUIREMENT_SUGGESTION_DECIDED = "LEAD_REQUIREMENT_SUGGESTION_DECIDED",
+}
 export enum AiCallJobStatus {
   SCHEDULED = "SCHEDULED",
   CLAIMED = "CLAIMED",
@@ -189,6 +329,15 @@ export enum CommunicationSuppressionScope {
   ALL = "ALL",
   MARKETING = "MARKETING",
 }
+export enum InAppNotificationType {
+  LEAD_ASSIGNED = "LEAD_ASSIGNED",
+  LEAD_UNASSIGNED = "LEAD_UNASSIGNED",
+  AUTOMATION = "AUTOMATION",
+  APPROVAL_REQUESTED = "APPROVAL_REQUESTED",
+  INBOX_MESSAGE = "INBOX_MESSAGE",
+  INBOX_ASSIGNED = "INBOX_ASSIGNED",
+  AI_CALL = "AI_CALL",
+}
 export enum InboxAttachmentScan {
   PENDING = "PENDING",
   CLEAN = "CLEAN",
@@ -258,11 +407,33 @@ export enum InventoryMediaKind {
   BROCHURE = "BROCHURE",
   DOCUMENT = "DOCUMENT",
 }
+export enum LeadChannel {
+  MANUAL = "MANUAL",
+  WEBSITE_FORM = "WEBSITE_FORM",
+  LANDING_PAGE = "LANDING_PAGE",
+  META_LEAD_AD = "META_LEAD_AD",
+  WHATSAPP_AD = "WHATSAPP_AD",
+  WHATSAPP = "WHATSAPP",
+  EMAIL = "EMAIL",
+  PORTAL = "PORTAL",
+  OTHER = "OTHER",
+}
+export enum LeadFollowUpStatus {
+  PENDING = "PENDING",
+  COMPLETED = "COMPLETED",
+  CANCELLED = "CANCELLED",
+}
 export enum LeadPriority {
   LOW = "LOW",
   NORMAL = "NORMAL",
   HIGH = "HIGH",
   URGENT = "URGENT",
+}
+export enum LeadPropertyInterestStatus {
+  SAVED = "SAVED",
+  INTERESTED = "INTERESTED",
+  NOT_INTERESTED = "NOT_INTERESTED",
+  REMOVED = "REMOVED",
 }
 export enum LeadPropertyViewingStatus {
   SCHEDULED = "SCHEDULED",
@@ -300,6 +471,22 @@ export enum MembershipRole {
   ADMIN = "ADMIN",
   MANAGER = "MANAGER",
   AGENT = "AGENT",
+}
+export enum MembershipStatus {
+  INVITED = "INVITED",
+  PENDING = "PENDING",
+  ACTIVE = "ACTIVE",
+  SUSPENDED = "SUSPENDED",
+  REVOKED = "REVOKED",
+  REMOVED = "REMOVED",
+}
+export enum MobilePlatform {
+  ANDROID = "ANDROID",
+  IOS = "IOS",
+}
+export enum NotificationAudience {
+  MEMBER = "MEMBER",
+  ADMIN = "ADMIN",
 }
 export enum OutboundStage {
   DRAFT = "DRAFT",
@@ -4547,6 +4734,15 @@ export interface MarkLeadHandlingVariables {
   leadId: UUIDString;
 }
 
+export interface MarkNotificationsPushedData {
+  inAppNotification_updateMany: number;
+}
+
+export interface MarkNotificationsPushedVariables {
+  organizationId: UUIDString;
+  ids: UUIDString[];
+}
+
 export interface MatchInboxIdentityData {
   byPhone: ({
     id: UUIDString;
@@ -4602,6 +4798,12 @@ export interface MetaLeadForm_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'MetaLeadForm_Key';
+}
+
+export interface MobileDevice_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'MobileDevice_Key';
 }
 
 export interface OpenInboxAttachmentData {
@@ -4721,6 +4923,22 @@ export interface PendingInboxMediaVariables {
   limit: number;
 }
 
+export interface PendingPushNotificationsData {
+  notifications: ({
+    id: UUIDString;
+    organizationId: UUIDString;
+    audience: NotificationAudience;
+    recipientMembershipId?: UUIDString | null;
+    type: InAppNotificationType;
+    leadId?: UUIDString | null;
+  } & InAppNotification_Key)[];
+}
+
+export interface PendingPushNotificationsVariables {
+  since: TimestampString;
+  limit: number;
+}
+
 export interface PendingWebsiteEnquiry_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -4826,6 +5044,23 @@ export interface PublicationAttempt_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'PublicationAttempt_Key';
+}
+
+export interface PushDevicesData {
+  member: ({
+    id: UUIDString;
+    token: string;
+  })[];
+  admins: ({
+    id: UUIDString;
+    token: string;
+  })[];
+}
+
+export interface PushDevicesVariables {
+  organizationId: UUIDString;
+  membershipId?: UUIDString | null;
+  admins: boolean;
 }
 
 export interface QueueInboxReplyData {
@@ -4945,6 +5180,19 @@ export interface RecordInboxReplyCheckVariables {
   validationJson: string;
 }
 
+export interface RegisterMobileDeviceData {
+  previous: number;
+  device: MobileDevice_Key;
+}
+
+export interface RegisterMobileDeviceVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  token: string;
+  platform: MobilePlatform;
+  appVersion: string;
+}
+
 export interface RegisterSimulationLeadData {
   communicationSimulationRecord_insert: CommunicationSimulationRecord_Key;
   auditLog_insert: AuditLog_Key;
@@ -4966,6 +5214,15 @@ export interface RemoveMeetingAttendeeVariables {
   organizationId: UUIDString;
   meetingId: UUIDString;
   membershipId: UUIDString;
+}
+
+export interface RemoveMobileDevicesData {
+  mobileDevice_deleteMany: number;
+}
+
+export interface RemoveMobileDevicesVariables {
+  organizationId: UUIDString;
+  ids: UUIDString[];
 }
 
 export interface RequestMailboxSyncData {
@@ -5505,6 +5762,15 @@ export interface UnansweredInboxCandidatesVariables {
   from: TimestampString;
   to: TimestampString;
   limit?: number;
+}
+
+export interface UnregisterMobileDeviceData {
+  mobileDevice_deleteMany: number;
+}
+
+export interface UnregisterMobileDeviceVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
 }
 
 export interface UpdateCallRecordData {
@@ -6749,4 +7015,34 @@ export function inboxCustomerContext(vars: InboxCustomerContextVariables, option
 export function getInboxMessageHtml(dc: DataConnect, vars: GetInboxMessageHtmlVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<GetInboxMessageHtmlData>>;
 /** Generated Node Admin SDK operation action function for the 'GetInboxMessageHtml' Query. Allow users to pass in custom DataConnect instances. */
 export function getInboxMessageHtml(vars: GetInboxMessageHtmlVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<GetInboxMessageHtmlData>>;
+
+/** Generated Node Admin SDK operation action function for the 'RegisterMobileDevice' Mutation. Allow users to execute without passing in DataConnect. */
+export function registerMobileDevice(dc: DataConnect, vars: RegisterMobileDeviceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RegisterMobileDeviceData>>;
+/** Generated Node Admin SDK operation action function for the 'RegisterMobileDevice' Mutation. Allow users to pass in custom DataConnect instances. */
+export function registerMobileDevice(vars: RegisterMobileDeviceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RegisterMobileDeviceData>>;
+
+/** Generated Node Admin SDK operation action function for the 'UnregisterMobileDevice' Mutation. Allow users to execute without passing in DataConnect. */
+export function unregisterMobileDevice(dc: DataConnect, vars: UnregisterMobileDeviceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<UnregisterMobileDeviceData>>;
+/** Generated Node Admin SDK operation action function for the 'UnregisterMobileDevice' Mutation. Allow users to pass in custom DataConnect instances. */
+export function unregisterMobileDevice(vars: UnregisterMobileDeviceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<UnregisterMobileDeviceData>>;
+
+/** Generated Node Admin SDK operation action function for the 'PendingPushNotifications' Query. Allow users to execute without passing in DataConnect. */
+export function pendingPushNotifications(dc: DataConnect, vars: PendingPushNotificationsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<PendingPushNotificationsData>>;
+/** Generated Node Admin SDK operation action function for the 'PendingPushNotifications' Query. Allow users to pass in custom DataConnect instances. */
+export function pendingPushNotifications(vars: PendingPushNotificationsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<PendingPushNotificationsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'PushDevices' Query. Allow users to execute without passing in DataConnect. */
+export function pushDevices(dc: DataConnect, vars: PushDevicesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<PushDevicesData>>;
+/** Generated Node Admin SDK operation action function for the 'PushDevices' Query. Allow users to pass in custom DataConnect instances. */
+export function pushDevices(vars: PushDevicesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<PushDevicesData>>;
+
+/** Generated Node Admin SDK operation action function for the 'MarkNotificationsPushed' Mutation. Allow users to execute without passing in DataConnect. */
+export function markNotificationsPushed(dc: DataConnect, vars: MarkNotificationsPushedVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MarkNotificationsPushedData>>;
+/** Generated Node Admin SDK operation action function for the 'MarkNotificationsPushed' Mutation. Allow users to pass in custom DataConnect instances. */
+export function markNotificationsPushed(vars: MarkNotificationsPushedVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MarkNotificationsPushedData>>;
+
+/** Generated Node Admin SDK operation action function for the 'RemoveMobileDevices' Mutation. Allow users to execute without passing in DataConnect. */
+export function removeMobileDevices(dc: DataConnect, vars: RemoveMobileDevicesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveMobileDevicesData>>;
+/** Generated Node Admin SDK operation action function for the 'RemoveMobileDevices' Mutation. Allow users to pass in custom DataConnect instances. */
+export function removeMobileDevices(vars: RemoveMobileDevicesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveMobileDevicesData>>;
 

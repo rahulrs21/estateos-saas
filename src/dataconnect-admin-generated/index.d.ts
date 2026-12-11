@@ -388,6 +388,12 @@ export enum CallType {
   MARKETING = "MARKETING",
   INBOUND_ENQUIRY = "INBOUND_ENQUIRY",
 }
+export enum CampaignSpendSource {
+  MANUAL = "MANUAL",
+  META = "META",
+  GOOGLE = "GOOGLE",
+  TIKTOK = "TIKTOK",
+}
 export enum CampaignStatus {
   ACTIVE = "ACTIVE",
   PAUSED = "PAUSED",
@@ -721,6 +727,11 @@ export enum PendingEnquiryStatus {
   RECOVERED = "RECOVERED",
   DISMISSED = "DISMISSED",
 }
+export enum PipelineStageType {
+  OPEN = "OPEN",
+  WON = "WON",
+  LOST = "LOST",
+}
 export enum PortalConnectionStatus {
   NOT_CONFIGURED = "NOT_CONFIGURED",
   PENDING_APPROVAL = "PENDING_APPROVAL",
@@ -755,6 +766,17 @@ export enum PropertyType {
   OFFICE = "OFFICE",
   RETAIL = "RETAIL",
   WAREHOUSE = "WAREHOUSE",
+}
+export enum PublicationAction {
+  VALIDATE = "VALIDATE",
+  PUBLISH = "PUBLISH",
+  UPDATE = "UPDATE",
+  REMOVE = "REMOVE",
+}
+export enum PublicationOutcome {
+  SUCCEEDED = "SUCCEEDED",
+  FAILED = "FAILED",
+  SKIPPED = "SKIPPED",
 }
 export enum RentalPeriod {
   MONTHLY = "MONTHLY",
@@ -8923,6 +8945,12 @@ export interface MetaLeadOverviewData {
 export interface MetaLeadOverviewVariables {
   organizationId: UUIDString;
   actorUid: string;
+}
+
+export interface MobileDevice_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'MobileDevice_Key';
 }
 
 export interface MoveLeadStageData {

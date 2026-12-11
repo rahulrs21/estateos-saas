@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
 import { NO_LEAD_FILTERS, useLeadCount, useLeadList } from "@/api/leads";
+import { useNotifications } from "@/api/notifications";
 import { useInboxCounts, useTaskCount } from "@/api/queries";
 import { Avatar } from "@/design/avatar";
 import { Button } from "@/design/button";
@@ -18,6 +19,7 @@ import { OfflineBanner } from "@/design/states";
 import { Text } from "@/design/text";
 import { useTheme } from "@/design/theme";
 import { useActiveCompany } from "@/features/company/active-company";
+import { usePush } from "@/features/push/push-provider";
 import { StatTile } from "@/features/home/stat-tile";
 import { StagePill } from "@/features/leads/lead-badges";
 import { compactTime } from "@/lib/dates";
@@ -41,6 +43,10 @@ export default function HomeScreen() {
   const newToday = useLeadCount(company.id, NEW_TODAY);
   const overdue = useLeadCount(company.id, OVERDUE);
   const recent = useLeadList(company.id, NO_LEAD_FILTERS);
+  const notifications = useNotifications(company.id);
+  const push = usePush();
+  const [pushDismissed, setPushDismissed] = useState(false);
+  const unreadNotifications = notifications.data?.unread ?? 0;
   const [refreshing, setRefreshing] = useState(false);
 
   const name = firstName(me.user.displayName);
@@ -69,9 +75,26 @@ export default function HomeScreen() {
             <Text variant="footnote" weight="600" tone="muted">{dubaiDayLabel()}</Text>
             <Text variant="largeTitle" accessibilityRole="header">{name ? `${greeting()},\n${name}` : greeting()}</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Account" onPress={() => router.navigate("/account")} hitSlop={8}>
-            <Avatar name={me.user.displayName?.trim() || me.user.email} size={44} />
-          </Pressable>
+          <View style={styles.headerActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={unreadNotifications ? `Notifications, ${unreadNotifications} unread` : "Notifications"}
+              onPress={() => router.push("/notifications")}
+              hitSlop={8}
+            >
+              <GlassSurface radius={22} weight="strong" raised={false} style={styles.bell}>
+                <Icon name="bell" size={20} color={colors.foreground} />
+              </GlassSurface>
+              {unreadNotifications ? (
+                <View style={[styles.bellBadge, { backgroundColor: colors.destructive, borderColor: materials.canvas }]}>
+                  <Text variant="caption" weight="800" style={styles.bellBadgeText}>{unreadNotifications > 99 ? "99+" : unreadNotifications}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Account" onPress={() => router.navigate("/account")} hitSlop={8}>
+              <Avatar name={me.user.displayName?.trim() || me.user.email} size={44} />
+            </Pressable>
+          </View>
         </View>
 
         <Pressable
@@ -91,6 +114,26 @@ export default function HomeScreen() {
         </Pressable>
 
         <OfflineBanner />
+
+        {(push.permission === "undetermined" || push.permission === "denied") && !pushDismissed ? (
+          <GlassSurface weight="strong" style={styles.pushCard}>
+            <View style={styles.pushRow}>
+              <Gradient colors={materials.brand} style={styles.pushIcon}><Icon name="bell" size={20} color={materials.brandText} /></Gradient>
+              <View style={styles.pushText}>
+                <Text weight="800">Get notified on this phone</Text>
+                <Text variant="footnote" tone="muted">
+                  {push.permission === "denied"
+                    ? "Notifications are off for EstateOS. Turn them on in your phone's Settings to hear about new leads and messages."
+                    : "Hear about new leads, assignments and messages as they happen. Notifications show no customer details."}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.pushActions}>
+              {push.permission === "undetermined" ? <Button title="Turn on" icon="bell" block={false} onPress={() => { void push.enable(); }} /> : null}
+              <Button title="Not now" variant="plain" block={false} onPress={() => setPushDismissed(true)} />
+            </View>
+          </GlassSurface>
+        ) : null}
 
         <GlassSurface style={styles.today} weight="strong">
           <Text variant="footnote" weight="700" tone="muted" style={styles.caps}>Today</Text>
@@ -214,6 +257,15 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing[4], paddingBottom: spacing[12], gap: spacing[5] },
   header: { flexDirection: "row", alignItems: "flex-start", gap: spacing[3], paddingHorizontal: spacing[1], paddingTop: spacing[2] },
   headerText: { flex: 1, gap: spacing[1] },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: spacing[2] },
+  bell: { width: 44, height: 44, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  bellBadge: { position: "absolute", top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, borderWidth: 2, paddingHorizontal: 4, alignItems: "center", justifyContent: "center" },
+  bellBadgeText: { color: "#ffffff", fontSize: 10, lineHeight: 13 },
+  pushCard: { padding: spacing[4], gap: spacing[3] },
+  pushRow: { flexDirection: "row", gap: spacing[3], alignItems: "flex-start" },
+  pushIcon: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  pushText: { flex: 1, gap: 2 },
+  pushActions: { flexDirection: "row", gap: spacing[2], alignItems: "center" },
   companyPill: { alignSelf: "flex-start", marginTop: -spacing[2] },
   companyPillInner: { flexDirection: "row", alignItems: "center", gap: spacing[2], paddingHorizontal: spacing[3] + 2, paddingVertical: spacing[2], overflow: "hidden" },
   caps: { textTransform: "uppercase", letterSpacing: 0.8, fontSize: 12 },

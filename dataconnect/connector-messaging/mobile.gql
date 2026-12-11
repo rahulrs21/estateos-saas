@@ -1,0 +1,44 @@
+# The mobile app's devices and push delivery (docs/MOBILE_APP.md#push).
+# Registering and removing a phone run as the signed-in member; finding what to
+# push and to which phones is server-only (NO_ACCESS), for the push worker.
+
+# Registers this phone for the member's push notifications in the company. The
+# server derives the id from the FCM token, so registering again anywhere (another
+# company, or another member signing in on the same phone) moves the one row here.
+mutation RegisterMobileDevice($organizationId: UUID!, $id: UUID!, $token: String!, $platform: MobilePlatform!, $appVersion: String!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.token.size() >= 20 && vars.token.size() <= 512 && vars.appVersion.size() >= 1 && vars.appVersion.size() <= 32") @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id}
+  }
+  previous: mobileDevice_deleteMany(where: {id: {eq: $id}})
+  device: mobileDevice_insert(data: {organizationId: $organizationId, id: $id, membershipId_expr: "response.before.actor.id", token: $token, platform: $platform, appVersion: $appVersion})
+}
+
+# Removes this phone from the member's push notifications (signing out).
+mutation UnregisterMobileDevice($organizationId: UUID!, $id: UUID!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") {
+  mobileDevice_deleteMany(where: {organizationId: {eq: $organizationId}, id: {eq: $id}, membership: {userProfileUid: {eq_expr: "auth.uid"}}})
+}
+
+# New notifications not pushed yet, oldest first, for the push worker.
+query PendingPushNotifications($since: Timestamp!, $limit: Int!) @auth(level: NO_ACCESS) {
+  notifications: inAppNotifications(where: {pushedAt: {isNull: true}, createdAt: {ge: $since}}, orderBy: [{createdAt: ASC}, {id: ASC}], limit: $limit) {
+    id organizationId audience recipientMembershipId type leadId
+  }
+}
+
+# The phones a notification goes to: the recipient's, or every active owner's and administrator's for the ADMIN audience.
+query PushDevices($organizationId: UUID!, $membershipId: UUID, $admins: Boolean!) @auth(level: NO_ACCESS) {
+  member: mobileDevices(where: {organizationId: {eq: $organizationId}, membershipId: {eq: $membershipId}, membership: {status: {eq: ACTIVE}}}, limit: 20) @skip(if: $admins) {id token}
+  admins: mobileDevices(where: {organizationId: {eq: $organizationId}, membership: {status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}, limit: 100) @include(if: $admins) {id token}
+}
+
+# Marks notifications as handed to the push worker, before sending: a push is a hint, sent at most once.
+mutation MarkNotificationsPushed($organizationId: UUID!, $ids: [UUID!]!) @auth(level: NO_ACCESS) {
+  inAppNotification_updateMany(where: {organizationId: {eq: $organizationId}, id: {in: $ids}, pushedAt: {isNull: true}}, data: {pushedAt_expr: "request.time"})
+}
+
+# Drops phones FCM reports as no longer registered (the app was removed, or the token was replaced).
+mutation RemoveMobileDevices($organizationId: UUID!, $ids: [UUID!]!) @auth(level: NO_ACCESS) {
+  mobileDevice_deleteMany(where: {organizationId: {eq: $organizationId}, id: {in: $ids}})
+}

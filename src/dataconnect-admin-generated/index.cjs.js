@@ -437,6 +437,14 @@ const CallType = {
 }
 exports.CallType = CallType;
 
+const CampaignSpendSource = {
+  MANUAL: "MANUAL",
+  META: "META",
+  GOOGLE: "GOOGLE",
+  TIKTOK: "TIKTOK",
+}
+exports.CampaignSpendSource = CampaignSpendSource;
+
 const CampaignStatus = {
   ACTIVE: "ACTIVE",
   PAUSED: "PAUSED",
@@ -876,6 +884,13 @@ const PendingEnquiryStatus = {
 }
 exports.PendingEnquiryStatus = PendingEnquiryStatus;
 
+const PipelineStageType = {
+  OPEN: "OPEN",
+  WON: "WON",
+  LOST: "LOST",
+}
+exports.PipelineStageType = PipelineStageType;
+
 const PortalConnectionStatus = {
   NOT_CONFIGURED: "NOT_CONFIGURED",
   PENDING_APPROVAL: "PENDING_APPROVAL",
@@ -920,6 +935,21 @@ const PropertyType = {
   WAREHOUSE: "WAREHOUSE",
 }
 exports.PropertyType = PropertyType;
+
+const PublicationAction = {
+  VALIDATE: "VALIDATE",
+  PUBLISH: "PUBLISH",
+  UPDATE: "UPDATE",
+  REMOVE: "REMOVE",
+}
+exports.PublicationAction = PublicationAction;
+
+const PublicationOutcome = {
+  SUCCEEDED: "SUCCEEDED",
+  FAILED: "FAILED",
+  SKIPPED: "SKIPPED",
+}
+exports.PublicationOutcome = PublicationOutcome;
 
 const RentalPeriod = {
   MONTHLY: "MONTHLY",

@@ -44,6 +44,7 @@ export const ICONS = {
   play: { ios: "play.circle", android: "play_circle" },
   photo: { ios: "photo", android: "image" },
   share: { ios: "square.and.arrow.up", android: "open_in_new" },
+  bell: { ios: "bell", android: "notifications" },
 } as const satisfies Record<string, { ios: SymbolViewProps["name"] & string; android: NonNullable<Extract<SymbolViewProps["name"], object>["android"]> }>;
 
 export type IconName = keyof typeof ICONS;

@@ -13,12 +13,14 @@ import { Aurora } from "@/design/gradient";
 import { Text } from "@/design/text";
 import { useTheme } from "@/design/theme";
 import { useActiveCompany } from "@/features/company/active-company";
+import { usePush } from "@/features/push/push-provider";
 import { appConfig, variantLabels } from "@/lib/app-config";
 
 export default function AccountScreen() {
   const insets = useSafeAreaInsets();
   const { materials } = useTheme();
   const { signOut } = useSession();
+  const push = usePush();
   const { company, me } = useActiveCompany();
   const config = appConfig();
   const name = me.user.displayName?.trim() || me.user.email;
@@ -27,7 +29,8 @@ export default function AccountScreen() {
   function confirmSignOut() {
     Alert.alert("Sign out of EstateOS?", "You will need your email and password to sign in again on this phone.", [
       { text: "Cancel", style: "cancel" },
-      { text: "Sign out", style: "destructive", onPress: () => { void signOut(); } },
+      // The phone stops receiving this member's notifications before the session ends.
+      { text: "Sign out", style: "destructive", onPress: () => { void push.unregister().finally(() => signOut()); } },
     ]);
   }
 

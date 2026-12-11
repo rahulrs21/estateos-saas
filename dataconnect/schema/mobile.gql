@@ -1,0 +1,22 @@
+# The mobile app's push notifications (docs/MOBILE_APP.md#push).
+
+enum MobilePlatform { ANDROID IOS }
+
+# A phone with the EstateOS app that receives push notifications for one member
+# of one company. The id is derived on the server from the phone's FCM token, so
+# a phone is one row: registering again (after a company switch or another
+# sign-in on the same phone) replaces it. The token is only ever read by the
+# server-only push worker.
+type MobileDevice @table(key: ["organization", "id"])
+  @index(fields: ["organizationId", "membershipId"])
+  @index(fields: ["id"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID!
+  membershipId: UUID!
+  membership: Membership! @ref(fields: ["organizationId", "membershipId"], references: ["organizationId", "id"], constraintName: "mobile_device_member_fk")
+  token: String! @col(dataType: "varchar(512)")
+  platform: MobilePlatform!
+  appVersion: String! @col(dataType: "varchar(32)")
+  createdAt: Timestamp! @default(expr: "request.time")
+}

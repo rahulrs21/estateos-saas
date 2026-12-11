@@ -5,3 +5,4 @@ export * from "../../../src/modules/mobile/leads";
 export * from "../../../src/modules/mobile/lead-form";
 export * from "../../../src/modules/mobile/inbox";
 export * from "../../../src/modules/mobile/tasks";
+export * from "../../../src/modules/mobile/notifications";

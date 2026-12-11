@@ -409,6 +409,13 @@ export const CallType = {
   INBOUND_ENQUIRY: "INBOUND_ENQUIRY",
 }
 
+export const CampaignSpendSource = {
+  MANUAL: "MANUAL",
+  META: "META",
+  GOOGLE: "GOOGLE",
+  TIKTOK: "TIKTOK",
+}
+
 export const CampaignStatus = {
   ACTIVE: "ACTIVE",
   PAUSED: "PAUSED",
@@ -795,6 +802,12 @@ export const PendingEnquiryStatus = {
   DISMISSED: "DISMISSED",
 }
 
+export const PipelineStageType = {
+  OPEN: "OPEN",
+  WON: "WON",
+  LOST: "LOST",
+}
+
 export const PortalConnectionStatus = {
   NOT_CONFIGURED: "NOT_CONFIGURED",
   PENDING_APPROVAL: "PENDING_APPROVAL",
@@ -833,6 +846,19 @@ export const PropertyType = {
   OFFICE: "OFFICE",
   RETAIL: "RETAIL",
   WAREHOUSE: "WAREHOUSE",
+}
+
+export const PublicationAction = {
+  VALIDATE: "VALIDATE",
+  PUBLISH: "PUBLISH",
+  UPDATE: "UPDATE",
+  REMOVE: "REMOVE",
+}
+
+export const PublicationOutcome = {
+  SUCCEEDED: "SUCCEEDED",
+  FAILED: "FAILED",
+  SKIPPED: "SKIPPED",
 }
 
 export const RentalPeriod = {

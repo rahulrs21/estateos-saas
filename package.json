@@ -17,7 +17,7 @@
     "lint": "eslint",
     "test": "npm run test:auth && npm run test:tenancy && npm run test:leads && npm run test:inventory && npm run test:maps && npm run test:rate-limit && npm run test:portals && npm run test:ai && npm run test:websites && npm run test:automations && npm run test:communications && npm run test:ai-calls && npm run test:inbox && npm run test:lead-ads && npm run test:campaigns && npm run test:dashboard && npm run test:preferences && npm run test:local-db && npm run test:connectors && npm run test:shared && npm run test:mobile",
     "test:shared": "node scripts/check-shared-purity.mjs && node --test tests/shared-purity.test.mjs",
-    "test:mobile": "node scripts/test-maps.mjs tests/mobile-versions.test.ts tests/mobile-api.test.ts tests/mobile-leads.test.ts tests/mobile-lead-form.test.ts tests/mobile-inbox.test.ts tests/mobile-tasks.test.ts",
+    "test:mobile": "node scripts/test-maps.mjs tests/mobile-versions.test.ts tests/mobile-api.test.ts tests/mobile-leads.test.ts tests/mobile-lead-form.test.ts tests/mobile-inbox.test.ts tests/mobile-tasks.test.ts tests/mobile-push.test.ts",
     "mobile:start": "npm --prefix apps/mobile run start",
     "mobile:start:usb": "npm --prefix apps/mobile run start:usb",
     "mobile:lint": "npm --prefix apps/mobile run lint",

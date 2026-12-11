@@ -84,6 +84,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       googleServicesFile: firebaseConfigFile("GOOGLE_SERVICE_INFO_PLIST", variant, "GoogleService-Info.plist"),
       icon: "./assets/expo.icon",
       supportsTablet: true,
+      // Push notifications (docs/MOBILE_APP.md#push). Sending to iPhones also needs an APNs key in the Firebase project.
+      infoPlist: { UIBackgroundModes: ["remote-notification"] },
+      entitlements: { "aps-environment": variant === "production" ? "production" : "development" },
     },
     android: {
       package: settings.appId,
@@ -95,11 +98,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         monochromeImage: "./assets/images/android-icon-monochrome.png",
       },
       predictiveBackGestureEnabled: false,
+      // Android 13 and later ask before showing notifications; the app asks in context, never at launch.
+      permissions: ["android.permission.POST_NOTIFICATIONS"],
     },
     plugins: [
       "expo-router",
       "@react-native-firebase/app",
       "@react-native-firebase/auth",
+      "@react-native-firebase/messaging",
       // React Native Firebase v27 needs dynamic frameworks on iOS (static ones fail to build).
       // On Android, its Firebase BoM (35.2.0) ships firebase-auth built with Kotlin 2.4, which
       // React Native's default Kotlin 2.2 compiler cannot read. Kotlin 2.3 reads it; Expo then

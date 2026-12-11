@@ -9,6 +9,7 @@ import { useSession } from "@/auth/session";
 import { Button } from "@/design/button";
 import { BlockingScreen, FullScreenLoader } from "@/design/states";
 import { ToastProvider } from "@/design/toast";
+import { PushProvider } from "@/features/push/push-provider";
 import { Text } from "@/design/text";
 import { useTheme } from "@/design/theme";
 import { ActiveCompanyProvider } from "@/features/company/active-company";
@@ -59,122 +60,135 @@ export default function SignedInLayout() {
   return (
     <ActiveCompanyProvider value={{ company: data.activeCompany, me: data }}>
       <ToastProvider>
-        <Stack screenOptions={{ contentStyle: { backgroundColor: theme.materials.canvas } }}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen
-            name="switch-company"
-            options={{
-              presentation: "formSheet",
-              sheetAllowedDetents: "fitToContents",
-              sheetGrabberVisible: true,
-              title: "Switch company",
-              headerShadowVisible: false,
-              headerStyle: { backgroundColor: theme.colors.background },
-              headerTitleStyle: { color: theme.colors.foreground },
-            }}
-          />
-          <Stack.Screen
-            name="lead-stage"
-            options={{
-              presentation: "formSheet",
-              sheetAllowedDetents: "fitToContents",
-              sheetGrabberVisible: true,
-              title: "Change stage",
-              headerShadowVisible: false,
-              headerStyle: { backgroundColor: theme.colors.background },
-              headerTitleStyle: { color: theme.colors.foreground },
-            }}
-          />
-          <Stack.Screen
-            name="lead-form"
-            options={{
-              presentation: "modal",
-              title: "Lead",
-              headerShadowVisible: false,
-              headerTintColor: theme.colors.primary,
-              headerStyle: { backgroundColor: theme.colors.background },
-              headerTitleStyle: { color: theme.colors.foreground },
-            }}
-          />
-          <Stack.Screen
-            name="lead-follow-up"
-            options={{
-              presentation: "modal",
-              title: "Schedule follow-up",
-              headerShadowVisible: false,
-              headerTintColor: theme.colors.primary,
-              headerStyle: { backgroundColor: theme.colors.background },
-              headerTitleStyle: { color: theme.colors.foreground },
-            }}
-          />
-          <Stack.Screen
-            name="lead-assign"
-            options={{
-              presentation: "modal",
-              title: "Assign lead",
-              headerShadowVisible: false,
-              headerTintColor: theme.colors.primary,
-              headerStyle: { backgroundColor: theme.colors.background },
-              headerTitleStyle: { color: theme.colors.foreground },
-            }}
-          />
-          <Stack.Screen
-            name="conversation-manage"
-            options={{
-              presentation: "modal",
-              title: "Conversation details",
-              headerShadowVisible: false,
-              headerTintColor: theme.colors.primary,
-              headerStyle: { backgroundColor: theme.colors.background },
-              headerTitleStyle: { color: theme.colors.foreground },
-            }}
-          />
-          <Stack.Screen
-            name="conversation-template"
-            options={{
-              presentation: "modal",
-              title: "WhatsApp template",
-              headerShadowVisible: false,
-              headerTintColor: theme.colors.primary,
-              headerStyle: { backgroundColor: theme.colors.background },
-              headerTitleStyle: { color: theme.colors.foreground },
-            }}
-          />
-          <Stack.Screen
-            name="attachment"
-            options={{
-              presentation: "fullScreenModal",
-              title: "Photo",
-              headerShadowVisible: false,
-              headerTintColor: "#ffffff",
-              headerStyle: { backgroundColor: "#000000" },
-              headerTitleStyle: { color: "#ffffff" },
-              contentStyle: { backgroundColor: "#000000" },
-            }}
-          />
-          <Stack.Screen
-            name="conversation-link"
-            options={{
-              presentation: "modal",
-              title: "Link to a lead",
-              headerShadowVisible: false,
-              headerTintColor: theme.colors.primary,
-              headerStyle: { backgroundColor: theme.colors.background },
-              headerTitleStyle: { color: theme.colors.foreground },
-            }}
-          />
-          <Stack.Screen
-            name="lead-note"
-            options={{
-              presentation: "modal",
-              title: "Add note",
-              headerShadowVisible: false,
-              headerTintColor: theme.colors.primary,
-              headerStyle: { backgroundColor: theme.colors.background },
-              headerTitleStyle: { color: theme.colors.foreground },
-            }}
-          />
-        </Stack>
+        <PushProvider companyId={data.activeCompany.id}>
+          <Stack screenOptions={{ contentStyle: { backgroundColor: theme.materials.canvas } }}>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen
+              name="switch-company"
+              options={{
+                presentation: "formSheet",
+                sheetAllowedDetents: "fitToContents",
+                sheetGrabberVisible: true,
+                title: "Switch company",
+                headerShadowVisible: false,
+                headerStyle: { backgroundColor: theme.colors.background },
+                headerTitleStyle: { color: theme.colors.foreground },
+              }}
+            />
+            <Stack.Screen
+              name="lead-stage"
+              options={{
+                presentation: "formSheet",
+                sheetAllowedDetents: "fitToContents",
+                sheetGrabberVisible: true,
+                title: "Change stage",
+                headerShadowVisible: false,
+                headerStyle: { backgroundColor: theme.colors.background },
+                headerTitleStyle: { color: theme.colors.foreground },
+              }}
+            />
+            <Stack.Screen
+              name="lead-form"
+              options={{
+                presentation: "modal",
+                title: "Lead",
+                headerShadowVisible: false,
+                headerTintColor: theme.colors.primary,
+                headerStyle: { backgroundColor: theme.colors.background },
+                headerTitleStyle: { color: theme.colors.foreground },
+              }}
+            />
+            <Stack.Screen
+              name="lead-follow-up"
+              options={{
+                presentation: "modal",
+                title: "Schedule follow-up",
+                headerShadowVisible: false,
+                headerTintColor: theme.colors.primary,
+                headerStyle: { backgroundColor: theme.colors.background },
+                headerTitleStyle: { color: theme.colors.foreground },
+              }}
+            />
+            <Stack.Screen
+              name="lead-assign"
+              options={{
+                presentation: "modal",
+                title: "Assign lead",
+                headerShadowVisible: false,
+                headerTintColor: theme.colors.primary,
+                headerStyle: { backgroundColor: theme.colors.background },
+                headerTitleStyle: { color: theme.colors.foreground },
+              }}
+            />
+            <Stack.Screen
+              name="conversation-manage"
+              options={{
+                presentation: "modal",
+                title: "Conversation details",
+                headerShadowVisible: false,
+                headerTintColor: theme.colors.primary,
+                headerStyle: { backgroundColor: theme.colors.background },
+                headerTitleStyle: { color: theme.colors.foreground },
+              }}
+            />
+            <Stack.Screen
+              name="conversation-template"
+              options={{
+                presentation: "modal",
+                title: "WhatsApp template",
+                headerShadowVisible: false,
+                headerTintColor: theme.colors.primary,
+                headerStyle: { backgroundColor: theme.colors.background },
+                headerTitleStyle: { color: theme.colors.foreground },
+              }}
+            />
+            <Stack.Screen
+              name="notifications"
+              options={{
+                title: "Notifications",
+                headerShadowVisible: false,
+                headerTintColor: theme.colors.primary,
+                headerStyle: { backgroundColor: theme.materials.canvas },
+                headerTitleStyle: { color: theme.colors.foreground },
+                headerBackTitle: "Back",
+              }}
+            />
+            <Stack.Screen
+              name="attachment"
+              options={{
+                presentation: "fullScreenModal",
+                title: "Photo",
+                headerShadowVisible: false,
+                headerTintColor: "#ffffff",
+                headerStyle: { backgroundColor: "#000000" },
+                headerTitleStyle: { color: "#ffffff" },
+                contentStyle: { backgroundColor: "#000000" },
+              }}
+            />
+            <Stack.Screen
+              name="conversation-link"
+              options={{
+                presentation: "modal",
+                title: "Link to a lead",
+                headerShadowVisible: false,
+                headerTintColor: theme.colors.primary,
+                headerStyle: { backgroundColor: theme.colors.background },
+                headerTitleStyle: { color: theme.colors.foreground },
+              }}
+            />
+            <Stack.Screen
+              name="lead-note"
+              options={{
+                presentation: "modal",
+                title: "Add note",
+                headerShadowVisible: false,
+                headerTintColor: theme.colors.primary,
+                headerStyle: { backgroundColor: theme.colors.background },
+                headerTitleStyle: { color: theme.colors.foreground },
+              }}
+            />
+          </Stack>
+        </PushProvider>
       </ToastProvider>
     </ActiveCompanyProvider>
   );

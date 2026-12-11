@@ -503,7 +503,9 @@ type DistributionCursor @table(key: ["organization", "ruleId"]) {
 
 type InAppNotification @table(key: ["organization", "id"])
   @index(fields: ["organizationId", "audience", "recipientMembershipId", "readAt", "createdAt"], order: [ASC, ASC, ASC, ASC, DESC])
-  @index(fields: ["organizationId", "leadId", "createdAt"], order: [ASC, ASC, DESC]) {
+  @index(fields: ["organizationId", "leadId", "createdAt"], order: [ASC, ASC, DESC])
+  # The push worker's queue: new notifications not pushed yet (docs/MOBILE_APP.md#push).
+  @index(fields: ["pushedAt", "createdAt"]) {
   organizationId: UUID!
   organization: Organization!
   id: UUID! @default(expr: "uuidV4()")
@@ -517,6 +519,8 @@ type InAppNotification @table(key: ["organization", "id"])
   body: String! @col(dataType: "varchar(500)")
   actor: UserProfile!
   readAt: Timestamp
+  # When the push worker handed it to FCM (or decided there was no phone to send it to); null until then.
+  pushedAt: Timestamp
   createdAt: Timestamp! @default(expr: "request.time")
 }
 

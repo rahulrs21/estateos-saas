@@ -11,7 +11,7 @@ A native iOS and Android app for agents in the field. For the plan, the decision
 | M2 | App shell: design system, sign-in, company switcher, tabs, API client | Done (verified on an Android phone) |
 | M3 | Leads and pipeline: list, lead screen, stages, notes, create and edit, follow-ups, assignment, Home leads card | Done |
 | M4 | Inbox (WhatsApp and email) | Done: list, conversation, replies, read marks, assignment, status, notes, lead link, WhatsApp templates and files |
-| M5 | Tasks and push notifications (FCM through firebase-admin), including device registration | In progress: Tasks tab done; push next |
+| M5 | Tasks and push notifications (FCM through firebase-admin), including device registration | Done in code: Tasks tab, Notifications screen, device registration and push; iPhone push needs an APNs key |
 | M6 | AI Copilot: chat, then voice after a spike | Planned |
 | M7 | Hardening, store listings, TestFlight and Play internal testing | Planned |
 
@@ -133,6 +133,22 @@ These reads run as the signed-in member, so the database applies the inbox visib
 - Tasks tab (badge: overdue count): the member's pending lead follow-ups and work tasks, and the team queue (unassigned work tasks) for owners, admins and managers, grouped as on the web (Overdue, Due today, Next 7 days, Later; `classifyDue`, Dubai calendar days, shared through `@estateos/shared/tasks`). Filters: All, Follow-ups, Work tasks, Team queue. Each row shows what the task is about, when it is due ("Today, 3:00 PM · in 1 h") and whether a workflow created it; the round button completes it at once (and puts it back, with the reason, if the server refuses), and the rest opens the lead.
 - `GET /api/mobile/tasks`: built by `toMobileTasks()` (`src/modules/mobile/tasks.ts`) from the web's own `listMyTasks()`, which runs as the member, so the database decides what each one sees. Completing uses the web's endpoints: `POST /api/leads/[leadId]/follow-ups/[followUpId]/complete` and `POST /api/tasks/work/[taskId]/complete`.
 - Home's "Open tasks" comes from the same list and opens the Tasks tab.
+
+## Push notifications (M5)
+
+**What a push carries.** Only a fixed title for the kind of notification ("A lead was assigned to you", `PUSH_TITLES` in `src/modules/mobile/notifications.ts`), "Open EstateOS to see it.", and IDs (`notificationId`, `organizationId`, `type`, `leadId`). No customer name or message text goes to Google or the lock screen. Tapping one opens the lead, the inbox or the Notifications screen; the record loads through the normal authorized endpoints. A push for another company says so instead of opening.
+
+**Source.** Push delivers the existing `InAppNotification` rows, which the server writes in the same transaction as the change (lead and conversation assignment, approvals, workflows, lead ads, AI calls). There is no second notification path. Members get their own (`MEMBER`); `ADMIN` notifications go to every active owner and administrator.
+
+**Phones.** `MobileDevice` (schema `dataconnect/schema/mobile.gql`): one row per phone, keyed by an id the server derives from the FCM token (`deviceId()`), for one member of one company. `POST /api/mobile/devices` registers (`RegisterMobileDevice`, as the member: the membership comes from the signed-in identity, and registering again anywhere moves the one row); `DELETE /api/mobile/devices` removes it on sign-out (`UnregisterMobileDevice`, only the registration's own member). The token is read only by the server-only worker operations.
+
+**Delivery.** A step in the automation worker tick (`deliverPushNotifications()` in `src/modules/mobile/server/push.ts`; locally `dev:local` ticks every 5 seconds; in staging the tick needs the Cloud Scheduler job described in AUTOMATION_OPERATIONS.md, not provisioned yet). It reads unpushed notifications from the last 15 minutes (`PendingPushNotifications`), marks them as handed over before sending (`InAppNotification.pushedAt`: a push is a hint, sent at most once), sends through firebase-admin messaging, and removes phones FCM reports as unregistered. The rules are in `src/modules/mobile/push-delivery.ts`, tested without Firebase.
+
+**App.** `@react-native-firebase/messaging` (with its config plugin; Android declares `POST_NOTIFICATIONS`, iOS `remote-notification` and `aps-environment`). It loads only in builds that contain it (`features/push/messaging.ts`). Permission is asked only when the person taps "Turn on" on Home's card, never at launch; once allowed, the phone registers for the active company, again when FCM replaces the token or the company changes, and is removed on sign-out. Messages that arrive while the app is open show a toast and refresh the company's data.
+
+**Notifications screen.** The bell on Home (with the unread count) opens the web bell's own list (`GET /api/lead-distribution/notifications`), newest first; tapping one marks it read and opens its lead or the inbox; "Read all" uses `.../read-all`.
+
+**iPhones** need an APNs authentication key uploaded to the Firebase project (Apple Developer account, owner action) before FCM can deliver to them.
 
 ## Firebase setup for device builds
 
