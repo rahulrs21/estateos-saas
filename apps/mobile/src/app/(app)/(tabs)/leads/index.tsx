@@ -1,19 +1,21 @@
 import type { LeadStatus } from "@estateos/shared/leads";
 import type { MobileLeadList, MobileLeadSummary } from "@estateos/shared/mobile";
-import { leadStatusDots, radius, spacing, typography } from "@estateos/shared/tokens";
+import { leadStatusDots, spacing } from "@estateos/shared/tokens";
 import { FlashList } from "@shopify/flash-list";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
 import { NO_LEAD_FILTERS, useLeadList, type LeadListFilters } from "@/api/leads";
 import { Button } from "@/design/button";
 import { FilterChip } from "@/design/chip";
-import { Icon } from "@/design/icon";
+import { Aurora } from "@/design/gradient";
+import { IconButton } from "@/design/icon-button";
+import { ScreenHeader } from "@/design/screen-header";
+import { SearchField } from "@/design/search-field";
 import { EmptyState, ErrorState, OfflineBanner } from "@/design/states";
-import { Text } from "@/design/text";
 import { useTheme } from "@/design/theme";
 import { useActiveCompany } from "@/features/company/active-company";
 import { LeadRow, LeadRowSkeleton } from "@/features/leads/lead-row";
@@ -29,7 +31,7 @@ function useDebounced<T>(value: T, delayMs = 350) {
 }
 
 export default function LeadsScreen() {
-  const { colors } = useTheme();
+  const { colors, materials } = useTheme();
   const insets = useSafeAreaInsets();
   const { company } = useActiveCompany();
   const { filter, at } = useLocalSearchParams<{ filter?: string; at?: string }>();
@@ -70,49 +72,17 @@ export default function LeadsScreen() {
   const toggleMine = () => setChoices(current => ({ ...current, assignedTo: current.assignedTo ? null : firstPage?.membershipId ?? null }));
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+    <View style={[styles.screen, { backgroundColor: materials.canvas, paddingTop: insets.top }]}>
+      <Aurora colors={materials.aurora} height={260} />
       <View style={styles.header}>
-        <View style={styles.titleRow}>
-          <View style={styles.titleText}>
-            <Text variant="title1" accessibilityRole="header">Leads</Text>
-            {firstPage ? (
-              <Text variant="footnote" tone="muted" accessibilityLiveRegion="polite">
-                {firstPage.total === 1 ? "1 lead" : `${firstPage.total.toLocaleString("en-GB")} leads`}
-              </Text>
-            ) : null}
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="New lead"
-            onPress={() => router.push("/lead-form")}
-            hitSlop={6}
-            style={({ pressed }) => [styles.add, { backgroundColor: colors.primary }, pressed ? styles.pressed : null]}
-          >
-            <Icon name="plus" size={20} color={colors.primaryForeground} />
-          </Pressable>
-        </View>
+        <ScreenHeader
+          title="Leads"
+          eyebrow={firstPage ? (firstPage.total === 1 ? "1 lead" : `${firstPage.total.toLocaleString("en-GB")} leads`) : " "}
+          actions={<IconButton icon="plus" label="New lead" tone="brand" onPress={() => router.push("/lead-form")} />}
+        />
 
-        <View style={[styles.search, { backgroundColor: colors.muted }]}>
-          <Icon name="search" size={18} color={colors.mutedForeground} />
-          <TextInput
-            value={searchText}
-            onChangeText={setSearchText}
-            placeholder="Search name, email or phone"
-            placeholderTextColor={colors.mutedForeground}
-            selectionColor={colors.primary}
-            accessibilityLabel="Search leads"
-            returnKeyType="search"
-            autoCorrect={false}
-            autoCapitalize="none"
-            maxLength={120}
-            maxFontSizeMultiplier={1.4}
-            style={[styles.searchInput, { color: colors.foreground }]}
-          />
-          {searchText ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => setSearchText("")}>
-              <Icon name="clear" size={18} color={colors.mutedForeground} />
-            </Pressable>
-          ) : null}
+        <View style={styles.searchRow}>
+          <SearchField value={searchText} onChangeText={setSearchText} placeholder="Search name, email or phone" label="Search leads" />
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityLabel="Filters">
@@ -141,7 +111,6 @@ export default function LeadsScreen() {
           data={leads}
           keyExtractor={lead => lead.id}
           renderItem={renderItem}
-          ItemSeparatorComponent={Separator}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           onEndReachedThreshold={0.6}
@@ -149,7 +118,7 @@ export default function LeadsScreen() {
             if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
           }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />}
-          contentContainerStyle={{ paddingBottom: spacing[10] }}
+          contentContainerStyle={{ paddingTop: spacing[1], paddingBottom: spacing[12] }}
           ListHeaderComponent={list.isPlaceholderData ? <View style={styles.updating}><ActivityIndicator color={colors.primary} /></View> : null}
           ListEmptyComponent={
             filtered ? (
@@ -184,11 +153,6 @@ function filtersFromLink(filter: string | undefined): Omit<LeadListFilters, "sea
   return NO_LEAD_FILTERS;
 }
 
-function Separator() {
-  const { colors } = useTheme();
-  return <View style={[styles.separator, { backgroundColor: colors.border }]} />;
-}
-
 function OfflineBannerRow() {
   return <View style={styles.banner}><OfflineBanner /></View>;
 }
@@ -196,15 +160,9 @@ function OfflineBannerRow() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: { gap: spacing[3], paddingTop: spacing[3], paddingBottom: spacing[2] },
-  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingStart: spacing[5], paddingEnd: spacing[4] },
-  titleText: { flexDirection: "row", alignItems: "baseline", gap: spacing[2] },
-  add: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-  pressed: { opacity: 0.75 },
-  search: { flexDirection: "row", alignItems: "center", gap: spacing[2], marginHorizontal: spacing[4], paddingHorizontal: spacing[3], borderRadius: radius.lg, minHeight: 44 },
-  searchInput: { ...typography.body, flex: 1, paddingVertical: spacing[2] },
+  searchRow: { paddingHorizontal: spacing[4] },
   chips: { gap: spacing[2], paddingHorizontal: spacing[4], alignItems: "center" },
   divider: { width: StyleSheet.hairlineWidth, height: 22, marginHorizontal: spacing[1] },
-  separator: { height: StyleSheet.hairlineWidth, marginStart: spacing[4] + 44 + spacing[3] },
   footer: { paddingVertical: spacing[5], alignItems: "center" },
   updating: { paddingVertical: spacing[2], alignItems: "center" },
   banner: { paddingHorizontal: spacing[4] },

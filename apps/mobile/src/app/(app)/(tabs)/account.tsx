@@ -9,12 +9,15 @@ import { useSession } from "@/auth/session";
 import { Avatar } from "@/design/avatar";
 import { Badge } from "@/design/badge";
 import { ListRow, ListSection } from "@/design/list";
+import { Aurora } from "@/design/gradient";
 import { Text } from "@/design/text";
+import { useTheme } from "@/design/theme";
 import { useActiveCompany } from "@/features/company/active-company";
 import { appConfig, variantLabels } from "@/lib/app-config";
 
 export default function AccountScreen() {
   const insets = useSafeAreaInsets();
+  const { materials } = useTheme();
   const { signOut } = useSession();
   const { company, me } = useActiveCompany();
   const config = appConfig();
@@ -29,15 +32,16 @@ export default function AccountScreen() {
   }
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing[4] }]}>
-      <Text variant="title1" accessibilityRole="header" style={styles.title}>Account</Text>
+    <ScrollView style={{ backgroundColor: materials.canvas }} contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing[4] }]}>
+      <Aurora colors={materials.aurora} height={320} />
+      <Text variant="largeTitle" accessibilityRole="header" style={styles.title}>Account</Text>
 
       <View style={styles.profile} accessible accessibilityLabel={`${name}, ${me.user.email}`}>
-        <Avatar name={name} size={56} />
-        <View style={styles.profileText}>
-          <Text variant="title3" numberOfLines={1}>{name}</Text>
-          <Text tone="muted" numberOfLines={1}>{me.user.email}</Text>
+        <View style={[styles.ring, { borderColor: materials.glassRim }]}>
+          <Avatar name={name} size={84} />
         </View>
+        <Text variant="title2" weight="800" align="center" numberOfLines={1}>{name}</Text>
+        <Text tone="muted" align="center" numberOfLines={1}>{me.user.email}</Text>
       </View>
 
       <ListSection title="Company" footer={canSwitch ? undefined : "You belong to one company."}>
@@ -51,9 +55,9 @@ export default function AccountScreen() {
       </ListSection>
 
       <ListSection title="This app">
-        <ListRow title="Environment" detail={variantLabels[config.variant]} />
-        <ListRow title="Server" detail={new URL(config.apiUrl).host} />
-        <ListRow title="Version" detail={Constants.expoConfig?.version ?? "Unknown"} />
+        <ListRow title="Environment" icon="flag" iconTone="violet" detail={variantLabels[config.variant]} />
+        <ListRow title="Server" icon="globe" iconTone="blue" detail={new URL(config.apiUrl).host} />
+        <ListRow title="Version" icon="update" iconTone="amber" detail={Constants.expoConfig?.version ?? "Unknown"} />
       </ListSection>
 
       <ListSection>
@@ -66,6 +70,6 @@ export default function AccountScreen() {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing[4], paddingBottom: spacing[10], gap: spacing[6] },
   title: { paddingHorizontal: spacing[1] },
-  profile: { flexDirection: "row", alignItems: "center", gap: spacing[4], paddingHorizontal: spacing[1] },
-  profileText: { flex: 1, gap: 2 },
+  profile: { alignItems: "center", gap: spacing[1] },
+  ring: { borderRadius: 999, borderWidth: 3, padding: 2, marginBottom: spacing[2] },
 });

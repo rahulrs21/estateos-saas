@@ -53,7 +53,7 @@ function RootNavigator() {
           message="This version of the app is no longer supported. Install the latest version from the App Store or Google Play to continue."
         />
       ) : (
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.materials.canvas } }}>
           <Stack.Protected guard={state.status === "signedIn"}>
             <Stack.Screen name="(app)" />
           </Stack.Protected>

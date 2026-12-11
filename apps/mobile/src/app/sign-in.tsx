@@ -7,12 +7,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { validateSignIn, type FieldErrors } from "@/auth/policy";
 import { useSession } from "@/auth/session";
 import { Button } from "@/design/button";
+import { GlassSurface } from "@/design/glass";
+import { Aurora, Gradient } from "@/design/gradient";
 import { Text } from "@/design/text";
 import { TextField } from "@/design/text-field";
 import { useTheme } from "@/design/theme";
 
 export default function SignInScreen() {
-  const { colors, tiles } = useTheme();
+  const { tiles, materials } = useTheme();
   const insets = useSafeAreaInsets();
   const { state, signIn } = useSession();
   const [email, setEmail] = useState("");
@@ -42,20 +44,21 @@ export default function SignInScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: materials.canvas }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <Aurora colors={materials.aurora} height={520} />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing[12], paddingBottom: insets.bottom + spacing[6] }]}
       >
         <View style={styles.brand}>
-          <View style={[styles.mark, { backgroundColor: colors.primary }]}>
-            <Text variant="title2" tone="inverse" maxFontSizeMultiplier={1}>E</Text>
-          </View>
-          <Text variant="title3" tone="primary">EstateOS</Text>
+          <Gradient colors={materials.brand} style={styles.mark}>
+            <Text variant="title2" weight="800" style={{ color: materials.brandText }} maxFontSizeMultiplier={1}>E</Text>
+          </Gradient>
+          <Text variant="title3" weight="800">EstateOS</Text>
         </View>
 
         <View style={styles.heading}>
-          <Text variant="title1" accessibilityRole="header">Sign in</Text>
+          <Text variant="largeTitle" accessibilityRole="header">Welcome back</Text>
           <Text tone="muted">Use the email and password you use for EstateOS on the web.</Text>
         </View>
 
@@ -65,7 +68,7 @@ export default function SignInScreen() {
           </View>
         ) : null}
 
-        <View style={styles.form}>
+        <GlassSurface weight="strong" style={styles.form}>
           <TextField
             label="Email"
             value={email}
@@ -101,7 +104,7 @@ export default function SignInScreen() {
             disabled={submitting}
             onPress={() => router.push({ pathname: "/forgot-password", params: email.trim() ? { email: email.trim() } : {} })}
           />
-        </View>
+        </GlassSurface>
 
         <Text variant="footnote" tone="muted" align="center" style={styles.footer}>
           New to EstateOS? Create your company account on the web first, then sign in here.
@@ -114,9 +117,9 @@ export default function SignInScreen() {
 const styles = StyleSheet.create({
   content: { flexGrow: 1, paddingHorizontal: spacing[6], gap: spacing[6], maxWidth: 520, width: "100%", alignSelf: "center" },
   brand: { flexDirection: "row", alignItems: "center", gap: spacing[3] },
-  mark: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  mark: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   heading: { gap: spacing[2] },
   notice: { borderRadius: radius.md, padding: spacing[3] },
-  form: { gap: spacing[4] },
+  form: { gap: spacing[4], padding: spacing[5] },
   footer: { marginTop: "auto" },
 });

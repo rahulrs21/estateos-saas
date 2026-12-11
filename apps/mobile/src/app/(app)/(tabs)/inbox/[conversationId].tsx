@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError } from "@/api/client";
 import { isConversationId, MAX_REPLY_LENGTH, useAssignConversation, useConversation, useMarkRead, useMessages, useSendReply } from "@/api/inbox";
 import { Button } from "@/design/button";
+import { Gradient } from "@/design/gradient";
 import { Icon } from "@/design/icon";
 import { Skeleton } from "@/design/skeleton";
 import { EmptyState, ErrorState, OfflineBanner } from "@/design/states";
@@ -48,7 +49,7 @@ export default function ConversationScreen() {
 }
 
 function Thread({ data }: { data: MobileConversation }) {
-  const { colors } = useTheme();
+  const { colors, materials } = useTheme();
   const { conversation } = data;
   const messages = useMessages(data.companyId, conversation.id);
   const markRead = useMarkRead(data.companyId, conversation.id);
@@ -76,7 +77,7 @@ function Thread({ data }: { data: MobileConversation }) {
   }, [messages.data]);
 
   return (
-    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 96 : 0}>
+    <KeyboardAvoidingView style={[styles.fill, { backgroundColor: materials.canvas }]} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 96 : 0}>
       <Stack.Screen
         options={{
           title: conversation.title,
@@ -136,7 +137,7 @@ function Header({ data }: { data: MobileConversation }) {
     conversation.assignee ? `Assigned to ${conversation.assignee.name}` : "Unassigned",
   ].filter(Boolean).join(" · ");
   return (
-    <View style={[styles.header, { borderBottomColor: colors.border }]}>
+    <View style={[styles.header, { borderBottomColor: colors.border, backgroundColor: colors.card }]}>
       <View style={styles.headerLine}>
         <Icon name={CHANNEL_ICONS[conversation.channel]} size={14} color={colors.mutedForeground} />
         <Text variant="footnote" tone="muted" numberOfLines={2} style={styles.fill}>{facts}</Text>
@@ -162,7 +163,7 @@ function Header({ data }: { data: MobileConversation }) {
 }
 
 function Composer({ data }: { data: MobileConversation }) {
-  const { colors } = useTheme();
+  const { colors, materials } = useTheme();
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const send = useSendReply(data.companyId, data.conversation.id);
@@ -198,7 +199,7 @@ function Composer({ data }: { data: MobileConversation }) {
   }
 
   return (
-    <View style={[styles.composer, { borderTopColor: colors.border, backgroundColor: colors.background, paddingBottom: insets.bottom + spacing[2] }]}>
+    <View style={[styles.composer, { borderTopColor: materials.glassBorder, backgroundColor: materials.glassStrong, paddingBottom: insets.bottom + spacing[2] }]}>
       {data.composer.approvalRequired || data.openReplies ? (
         <Text variant="caption" tone="muted" style={styles.composerNote}>
           {[data.composer.approvalRequired ? "Replies go for approval before they are sent." : null, data.openReplies ? `${data.openReplies} unsent ${data.openReplies === 1 ? "reply is" : "replies are"} in Replies on the web.` : null].filter(Boolean).join(" ")}
@@ -235,9 +236,11 @@ function Composer({ data }: { data: MobileConversation }) {
           accessibilityState={{ disabled: !content || send.isPending, busy: send.isPending }}
           disabled={!content || send.isPending}
           onPress={submit}
-          style={({ pressed }) => [styles.send, { backgroundColor: colors.primary }, !content ? styles.disabled : null, pressed ? styles.pressed : null]}
+          style={({ pressed }) => [styles.send, !content ? styles.disabled : null, pressed ? styles.pressed : null]}
         >
-          {send.isPending ? <ActivityIndicator color={colors.primaryForeground} /> : <Icon name="send" size={18} color={colors.primaryForeground} />}
+          <Gradient colors={materials.brand} style={styles.sendFill}>
+            {send.isPending ? <ActivityIndicator color={materials.brandText} /> : <Icon name="send" size={18} color={materials.brandText} />}
+          </Gradient>
         </Pressable>
       </View>
     </View>
@@ -267,7 +270,8 @@ const styles = StyleSheet.create({
   composerNote: { paddingHorizontal: spacing[1] },
   inputRow: { flexDirection: "row", alignItems: "flex-end", gap: spacing[2] },
   input: { ...typography.body, flex: 1, maxHeight: 140, minHeight: minTouchTarget, borderWidth: 1, borderRadius: radius.xl, paddingHorizontal: spacing[4], paddingTop: spacing[3], paddingBottom: spacing[3] },
-  send: { width: minTouchTarget, height: minTouchTarget, borderRadius: minTouchTarget / 2, alignItems: "center", justifyContent: "center" },
+  send: { width: minTouchTarget, height: minTouchTarget, borderRadius: minTouchTarget / 2, overflow: "hidden" },
+  sendFill: { flex: 1, alignItems: "center", justifyContent: "center" },
   disabled: { opacity: 0.4 },
   pressed: { opacity: 0.7 },
   blocked: { gap: spacing[3], borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing[4], paddingTop: spacing[3] },

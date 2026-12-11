@@ -63,6 +63,7 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
     - The biometric app lock moves to M7.
     - Toasts arrive with the first screen that needs them (M3).
 11. **Push payloads (M5) carry IDs and a short title only.** Records are re-authorized on the server when opened.
+12. **Visual language (2026-12-11, at the owner's request): Apple-style glass and gradients.** GlassyUI was reviewed; it is copy-in source installed through the shadcn CLI, so its technique (Liquid Glass on iOS 26, blur plus tint plus rim elsewhere) was rebuilt inside `src/design/` instead of adding its 29 components. New native packages: `expo-blur` and `expo-linear-gradient` (official Expo modules; a new development build is needed to see them). `native-visuals.ts` keeps older builds working with plain fills.
 
 ## Progress
 
@@ -151,5 +152,7 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
 - **Metro "Failed to start watch mode" on Windows.** Metro's fallback watcher walks every folder and gives up after 4 minutes; a Gradle build running alongside made it time out. `metro.config.js` blocks native build output (`android/`, and `build`, `.cxx` and `.gradle` inside packages).
 - **`eas init` cannot write to `app.config.ts`.** With a dynamic config, add `owner` and `extra.eas.projectId` by hand (project `@estateosapp/estateos`).
 - **Reanimated under Jest** needs `resolver: "react-native-reanimated/jest/resolver.js"` and the `react-native-reanimated/mock` in `jest.setup.js` (both in `apps/mobile/package.json`).
+- **React Compiler lint and Reanimated:** assigning `shared.value = ...` in a handler fails `react-hooks/immutability`; use `shared.set(...)` and `shared.get()`.
+- **jest-expo mocks native modules,** so `requireOptionalNativeModule` finds them under Jest; do not test the "missing module" fallback by asserting null there.
 - **Strict TypeScript across shared files:** the app's `noUncheckedIndexedAccess` also checks web files reached through `packages/shared` (a regex match index in `inbox/whatsapp-templates.ts` needed a guard).
 - **Toggle chips in tests:** React Native Testing Library's `toBeChecked()` does not accept the `togglebutton` role; check `accessibilityState` instead.

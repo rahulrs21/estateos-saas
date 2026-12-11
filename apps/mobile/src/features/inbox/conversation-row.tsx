@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Avatar } from "@/design/avatar";
 import { Icon, type IconName } from "@/design/icon";
 import { Text } from "@/design/text";
-import { useTheme } from "@/design/theme";
+import { elevation, shape, useTheme } from "@/design/theme";
 import { compactTime } from "@/lib/dates";
 
 export const CHANNEL_ICONS: Record<MobileConversationSummary["channel"], IconName> = { WHATSAPP: "message", EMAIL: "mail", WEBSITE: "globe", INTERNAL: "chat" };
@@ -18,7 +18,8 @@ export const ConversationRow = memo(function ConversationRow({ conversation, onP
   onPress: (id: string) => void;
   now: Date;
 }) {
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors, materials } = theme;
   const unread = conversation.unreadCount > 0;
   const preview = conversation.preview ?? (conversation.subject ? conversation.subject : "No messages yet");
   const label = [
@@ -31,43 +32,52 @@ export const ConversationRow = memo(function ConversationRow({ conversation, onP
   ].filter(Boolean).join(", ");
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint="Opens the conversation"
-      onPress={() => onPress(conversation.id)}
-      style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.muted : colors.background }]}
-    >
-      <View>
-        <Avatar name={conversation.title} size={44} />
-        <View style={[styles.channel, { backgroundColor: colors.card, borderColor: colors.background }]}>
-          <Icon name={CHANNEL_ICONS[conversation.channel]} size={11} color={colors.mutedForeground} />
+    <View style={styles.cell}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint="Opens the conversation"
+        onPress={() => onPress(conversation.id)}
+        style={({ pressed }) => [
+          styles.row,
+          elevation(theme, 1),
+          { backgroundColor: pressed ? colors.muted : colors.card, borderColor: unread ? colors.primary : materials.glassBorder },
+          unread ? styles.unreadCard : null,
+        ]}
+      >
+        <View>
+          <Avatar name={conversation.title} size={46} />
+          <View style={[styles.channel, { backgroundColor: colors.card, borderColor: colors.card }]}>
+            <Icon name={CHANNEL_ICONS[conversation.channel]} size={11} color={colors.mutedForeground} />
+          </View>
         </View>
-      </View>
-      <View style={styles.body}>
-        <View style={styles.line}>
-          <Text variant="headline" weight={unread ? "700" : "600"} numberOfLines={1} style={styles.title}>{conversation.title}</Text>
-          <Text variant="caption" tone={unread ? "primary" : "muted"} weight={unread ? "600" : "400"}>{compactTime(conversation.lastMessageAt, now)}</Text>
+        <View style={styles.body}>
+          <View style={styles.line}>
+            <Text variant="headline" weight={unread ? "700" : "600"} numberOfLines={1} style={styles.title}>{conversation.title}</Text>
+            <Text variant="caption" tone={unread ? "primary" : "muted"} weight={unread ? "600" : "400"}>{compactTime(conversation.lastMessageAt, now)}</Text>
+          </View>
+          {conversation.subject && conversation.channel === "EMAIL" ? <Text variant="footnote" numberOfLines={1}>{conversation.subject}</Text> : null}
+          <View style={styles.line}>
+            <Text variant="footnote" tone={unread ? "default" : "muted"} numberOfLines={2} style={styles.title}>{preview}</Text>
+            {unread ? (
+              <View style={[styles.unread, { backgroundColor: colors.primary }]}>
+                <Text variant="caption" weight="700" style={{ color: colors.primaryForeground }}>{conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}</Text>
+              </View>
+            ) : null}
+          </View>
+          <Text variant="caption" tone="muted" numberOfLines={1}>
+            {[conversation.assignee?.name ?? "Unassigned", conversation.lead ? `Lead: ${conversation.lead.name}` : null, conversation.optedOut ? "Opted out" : null].filter(Boolean).join(" · ")}
+          </Text>
         </View>
-        {conversation.subject && conversation.channel === "EMAIL" ? <Text variant="footnote" numberOfLines={1}>{conversation.subject}</Text> : null}
-        <View style={styles.line}>
-          <Text variant="footnote" tone={unread ? "default" : "muted"} numberOfLines={2} style={styles.title}>{preview}</Text>
-          {unread ? (
-            <View style={[styles.unread, { backgroundColor: colors.primary }]}>
-              <Text variant="caption" weight="700" style={{ color: colors.primaryForeground }}>{conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}</Text>
-            </View>
-          ) : null}
-        </View>
-        <Text variant="caption" tone="muted" numberOfLines={1}>
-          {[conversation.assignee?.name ?? "Unassigned", conversation.lead ? `Lead: ${conversation.lead.name}` : null, conversation.optedOut ? "Opted out" : null].filter(Boolean).join(" · ")}
-        </Text>
-      </View>
-    </Pressable>
+      </Pressable>
+    </View>
   );
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: spacing[3], paddingHorizontal: spacing[4], paddingVertical: spacing[3] },
+  cell: { paddingHorizontal: spacing[4], paddingVertical: 5 },
+  row: { flexDirection: "row", gap: spacing[3], padding: spacing[3] + 2, borderRadius: shape.card, borderCurve: "continuous", borderWidth: StyleSheet.hairlineWidth },
+  unreadCard: { borderWidth: 1 },
   channel: { position: "absolute", end: -2, bottom: -2, width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   body: { flex: 1, gap: 3, minWidth: 0 },
   line: { flexDirection: "row", alignItems: "center", gap: spacing[2] },

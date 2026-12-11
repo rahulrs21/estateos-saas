@@ -7,7 +7,8 @@ import { StyleSheet, View } from "react-native";
 
 import { Icon } from "@/design/icon";
 import { Text } from "@/design/text";
-import { useTheme } from "@/design/theme";
+import { Gradient } from "@/design/gradient";
+import { elevation, useTheme } from "@/design/theme";
 
 /** What to show for a message with no text, by its type. */
 const TYPE_LABELS: Partial<Record<MobileMessage["type"], string>> = {
@@ -22,8 +23,11 @@ export function formatSize(bytes: number) {
 
 /** One message: the customer's on the left, the team's on the right, with time and delivery. */
 export const MessageBubble = memo(function MessageBubble({ message }: { message: MobileMessage }) {
-  const { colors, tiles } = useTheme();
+  const theme = useTheme();
+  const { colors, materials } = theme;
   const outbound = message.direction === "OUTBOUND";
+  // The team's messages sit on the brand gradient, in its own text colour.
+  const ink = outbound ? { color: materials.brandText } : undefined;
   const time = formatDubaiTime(message.createdAt);
 
   if (message.type === "SYSTEM") {
@@ -44,27 +48,29 @@ export const MessageBubble = memo(function MessageBubble({ message }: { message:
       <View
         style={[
           styles.bubble,
+          elevation(theme, 1),
           outbound
-            ? { backgroundColor: tiles.teal.bg, borderBottomRightRadius: 4 }
-            : { backgroundColor: colors.card, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: 4 },
+            ? { borderBottomRightRadius: 6 }
+            : { backgroundColor: colors.card, borderColor: materials.glassBorder, borderWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: 6 },
         ]}
       >
-        {outbound && message.author ? <Text variant="caption" weight="600" style={{ color: tiles.teal.fg }}>{message.author}</Text> : null}
+        {outbound ? <Gradient colors={failed ? [colors.destructive, colors.destructive] : materials.brand} style={[StyleSheet.absoluteFill, styles.fillRadius]} /> : null}
+        {outbound && message.author ? <Text variant="caption" weight="700" style={[ink, styles.soft]}>{message.author}</Text> : null}
         {message.attachments.map(file => (
-          <View key={file.id} style={[styles.file, { backgroundColor: colors.muted }]}>
-            <Icon name="attachment" size={14} color={colors.mutedForeground} />
+          <View key={file.id} style={[styles.file, { backgroundColor: outbound ? "rgba(255,255,255,0.18)" : colors.muted }]}>
+            <Icon name="attachment" size={14} color={outbound ? materials.brandText : colors.mutedForeground} />
             <View style={styles.fileText}>
-              <Text variant="footnote" weight="600" numberOfLines={1}>{file.fileName}</Text>
-              <Text variant="caption" tone="muted">
+              <Text variant="footnote" weight="600" numberOfLines={1} style={ink}>{file.fileName}</Text>
+              <Text variant="caption" tone={outbound ? "default" : "muted"} style={[ink, outbound ? styles.soft : null]}>
                 {file.downloading ? "Receiving…" : file.available ? `${formatSize(file.sizeBytes)} · open on the web` : "Not available"}
               </Text>
             </View>
           </View>
         ))}
-        {body ? <Text selectable style={message.redacted ? styles.redacted : null} tone={message.redacted ? "muted" : "default"}>{body}</Text> : null}
-        {message.hasHtml ? <Text variant="caption" tone="muted">Formatted email; the full version is on the web.</Text> : null}
+        {body ? <Text selectable style={[message.redacted ? styles.redacted : null, ink]} tone={message.redacted && !outbound ? "muted" : "default"}>{body}</Text> : null}
+        {message.hasHtml ? <Text variant="caption" tone="muted" style={[ink, outbound ? styles.soft : null]}>Formatted email; the full version is on the web.</Text> : null}
         <View style={styles.meta}>
-          <Text variant="caption" tone={failed ? "destructive" : "muted"}>{[time, status].filter(Boolean).join(" · ")}</Text>
+          <Text variant="caption" tone={outbound ? "default" : "muted"} style={[ink, outbound ? styles.soft : null]}>{[time, status].filter(Boolean).join(" · ")}</Text>
         </View>
       </View>
     </View>
@@ -75,7 +81,9 @@ const styles = StyleSheet.create({
   row: { paddingHorizontal: spacing[3], paddingVertical: 3, flexDirection: "row" },
   start: { justifyContent: "flex-start" },
   end: { justifyContent: "flex-end" },
-  bubble: { maxWidth: "82%", borderRadius: radius.xl, paddingHorizontal: spacing[3], paddingVertical: spacing[2], gap: spacing[1] },
+  bubble: { maxWidth: "82%", borderRadius: 20, borderCurve: "continuous", paddingHorizontal: spacing[3] + 2, paddingVertical: spacing[2] + 1, gap: spacing[1], overflow: "hidden" },
+  fillRadius: { borderRadius: 20 },
+  soft: { opacity: 0.85 },
   file: { flexDirection: "row", alignItems: "center", gap: spacing[2], borderRadius: radius.md, padding: spacing[2] },
   fileText: { flexShrink: 1 },
   redacted: { fontStyle: "italic" },

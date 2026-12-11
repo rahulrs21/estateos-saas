@@ -59,7 +59,7 @@ export default function SignedInLayout() {
   return (
     <ActiveCompanyProvider value={{ company: data.activeCompany, me: data }}>
       <ToastProvider>
-        <Stack screenOptions={{ contentStyle: { backgroundColor: theme.colors.background } }}>
+        <Stack screenOptions={{ contentStyle: { backgroundColor: theme.materials.canvas } }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen
             name="switch-company"

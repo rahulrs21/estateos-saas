@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { Icon, type IconName } from "./icon";
 import { Text } from "./text";
+import { Gradient } from "./gradient";
 import { useTheme } from "./theme";
 
 /** A filter toggle in a horizontal row ("Mine", "Overdue", a stage). */
@@ -16,8 +17,8 @@ export function FilterChip({ label, selected, onPress, icon, dot, disabled = fal
   dot?: string;
   disabled?: boolean;
 }) {
-  const { colors } = useTheme();
-  const foreground = selected ? colors.primaryForeground : colors.foreground;
+  const { colors, materials } = useTheme();
+  const foreground = selected ? materials.brandText : colors.foreground;
   return (
     <Pressable
       accessibilityRole="togglebutton"
@@ -32,13 +33,14 @@ export function FilterChip({ label, selected, onPress, icon, dot, disabled = fal
       style={({ pressed }) => [
         styles.chip,
         selected
-          ? { backgroundColor: colors.primary, borderColor: colors.primary }
-          : { backgroundColor: colors.card, borderColor: colors.border },
+          ? { borderColor: "transparent" }
+          : { backgroundColor: materials.glassStrong, borderColor: materials.glassBorder },
         pressed ? styles.pressed : null,
         disabled ? styles.disabled : null,
       ]}
     >
-      {dot ? <View style={[styles.dot, { backgroundColor: selected ? colors.primaryForeground : dot }]} /> : null}
+      {selected ? <Gradient colors={materials.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[StyleSheet.absoluteFill, styles.round]} /> : null}
+      {dot ? <View style={[styles.dot, { backgroundColor: selected ? materials.brandText : dot }]} /> : null}
       {icon ? <Icon name={icon} size={14} color={foreground} /> : null}
       <Text variant="footnote" weight="600" style={{ color: foreground }} numberOfLines={1}>{label}</Text>
     </Pressable>
@@ -50,11 +52,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing[1] + 2,
-    minHeight: 34,
-    paddingHorizontal: spacing[3],
+    minHeight: 36,
+    paddingHorizontal: spacing[3] + 2,
     borderRadius: radius.full,
     borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
   },
+  round: { borderRadius: radius.full },
   dot: { width: 8, height: 8, borderRadius: 4 },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.45 },

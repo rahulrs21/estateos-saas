@@ -9,11 +9,12 @@ import type { FollowUpState } from "@/lib/dates";
 
 /** The stage with its pipeline colour, as on the web's lead list. */
 export function StagePill({ status, name, large = false }: { status: LeadStatus; name: string; large?: boolean }) {
-  const { colors } = useTheme();
+  const { scheme } = useTheme();
+  const color = leadStatusDots[status];
   return (
-    <View style={[styles.pill, large ? styles.large : null, { backgroundColor: colors.muted }]}>
-      <View style={[styles.dot, { backgroundColor: leadStatusDots[status] }]} />
-      <Text variant={large ? "footnote" : "caption"} weight="600" numberOfLines={1}>{name}</Text>
+    <View style={[styles.pill, large ? styles.large : null, { backgroundColor: `${color}${scheme === "dark" ? "33" : "1f"}` }]}>
+      <View style={[styles.dot, { backgroundColor: color }]} />
+      <Text variant={large ? "footnote" : "caption"} weight="700" numberOfLines={1}>{name}</Text>
     </View>
   );
 }

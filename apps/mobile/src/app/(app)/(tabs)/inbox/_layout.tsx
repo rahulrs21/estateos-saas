@@ -4,13 +4,13 @@ import { useTheme } from "@/design/theme";
 
 /** The Inbox tab: the conversation list, and each conversation pushed on top of it. */
 export default function InboxLayout() {
-  const { colors } = useTheme();
+  const { colors, materials } = useTheme();
   return (
     <Stack
       screenOptions={{
-        contentStyle: { backgroundColor: colors.background },
+        contentStyle: { backgroundColor: materials.canvas },
         headerShadowVisible: false,
-        headerStyle: { backgroundColor: colors.background },
+        headerStyle: { backgroundColor: materials.canvas },
         headerTintColor: colors.primary,
         headerTitleStyle: { color: colors.foreground },
       }}

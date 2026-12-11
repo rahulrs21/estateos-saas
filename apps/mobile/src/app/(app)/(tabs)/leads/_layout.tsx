@@ -4,13 +4,13 @@ import { useTheme } from "@/design/theme";
 
 /** The Leads tab: the list, and each lead pushed on top of it, with the tab bar kept in view. */
 export default function LeadsLayout() {
-  const { colors } = useTheme();
+  const { colors, materials } = useTheme();
   return (
     <Stack
       screenOptions={{
-        contentStyle: { backgroundColor: colors.background },
+        contentStyle: { backgroundColor: materials.canvas },
         headerShadowVisible: false,
-        headerStyle: { backgroundColor: colors.background },
+        headerStyle: { backgroundColor: materials.canvas },
         headerTintColor: colors.primary,
         headerTitleStyle: { color: colors.foreground },
       }}

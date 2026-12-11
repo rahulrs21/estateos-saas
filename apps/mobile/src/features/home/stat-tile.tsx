@@ -1,6 +1,7 @@
-import { radius, spacing } from "@estateos/shared/tokens";
+import { spacing } from "@estateos/shared/tokens";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { GlassSurface } from "@/design/glass";
 import { Icon, type IconName } from "@/design/icon";
 import { Skeleton } from "@/design/skeleton";
 import { Text } from "@/design/text";
@@ -17,31 +18,33 @@ export interface StatTileProps {
   accessibilityHint?: string;
 }
 
-/** One number on Home, e.g. unread conversations, in the web dashboard's tinted-tile style. */
+/** One number on Home, on a glass tile with a tinted icon. */
 export function StatTile({ label, icon, tone, value, onPress, accessibilityHint }: StatTileProps) {
-  const { colors, tiles } = useTheme();
+  const { tiles, colors } = useTheme();
   const tint = tiles[tone];
   const spoken = value === undefined ? `${label}, loading` : value === null ? `${label}, unavailable` : `${label}, ${value}`;
   const body = (
-    <>
-      <View style={[styles.icon, { backgroundColor: tint.bg }]}>
-        <Icon name={icon} size={18} color={tint.fg} />
+    <GlassSurface style={styles.tile}>
+      <View style={styles.top}>
+        <View style={[styles.icon, { backgroundColor: tint.bg }]}>
+          <Icon name={icon} size={18} color={tint.fg} />
+        </View>
+        {onPress ? <Icon name="chevronRight" size={14} color={colors.mutedForeground} /> : null}
       </View>
-      {value === undefined ? <Skeleton width={48} height={28} /> : (
-        <Text variant="title1" maxFontSizeMultiplier={1.3}>{value === null ? "–" : value.toLocaleString("en-US")}</Text>
+      {value === undefined ? <Skeleton width={56} height={30} /> : (
+        <Text variant="title1" weight="800" maxFontSizeMultiplier={1.3}>{value === null ? "–" : value.toLocaleString("en-US")}</Text>
       )}
       <Text variant="footnote" tone="muted" numberOfLines={2}>{label}</Text>
-    </>
+    </GlassSurface>
   );
-  const surface = [styles.tile, { backgroundColor: colors.card, borderColor: colors.border }];
-  if (!onPress) return <View style={surface} accessible accessibilityLabel={spoken}>{body}</View>;
+  if (!onPress) return <View style={styles.cell} accessible accessibilityLabel={spoken}>{body}</View>;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={spoken}
       accessibilityHint={accessibilityHint}
       onPress={onPress}
-      style={({ pressed }) => [...surface, pressed ? { backgroundColor: colors.muted } : null]}
+      style={({ pressed }) => [styles.cell, pressed ? styles.pressed : null]}
     >
       {body}
     </Pressable>
@@ -49,6 +52,9 @@ export function StatTile({ label, icon, tone, value, onPress, accessibilityHint 
 }
 
 const styles = StyleSheet.create({
-  tile: { flexGrow: 1, flexBasis: 140, minHeight: 128, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: spacing[4], gap: spacing[2] },
-  icon: { width: 32, height: 32, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  cell: { flexGrow: 1, flexBasis: 140 },
+  tile: { minHeight: 132, padding: spacing[4], gap: spacing[2] },
+  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  icon: { width: 34, height: 34, borderRadius: 11, alignItems: "center", justifyContent: "center" },
+  pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
 });

@@ -100,6 +100,7 @@ Each response carries `companyId`. If it differs from the company the app shows 
 | Who am I | `GET /api/me` | Returns the person, their active companies, and the active one, using the web's `resolveCompanyWorkspace` rules. |
 | Update gate | `src/app/_layout.tsx` | Builds older than `MOBILE_MIN_SUPPORTED_VERSION` show "Update EstateOS". A failed policy request never blocks the app. |
 | Design system | `src/design/` | Text, Button, TextField, ListSection/ListRow, Badge, Avatar, Skeleton, Empty/Error/Blocking states, OfflineBanner, and Icon (SF Symbols on iOS, Material Symbols on Android). All components follow Dynamic Type (capped at 1.6x), have 44 pt or larger targets, carry screen-reader labels, and use start/end spacing. |
+| Visual language | `src/design/glass.tsx`, `gradient.tsx`, `native-visuals.ts`, `theme.ts` (`materials`, `shape`, `elevation`) | Apple-style glass: `GlassSurface` uses Liquid Glass on iOS 26 (`expo-glass-effect`), a blur plus a light tint on earlier iOS (`expo-blur`), and a translucent tint elsewhere, always with a bright top rim and a soft shadow (the technique GlassyUI documents, written for this app rather than copied). Screens sit on a cool canvas with a soft brand "aurora" gradient behind the large title (`Aurora`, `expo-linear-gradient`). Primary buttons, chips, quick actions and the team's chat bubbles carry the brand gradient; avatars get a name-keyed gradient; lists are raised cards with continuous corners. Brand colours stay the web's shared tokens; `materials` only adds glass, depth and gradients. |
 
 Deferred: the biometric app lock moves to M7 (hardening). Toasts shipped with the Leads screens (M3).
 
@@ -164,6 +165,8 @@ npm run mobile:test        # jest-expo
 ```
 
 On Windows PowerShell, set variables first, for example `$env:APP_VARIANT="staging"; npx expo export --platform android`.
+
+`native-visuals.ts` loads gradients, blur and Liquid Glass only when the installed build contains them (`requireOptionalNativeModule`), so an older development build shows plain fills instead of crashing; a new build brings the full look.
 
 The app uses native modules (expo-dev-client now, React Native Firebase from M1 and M2), so it runs in a **development build**, not Expo Go. Build one with `npx eas-cli@latest build --profile development --platform android` (or `ios`). Android can also build locally with `npm run android` if Android Studio is installed. iOS builds run in EAS's cloud, so no Mac is needed.
 

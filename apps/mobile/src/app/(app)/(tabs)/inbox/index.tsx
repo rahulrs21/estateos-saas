@@ -1,9 +1,9 @@
 import type { MobileConversationSummary } from "@estateos/shared/mobile";
-import { radius, spacing, typography } from "@estateos/shared/tokens";
+import { spacing } from "@estateos/shared/tokens";
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
@@ -11,9 +11,10 @@ import { useInboxList, type InboxFilters, type MobileInboxView } from "@/api/inb
 import { useInboxCounts } from "@/api/queries";
 import { Button } from "@/design/button";
 import { FilterChip } from "@/design/chip";
-import { Icon } from "@/design/icon";
+import { Aurora } from "@/design/gradient";
+import { ScreenHeader } from "@/design/screen-header";
+import { SearchField } from "@/design/search-field";
 import { EmptyState, ErrorState, OfflineBanner } from "@/design/states";
-import { Text } from "@/design/text";
 import { useTheme } from "@/design/theme";
 import { useActiveCompany } from "@/features/company/active-company";
 import { ConversationRow } from "@/features/inbox/conversation-row";
@@ -43,7 +44,7 @@ function useDebounced<T>(value: T, delayMs = 350) {
 }
 
 export default function InboxScreen() {
-  const { colors } = useTheme();
+  const { colors, materials } = useTheme();
   const insets = useSafeAreaInsets();
   const { company } = useActiveCompany();
   const [view, setView] = useState<MobileInboxView>("ALL");
@@ -70,30 +71,12 @@ export default function InboxScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+    <View style={[styles.screen, { backgroundColor: materials.canvas, paddingTop: insets.top }]}>
+      <Aurora colors={materials.aurora} height={260} />
       <View style={styles.header}>
-        <Text variant="title1" accessibilityRole="header" style={styles.title}>Inbox</Text>
-        <View style={[styles.search, { backgroundColor: colors.muted }]}>
-          <Icon name="search" size={18} color={colors.mutedForeground} />
-          <TextInput
-            value={searchText}
-            onChangeText={setSearchText}
-            placeholder="Search names, numbers and messages"
-            placeholderTextColor={colors.mutedForeground}
-            selectionColor={colors.primary}
-            accessibilityLabel="Search conversations"
-            returnKeyType="search"
-            autoCorrect={false}
-            autoCapitalize="none"
-            maxLength={100}
-            maxFontSizeMultiplier={1.4}
-            style={[styles.searchInput, { color: colors.foreground }]}
-          />
-          {searchText ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => setSearchText("")}>
-              <Icon name="clear" size={18} color={colors.mutedForeground} />
-            </Pressable>
-          ) : null}
+        <ScreenHeader title="Inbox" eyebrow={counts.data?.UNREAD ? `${counts.data.UNREAD} unread` : "WhatsApp, email and website"} />
+        <View style={styles.searchRow}>
+          <SearchField value={searchText} onChangeText={setSearchText} placeholder="Search names, numbers and messages" label="Search conversations" maxLength={100} />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {VIEWS.map(item => {
@@ -114,7 +97,6 @@ export default function InboxScreen() {
           data={conversations}
           keyExtractor={item => item.id}
           renderItem={renderItem}
-          ItemSeparatorComponent={Separator}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           onEndReachedThreshold={0.6}
@@ -122,7 +104,7 @@ export default function InboxScreen() {
             if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
           }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />}
-          contentContainerStyle={{ paddingBottom: spacing[10] }}
+          contentContainerStyle={{ paddingTop: spacing[1], paddingBottom: spacing[12] }}
           ListHeaderComponent={list.isPlaceholderData ? <View style={styles.footer}><ActivityIndicator color={colors.primary} /></View> : null}
           ListEmptyComponent={
             search ? (
@@ -142,19 +124,11 @@ export default function InboxScreen() {
   );
 }
 
-function Separator() {
-  const { colors } = useTheme();
-  return <View style={[styles.separator, { backgroundColor: colors.border }]} />;
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: { gap: spacing[3], paddingTop: spacing[3], paddingBottom: spacing[2] },
-  title: { paddingHorizontal: spacing[5] },
-  search: { flexDirection: "row", alignItems: "center", gap: spacing[2], marginHorizontal: spacing[4], paddingHorizontal: spacing[3], borderRadius: radius.lg, minHeight: 44 },
-  searchInput: { ...typography.body, flex: 1, paddingVertical: spacing[2] },
+  searchRow: { paddingHorizontal: spacing[4] },
   chips: { gap: spacing[2], paddingHorizontal: spacing[4] },
-  separator: { height: StyleSheet.hairlineWidth, marginStart: spacing[4] + 44 + spacing[3] },
   footer: { paddingVertical: spacing[4], alignItems: "center" },
   banner: { paddingHorizontal: spacing[4] },
 });

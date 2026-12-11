@@ -3,13 +3,15 @@ import { Text as NativeText, type TextProps as NativeTextProps, type TextStyle }
 
 import { useTheme, type Theme } from "./theme";
 
-export type TextVariant = keyof typeof typography | "headline";
+export type TextVariant = keyof typeof typography | "headline" | "largeTitle";
 export type TextTone = "default" | "muted" | "primary" | "destructive" | "inverse";
 
 const VARIANTS: Record<TextVariant, TextStyle> = {
   ...typography,
   headline: { ...typography.body, fontWeight: "600" },
-  title1: { ...typography.title1, fontWeight: "700" },
+  /** Screen titles: large and tight, as in iOS large titles. */
+  largeTitle: { fontSize: 32, lineHeight: 38, fontWeight: "800", letterSpacing: -0.6 },
+  title1: { ...typography.title1, fontWeight: "700", letterSpacing: -0.4 },
   title2: { ...typography.title2, fontWeight: "700" },
   title3: { ...typography.title3, fontWeight: "600" },
 };
