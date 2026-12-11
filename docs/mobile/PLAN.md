@@ -73,8 +73,8 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 | M1 | Bearer ID-token auth, `cookieSessionOnly`, `/api/mobile/config`, version policy | Done | `d11d747` |
 | M2 | `/api/me`, sign-in and reset, API client, Query setup, native tabs (Home, Account), company switcher, blocking screens, design system | Done; verified on an Android phone (EAS development build) on 2026-12-10 | `825eb71` |
 | M3 | Leads and pipeline: list, lead screen, stages, notes, toasts, create and edit, follow-ups, assignment, Home leads card | Done in code; tested by unit and server tests, not yet checked on a phone | `df46c0c`, `ee5c092`, `785b6e2`, `688f302`, and the Home card |
-| M4 | Inbox (WhatsApp and email) | **In progress:** list, conversation, replies, read marks, assignment, status, notes, lead link and templates done; files next | `0a62e7b`, `fa28ea9`, `9562a7c` (notes and lead link) |
-| M5 | Tasks, device registration, push (FCM through firebase-admin) | Planned | |
+| M4 | Inbox (WhatsApp and email): list, conversation, replies, read marks, assignment, status, notes, lead link, templates, files | Done in code; not yet checked on a phone | `0a62e7b`, `fa28ea9`, `9562a7c`, `35cc4ef`, and files |
+| M5 | Tasks, device registration, push (FCM through firebase-admin) | **Next** | |
 | M6 | AI Copilot: chat (`expo/fetch` streaming), then a voice spike | Planned | |
 | M7 | Hardening: Crashlytics, accessibility, performance, Maestro, biometric lock, icons and splash, store listings, TestFlight and Play internal testing | Planned | |
 
@@ -100,7 +100,7 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 
 **Later, if agents ask:** older timeline entries (`activityPage`) and follow-ups (`followUpPage`).
 
-## M4 Inbox (in progress)
+## M4 Inbox (done)
 
 **Done** (details in [../MOBILE_APP.md](../MOBILE_APP.md#inbox-m4)): `GET /api/mobile/inbox`, `/api/mobile/inbox/[conversationId]` and `/messages`, built from the web inbox's own member-scoped reads by `src/modules/mobile/inbox.ts`; the Inbox tab with a badge; the conversation thread; text replies through the web's Send; read marks. Tests: `tests/mobile-inbox.test.ts` (4) and app tests for the row, bubbles, reply rules and request paths.
 
@@ -109,9 +109,11 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 
 - WhatsApp templates: the `conversation-template` modal (approved templates, blanks with quick fills, live preview) through send-now with `template`; `inbox/whatsapp-templates.ts` is shared. Templates with a file header stay on the web until files are done.
 
-**Next, in order:**
-1. **Files:** open received attachments (`GET .../attachments/[attachmentId]`, with the bearer token) and send photos and documents (`.../replies/media`).
-2. Then M5: push notifications replace the 10 and 30 second checks.
+- Files: received photos inline (expo-image with the bearer header, memory cache only) and full screen (`attachment` modal); other files downloaded to the cache and opened with `File.preview`; sending one file with a caption from `File.pickFileAsync` through `.../replies/media` (raw bytes via Expo's native fetch, `api.request({ raw })`). All on `expo-file-system`, so no new native package.
+
+**Later, if agents ask:** camera capture (`expo-image-picker`, a new build), formatted email, templates with a file header, replies waiting for approval on the phone.
+
+**Next: M5, tasks and push notifications.** Device registration (a `MobileDevice` table and migration, which needs the owner's approval for staging), FCM through firebase-admin, payloads with IDs and a short title only, and a Tasks tab. Push then replaces the inbox's 10 and 30 second checks.
 
 All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-date.ts` helpers.
 
@@ -155,4 +157,5 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
 - **React Compiler lint and Reanimated:** assigning `shared.value = ...` in a handler fails `react-hooks/immutability`; use `shared.set(...)` and `shared.get()`.
 - **jest-expo mocks native modules,** so `requireOptionalNativeModule` finds them under Jest; do not test the "missing module" fallback by asserting null there.
 - **Strict TypeScript across shared files:** the app's `noUncheckedIndexedAccess` also checks web files reached through `packages/shared` (a regex match index in `inbox/whatsapp-templates.ts` needed a guard).
+- **Use what ships with Expo first.** `expo-file-system` (in every Expo build) picks files (`File.pickFileAsync`), downloads with headers and previews files (`File.preview`); `expo-document-picker` and `expo-sharing` were not needed.
 - **Toggle chips in tests:** React Native Testing Library's `toBeChecked()` does not accept the `togglebutton` role; check `accessibilityState` instead.

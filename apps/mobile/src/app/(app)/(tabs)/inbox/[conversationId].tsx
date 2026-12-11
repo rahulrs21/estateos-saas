@@ -1,13 +1,14 @@
-import { CHANNEL_LABELS, STATUS_LABELS } from "@estateos/shared/inbox";
-import { sendNowMessage, type MobileConversation, type MobileMessage } from "@estateos/shared/mobile";
+import { CHANNEL_LABELS, MAX_CAPTION_CHARS, STATUS_LABELS } from "@estateos/shared/inbox";
+import { sendNowMessage, type MobileConversation, type MobileMessage, type SendNowOutcome } from "@estateos/shared/mobile";
 import { minTouchTarget, radius, spacing, typography } from "@estateos/shared/tokens";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
-import { isConversationId, MAX_REPLY_LENGTH, useAssignConversation, useConversation, useMarkRead, useMessages, useSendReply } from "@/api/inbox";
+import { attachmentPath, isConversationId, MAX_REPLY_LENGTH, useAssignConversation, useConversation, useMarkRead, useMessages, useSendFile, useSendReply } from "@/api/inbox";
+import { useSession } from "@/auth/session";
 import { Button } from "@/design/button";
 import { Gradient } from "@/design/gradient";
 import { Icon } from "@/design/icon";
@@ -18,9 +19,10 @@ import { useTheme } from "@/design/theme";
 import { useToast } from "@/design/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { CHANNEL_ICONS } from "@/features/inbox/conversation-row";
-import { MessageBubble } from "@/features/inbox/message-bubble";
+import { formatSize, MessageBubble } from "@/features/inbox/message-bubble";
 import { blockedReason } from "@/features/inbox/reply-rules";
 import { dubaiDaysFrom } from "@/lib/dates";
+import { kindLabel, openReceivedFile, pickAttachment, type PickedFile } from "@/lib/files";
 
 type Row = { kind: "message"; message: MobileMessage } | { kind: "day"; key: string; label: string };
 
@@ -53,6 +55,27 @@ function Thread({ data }: { data: MobileConversation }) {
   const { conversation } = data;
   const messages = useMessages(data.companyId, conversation.id);
   const markRead = useMarkRead(data.companyId, conversation.id);
+  const { api } = useSession();
+  const toast = useToast();
+  const [opening, setOpening] = useState<string | null>(null);
+
+  // A document, video or voice note: downloaded with the member's sign-in, then shown in the phone's viewer.
+  const openFile = useCallback(async (file: MobileMessage["attachments"][number]) => {
+    if (opening) return;
+    setOpening(file.fileName);
+    try {
+      const source = await api.authorized(attachmentPath(conversation.id, file.id));
+      await openReceivedFile(source, file.id, file.fileName, file.mimeType);
+    } catch (error) {
+      toast(error instanceof ApiError ? error.message : "This file could not be opened on this phone. Open it on the web instead.", "error");
+    } finally {
+      setOpening(null);
+    }
+  }, [api, conversation.id, opening, toast]);
+
+  const openPhoto = useCallback((file: MobileMessage["attachments"][number]) => {
+    router.push({ pathname: "/attachment", params: { conversationId: conversation.id, attachmentId: file.id, name: file.fileName, mimeType: file.mimeType } });
+  }, [conversation.id]);
   const marked = useRef(false);
 
   // Opening the conversation reads it, as on the web; once per visit.
@@ -106,7 +129,7 @@ function Thread({ data }: { data: MobileConversation }) {
           data={rows}
           keyExtractor={row => (row.kind === "message" ? row.message.id : row.key)}
           renderItem={({ item }) => item.kind === "message"
-            ? <MessageBubble message={item.message} />
+            ? <MessageBubble message={item.message} conversationId={conversation.id} onOpenFile={openFile} onOpenPhoto={openPhoto} />
             : <Text variant="caption" tone="muted" align="center" style={styles.day} accessibilityRole="header">{item.label}</Text>}
           onEndReachedThreshold={0.4}
           onEndReached={() => {
@@ -119,6 +142,12 @@ function Thread({ data }: { data: MobileConversation }) {
           keyboardShouldPersistTaps="handled"
         />
       )}
+      {opening ? (
+        <View style={[styles.opening, { backgroundColor: materials.glassStrong }]} accessibilityLiveRegion="polite">
+          <ActivityIndicator color={colors.primary} size="small" />
+          <Text variant="footnote" weight="600" numberOfLines={1}>Opening {opening}…</Text>
+        </View>
+      ) : null}
       <Composer data={data} />
     </KeyboardAvoidingView>
   );
@@ -167,21 +196,54 @@ function Composer({ data }: { data: MobileConversation }) {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const send = useSendReply(data.companyId, data.conversation.id);
+  const sendFile = useSendFile(data.companyId, data.conversation.id);
   const [text, setText] = useState("");
+  const [picked, setPicked] = useState<PickedFile | null>(null);
   const blocked = blockedReason(data);
   const content = text.trim();
+  const busy = send.isPending || sendFile.isPending;
+  const canSend = Boolean(picked || content) && !busy;
+
+  function report(outcome: SendNowOutcome) {
+    const result = sendNowMessage(outcome, data.composer.sendMode);
+    toast(result.message, result.tone);
+  }
 
   function submit() {
-    if (!content || send.isPending) return;
+    if (!canSend) return;
+    const failed = (error: unknown) => toast(error instanceof ApiError ? error.message : picked ? "The file could not be sent. Try again." : "The reply could not be sent. Try again.", "error");
+    if (picked) {
+      // The typed text goes as the file's caption, as in WhatsApp.
+      sendFile.mutate({ picked, caption: content }, {
+        onSuccess: outcome => { report(outcome); setPicked(null); setText(""); },
+        onError: failed,
+      });
+      return;
+    }
     send.mutate({ content }, {
-      onSuccess: outcome => {
-        const result = sendNowMessage(outcome, data.composer.sendMode);
-        toast(result.message, result.tone);
-        // The reply is saved on the server whatever happened, so it is not sent twice from here.
-        setText("");
-      },
-      onError: error => toast(error instanceof ApiError ? error.message : "The reply could not be sent. Try again.", "error"),
+      // The reply is saved on the server whatever happened, so it is not sent twice from here.
+      onSuccess: outcome => { report(outcome); setText(""); },
+      onError: failed,
     });
+  }
+
+  async function attach(kind: "media" | "document") {
+    try {
+      const outcome = await pickAttachment(kind);
+      if (!outcome) return;
+      if (!outcome.ok) toast(outcome.message, "error");
+      else setPicked(outcome.picked);
+    } catch {
+      toast("The file could not be read. Try another one.", "error");
+    }
+  }
+
+  function chooseAttachment() {
+    Alert.alert("Attach a file", "WhatsApp accepts JPEG or PNG photos (up to 5 MB), MP4 videos (16 MB), and PDF, Word, Excel or PowerPoint documents (25 MB).", [
+      { text: "Photo or video", onPress: () => { void attach("media"); } },
+      { text: "Document", onPress: () => { void attach("document"); } },
+      { text: "Cancel", style: "cancel" },
+    ]);
   }
 
   const openTemplates = () => router.push({ pathname: "/conversation-template", params: { conversationId: data.conversation.id } });
@@ -205,14 +267,41 @@ function Composer({ data }: { data: MobileConversation }) {
           {[data.composer.approvalRequired ? "Replies go for approval before they are sent." : null, data.openReplies ? `${data.openReplies} unsent ${data.openReplies === 1 ? "reply is" : "replies are"} in Replies on the web.` : null].filter(Boolean).join(" ")}
         </Text>
       ) : null}
+      {picked ? (
+        <View style={[styles.picked, { backgroundColor: colors.card, borderColor: materials.glassBorder }]} accessible accessibilityLabel={`Attached ${kindLabel(picked.kind).toLowerCase()}: ${picked.name}, ${formatSize(picked.size)}`}>
+          <View style={[styles.pickedIcon, { backgroundColor: colors.muted }]}>
+            <Icon name={picked.kind === "IMAGE" ? "photo" : picked.kind === "VIDEO" ? "play" : "attachment"} size={18} color={colors.primary} />
+          </View>
+          <View style={styles.fill}>
+            <Text variant="footnote" weight="700" numberOfLines={1}>{picked.name}</Text>
+            <Text variant="caption" tone="muted">{`${kindLabel(picked.kind)} · ${formatSize(picked.size)}`}</Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Remove the attachment" hitSlop={10} disabled={busy} onPress={() => setPicked(null)}>
+            <Icon name="clear" size={20} color={colors.mutedForeground} />
+          </Pressable>
+        </View>
+      ) : null}
       <View style={styles.inputRow}>
-        {data.composer.templates ? (
+        {data.composer.media && !picked ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Attach a photo, video or document"
+            hitSlop={6}
+            disabled={busy}
+            onPress={chooseAttachment}
+            style={({ pressed }) => [styles.tool, { borderColor: colors.input }, pressed ? styles.pressed : null]}
+          >
+            <Icon name="attachment" size={20} color={colors.mutedForeground} />
+          </Pressable>
+        ) : null}
+        {data.composer.templates && !picked ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Choose a WhatsApp template"
             hitSlop={6}
+            disabled={busy}
             onPress={openTemplates}
-            style={({ pressed }) => [styles.template, { borderColor: colors.input }, pressed ? styles.pressed : null]}
+            style={({ pressed }) => [styles.tool, { borderColor: colors.input }, pressed ? styles.pressed : null]}
           >
             <Icon name="template" size={20} color={colors.mutedForeground} />
           </Pressable>
@@ -220,26 +309,26 @@ function Composer({ data }: { data: MobileConversation }) {
         <TextInput
           value={text}
           onChangeText={setText}
-          placeholder={data.conversation.channel === "EMAIL" ? "Write an email reply" : "Write a message"}
+          placeholder={picked ? "Add a caption (optional)" : data.conversation.channel === "EMAIL" ? "Write an email reply" : "Write a message"}
           placeholderTextColor={colors.mutedForeground}
           selectionColor={colors.primary}
-          accessibilityLabel="Reply"
+          accessibilityLabel={picked ? "Caption" : "Reply"}
           multiline
-          maxLength={MAX_REPLY_LENGTH}
-          editable={!send.isPending}
+          maxLength={picked ? MAX_CAPTION_CHARS : MAX_REPLY_LENGTH}
+          editable={!busy}
           maxFontSizeMultiplier={1.4}
           style={[styles.input, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.input }]}
         />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={data.composer.approvalRequired ? "Send for approval" : "Send"}
-          accessibilityState={{ disabled: !content || send.isPending, busy: send.isPending }}
-          disabled={!content || send.isPending}
+          accessibilityState={{ disabled: !canSend, busy }}
+          disabled={!canSend}
           onPress={submit}
-          style={({ pressed }) => [styles.send, !content ? styles.disabled : null, pressed ? styles.pressed : null]}
+          style={({ pressed }) => [styles.send, !canSend && !busy ? styles.disabled : null, pressed ? styles.pressed : null]}
         >
           <Gradient colors={materials.brand} style={styles.sendFill}>
-            {send.isPending ? <ActivityIndicator color={materials.brandText} /> : <Icon name="send" size={18} color={materials.brandText} />}
+            {busy ? <ActivityIndicator color={materials.brandText} /> : <Icon name="send" size={18} color={materials.brandText} />}
           </Gradient>
         </Pressable>
       </View>
@@ -276,5 +365,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   blocked: { gap: spacing[3], borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing[4], paddingTop: spacing[3] },
   blockedText: { flexDirection: "row", gap: spacing[2], alignItems: "flex-start" },
-  template: { width: minTouchTarget, height: minTouchTarget, borderRadius: minTouchTarget / 2, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  tool: { width: minTouchTarget, height: minTouchTarget, borderRadius: minTouchTarget / 2, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  picked: { flexDirection: "row", alignItems: "center", gap: spacing[3], padding: spacing[2] + 2, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
+  pickedIcon: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  opening: { position: "absolute", top: spacing[3], alignSelf: "center", flexDirection: "row", alignItems: "center", gap: spacing[2], paddingHorizontal: spacing[4], paddingVertical: spacing[2], borderRadius: 999 },
 });

@@ -32,7 +32,7 @@ const base = (permissions: Partial<MobileConversation["permissions"]>): MobileCo
     assignee: { id: "m1", name: "Aisha Rahman" }, lead: null, adHeadline: null, revision: 3, contact: null, channelName: null, serviceWindow: null,
   },
   permissions: { me: "me", assignOthers: false, takeForSelf: false, statuses: ["PENDING", "RESOLVED", "CLOSED"], ...permissions },
-  composer: { sendMode: "WHATSAPP", approvalRequired: false, templateOnly: false, templates: false, note: "" },
+  composer: { sendMode: "WHATSAPP", approvalRequired: false, templateOnly: false, templates: false, media: false, note: "" },
   openReplies: 0,
   notes: [{ id: "n1", body: "Prefers calls after 6 PM", createdAt: "2026-12-09T08:00:00.000Z", author: "Aisha Rahman" }],
 });

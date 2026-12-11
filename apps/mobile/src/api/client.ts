@@ -28,6 +28,8 @@ export interface ApiClientOptions {
   /** Called when the server still refuses a fresh token: the session is over on this device. */
   onSessionEnded?: () => void;
   fetch?: typeof fetch;
+  /** Sends raw bytes (file uploads); Expo's native fetch by default, which streams binary bodies reliably. */
+  uploadFetch?: typeof fetch;
   timeoutMs?: number;
 }
 
@@ -41,28 +43,34 @@ export interface RequestOptions<T> {
   /** Endpoints that need no sign-in, such as the app's version policy. */
   publicEndpoint?: boolean;
   signal?: AbortSignal;
+  /** A raw body instead of JSON (a file upload), with its type and any extra headers. */
+  raw?: { bytes: Uint8Array; contentType: string; headers?: Record<string, string> };
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;
 
-export function createApiClient({ baseUrl, getToken, onSessionEnded, fetch: send = fetch, timeoutMs = 20_000 }: ApiClientOptions) {
+export function createApiClient({ baseUrl, getToken, onSessionEnded, fetch: send = fetch, uploadFetch, timeoutMs = 20_000 }: ApiClientOptions) {
   const origin = baseUrl.replace(/\/+$/, "");
+  const isApiPath = (path: string) => /^\/api\/[A-Za-z0-9/_\-.?=&%]*$/.test(path) && !path.includes("..");
 
   async function attempt(path: string, options: RequestOptions<unknown>, token: string | null) {
-    const headers: Record<string, string> = { Accept: "application/json" };
+    const headers: Record<string, string> = { Accept: "application/json", ...options.raw?.headers };
     if (token) headers.Authorization = `Bearer ${token}`;
-    if (options.body !== undefined) headers["Content-Type"] = "application/json";
+    if (options.raw) headers["Content-Type"] = options.raw.contentType;
+    else if (options.body !== undefined) headers["Content-Type"] = "application/json";
     if (options.organizationId) headers["x-estateos-organization"] = options.organizationId;
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    // Uploads get longer: a 25 MB document on a phone connection.
+    const timer = setTimeout(() => controller.abort(), options.raw ? Math.max(timeoutMs, 120_000) : timeoutMs);
+    const sender = options.raw ? uploadFetch ?? defaultUploadFetch() : send;
     const abort = () => controller.abort();
     options.signal?.addEventListener("abort", abort);
     try {
-      return await send(origin + path, {
+      return await sender(origin + path, {
         method: options.method ?? "GET",
         headers,
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body: options.raw ? (options.raw.bytes as unknown as BodyInit) : options.body === undefined ? undefined : JSON.stringify(options.body),
         signal: controller.signal,
       });
     } catch {
@@ -77,7 +85,7 @@ export function createApiClient({ baseUrl, getToken, onSessionEnded, fetch: send
 
   async function request<T>(path: string, options: RequestOptions<T>): Promise<T> {
     // The token only ever goes to this server's API, never to another host or a page.
-    if (!/^\/api\/[A-Za-z0-9/_\-.?=&%]*$/.test(path) || path.includes("..")) {
+    if (!isApiPath(path)) {
       throw new ApiError(0, "INVALID_PATH", "This request is not allowed.");
     }
     let token: string | null = null;
@@ -111,5 +119,22 @@ export function createApiClient({ baseUrl, getToken, onSessionEnded, fetch: send
     return parsed.data;
   }
 
-  return { request };
+  /**
+   * The full address and sign-in header for an API file (a received photo or document), for
+   * components that fetch it themselves, such as the image view or a download.
+   */
+  async function authorized(path: string) {
+    if (!isApiPath(path)) throw new ApiError(0, "INVALID_PATH", "This request is not allowed.");
+    const token = await getToken(false);
+    if (!token) throw new ApiError(401, "UNAUTHENTICATED", "Sign in to continue.");
+    return { uri: origin + path, headers: { Authorization: `Bearer ${token}` } };
+  }
+
+  return { request, authorized };
+}
+
+/** Expo's native fetch, loaded on first upload so tests and plain requests never touch it. */
+function defaultUploadFetch(): typeof fetch {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded on first upload only
+  return require("expo/fetch").fetch as typeof fetch;
 }

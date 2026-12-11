@@ -141,6 +141,18 @@ export default function SignedInLayout() {
             }}
           />
           <Stack.Screen
+            name="attachment"
+            options={{
+              presentation: "fullScreenModal",
+              title: "Photo",
+              headerShadowVisible: false,
+              headerTintColor: "#ffffff",
+              headerStyle: { backgroundColor: "#000000" },
+              headerTitleStyle: { color: "#ffffff" },
+              contentStyle: { backgroundColor: "#000000" },
+            }}
+          />
+          <Stack.Screen
             name="conversation-link"
             options={{
               presentation: "modal",

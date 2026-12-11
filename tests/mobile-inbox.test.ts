@@ -32,13 +32,14 @@ test("GET /api/mobile/inbox/[id] carries the web reply panel's rules and counts 
     permissions: { me: "44444444444444448444444444444444", assignOthers: false, takeForSelf: true, statuses: ["PENDING", "RESOLVED", "CLOSED"] },
     notes: [{ id: "cccccccccccc4ccc8ccccccccccccccc", body: "Prefers calls after 6 PM", createdAt: "2026-12-09T08:00:00.000Z", author: { displayName: "Aisha Rahman" } }],
   }, {
-    sendMode: "WHATSAPP", approvalRequired: true, templateOnly: true, sendingNote: "WhatsApp (test mode)",
+    sendMode: "WHATSAPP", approvalRequired: true, templateOnly: true, sendingNote: "WhatsApp (test mode)", mediaAllowed: true,
     replies: [{ stage: "PENDING_APPROVAL" }, { stage: "SENT" }, { stage: "FAILED" }, { stage: "CANCELLED" }],
   });
   assert.deepEqual(mobileConversationSchema.parse(view), view);
   assert.equal(view.permissions.me, "44444444-4444-4444-8444-444444444444");
   assert.equal(view.composer.templateOnly, true);
   assert.equal(view.composer.templates, true, "a real WhatsApp conversation on a channel can send templates");
+  assert.equal(view.composer.media, true, "files follow the web's own rule (listReplies' mediaAllowed)");
   assert.equal(view.openReplies, 2, "waiting for approval and failed replies are open; sent and cancelled are done");
   assert.equal(view.conversation.channelName, "Sales WhatsApp");
   assert.deepEqual(view.notes, [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", body: "Prefers calls after 6 PM", createdAt: "2026-12-09T08:00:00.000Z", author: "Aisha Rahman" }]);
@@ -59,6 +60,7 @@ test("messages hide redacted text and keep only what the app shows of attachment
   assert.equal(view.messages[1]?.redacted, true);
   assert.equal(view.messages[1]?.author, "Aisha");
   assert.ok(!JSON.stringify(view).includes("orgs/x/y"), "storage paths stay on the server");
+  assert.equal(view.messages[2]?.attachments[0]?.mediaError, null);
 });
 
 test("Send outcomes read like the web's", () => {
@@ -103,8 +105,17 @@ test("simulated and website conversations never offer templates", () => {
   const detail = (overrides: Record<string, unknown>) => toMobileConversation(company, {
     ...row, revision: 1, simulated: false, channelConnectionId: "99999999-9999-4999-8999-999999999999", lead: null, serviceWindow: null,
     permissions: { me: "m", assignOthers: true, takeForSelf: false, statuses: [] }, notes: [], ...overrides,
-  }, { sendMode: "SIMULATOR", approvalRequired: false, templateOnly: false, sendingNote: "", replies: [] });
+  }, { sendMode: "SIMULATOR", approvalRequired: false, templateOnly: false, sendingNote: "", mediaAllowed: false, replies: [] });
   assert.equal(detail({ simulated: true }).composer.templates, false);
   assert.equal(detail({ channel: "WEBSITE" }).composer.templates, false);
   assert.equal(detail({ channelConnectionId: null }).composer.templates, false);
+});
+
+test("files: WhatsApp's limits per kind are checked before anything is uploaded", async () => {
+  const { whatsappMediaKind, mediaCaption, MAX_CAPTION_CHARS } = await import("../src/modules/inbox/outbound-media");
+  assert.deepEqual(whatsappMediaKind({ mimeType: "image/jpeg" }, 2 * 1024 * 1024), { ok: true, kind: "IMAGE" });
+  assert.match((whatsappMediaKind({ mimeType: "image/jpeg" }, 6 * 1024 * 1024) as { message: string }).message, /at most 5 MB/);
+  assert.match((whatsappMediaKind({ mimeType: "image/webp" }, 1000) as { message: string }).message, /JPEG or PNG/);
+  assert.deepEqual(whatsappMediaKind({ mimeType: "application/pdf" }, 20 * 1024 * 1024), { ok: true, kind: "DOCUMENT" });
+  assert.equal(mediaCaption("x".repeat(MAX_CAPTION_CHARS + 1)).ok, false);
 });

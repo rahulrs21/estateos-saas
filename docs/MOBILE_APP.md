@@ -10,8 +10,8 @@ A native iOS and Android app for agents in the field. For the plan, the decision
 | M1 | Server accepts Firebase ID tokens (`Authorization: Bearer`) next to session cookies; public `/api/mobile/config` | Done |
 | M2 | App shell: design system, sign-in, company switcher, tabs, API client | Done (verified on an Android phone) |
 | M3 | Leads and pipeline: list, lead screen, stages, notes, create and edit, follow-ups, assignment, Home leads card | Done |
-| M4 | Inbox (WhatsApp and email) | In progress: list, conversation, replies, read marks, assignment, status, notes, lead link and WhatsApp templates done; files next |
-| M5 | Tasks and push notifications (FCM through firebase-admin), including device registration | Planned |
+| M4 | Inbox (WhatsApp and email) | Done: list, conversation, replies, read marks, assignment, status, notes, lead link, WhatsApp templates and files |
+| M5 | Tasks and push notifications (FCM through firebase-admin), including device registration | Next |
 | M6 | AI Copilot: chat, then voice after a spike | Planned |
 | M7 | Hardening, store listings, TestFlight and Play internal testing | Planned |
 
@@ -114,7 +114,7 @@ Deferred: the biometric app lock moves to M7 (hardening). Toasts shipped with th
 - Details (top right of a conversation): the customer, status (only the moves the current status allows, `STATUS_ACTIONS`), priority, and assignment: owners, admins and managers pick any member or Unassigned (`GET /api/inbox/assignees`); agents get "Assign to me", also shown in the conversation header. Changes use the web's `POST .../state` and `.../assign` with the conversation's `revision`, so a change made meanwhile by someone else is refused and the conversation reloads.
 - Customer (in Details): the linked lead (tap to open it), "Link to a lead" (search the leads the member can access; `POST .../link` with the web's wording about whether the sender's number or email is on the record), "Create a lead from this conversation" for WhatsApp and email (the lead form, prefilled from the conversation through `GET /api/mobile/lead-form?fromConversationId=`; the server links the new lead and gives it the conversation's source), and Unlink.
 - Internal notes (in Details): add one (4,000 characters, `POST .../notes`) and read the latest 50, newest first. Notes are never sent to the customer.
-- Files are named with their size; opening them and formatted email stay on the web for now.
+- Files: received photos show in the conversation (fetched with the member's sign-in through the authorized attachment route, `?inline=1`, and kept in memory only) and open full screen; documents, videos and voice notes download into the app's cache and open in the phone's own viewer (`File.preview`), with "Open" on a photo doing the same. Files that never arrived say why (`mediaError`). The paperclip (real WhatsApp conversations within the 24-hour window, the web's `mediaAllowed`) attaches one JPEG or PNG photo, MP4 video, or PDF, Word, Excel or PowerPoint document from the system file picker; WhatsApp's limits are checked on the phone with the shared `inbox/outbound-media.ts`, the typed text becomes the caption, and the raw file goes to the web's `POST .../replies/media` (`x-file-name`, `x-caption`, `x-send: 1`), which checks the content again and sends it or sends it for approval. All of this uses `expo-file-system`, which ships with Expo, so it needs no new build. Formatted email stays on the web; taking a photo with the camera needs `expo-image-picker` and a new build.
 
 **Server**
 

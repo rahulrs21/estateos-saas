@@ -18,6 +18,7 @@ import { z } from "zod";
 
 import { useIdentity, useSession } from "@/auth/session";
 import { useToast } from "@/design/toast";
+import type { PickedFile } from "@/lib/files";
 import { appConfig } from "@/lib/app-config";
 
 import { ApiError } from "./client";
@@ -255,6 +256,53 @@ export function useLinkConversation(companyId: string, id: string) {
       queryClient.invalidateQueries({ queryKey: inboxKeys.all(companyId) }),
       queryClient.invalidateQueries({ queryKey: [companyId, "leads"] }),
     ]),
+  });
+}
+
+/**
+ * Sends one photo, video or document on WhatsApp through the web's own endpoint
+ * (POST .../replies/media): drafted, checked by content and sent, or sent for approval, like Send.
+ */
+export function useSendFile(companyId: string, id: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ picked, caption }: { picked: PickedFile; caption: string }) => {
+      const bytes = new Uint8Array(await picked.file.arrayBuffer());
+      return api.request(`/api/inbox/conversations/${id}/replies/media`, {
+        method: "POST",
+        schema: sendNowOutcomeSchema,
+        organizationId: companyId,
+        raw: {
+          bytes,
+          contentType: picked.mimeType,
+          headers: { "x-file-name": encodeURIComponent(picked.name), "x-caption": encodeURIComponent(caption.trim()), "x-send": "1" },
+        },
+      });
+    },
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: inboxKeys.messages(companyId, id) }),
+      queryClient.invalidateQueries({ queryKey: inboxKeys.conversation(companyId, id) }),
+      queryClient.invalidateQueries({ queryKey: [companyId, "inbox", "list"] }),
+    ]),
+  });
+}
+
+export const attachmentPath = (conversationId: string, attachmentId: string, inline = false) =>
+  `/api/inbox/conversations/${conversationId}/attachments/${attachmentId}${inline ? "?inline=1" : ""}`;
+
+/**
+ * The signed-in address of a received file, for the image view. Firebase ID tokens last an hour,
+ * so the address is renewed well before then.
+ */
+export function useFileSource(path: string | null) {
+  const { api } = useSession();
+  return useQuery({
+    queryKey: ["file-source", path],
+    enabled: path !== null,
+    staleTime: 20 * 60_000,
+    gcTime: 30 * 60_000,
+    queryFn: () => api.authorized(path!),
   });
 }
 

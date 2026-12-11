@@ -74,6 +74,8 @@ export const mobileConversationSchema = z.object({
     templateOnly: z.boolean(),
     /** Approved WhatsApp templates can be sent here (a real WhatsApp conversation on a connected channel). */
     templates: z.boolean(),
+    /** A photo, video or document can be sent here (real WhatsApp conversations, within the 24-hour window). */
+    media: z.boolean(),
     note: z.string(),
   }),
   /** Replies not yet sent (drafts, waiting for approval, failed), which are handled on the web for now. */
@@ -96,7 +98,16 @@ export const mobileMessageSchema = z.object({
   createdAt: z.string(),
   /** The member who sent an outbound message. */
   author: text,
-  attachments: z.array(z.object({ id, fileName: z.string(), mimeType: z.string(), sizeBytes: count, available: z.boolean(), downloading: z.boolean() })),
+  attachments: z.array(z.object({
+    id,
+    fileName: z.string(),
+    mimeType: z.string(),
+    sizeBytes: count,
+    available: z.boolean(),
+    downloading: z.boolean(),
+    /** Why a WhatsApp file was not stored (it is then not available). */
+    mediaError: text,
+  })),
 });
 export type MobileMessage = z.infer<typeof mobileMessageSchema>;
 
@@ -194,6 +205,7 @@ interface RepliesRow {
   approvalRequired: boolean;
   templateOnly: boolean;
   sendingNote: string;
+  mediaAllowed: boolean;
   replies: { stage: string }[];
 }
 
@@ -222,6 +234,7 @@ export function toMobileConversation(companyId: string, conversation: Conversati
       templateOnly: replies.templateOnly,
       // The web offers templates on the same condition (conversation-pane.tsx).
       templates: conversation.channel === "WHATSAPP" && !conversation.simulated && Boolean(conversation.channelConnectionId),
+      media: replies.mediaAllowed,
       note: replies.sendingNote,
     },
     openReplies: replies.replies.filter(reply => OPEN_REPLY_STAGES.includes(reply.stage)).length,
@@ -239,7 +252,7 @@ interface MessageRow {
   deliveryStatus: string;
   createdAt: string;
   author?: { displayName: string } | null;
-  attachments: { id: string; fileName: string; mimeType: string; sizeBytes: number; available: boolean; downloading: boolean }[];
+  attachments: { id: string; fileName: string; mimeType: string; sizeBytes: number; available: boolean; downloading: boolean; mediaError?: string | null }[];
 }
 
 export function toMobileMessages(data: { messages: MessageRow[]; earlierCursor: string | null }): MobileMessages {
@@ -254,7 +267,9 @@ export function toMobileMessages(data: { messages: MessageRow[]; earlierCursor: 
       deliveryStatus: row.deliveryStatus as MobileMessage["deliveryStatus"],
       createdAt: row.createdAt,
       author: clean(row.author?.displayName),
-      attachments: row.attachments.map(({ id: attachmentId, fileName, mimeType, sizeBytes, available, downloading }) => ({ id: canonical(attachmentId), fileName, mimeType, sizeBytes, available, downloading })),
+      attachments: row.attachments.map(({ id: attachmentId, fileName, mimeType, sizeBytes, available, downloading, mediaError }) => ({
+        id: canonical(attachmentId), fileName, mimeType, sizeBytes, available, downloading, mediaError: available ? null : clean(mediaError),
+      })),
     })),
     earlierCursor: data.earlierCursor,
   };

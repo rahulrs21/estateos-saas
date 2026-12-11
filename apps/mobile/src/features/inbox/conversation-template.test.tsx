@@ -30,7 +30,7 @@ const mockConversation: MobileConversation = {
     assignee: null, lead: null, adHeadline: null, revision: 1, contact: { id: "c9", name: "Omar Haddad" }, channelName: null, serviceWindow: { open: false, closesAt: null },
   },
   permissions: { me: "m", assignOthers: false, takeForSelf: false, statuses: [] },
-  composer: { sendMode: "WHATSAPP", approvalRequired: true, templateOnly: true, templates: true, note: "" },
+  composer: { sendMode: "WHATSAPP", approvalRequired: true, templateOnly: true, templates: true, media: false, note: "" },
   openReplies: 0,
   notes: [],
 };
