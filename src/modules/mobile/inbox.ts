@@ -70,8 +70,10 @@ export const mobileConversationSchema = z.object({
     /** WHATSAPP, EMAIL or SIMULATOR when replies can leave EstateOS; null when they cannot. */
     sendMode: text,
     approvalRequired: z.boolean(),
-    /** Outside WhatsApp's 24-hour window only an approved template can go; templates are on the web for now. */
+    /** Outside WhatsApp's 24-hour window only an approved template can go. */
     templateOnly: z.boolean(),
+    /** Approved WhatsApp templates can be sent here (a real WhatsApp conversation on a connected channel). */
+    templates: z.boolean(),
     note: z.string(),
   }),
   /** Replies not yet sent (drafts, waiting for approval, failed), which are handled on the web for now. */
@@ -178,6 +180,8 @@ export function toMobileInboxList(companyId: string, data: { conversations: Conv
 
 interface ConversationDetailRow extends Omit<ConversationRow, "lead"> {
   revision: number;
+  simulated: boolean;
+  channelConnectionId: string | null;
   lead?: { id: string; fullName: string; status: string } | null;
   channelConnection?: { displayName?: string | null } | null;
   serviceWindow: { open: boolean; closesAt: string | null } | null;
@@ -216,6 +220,8 @@ export function toMobileConversation(companyId: string, conversation: Conversati
       sendMode: replies.sendMode,
       approvalRequired: replies.approvalRequired,
       templateOnly: replies.templateOnly,
+      // The web offers templates on the same condition (conversation-pane.tsx).
+      templates: conversation.channel === "WHATSAPP" && !conversation.simulated && Boolean(conversation.channelConnectionId),
       note: replies.sendingNote,
     },
     openReplies: replies.replies.filter(reply => OPEN_REPLY_STAGES.includes(reply.stage)).length,
@@ -276,3 +282,39 @@ export function linkMessage(result: { identityMatches: boolean }, linked: boolea
 }
 
 export const linkResultSchema = z.object({ identityMatches: z.boolean() });
+
+/** GET /api/inbox/conversations/[id]/templates: the channel's approved templates, and the others with why they cannot be sent. */
+export const conversationTemplatesSchema = z.object({
+  templates: z.array(z.object({
+    id: text,
+    name: z.string(),
+    language: z.string(),
+    status: z.string(),
+    category: z.string(),
+    format: z.enum(["POSITIONAL", "NAMED"]),
+    header: text,
+    body: z.string(),
+    footer: text,
+    buttons: z.array(z.object({ type: z.string(), text: z.string() })),
+    headerMedia: z.enum(["IMAGE", "VIDEO", "DOCUMENT"]).nullable(),
+    variables: z.array(z.object({ id: z.string(), part: z.enum(["HEADER", "BODY"]), key: z.string(), example: text })),
+    supported: z.boolean(),
+    unsupportedReason: text,
+  })),
+  others: z.array(z.object({ name: z.string(), language: z.string(), status: z.string(), reason: text })),
+});
+export type ConversationTemplates = z.infer<typeof conversationTemplatesSchema>;
+
+/**
+ * Values the member can drop into a template's blanks with one tap, as on the web: the customer's
+ * name and first name, the member's name and the company. A phone number is never offered as a name.
+ */
+export function templateQuickFills(input: { customerName: string | null; memberName: string | null; companyName: string }) {
+  const first = (input.customerName ?? "").trim().split(/\s+/)[0] ?? "";
+  return [
+    { label: "Customer name", value: (input.customerName ?? "").trim() },
+    { label: "First name", value: first },
+    { label: "Your name", value: (input.memberName ?? "").trim() },
+    { label: "Company", value: input.companyName.trim() },
+  ].filter(fill => fill.value && !/^\+?\d[\d\s]+$/.test(fill.value));
+}

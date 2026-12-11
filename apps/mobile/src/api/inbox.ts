@@ -1,5 +1,6 @@
 import {
   assignmentMessage,
+  conversationTemplatesSchema,
   inboxAssigneesSchema,
   linkMessage,
   linkResultSchema,
@@ -127,12 +128,20 @@ export function useMarkRead(companyId: string, id: string) {
  * The message box's Send, through the web's own endpoint: the reply is drafted, checked and sent,
  * or goes for approval when the company requires it. Every step and rule is the server's.
  */
+/** A reply: written text, or an approved WhatsApp template with its blanks filled. */
+export type ReplyBody = { content: string } | { template: { name: string; language: string; values: Record<string, string> } };
+
 export function useSendReply(companyId: string, id: string) {
   const { api } = useSession();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (content: string) =>
-      api.request(`/api/inbox/conversations/${id}/replies/send-now`, { method: "POST", body: { content: content.trim() }, schema: sendNowOutcomeSchema, organizationId: companyId }),
+    mutationFn: (reply: ReplyBody) =>
+      api.request(`/api/inbox/conversations/${id}/replies/send-now`, {
+        method: "POST",
+        body: "content" in reply ? { content: reply.content.trim() } : reply,
+        schema: sendNowOutcomeSchema,
+        organizationId: companyId,
+      }),
     onSettled: () => Promise.all([
       queryClient.invalidateQueries({ queryKey: inboxKeys.messages(companyId, id) }),
       queryClient.invalidateQueries({ queryKey: inboxKeys.conversation(companyId, id) }),
@@ -192,6 +201,21 @@ export function useAssignConversation(companyId: string, id: string) {
     (data, toMembershipId) => api.request(`/api/inbox/conversations/${id}/assign`, { method: "POST", body: { expectedRevision: data.conversation.revision, toMembershipId }, schema: z.unknown(), organizationId: companyId }),
     (toMembershipId, data) => assignmentMessage(toMembershipId, data.permissions.me),
   );
+}
+
+/**
+ * The approved templates of the conversation's WhatsApp channel, read from Meta by the server. The
+ * server limits how often they are loaded, so they are kept for a few minutes and not retried.
+ */
+export function useConversationTemplates(companyId: string, id: string, enabled: boolean) {
+  const { api } = useSession();
+  return useQuery({
+    queryKey: [companyId, "inbox", "templates", id],
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: ({ signal }) => api.request(`/api/inbox/conversations/${id}/templates`, { schema: conversationTemplatesSchema, signal }),
+  });
 }
 
 /** Adds an internal note (never sent to the customer), as in the web's details panel. */

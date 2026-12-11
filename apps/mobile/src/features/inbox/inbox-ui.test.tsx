@@ -52,7 +52,7 @@ describe("reply rules", () => {
     companyId: "c1",
     conversation: { ...conversation, revision: 1, contact: null, lead: null, channelName: null, serviceWindow: { open: true, closesAt: "2026-12-10T09:00:00.000Z" }, ...overrides.conversation },
     permissions: { me: "m", assignOthers: true, takeForSelf: false, statuses: [] },
-    composer: { sendMode: "WHATSAPP", approvalRequired: false, templateOnly: false, note: "WhatsApp (test mode)", ...overrides.composer },
+    composer: { sendMode: "WHATSAPP", approvalRequired: false, templateOnly: false, templates: false, note: "WhatsApp (test mode)", ...overrides.composer },
     openReplies: 0,
     notes: [],
   }) as MobileConversation;
@@ -66,6 +66,8 @@ describe("reply rules", () => {
     expect(blockedReason(data({ composer: { sendMode: null, note: "Sending is not connected." } }))?.text).toBe("Sending is not connected.");
     expect(blockedReason(data({ composer: { templateOnly: true }, conversation: { serviceWindow: { open: false, closesAt: "2026-12-08T09:00:00.000Z" } } }))?.text)
       .toBe("WhatsApp's 24-hour reply window is closed (it closed 8 Dec 2026, 1:00 PM). Only an approved template can be sent now; send one from EstateOS on the web.");
+    const withTemplates = blockedReason(data({ composer: { templateOnly: true, templates: true }, conversation: { serviceWindow: { open: false, closesAt: null } } }));
+    expect(withTemplates).toEqual({ icon: "clock", text: "WhatsApp's 24-hour reply window is closed. Only an approved template can be sent now.", template: true });
   });
 });
 

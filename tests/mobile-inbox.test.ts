@@ -27,7 +27,7 @@ test("GET /api/mobile/inbox matches the app's schema, with dashed IDs and the co
 
 test("GET /api/mobile/inbox/[id] carries the web reply panel's rules and counts unsent replies", () => {
   const view = toMobileConversation(company, {
-    ...row, revision: 4, lead: { ...row.lead, status: "QUALIFIED" }, channelConnection: { displayName: "Sales WhatsApp" },
+    ...row, revision: 4, simulated: false, channelConnectionId: "99999999-9999-4999-8999-999999999999", lead: { ...row.lead, status: "QUALIFIED" }, channelConnection: { displayName: "Sales WhatsApp" },
     serviceWindow: { open: false, closesAt: "2026-12-08T10:00:00.000Z" },
     permissions: { me: "44444444444444448444444444444444", assignOthers: false, takeForSelf: true, statuses: ["PENDING", "RESOLVED", "CLOSED"] },
     notes: [{ id: "cccccccccccc4ccc8ccccccccccccccc", body: "Prefers calls after 6 PM", createdAt: "2026-12-09T08:00:00.000Z", author: { displayName: "Aisha Rahman" } }],
@@ -38,6 +38,7 @@ test("GET /api/mobile/inbox/[id] carries the web reply panel's rules and counts 
   assert.deepEqual(mobileConversationSchema.parse(view), view);
   assert.equal(view.permissions.me, "44444444-4444-4444-8444-444444444444");
   assert.equal(view.composer.templateOnly, true);
+  assert.equal(view.composer.templates, true, "a real WhatsApp conversation on a channel can send templates");
   assert.equal(view.openReplies, 2, "waiting for approval and failed replies are open; sent and cancelled are done");
   assert.equal(view.conversation.channelName, "Sales WhatsApp");
   assert.deepEqual(view.notes, [{ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", body: "Prefers calls after 6 PM", createdAt: "2026-12-09T08:00:00.000Z", author: "Aisha Rahman" }]);
@@ -81,4 +82,29 @@ test("linking reads like the web: whether the sender's number or email is on the
   assert.equal(linkMessage(linkResultSchema.parse({ id: "c", identityMatches: true, sourceAdded: false }), true), "Linked; the sender's number or email matches this customer.");
   assert.match(linkMessage({ identityMatches: false }, true), /check it is the same person/);
   assert.equal(linkMessage({ identityMatches: false }, false), "Unlinked.");
+});
+
+test("templates: the channel's list parses with the app's schema, and quick fills never offer a number as a name", async () => {
+  const { conversationTemplatesSchema, templateQuickFills } = await import("../src/modules/mobile/inbox");
+  const { normalizeTemplate, renderTemplate, templateValueProblems } = await import("../src/modules/inbox/whatsapp-templates");
+  const template = normalizeTemplate({ name: "viewing_reminder", language: "en_US", status: "APPROVED", category: "UTILITY",
+    components: [{ type: "BODY", text: "Hi {{1}}, your viewing at {{2}} is confirmed.", example: { body_text: [["Omar", "Marina Gate"]] } }, { type: "FOOTER", text: "EstateOS" }] });
+  assert.ok(template);
+  const view = { templates: [template], others: [{ name: "promo_video", language: "en", status: "APPROVED", reason: "It has a location header, which EstateOS cannot send yet." }] };
+  assert.deepEqual(conversationTemplatesSchema.parse(view), view);
+  assert.deepEqual(templateValueProblems(template, { "BODY:1": "Omar" }), { "BODY:2": "Fill this in." });
+  assert.equal(renderTemplate(template, { "BODY:1": "Omar", "BODY:2": "Marina Gate" }).text, "Hi Omar, your viewing at Marina Gate is confirmed.\n\nEstateOS");
+
+  assert.deepEqual(templateQuickFills({ customerName: "Omar Haddad", memberName: "Aisha Rahman", companyName: "ProPixel" }).map(fill => fill.value), ["Omar Haddad", "Omar", "Aisha Rahman", "ProPixel"]);
+  assert.deepEqual(templateQuickFills({ customerName: "+971 50 123 4567", memberName: null, companyName: "ProPixel" }).map(fill => fill.label), ["Company"]);
+});
+
+test("simulated and website conversations never offer templates", () => {
+  const detail = (overrides: Record<string, unknown>) => toMobileConversation(company, {
+    ...row, revision: 1, simulated: false, channelConnectionId: "99999999-9999-4999-8999-999999999999", lead: null, serviceWindow: null,
+    permissions: { me: "m", assignOthers: true, takeForSelf: false, statuses: [] }, notes: [], ...overrides,
+  }, { sendMode: "SIMULATOR", approvalRequired: false, templateOnly: false, sendingNote: "", replies: [] });
+  assert.equal(detail({ simulated: true }).composer.templates, false);
+  assert.equal(detail({ channel: "WEBSITE" }).composer.templates, false);
+  assert.equal(detail({ channelConnectionId: null }).composer.templates, false);
 });

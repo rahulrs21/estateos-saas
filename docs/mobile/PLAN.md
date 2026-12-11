@@ -72,7 +72,7 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 | M1 | Bearer ID-token auth, `cookieSessionOnly`, `/api/mobile/config`, version policy | Done | `d11d747` |
 | M2 | `/api/me`, sign-in and reset, API client, Query setup, native tabs (Home, Account), company switcher, blocking screens, design system | Done; verified on an Android phone (EAS development build) on 2026-12-10 | `825eb71` |
 | M3 | Leads and pipeline: list, lead screen, stages, notes, toasts, create and edit, follow-ups, assignment, Home leads card | Done in code; tested by unit and server tests, not yet checked on a phone | `df46c0c`, `ee5c092`, `785b6e2`, `688f302`, and the Home card |
-| M4 | Inbox (WhatsApp and email) | **In progress:** list, conversation, text replies, read marks, assignment, status, notes and lead link done | `0a62e7b` (list to replies), `fa28ea9` (assignment and status) |
+| M4 | Inbox (WhatsApp and email) | **In progress:** list, conversation, replies, read marks, assignment, status, notes, lead link and templates done; files next | `0a62e7b`, `fa28ea9`, `9562a7c` (notes and lead link) |
 | M5 | Tasks, device registration, push (FCM through firebase-admin) | Planned | |
 | M6 | AI Copilot: chat (`expo/fetch` streaming), then a voice spike | Planned | |
 | M7 | Hardening: Crashlytics, accessibility, performance, Maestro, biometric lock, icons and splash, store listings, TestFlight and Play internal testing | Planned | |
@@ -106,10 +106,11 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 - Assignment and status: the `conversation-manage` modal ("Details": status, priority, assignment) and "Assign to me" for agents, through the web's `.../state` and `.../assign` with `expectedRevision`.
 - Notes and lead link: Details also shows the customer (link through the `conversation-link` search, unlink, or create a lead from the conversation with the lead form's `fromConversationId`) and internal notes (`.../notes`).
 
+- WhatsApp templates: the `conversation-template` modal (approved templates, blanks with quick fills, live preview) through send-now with `template`; `inbox/whatsapp-templates.ts` is shared. Templates with a file header stay on the web until files are done.
+
 **Next, in order:**
-1. **WhatsApp templates** outside the 24-hour window (`GET .../templates`, then Send with `template`).
-2. **Files:** open received attachments (`GET .../attachments/[attachmentId]`, with the bearer token) and send photos and documents (`.../replies/media`).
-3. Then M5: push notifications replace the 10 and 30 second checks.
+1. **Files:** open received attachments (`GET .../attachments/[attachmentId]`, with the bearer token) and send photos and documents (`.../replies/media`).
+2. Then M5: push notifications replace the 10 and 30 second checks.
 
 All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-date.ts` helpers.
 
@@ -150,4 +151,5 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
 - **Metro "Failed to start watch mode" on Windows.** Metro's fallback watcher walks every folder and gives up after 4 minutes; a Gradle build running alongside made it time out. `metro.config.js` blocks native build output (`android/`, and `build`, `.cxx` and `.gradle` inside packages).
 - **`eas init` cannot write to `app.config.ts`.** With a dynamic config, add `owner` and `extra.eas.projectId` by hand (project `@estateosapp/estateos`).
 - **Reanimated under Jest** needs `resolver: "react-native-reanimated/jest/resolver.js"` and the `react-native-reanimated/mock` in `jest.setup.js` (both in `apps/mobile/package.json`).
+- **Strict TypeScript across shared files:** the app's `noUncheckedIndexedAccess` also checks web files reached through `packages/shared` (a regex match index in `inbox/whatsapp-templates.ts` needed a guard).
 - **Toggle chips in tests:** React Native Testing Library's `toBeChecked()` does not accept the `togglebutton` role; check `accessibilityState` instead.

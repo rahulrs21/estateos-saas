@@ -172,7 +172,7 @@ function Composer({ data }: { data: MobileConversation }) {
 
   function submit() {
     if (!content || send.isPending) return;
-    send.mutate(content, {
+    send.mutate({ content }, {
       onSuccess: outcome => {
         const result = sendNowMessage(outcome, data.composer.sendMode);
         toast(result.message, result.tone);
@@ -183,11 +183,16 @@ function Composer({ data }: { data: MobileConversation }) {
     });
   }
 
+  const openTemplates = () => router.push({ pathname: "/conversation-template", params: { conversationId: data.conversation.id } });
+
   if (blocked) {
     return (
-      <View style={[styles.blocked, { borderTopColor: colors.border, backgroundColor: colors.muted, paddingBottom: insets.bottom + spacing[3] }]} accessibilityRole="text">
-        <Icon name={blocked.icon} size={16} color={colors.mutedForeground} />
-        <Text variant="footnote" tone="muted" style={styles.fill}>{blocked.text}</Text>
+      <View style={[styles.blocked, { borderTopColor: colors.border, backgroundColor: colors.muted, paddingBottom: insets.bottom + spacing[3] }]}>
+        <View style={styles.blockedText} accessibilityRole="text">
+          <Icon name={blocked.icon} size={16} color={colors.mutedForeground} />
+          <Text variant="footnote" tone="muted" style={styles.fill}>{blocked.text}</Text>
+        </View>
+        {blocked.template ? <Button title="Choose a template" variant="secondary" onPress={openTemplates} /> : null}
       </View>
     );
   }
@@ -200,6 +205,17 @@ function Composer({ data }: { data: MobileConversation }) {
         </Text>
       ) : null}
       <View style={styles.inputRow}>
+        {data.composer.templates ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Choose a WhatsApp template"
+            hitSlop={6}
+            onPress={openTemplates}
+            style={({ pressed }) => [styles.template, { borderColor: colors.input }, pressed ? styles.pressed : null]}
+          >
+            <Icon name="template" size={20} color={colors.mutedForeground} />
+          </Pressable>
+        ) : null}
         <TextInput
           value={text}
           onChangeText={setText}
@@ -254,5 +270,7 @@ const styles = StyleSheet.create({
   send: { width: minTouchTarget, height: minTouchTarget, borderRadius: minTouchTarget / 2, alignItems: "center", justifyContent: "center" },
   disabled: { opacity: 0.4 },
   pressed: { opacity: 0.7 },
-  blocked: { flexDirection: "row", gap: spacing[2], alignItems: "flex-start", borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing[4], paddingTop: spacing[3] },
+  blocked: { gap: spacing[3], borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing[4], paddingTop: spacing[3] },
+  blockedText: { flexDirection: "row", gap: spacing[2], alignItems: "flex-start" },
+  template: { width: minTouchTarget, height: minTouchTarget, borderRadius: minTouchTarget / 2, borderWidth: 1, alignItems: "center", justifyContent: "center" },
 });

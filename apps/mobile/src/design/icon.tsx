@@ -40,6 +40,7 @@ export const ICONS = {
   attachment: { ios: "paperclip", android: "attach_file" },
   lock: { ios: "lock", android: "lock" },
   inbox: { ios: "tray", android: "inbox" },
+  template: { ios: "doc.text", android: "description" },
 } as const satisfies Record<string, { ios: SymbolViewProps["name"] & string; android: NonNullable<Extract<SymbolViewProps["name"], object>["android"]> }>;
 
 export type IconName = keyof typeof ICONS;

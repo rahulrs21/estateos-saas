@@ -130,6 +130,17 @@ export default function SignedInLayout() {
             }}
           />
           <Stack.Screen
+            name="conversation-template"
+            options={{
+              presentation: "modal",
+              title: "WhatsApp template",
+              headerShadowVisible: false,
+              headerTintColor: theme.colors.primary,
+              headerStyle: { backgroundColor: theme.colors.background },
+              headerTitleStyle: { color: theme.colors.foreground },
+            }}
+          />
+          <Stack.Screen
             name="conversation-link"
             options={{
               presentation: "modal",

@@ -56,7 +56,10 @@ const clean = (value: unknown, max: number) => typeof value === "string" ? value
 
 function placeholders(text: string | null) {
   const keys: string[] = [];
-  for (const match of (text ?? "").matchAll(PLACEHOLDER)) if (!keys.includes(match[1])) keys.push(match[1]);
+  for (const match of (text ?? "").matchAll(PLACEHOLDER)) {
+    const key = match[1];
+    if (key && !keys.includes(key)) keys.push(key);
+  }
   return keys;
 }
 
