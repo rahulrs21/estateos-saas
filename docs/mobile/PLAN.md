@@ -74,7 +74,7 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 | M2 | `/api/me`, sign-in and reset, API client, Query setup, native tabs (Home, Account), company switcher, blocking screens, design system | Done; verified on an Android phone (EAS development build) on 2026-12-10 | `825eb71` |
 | M3 | Leads and pipeline: list, lead screen, stages, notes, toasts, create and edit, follow-ups, assignment, Home leads card | Done in code; tested by unit and server tests, not yet checked on a phone | `df46c0c`, `ee5c092`, `785b6e2`, `688f302`, and the Home card |
 | M4 | Inbox (WhatsApp and email): list, conversation, replies, read marks, assignment, status, notes, lead link, templates, files | Done in code; not yet checked on a phone | `0a62e7b`, `fa28ea9`, `9562a7c`, `35cc4ef`, and files |
-| M5 | Tasks, device registration, push (FCM through firebase-admin) | **Next** | |
+| M5 | Tasks, device registration, push (FCM through firebase-admin) | **In progress:** Tasks tab done; push next | `4ee535c` (M4 files), then Tasks |
 | M6 | AI Copilot: chat (`expo/fetch` streaming), then a voice spike | Planned | |
 | M7 | Hardening: Crashlytics, accessibility, performance, Maestro, biometric lock, icons and splash, store listings, TestFlight and Play internal testing | Planned | |
 
@@ -113,7 +113,16 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 
 **Later, if agents ask:** camera capture (`expo-image-picker`, a new build), formatted email, templates with a file header, replies waiting for approval on the phone.
 
-**Next: M5, tasks and push notifications.** Device registration (a `MobileDevice` table and migration, which needs the owner's approval for staging), FCM through firebase-admin, payloads with IDs and a short title only, and a Tasks tab. Push then replaces the inbox's 10 and 30 second checks.
+## M5 Tasks and push (in progress)
+
+**Done:** the Tasks tab (`GET /api/mobile/tasks` from `listMyTasks()`, grouping with the shared `classifyDue`, completion through the web's endpoints, overdue badge). `dashboard-model.ts` is shared as `@estateos/shared/tasks`.
+
+**Next: push notifications.** The web already writes an `InAppNotification` row in the same transaction as about 20 kinds of change (lead and conversation assignment, approvals, lead ads, AI calls). Push should deliver those rows rather than add a second notification path:
+1. **Schema (needs the owner's approval before staging):** a `MobileDevice` table (member, platform, FCM token, app version, last seen; unique per token) with register and unregister operations that run as the member, and a `pushedAt` (or a delivery cursor) on `InAppNotification`.
+2. **App:** an FCM token (`@react-native-firebase/messaging`, a new native package and EAS build), the notification permission asked in context (not at launch), registration on sign-in and company switch, removal on sign-out, and tapping a notification opens its lead or conversation after the server authorizes it again.
+3. **Server:** a worker endpoint (secret-protected, like the automation worker) that sends new notifications through firebase-admin messaging, payload IDs and a short title only, and drops tokens FCM reports as unregistered. Running it on a schedule in staging (Cloud Scheduler) is a cloud resource change that needs the owner's approval.
+4. **Notifications screen** on the phone (the same rows, read and unread), useful even without push.
+5. Then push replaces the inbox's 10 and 30 second checks.
 
 All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-date.ts` helpers.
 

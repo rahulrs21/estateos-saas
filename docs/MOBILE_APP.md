@@ -11,7 +11,7 @@ A native iOS and Android app for agents in the field. For the plan, the decision
 | M2 | App shell: design system, sign-in, company switcher, tabs, API client | Done (verified on an Android phone) |
 | M3 | Leads and pipeline: list, lead screen, stages, notes, create and edit, follow-ups, assignment, Home leads card | Done |
 | M4 | Inbox (WhatsApp and email) | Done: list, conversation, replies, read marks, assignment, status, notes, lead link, WhatsApp templates and files |
-| M5 | Tasks and push notifications (FCM through firebase-admin), including device registration | Next |
+| M5 | Tasks and push notifications (FCM through firebase-admin), including device registration | In progress: Tasks tab done; push next |
 | M6 | AI Copilot: chat, then voice after a spike | Planned |
 | M7 | Hardening, store listings, TestFlight and Play internal testing | Planned |
 
@@ -127,6 +127,12 @@ Deferred: the biometric app lock moves to M7 (hardening). Toasts shipped with th
 These reads run as the signed-in member, so the database applies the inbox visibility rule. Shapes and schemas are in `src/modules/mobile/inbox.ts`.
 
 **Trying it locally:** development builds ask for the developer-simulator conversations (`includeSimulated=1`), which the server includes only where developer tools are on. Create them with the simulator in the web inbox; replies to them are delivered to the simulated conversation only.
+
+## Tasks (M5)
+
+- Tasks tab (badge: overdue count): the member's pending lead follow-ups and work tasks, and the team queue (unassigned work tasks) for owners, admins and managers, grouped as on the web (Overdue, Due today, Next 7 days, Later; `classifyDue`, Dubai calendar days, shared through `@estateos/shared/tasks`). Filters: All, Follow-ups, Work tasks, Team queue. Each row shows what the task is about, when it is due ("Today, 3:00 PM · in 1 h") and whether a workflow created it; the round button completes it at once (and puts it back, with the reason, if the server refuses), and the rest opens the lead.
+- `GET /api/mobile/tasks`: built by `toMobileTasks()` (`src/modules/mobile/tasks.ts`) from the web's own `listMyTasks()`, which runs as the member, so the database decides what each one sees. Completing uses the web's endpoints: `POST /api/leads/[leadId]/follow-ups/[followUpId]/complete` and `POST /api/tasks/work/[taskId]/complete`.
+- Home's "Open tasks" comes from the same list and opens the Tasks tab.
 
 ## Firebase setup for device builds
 

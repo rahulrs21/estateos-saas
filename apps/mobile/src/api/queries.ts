@@ -1,10 +1,11 @@
-import { inboxCountsSchema, meSchema, myTasksSummarySchema, type MobileVersionPolicy } from "@estateos/shared/mobile";
+import { inboxCountsSchema, meSchema, type MobileVersionPolicy } from "@estateos/shared/mobile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { useIdentity, useSession } from "@/auth/session";
 
 import { includeSimulated } from "./inbox";
+import { useTasks } from "./tasks";
 
 /*
  * Query keys: ["me", uid] for the person, and [companyId, ...] for everything inside a company,
@@ -42,13 +43,9 @@ export function useInboxCounts(companyId: string) {
   });
 }
 
+/** Open tasks (follow-ups and work tasks), from the same list the Tasks tab shows. */
 export function useTaskCount(companyId: string) {
-  const { api } = useSession();
-  return useQuery({
-    queryKey: [companyId, "tasks"],
-    queryFn: ({ signal }) => api.request("/api/tasks", { schema: myTasksSummarySchema, organizationId: companyId, signal }),
-    select: tasks => tasks.followUps.length + tasks.workTasks.length,
-  });
+  return useTasks(companyId, tasks => tasks.tasks.length);
 }
 
 /** Makes another company active. The server checks the membership again before switching. */

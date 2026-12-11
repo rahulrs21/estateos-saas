@@ -99,7 +99,7 @@ export default function HomeScreen() {
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
             <TodayMetric label="Assigned to you" value={valueOf(inbox, counts => counts.MINE)} tone="violet" onPress={() => router.navigate("/inbox")} />
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
-            <TodayMetric label="Open tasks" value={valueOf(tasks, count => count)} tone="amber" />
+            <TodayMetric label="Open tasks" value={valueOf(tasks, count => count)} tone="amber" onPress={() => router.navigate("/tasks")} />
           </View>
         </GlassSurface>
 

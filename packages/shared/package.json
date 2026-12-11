@@ -9,6 +9,7 @@
     "./ai": "./src/ai.ts",
     "./notifications": "./src/notifications.ts",
     "./tokens": "./src/tokens.ts",
-    "./mobile": "./src/mobile.ts"
+    "./mobile": "./src/mobile.ts",
+    "./tasks": "./src/tasks.ts"
   }
 }

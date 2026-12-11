@@ -63,7 +63,7 @@ export function OfflineBanner() {
   const { colors } = useTheme();
   const network = useNetworkState();
   // Unknown (undefined) is treated as online, so the banner never flashes at launch.
-  if (network.isConnected !== false && network.isInternetReachable !== false) return null;
+  if (network?.isConnected !== false && network?.isInternetReachable !== false) return null;
   return (
     <View style={[styles.banner, { backgroundColor: colors.muted }]} accessibilityLiveRegion="polite" accessibilityRole="alert">
       <Icon name="offline" size={16} color={colors.mutedForeground} />

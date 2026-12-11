@@ -4,3 +4,4 @@ export * from "../../../src/modules/mobile/api";
 export * from "../../../src/modules/mobile/leads";
 export * from "../../../src/modules/mobile/lead-form";
 export * from "../../../src/modules/mobile/inbox";
+export * from "../../../src/modules/mobile/tasks";

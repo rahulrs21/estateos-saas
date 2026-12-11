@@ -39,3 +39,25 @@ export function followUpState(value: string | null | undefined, now: Date = new 
   if (instant < now.getTime()) return "overdue";
   return dubaiDaysFrom(value, now) === 0 ? "today" : "upcoming";
 }
+
+const DUE_DAY = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dubai", weekday: "short", day: "numeric", month: "short" });
+
+/** "Today, 3:00 PM" on the Dubai day it is due; "Tue 18 Dec, 9:30 AM" otherwise. */
+export function dueLabel(value: string, now: Date = new Date()) {
+  const days = dubaiDaysFrom(value, now);
+  if (days === null) return "";
+  const time = formatDubaiTime(value);
+  if (days === 0) return `Today, ${time}`;
+  if (days === 1) return `Tomorrow, ${time}`;
+  return `${DUE_DAY.format(new Date(value)).replace(",", "")}, ${time}`;
+}
+
+/** "45 min overdue", "2 days overdue", "in 3 h", "in 2 days", as on the web's task list. */
+export function relativeDue(value: string, now: Date = new Date()) {
+  const diff = Date.parse(value) - now.getTime();
+  if (!Number.isFinite(diff)) return "";
+  const minutes = Math.max(1, Math.floor(Math.abs(diff) / 60_000));
+  const days = Math.floor(minutes / 1440);
+  const amount = minutes < 60 ? `${minutes} min` : minutes < 1440 ? `${Math.floor(minutes / 60)} h` : `${days} ${days === 1 ? "day" : "days"}`;
+  return diff < 0 ? `${amount} overdue` : `in ${amount}`;
+}

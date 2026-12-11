@@ -33,7 +33,7 @@ export function calendarDate(instant: Date, timeZone = DASHBOARD_TIME_ZONE) {
 
 /** Shifts a YYYY-MM-DD date by whole days. */
 export function shiftDate(date: string, days: number) {
-  const [year, month, day] = date.split("-").map(Number);
+  const [year = 1970, month = 1, day = 1] = date.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
@@ -122,7 +122,7 @@ function monthStart(date: string) {
 
 /** The first day of the next month. */
 function nextMonth(date: string) {
-  const [year, month] = date.split("-").map(Number);
+  const [year = 1970, month = 1] = date.split("-").map(Number);
   return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
 }
 
