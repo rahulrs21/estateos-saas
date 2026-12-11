@@ -143,6 +143,28 @@ export default function SignedInLayout() {
               }}
             />
             <Stack.Screen
+              name="copilot"
+              options={{
+                title: "Copilot",
+                headerShadowVisible: false,
+                headerTintColor: theme.colors.primary,
+                headerStyle: { backgroundColor: theme.materials.canvas },
+                headerTitleStyle: { color: theme.colors.foreground },
+                headerBackTitle: "Back",
+              }}
+            />
+            <Stack.Screen
+              name="copilot-history"
+              options={{
+                presentation: "modal",
+                title: "Conversations",
+                headerShadowVisible: false,
+                headerTintColor: theme.colors.primary,
+                headerStyle: { backgroundColor: theme.materials.canvas },
+                headerTitleStyle: { color: theme.colors.foreground },
+              }}
+            />
+            <Stack.Screen
               name="notifications"
               options={{
                 title: "Notifications",

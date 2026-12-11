@@ -130,10 +130,52 @@ export function createApiClient({ baseUrl, getToken, onSessionEnded, fetch: send
     return { uri: origin + path, headers: { Authorization: `Bearer ${token}` } };
   }
 
-  return { request, authorized };
+  /**
+   * Opens a streamed response (the Copilot's chat) with the same sign-in, path and retry rules as
+   * `request`, and returns its body to read as it arrives. Stopping (`signal`) ends the request.
+   */
+  async function stream(path: string, options: { body: unknown; organizationId: string; signal: AbortSignal }): Promise<ReadableStream<Uint8Array>> {
+    if (!isApiPath(path)) throw new ApiError(0, "INVALID_PATH", "This request is not allowed.");
+    const sender = uploadFetch ?? defaultUploadFetch();
+    const open = async (token: string) => {
+      try {
+        return await sender(origin + path, {
+          method: "POST",
+          headers: {
+            Accept: "application/x-ndjson",
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+            "x-estateos-organization": options.organizationId,
+          },
+          body: JSON.stringify(options.body),
+          signal: options.signal,
+        });
+      } catch {
+        if (options.signal.aborted) throw new ApiError(0, "CANCELLED", "The request was cancelled.");
+        throw new ApiError(0, "NETWORK_ERROR", OFFLINE_MESSAGE);
+      }
+    };
+    const token = await getToken(false);
+    if (!token) throw new ApiError(401, "UNAUTHENTICATED", "Sign in to continue.");
+    let response = await open(token);
+    if (response.status === 401) {
+      const fresh = await getToken(true).catch(() => null);
+      if (fresh) response = await open(fresh);
+      if (response.status === 401) onSessionEnded?.();
+    }
+    if (!response.ok) {
+      const parsed = apiErrorSchema.safeParse(await response.json().catch(() => null));
+      if (parsed.success) throw new ApiError(response.status, parsed.data.error.code, parsed.data.error.message);
+      throw new ApiError(response.status, "HTTP_ERROR", response.status >= 500 ? "EstateOS is having trouble right now. Try again in a moment." : "The request could not be completed.");
+    }
+    if (!response.body) throw new ApiError(0, "STREAM_UNAVAILABLE", "This phone could not read the answer as it arrives. Update the app and try again.");
+    return response.body;
+  }
+
+  return { request, authorized, stream };
 }
 
-/** Expo's native fetch, loaded on first upload so tests and plain requests never touch it. */
+/** Expo's native fetch (binary uploads and streamed bodies), loaded on first use so tests and plain requests never touch it. */
 function defaultUploadFetch(): typeof fetch {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded on first upload only
   return require("expo/fetch").fetch as typeof fetch;

@@ -12,7 +12,7 @@ A native iOS and Android app for agents in the field. For the plan, the decision
 | M3 | Leads and pipeline: list, lead screen, stages, notes, create and edit, follow-ups, assignment, Home leads card | Done |
 | M4 | Inbox (WhatsApp and email) | Done: list, conversation, replies, read marks, assignment, status, notes, lead link, WhatsApp templates and files |
 | M5 | Tasks and push notifications (FCM through firebase-admin), including device registration | Done in code: Tasks tab, Notifications screen, device registration and push; iPhone push needs an APNs key |
-| M6 | AI Copilot: chat, then voice after a spike | Planned |
+| M6 | AI Copilot: chat, then voice after a spike | In progress: chat done; voice spike next |
 | M7 | Hardening, store listings, TestFlight and Play internal testing | Planned |
 
 ## Layout
@@ -149,6 +149,14 @@ These reads run as the signed-in member, so the database applies the inbox visib
 **Notifications screen.** The bell on Home (with the unread count) opens the web bell's own list (`GET /api/lead-distribution/notifications`), newest first; tapping one marks it read and opens its lead or the inbox; "Read all" uses `.../read-all`.
 
 **iPhones** need an APNs authentication key uploaded to the Firebase project (Apple Developer account, owner action) before FCM can deliver to them.
+
+## AI Copilot (M6)
+
+- **Where:** "Ask AI" on Home opens the Copilot; the clock icon opens the member's own past conversations (private to them, as on the web), and the pencil starts a new one.
+- **Chat:** the web Copilot's own endpoint, `POST /api/ai/chat`, streamed as newline-delimited JSON and read as it arrives through Expo's native fetch (`api.stream()` in `src/api/client.ts`: the same sign-in, path and 401-retry rules as other requests, and Stop really cancels). Each line is checked with the shared schemas in `src/modules/mobile/copilot.ts`; unexpected lines are skipped. The answer shows its tool progress ("Searching leads"), the text as it is written, and record cards (a lead card opens the lead; property, listing and project cards say "On the web"). As on the web, a stopped, failed or cut-off answer is marked as not saved, and a retryable failure offers Try again.
+- **Answers** are rendered natively from the web's own safe Markdown subset (`@estateos/shared/ai`'s `parseMarkdown`): headings, paragraphs, lists, bold, code, tables and quotes; lead links open in the app, https links in the browser, other links stay text.
+- **Server rules are unchanged:** every question runs as the member with their role and record permissions, the Copilot only reads, and allowances and rate limits apply; the welcome screen shows the questions left this month (`GET /api/ai/status`). When the Copilot is off for the environment, the screen says so.
+- `tests/mobile-copilot.test.ts` reads the web's real `encodeEvent()` output (including lines split across chunks) and fails to compile if the web's event or card types stop fitting the app's schemas.
 
 ## Firebase setup for device builds
 

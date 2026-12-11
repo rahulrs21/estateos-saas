@@ -148,6 +148,7 @@ export default function HomeScreen() {
 
         <View style={styles.actions}>
           <QuickAction icon="plus" label="New lead" onPress={() => router.push("/lead-form")} />
+          <QuickAction icon="sparkles" label="Ask AI" onPress={() => router.push("/copilot")} />
           <QuickAction icon="leads" label="Leads" onPress={() => router.navigate("/leads")} />
           <QuickAction icon="inbox" label="Inbox" onPress={() => router.navigate("/inbox")} />
         </View>

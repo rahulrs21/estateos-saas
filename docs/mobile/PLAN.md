@@ -74,8 +74,8 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 | M2 | `/api/me`, sign-in and reset, API client, Query setup, native tabs (Home, Account), company switcher, blocking screens, design system | Done; verified on an Android phone (EAS development build) on 2026-12-10 | `825eb71` |
 | M3 | Leads and pipeline: list, lead screen, stages, notes, toasts, create and edit, follow-ups, assignment, Home leads card | Done in code; tested by unit and server tests, not yet checked on a phone | `df46c0c`, `ee5c092`, `785b6e2`, `688f302`, and the Home card |
 | M4 | Inbox (WhatsApp and email): list, conversation, replies, read marks, assignment, status, notes, lead link, templates, files | Done in code; not yet checked on a phone | `0a62e7b`, `fa28ea9`, `9562a7c`, `35cc4ef`, and files |
-| M5 | Tasks, device registration, push (FCM through firebase-admin) | Done in code: Tasks tab, Notifications screen, push; not yet checked on a phone | `2a9bb38` (Tasks), then push |
-| M6 | AI Copilot: chat (`expo/fetch` streaming), then a voice spike | **Next** | |
+| M5 | Tasks, device registration, push (FCM through firebase-admin) | Done in code: Tasks tab, Notifications screen, push; not yet checked on a phone | `2a9bb38`, `6f4248e` |
+| M6 | AI Copilot: chat (`expo/fetch` streaming), then a voice spike | **In progress:** chat done; voice spike next | |
 | M7 | Hardening: Crashlytics, accessibility, performance, Maestro, biometric lock, icons and splash, store listings, TestFlight and Play internal testing | Planned | |
 
 **Verified at M2:**
@@ -123,7 +123,13 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 
 **Later:** push replacing the inbox's 10 and 30 second checks (the screens refresh on each push already); a conversation ID in inbox notifications so a tap opens the conversation itself.
 
-**Next: M6, the AI Copilot.**
+## M6 AI Copilot (in progress)
+
+**Done:** chat (details in [../MOBILE_APP.md](../MOBILE_APP.md#ai-copilot-m6)): the `copilot` and `copilot-history` screens, `api.stream()` with Expo's native fetch, shared stream and card schemas (`src/modules/mobile/copilot.ts`, guarded against drift by `tests/mobile-copilot.test.ts`), and native rendering of the shared Markdown subset. `ai/markdown.ts` needed strict-index guards (no behaviour change; the 143 AI tests pass).
+
+**Next: the voice spike.** The web's voice mode streams the microphone to Deepgram with a short-lived token (`/api/voice/deepgram-token`) and plays replies through `/api/voice/tts-token`. On the phone that needs live microphone audio (a native module such as `expo-audio`'s recording, or a PCM streaming module) and playback, so a new build. The spike should answer: can the phone stream 16 kHz PCM to Deepgram's WebSocket with the token, play TTS with low latency, and handle interruption and the audio session (calls, Bluetooth)? Then decide between that and push-to-talk (record, then send).
+
+**Later, if agents ask:** "Ask about this lead" from the lead screen; inventory screens so property, listing and project cards open on the phone.
 
 All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-date.ts` helpers.
 
