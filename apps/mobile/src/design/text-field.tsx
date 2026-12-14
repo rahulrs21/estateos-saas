@@ -13,6 +13,11 @@ export interface TextFieldProps extends TextInputProps {
   password?: boolean;
 }
 
+/** "Full name *" becomes "field-full-name": a stable ID for UI tests (Maestro), unless one is given. */
+export function fieldTestId(label: string) {
+  return `field-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}`;
+}
+
 /** A labelled input with an error line under it, announced to screen readers. */
 export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldProps>(function TextField({ label, error, password = false, style, ...props }, ref) {
   const { colors } = useTheme();
@@ -34,6 +39,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldPro
           selectionColor={colors.primary}
           secureTextEntry={hidden}
           maxFontSizeMultiplier={2}
+          testID={fieldTestId(label)}
           {...props}
           onFocus={event => { setFocused(true); props.onFocus?.(event); }}
           onBlur={event => { setFocused(false); props.onBlur?.(event); }}

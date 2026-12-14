@@ -181,6 +181,15 @@ Account → Security → App lock (off by default). When on, EstateOS asks for F
 - **Motion and transparency:** animations respect Reduce Motion; glass surfaces turn solid with Reduce Transparency (iOS).
 - **Performance:** long lists use FlashList. Screens poll the server on a timer only while they are showing (`useIsFocused`), since tabs stay loaded; data refreshes when the app or the screen comes back. The Android bundle is 4.6 MB of Hermes bytecode.
 
+### UI flows (Maestro)
+
+`apps/mobile/.maestro/` drives the real app on a phone: `01-sign-in` (a wrong password is refused, then sign-in reaches Home), `02-leads` (a new test lead: create, note, schedule and complete a follow-up, change stage, find it in the list), `03-inbox` (filters, open a conversation and its Details; sends nothing), `04-tasks` (filters) and `05-account` (security and app details, then sign out). They run in that order and stop at the first failure.
+
+- **Run:** install the Maestro CLI, then in `apps/mobile`, with the phone on USB, `npm run dev:local` and `npm run mobile:start:usb` running: `maestro test .maestro -e MAESTRO_EMAIL=<test account> -e MAESTRO_PASSWORD=<its password>`. The account's details are never stored in files.
+- **The test account:** an email-and-password member of a test company in the development project, with the app lock off (Maestro cannot pass a fingerprint check). The flows write to the local development database only.
+- **Other builds:** `-e APP_ID=com.estateos.app.staging -e SCHEME=estateos-staging` (no Metro step for non-development builds).
+- **How they find things:** visible text and accessibility labels, stable IDs where text repeats (`field-<label>` on every text field, `lead-row`, `conversation-row`), and links (`estateos-dev://leads`) to switch tabs, since tab names also appear on Home.
+
 ## Firebase setup for device builds
 
 Each variant signs in against its own Firebase project, and the app needs that project's config files. Do this once per variant in the Firebase console (Project settings, then Your apps, then Add app):

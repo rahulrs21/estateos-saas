@@ -1,0 +1,28 @@
+# Opens the app. A development build is pointed at Metro over USB (adb reverse) first.
+appId: ${APP_ID}
+env:
+  APP_ID: com.estateos.app.dev
+  SCHEME: estateos-dev
+---
+- launchApp:
+    appId: ${APP_ID}
+    stopApp: true
+- runFlow:
+    when:
+      true: ${APP_ID.endsWith('.dev')}
+    commands:
+      - openLink: ${SCHEME}://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081
+# The development menu opens by itself on a fresh install; close it.
+- runFlow:
+    when:
+      visible: "Continue"
+    commands:
+      - tapOn: "Continue"
+- runFlow:
+    when:
+      visible: "Go home"
+    commands:
+      - pressKey: Back
+- extendedWaitUntil:
+    visible: "Welcome back|Ask AI"
+    timeout: 120000

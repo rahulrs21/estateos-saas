@@ -32,6 +32,7 @@ export const LeadRow = memo(function LeadRow({ lead, onPress, now }: { lead: Mob
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityHint="Opens the lead"
+        testID="lead-row"
         onPress={() => onPress(lead.id)}
         style={({ pressed }) => [
           styles.card,

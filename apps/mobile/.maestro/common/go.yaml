@@ -1,0 +1,7 @@
+# Opens a screen by its link (tab names also appear on Home, so tapping them by text is ambiguous).
+appId: ${APP_ID}
+env:
+  APP_ID: com.estateos.app.dev
+  SCHEME: estateos-dev
+---
+- openLink: ${SCHEME}://${ROUTE}

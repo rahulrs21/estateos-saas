@@ -1,0 +1,33 @@
+# The inbox loads, filters change, and a conversation opens with its Details. Sends nothing:
+# a reply could reach a real customer when live WhatsApp sending is on.
+appId: ${APP_ID}
+name: Inbox
+env:
+  APP_ID: com.estateos.app.dev
+---
+- runFlow: common/open-app.yaml
+- runFlow: common/sign-in.yaml
+- runFlow:
+    file: common/go.yaml
+    env:
+      ROUTE: inbox
+- assertVisible: "Search conversations"
+- tapOn: "Mine.*"
+- tapOn: "Unassigned.*"
+- tapOn: "All"
+- runFlow:
+    when:
+      visible:
+        id: "conversation-row"
+    commands:
+      - tapOn:
+          id: "conversation-row"
+          index: 0
+      - extendedWaitUntil:
+          visible: "Details"
+          timeout: 15000
+      - tapOn: "Details"
+      - assertVisible: "Status"
+      - pressKey: Back
+      - pressKey: Back
+- assertVisible: "Search conversations"

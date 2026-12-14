@@ -1,0 +1,85 @@
+# The whole lead round trip on a new test lead: create, note, follow-up (schedule and complete),
+# stage change, then find it in the list. Writes to the local development database only.
+appId: ${APP_ID}
+name: Leads
+env:
+  APP_ID: com.estateos.app.dev
+---
+- runFlow: common/open-app.yaml
+- runFlow: common/sign-in.yaml
+- evalScript: ${output.lead = 'Maestro ' + String(Date.now()).slice(-6)}
+- evalScript: ${output.phone = '+97150' + String(Date.now()).slice(-7)}
+
+# Create
+- runFlow:
+    file: common/go.yaml
+    env:
+      ROUTE: leads
+- assertVisible: "Search leads"
+- tapOn: "New lead"
+- tapOn:
+    id: "field-full-name"
+- inputText: ${output.lead}
+- tapOn:
+    id: "field-phone"
+- inputText: ${output.phone}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Create lead"
+    direction: DOWN
+- tapOn: "Create lead"
+- extendedWaitUntil:
+    visible: ${output.lead}
+    timeout: 20000
+
+# Note
+- tapOn: "Note"
+- tapOn:
+    id: "field-note"
+- inputText: "Asked about two-bedroom flats in JVC."
+- hideKeyboard
+- tapOn:
+    text: "Add note"
+    below:
+      id: "field-note"
+- assertVisible: "Note added"
+
+# Follow-up: schedule, then complete
+- scrollUntilVisible:
+    element: "Schedule a follow-up"
+    direction: DOWN
+- tapOn: "Schedule a follow-up"
+- tapOn:
+    id: "field-what-to-do"
+- inputText: "Call about the viewing"
+- hideKeyboard
+- tapOn: "Tomorrow"
+- tapOn:
+    text: "Schedule follow-up"
+    below: "When"
+- assertVisible: "Follow-up scheduled"
+- scrollUntilVisible:
+    element: "Complete follow-up: Call about the viewing"
+    direction: DOWN
+- tapOn: "Complete follow-up: Call about the viewing"
+- assertVisible: "Follow-up completed"
+
+# Stage
+- scrollUntilVisible:
+    element: "Stage: .*"
+    direction: UP
+- tapOn: "Stage: .*"
+- tapOn: "Contacted"
+- assertVisible: "Moved to Contacted"
+
+# Find it in the list
+- runFlow:
+    file: common/go.yaml
+    env:
+      ROUTE: leads
+- tapOn: "Search leads"
+- inputText: ${output.lead}
+- hideKeyboard
+- extendedWaitUntil:
+    visible: ".*${output.lead}.*"
+    timeout: 15000

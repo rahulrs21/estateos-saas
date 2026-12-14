@@ -1,0 +1,22 @@
+# Signs in with the test account when the sign-in screen is showing. The account's email and
+# password come from the command line (-e MAESTRO_EMAIL=... -e MAESTRO_PASSWORD=...), never from files.
+# Keep the app lock off for this account: Maestro cannot pass a fingerprint check.
+appId: ${APP_ID}
+env:
+  APP_ID: com.estateos.app.dev
+---
+- runFlow:
+    when:
+      visible: "Welcome back"
+    commands:
+      - tapOn:
+          id: "field-email"
+      - inputText: ${MAESTRO_EMAIL}
+      - tapOn:
+          id: "field-password"
+      - inputText: ${MAESTRO_PASSWORD}
+      - hideKeyboard
+      - tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Ask AI"
+    timeout: 30000

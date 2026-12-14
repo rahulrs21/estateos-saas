@@ -145,7 +145,9 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
 
 **Done (part 2):** accessibility and performance pass (details in [../MOBILE_APP.md](../MOBILE_APP.md#accessibility-and-performance)): text to 200%, a contrast test for both themes, a deeper brand gradient, switches reachable inside list rows, solid glass with Reduce Transparency, and no background polling from hidden screens. Still to do on the phone: a TalkBack walkthrough and the largest text sizes on real screens.
 
-**Next, no accounts needed:** Maestro flows for sign-in, leads, inbox and tasks against the phone; store listing drafts (descriptions, screenshots, privacy policy and Data safety answers).
+**Done (part 3):** Maestro flows in `apps/mobile/.maestro` for sign-in, leads, inbox, tasks and account (details in [../MOBILE_APP.md](../MOBILE_APP.md#ui-flows-maestro)); written against the screens' labels and validated as YAML, **not yet run** (the Maestro CLI is not installed on this laptop).
+
+**Next, no accounts needed:** store listing drafts (descriptions, screenshots, privacy policy and Data safety answers).
 
 **Needs the owner:** the paid Apple and Google accounts, confirmed app IDs, the staging app in Firebase, a production Firebase project and API URL; then staging and production EAS builds, TestFlight and Play internal testing.
 

@@ -37,6 +37,7 @@ export const ConversationRow = memo(function ConversationRow({ conversation, onP
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityHint="Opens the conversation"
+        testID="conversation-row"
         onPress={() => onPress(conversation.id)}
         style={({ pressed }) => [
           styles.row,

@@ -1,0 +1,14 @@
+# Maestro UI flows for the EstateOS app (docs/MOBILE_APP.md#ui-flows-maestro).
+# Run from apps/mobile with the phone on USB, `npm run dev:local` and `npm run mobile:start:usb` running:
+#   maestro test .maestro -e MAESTRO_EMAIL=... -e MAESTRO_PASSWORD=...
+# They run in this order; the last one signs out.
+flows:
+  - "*.yaml"
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    - Sign in
+    - Leads
+    - Inbox
+    - Tasks
+    - Account and sign out
