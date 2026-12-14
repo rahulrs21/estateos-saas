@@ -7,7 +7,7 @@ const mockPush = jest.fn();
 const mockOpen = jest.fn(async (_url: string) => ({ type: "opened" }));
 let mockNotice: string | null = null;
 
-jest.mock("expo-router", () => ({ router: { push: (...args: unknown[]) => mockPush(...args) } }));
+jest.mock("expo-router", () => ({ useIsFocused: () => true, router: { push: (...args: unknown[]) => mockPush(...args) } }));
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: (url: string) => mockOpen(url) }));
 jest.mock("@/auth/session", () => ({ useSession: () => ({ state: { status: "signedOut", notice: mockNotice } }) }));
 jest.mock("@/lib/app-config", () => ({ appConfig: () => ({ variant: "staging", apiUrl: "https://estateos-staging.example.app/api-root", firebaseProject: "x" }) }));
@@ -24,7 +24,7 @@ describe("Welcome screen", () => {
 
   it("shows the website's headline and its four messages, each read as one card", async () => {
     await render(screenTree());
-    expect(screen.getByRole("header")).toHaveTextContent("Your agency, connected.");
+    expect(screen.getByRole("header", { name: "Your agency, connected." })).toBeOnTheScreen();
     expect(WELCOME_CARDS).toHaveLength(4);
     for (const [index, card] of WELCOME_CARDS.entries()) {
       expect(screen.getByLabelText(`${card.title}. ${card.text} ${index + 1} of 4.`)).toBeOnTheScreen();
