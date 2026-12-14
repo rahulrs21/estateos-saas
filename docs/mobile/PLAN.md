@@ -147,7 +147,9 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
 
 **Done (part 3):** Maestro flows in `apps/mobile/.maestro` for sign-in, leads, inbox, tasks and account (details in [../MOBILE_APP.md](../MOBILE_APP.md#ui-flows-maestro)); written against the screens' labels and validated as YAML, **not yet run** (the Maestro CLI is not installed on this laptop).
 
-**Next, no accounts needed:** store listing drafts (descriptions, screenshots, privacy policy and Data safety answers).
+**Done (part 4):** store listing drafts in [STORE_LISTING.md](STORE_LISTING.md): names, descriptions and keywords (limits checked by `apps/mobile/scripts/check-store-listing.mjs`), Apple App Privacy and Play Data safety answers, a draft privacy policy addition for the app (not published: it needs the owner and their adviser), review notes, ratings, permissions, graphics and screenshots to make, and the pre-submission checklist.
+
+**Next:** the owner decisions marked **(check)** in STORE_LISTING.md; screenshots once the demo company exists.
 
 **Needs the owner:** the paid Apple and Google accounts, confirmed app IDs, the staging app in Firebase, a production Firebase project and API URL; then staging and production EAS builds, TestFlight and Play internal testing.
 

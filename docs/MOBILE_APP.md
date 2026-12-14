@@ -252,6 +252,8 @@ The app uses native modules (expo-dev-client now, React Native Firebase from M1 
 
 ## Accounts needed before store builds
 
+Store listing drafts, privacy answers and the pre-submission checklist: [mobile/STORE_LISTING.md](mobile/STORE_LISTING.md).
+
 These are paid or console steps, and each needs the owner's approval:
 
 - Apple Developer Program ($99 per year)
