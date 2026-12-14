@@ -2,7 +2,11 @@ import { radius, spacing } from "@estateos/shared/tokens";
 import * as Haptics from "expo-haptics";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
-import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, { FadeOutUp, SlideInUp, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+
+import { SPRING } from "@/lib/motion";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "./icon";
@@ -54,17 +58,40 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Slides down from the top with a spring; swipe it up or sideways (or tap it) to dismiss. */
 function ToastView({ toast, onDismiss }: { toast: ToastMessage; onDismiss: () => void }) {
   const { colors, tiles } = useTheme();
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
   const tint = toast.tone === "success" ? tiles.teal.fg : colors.destructive;
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const swipe = Gesture.Pan()
+    .onUpdate(event => {
+      x.set(event.translationX);
+      y.set(Math.min(0, event.translationY));
+    })
+    .onEnd(event => {
+      const away = event.translationY < -24 || Math.abs(event.translationX) > 90 || event.velocityY < -600 || Math.abs(event.velocityX) > 800;
+      if (away) {
+        if (Math.abs(event.translationX) > Math.abs(event.translationY)) x.set(withTiming(Math.sign(event.translationX) * 500, { duration: 180 }));
+        else y.set(withTiming(-200, { duration: 180 }));
+        scheduleOnRN(onDismiss);
+      } else {
+        x.set(withSpring(0, SPRING));
+        y.set(withSpring(0, SPRING));
+      }
+    });
+  const dragged = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { translateY: y.get() }], opacity: 1 - Math.min(0.6, Math.abs(x.get()) / 400) }));
   return (
     <Animated.View
-      entering={FadeInUp.duration(180)}
+      entering={reduceMotion ? undefined : SlideInUp.springify().damping(SPRING.damping).stiffness(SPRING.stiffness)}
       exiting={FadeOutUp.duration(160)}
       pointerEvents="box-none"
       style={[styles.host, { top: insets.top + spacing[2] }]}
     >
+      <GestureDetector gesture={swipe}>
+      <Animated.View style={dragged}>
       <Pressable
         accessibilityRole="alert"
         accessibilityLabel={toast.message}
@@ -77,6 +104,8 @@ function ToastView({ toast, onDismiss }: { toast: ToastMessage; onDismiss: () =>
           <Text variant="footnote" weight="600" numberOfLines={3}>{toast.message}</Text>
         </View>
       </Pressable>
+      </Animated.View>
+      </GestureDetector>
     </Animated.View>
   );
 }

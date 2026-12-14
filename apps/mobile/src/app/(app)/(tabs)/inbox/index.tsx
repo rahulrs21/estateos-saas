@@ -99,7 +99,7 @@ export default function InboxScreen() {
             if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
           }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />}
-          contentContainerStyle={{ paddingTop: spacing[3], paddingBottom: spacing[12] }}
+          contentContainerStyle={{ paddingTop: spacing[3], paddingBottom: 112 }}
           ListHeaderComponent={list.isPlaceholderData ? <View style={styles.footer}><ActivityIndicator color={colors.primary} /></View> : null}
           ListEmptyComponent={
             search ? (

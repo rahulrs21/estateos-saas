@@ -4,6 +4,9 @@ import { minTouchTarget, spacing } from "@estateos/shared/tokens";
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 
+import * as Haptics from "expo-haptics";
+
+import { SwipeRow, swipeAccessibility, type SwipeAction } from "@/components/motion/swipe-row";
 import { Icon } from "@/design/icon";
 import { PressScale, Reveal } from "@/design/motion";
 import { Text } from "@/design/text";
@@ -27,8 +30,18 @@ export const TaskRow = memo(function TaskRow({ task, due, now, onComplete, onOpe
   const when = `${dueLabel(task.dueAt, now)} · ${relativeDue(task.dueAt, now)}`;
   const kind = task.kind === "FOLLOW_UP" ? "Follow-up" : task.fromWorkflow ? "Workflow task" : "Task";
 
+  // Swipe right to complete, with a success tick (the round button does the same).
+  const done: SwipeAction = {
+    key: "complete", label: "Done", icon: "checkCircle", className: "bg-primary", textClassName: "text-primary-foreground", iconColor: colors.primaryForeground,
+    onPress: () => {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      onComplete(task);
+    },
+  };
+
   const row = (
     <View style={styles.cell}>
+      <SwipeRow left={[done]}>
       <View style={[styles.card, elevation(theme, 1), { backgroundColor: colors.card, borderColor: materials.glassBorder }]}>
         <PressScale
           accessibilityRole="button"
@@ -41,6 +54,7 @@ export const TaskRow = memo(function TaskRow({ task, due, now, onComplete, onOpe
           <View style={[styles.circle, { borderColor: overdue ? colors.destructive : colors.input }]} />
         </PressScale>
         <PressScale
+          {...swipeAccessibility([done])}
           accessibilityRole={onOpen ? "button" : undefined}
           accessibilityLabel={[task.title, kind, context, when, task.queue ? "in the team queue" : null].filter(Boolean).join(", ")}
           accessibilityHint={onOpen ? "Opens the lead" : undefined}
@@ -72,6 +86,7 @@ export const TaskRow = memo(function TaskRow({ task, due, now, onComplete, onOpe
         </PressScale>
         {onOpen ? <Icon name="chevronRight" size={14} color={colors.mutedForeground} /> : null}
       </View>
+      </SwipeRow>
     </View>
   );
   return order !== undefined && order < 8 ? <Reveal order={order}>{row}</Reveal> : row;

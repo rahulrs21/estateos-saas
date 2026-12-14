@@ -4,6 +4,7 @@ import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { Avatar } from "@/design/avatar";
+import { SwipeRow, swipeAccessibility, type SwipeAction } from "@/components/motion/swipe-row";
 import { PressScale, Reveal } from "@/design/motion";
 import { Skeleton } from "@/design/skeleton";
 import { Text } from "@/design/text";
@@ -16,7 +17,14 @@ import { FollowUpBadge, PriorityBadge, StagePill } from "./lead-badges";
  * One lead on a raised card: who, what they want, where they stand, and who has them. `order`
  * (the row's position) lets the first rows slide in one after another.
  */
-export const LeadRow = memo(function LeadRow({ lead, onPress, now, order }: { lead: MobileLeadSummary; onPress: (id: string) => void; now: Date; order?: number }) {
+export const LeadRow = memo(function LeadRow({ lead, onPress, now, order, swipe }: {
+  lead: MobileLeadSummary;
+  onPress: (id: string) => void;
+  now: Date;
+  order?: number;
+  /** Actions behind the row: `left` shows when swiping right (call, WhatsApp), `right` when swiping left. */
+  swipe?: { left: SwipeAction[]; right: SwipeAction[] };
+}) {
   const theme = useTheme();
   const { colors, materials } = theme;
   const followUp = lead.archived ? null : followUpState(lead.followUpAt, now);
@@ -32,7 +40,9 @@ export const LeadRow = memo(function LeadRow({ lead, onPress, now, order }: { le
 
   const card = (
     <View style={styles.cell}>
+      <SwipeRow left={swipe?.left} right={swipe?.right}>
       <PressScale
+        {...swipeAccessibility([...(swipe?.left ?? []), ...(swipe?.right ?? [])])}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityHint="Opens the lead"
@@ -57,6 +67,7 @@ export const LeadRow = memo(function LeadRow({ lead, onPress, now, order }: { le
           </View>
         </View>
       </PressScale>
+      </SwipeRow>
     </View>
   );
   return order !== undefined && order < 8 ? <Reveal order={order}>{card}</Reveal> : card;

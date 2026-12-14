@@ -315,3 +315,24 @@ export function useAddLeadNote(companyId: string, leadId: string) {
     },
   });
 }
+
+/**
+ * Archives a lead through the web's own endpoint (POST /api/leads/[id]/archive). Only owners and
+ * administrators may; the server enforces it. Archived leads leave the list and keep their history.
+ */
+export function useArchiveLead(companyId: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (leadId: string) => {
+      if (!isLeadId(leadId)) throw new ApiError(0, "INVALID_PATH", "This lead is unavailable.");
+      return api.request(`/api/leads/${leadId}/archive`, { method: "POST", body: {}, schema: z.unknown(), organizationId: companyId });
+    },
+    onSuccess: async () => {
+      toast("Lead archived");
+      await queryClient.invalidateQueries({ queryKey: leadKeys.all(companyId) });
+    },
+    onError: error => toast(error instanceof ApiError ? error.message : "The lead could not be archived. Try again.", "error"),
+  });
+}

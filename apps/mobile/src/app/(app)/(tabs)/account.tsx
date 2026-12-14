@@ -15,6 +15,8 @@ import { Text } from "@/design/text";
 import { useTheme } from "@/design/theme";
 import { useActiveCompany } from "@/features/company/active-company";
 import { useAppLock } from "@/features/lock/app-lock";
+import { SegmentedControl } from "@/components/motion/segmented-control";
+import { readAppearance, saveAppearance, type AppearanceMode } from "@/features/appearance/appearance";
 import { usePush } from "@/features/push/push-provider";
 import { appConfig, variantLabels } from "@/lib/app-config";
 
@@ -24,6 +26,7 @@ export default function AccountScreen() {
   const { signOut } = useSession();
   const lock = useAppLock();
   const [changingLock, setChangingLock] = useState(false);
+  const [appearance, setAppearance] = useState<AppearanceMode>(readAppearance);
   const push = usePush();
   const { company, me } = useActiveCompany();
   const config = appConfig();
@@ -68,6 +71,17 @@ export default function AccountScreen() {
         />
       </ListSection>
 
+      <ListSection title="Appearance" footer="System follows your phone's light or dark setting.">
+        <View style={styles.appearance}>
+          <SegmentedControl
+            label="Appearance"
+            value={appearance}
+            onChange={mode => { setAppearance(mode); void saveAppearance(mode); }}
+            options={[{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]}
+          />
+        </View>
+      </ListSection>
+
       <ListSection
         title="Security"
         footer={lock.method
@@ -109,6 +123,7 @@ export default function AccountScreen() {
 }
 
 const styles = StyleSheet.create({
+  appearance: { padding: spacing[3] },
   content: { paddingHorizontal: spacing[4], paddingBottom: spacing[10], gap: spacing[6] },
   title: { paddingHorizontal: spacing[1] },
   profile: { alignItems: "center", gap: spacing[1] },

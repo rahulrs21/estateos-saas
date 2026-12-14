@@ -6,3 +6,20 @@ jest.mock("expo-network", () => ({
   useNetworkState: () => ({ isConnected: true, isInternetReachable: true }),
   addNetworkStateListener: () => ({ remove: () => undefined }),
 }));
+
+// Gestures do not run under Jest, and Gesture Handler's real module starts native bindings that
+// fail there. Detectors render their children, gestures accept any settings, swipeable rows render
+// their content: tests check what the screen says and does, not finger movements.
+jest.mock("react-native-gesture-handler", () => {
+  const { View, ScrollView, FlatList, Switch, TextInput } = require("react-native");
+  const gesture = () => new Proxy({}, { get: () => () => gesture() });
+  return {
+    GestureHandlerRootView: View,
+    GestureDetector: ({ children }) => children,
+    Gesture: new Proxy({}, { get: () => () => gesture() }),
+    ScrollView, FlatList, Switch, TextInput,
+    State: {},
+    Directions: {},
+  };
+});
+jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => ({ __esModule: true, default: ({ children }) => children }));

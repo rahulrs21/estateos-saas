@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   chips: { gap: spacing[2], paddingHorizontal: spacing[4] },
   banner: { paddingHorizontal: spacing[4] },
-  list: { paddingBottom: spacing[12] },
+  list: { paddingBottom: 112 },
   sectionHeader: { flexDirection: "row", alignItems: "center", gap: spacing[2], paddingHorizontal: spacing[5], paddingTop: spacing[4], paddingBottom: spacing[2] },
   sectionIcon: { width: 24, height: 24, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   more: { padding: spacing[4] },

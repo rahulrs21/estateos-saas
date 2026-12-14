@@ -4,6 +4,7 @@ import type { ColorValue } from "react-native";
 /** The icons the app uses: an SF Symbol on iOS and its Material Symbol on Android. */
 export const ICONS = {
   home: { ios: "house", android: "home" },
+  dashboard: { ios: "square.grid.2x2", android: "dashboard" },
   account: { ios: "person.crop.circle", android: "account_circle" },
   building: { ios: "building.2", android: "apartment" },
   chevronRight: { ios: "chevron.right", android: "chevron_right" },

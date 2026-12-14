@@ -19,6 +19,8 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import type { BottomSheetModal } from "@gorhom/bottom-sheet";
+
 import { useDashboard } from "@/api/dashboard";
 import { NO_LEAD_FILTERS, useLeadList } from "@/api/leads";
 import { useNotifications } from "@/api/notifications";
@@ -37,6 +39,7 @@ import { ActivityCard } from "@/features/dashboard/activity-card";
 import { HeroBanner } from "@/features/dashboard/hero-banner";
 import { KpiCard } from "@/features/dashboard/kpi-card";
 import { PerformanceCard } from "@/features/dashboard/performance-card";
+import { PeriodSheet } from "@/features/dashboard/period-sheet";
 import { changeText } from "@/features/dashboard/ranges";
 import { SourcesCard } from "@/features/dashboard/sources-card";
 import { StagePill } from "@/features/leads/lead-badges";
@@ -67,7 +70,7 @@ export default function DashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const scroller = useAnimatedRef<Animated.ScrollView>();
-  const chartY = useRef(0);
+  const periodSheet = useRef<BottomSheetModal>(null);
   const scrollY = useSharedValue(0);
 
   const unread = notifications.data?.unread ?? 0;
@@ -107,7 +110,7 @@ export default function DashboardScreen() {
         <Icon name="bell" size={18} color={tone === "light" ? "#ffffff" : theme.colors.foreground} />
         {unread ? (
           <View className="absolute -right-1 -top-1 h-5 min-w-5 items-center justify-center rounded-full border-2 border-background bg-destructive px-1">
-            <Text className="text-[10px] font-bold text-white" maxFontSizeMultiplier={1.2}>{unread > 99 ? "99+" : unread}</Text>
+            <Text className="text-[10px] font-bold text-background" maxFontSizeMultiplier={1.2}>{unread > 99 ? "99+" : unread}</Text>
           </View>
         ) : null}
       </PressableScale>
@@ -145,13 +148,13 @@ export default function DashboardScreen() {
         onScroll={onScroll}
         scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={{ paddingBottom: 48 }}
+        contentContainerStyle={{ paddingBottom: 112 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#ffffff" colors={[theme.colors.primary]} progressViewOffset={insets.top + 8} />}
       >
         <HeroBanner
           greeting={name ? `${greeting()}, ${name}!` : `${greeting()}!`}
           range={range}
-          onPressRange={() => scroller.current?.scrollTo({ y: Math.max(0, chartY.current - insets.top - 72), animated: true })}
+          onPressRange={() => periodSheet.current?.present()}
           topInset={insets.top}
           top={<View className="flex-row items-center gap-3">{titleBlock("light")}{actions("light")}</View>}
         />
@@ -225,9 +228,7 @@ export default function DashboardScreen() {
             {QUICK_ACTIONS.map(action => <QuickAction key={action.label} {...action} />)}
           </Reveal>
 
-          <View onLayout={event => { chartY.current = event.nativeEvent.layout.y; }}>
-            <PerformanceCard dashboard={data} range={range} onRange={setRange} loading={dashboard.isPlaceholderData || dashboard.isFetching && !refreshing} order={6} />
-          </View>
+          <PerformanceCard dashboard={data} range={range} onRange={setRange} loading={dashboard.isPlaceholderData || dashboard.isFetching && !refreshing} order={6} />
           <SourcesCard dashboard={data} order={7} />
           <ActivityCard dashboard={data} order={8} />
 
@@ -259,6 +260,8 @@ export default function DashboardScreen() {
           ) : null}
         </View>
       </Animated.ScrollView>
+
+      <PeriodSheet sheetRef={periodSheet} range={range} onSelect={setRange} />
 
       {/* The compact bar that replaces the hero on scroll, on blurred glass. */}
       <Animated.View pointerEvents={collapsed ? "auto" : "none"} style={[styles.bar, { paddingTop: insets.top }, barStyle]}>

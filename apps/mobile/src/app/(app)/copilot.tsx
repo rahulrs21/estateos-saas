@@ -45,7 +45,7 @@ function Chat({ maxInputChars, remaining, voiceEnabled }: { maxInputChars: numbe
   const { colors, materials } = useTheme();
   const insets = useSafeAreaInsets();
   const { company } = useActiveCompany();
-  const { conversationId: requested, at } = useLocalSearchParams<{ conversationId?: string; at?: string }>();
+  const { conversationId: requested, at, voice: voiceRequested } = useLocalSearchParams<{ conversationId?: string; at?: string; voice?: string }>();
   const chat = useCopilotChat(company.id);
   const history = useCopilotConversation(company.id, requested ?? null);
   const [text, setText] = useState("");
@@ -57,7 +57,9 @@ function Chat({ maxInputChars, remaining, voiceEnabled }: { maxInputChars: numbe
 
   // Voice mode: the same chat route, spoken. Each saved turn refreshes history and the allowance;
   // closing voice mode shows the spoken exchanges as messages in this chat.
-  const [voiceOpen, setVoiceOpen] = useState(false);
+  // "Talk to your CRM" (the + on the tabs) opens the Copilot straight into voice mode.
+  const startInVoice = voiceRequested === "1" && voiceEnabled;
+  const [voiceOpen, setVoiceOpen] = useState(startInVoice);
   const [voiceConversationId, setVoiceConversationId] = useState<string | null>(null);
   const onVoiceTurnSaved = useCallback((id: string) => {
     setVoiceConversationId(id);
@@ -65,6 +67,14 @@ function Chat({ maxInputChars, remaining, voiceEnabled }: { maxInputChars: numbe
     void queryClient.invalidateQueries({ queryKey: copilotKeys.status(company.id) });
   }, [company.id, queryClient]);
   const voice = useVoiceMode({ companyId: company.id, conversationId: voiceConversationId ?? chat.conversationId, onTurnSaved: onVoiceTurnSaved });
+
+  const voiceStarted = useRef(false);
+  useEffect(() => {
+    if (voiceStarted.current || voiceRequested !== "1") return;
+    voiceStarted.current = true;
+    if (startInVoice) void voice.start();
+    else toast("Voice mode is not set up on the server yet. Type your question instead.", "error");
+  }, [startInVoice, voiceRequested, voice, toast]);
 
   function openVoice() {
     if (chat.busy || voiceOpen) return;

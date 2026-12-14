@@ -10,6 +10,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
+import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { useVersionPolicy } from "@/api/queries";
@@ -20,10 +21,13 @@ import { BlockingScreen } from "@/design/states";
 import { navigationTheme, useTheme } from "@/design/theme";
 import { appConfig } from "@/lib/app-config";
 import { reportError, tagCrashReports } from "@/lib/crash-reporting";
+import { applyAppearance, readAppearance } from "@/features/appearance/appearance";
 
 SplashScreen.preventAutoHideAsync();
 // NativeWind's dark: classes and the dark tokens follow the phone's light or dark setting.
 colorScheme.set("system");
+// Light, dark or the phone's setting, as chosen in Account.
+applyAppearance(readAppearance());
 tagCrashReports(appConfig().variant);
 
 const queryClient = createQueryClient();
@@ -51,7 +55,9 @@ export default function RootLayout() {
     <GestureHandlerRootView style={StyleSheet.absoluteFill}>
       <QueryClientProvider client={queryClient}>
         <SessionProvider>
-          <RootNavigator />
+          <BottomSheetModalProvider>
+            <RootNavigator />
+          </BottomSheetModalProvider>
         </SessionProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>

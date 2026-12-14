@@ -151,7 +151,7 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
 
 **Done (part 5):** the welcome screen, the app's version of the website's landing page (details in [../MOBILE_APP.md](../MOBILE_APP.md#welcome-screen)), and the EstateOS mark on the sign-in form.
 
-**Design overhaul (2026-12-14, owner's guide: [DESIGN_GUIDE.md](DESIGN_GUIDE.md)):** NativeWind 4.2.7 + Tailwind 3.4 + React Native Reusables set up (tokens generated from the web's `globals.css`), and the Dashboard rebuilt on it with `GET /api/mobile/dashboard` (Skia charts; needs a new development build). Next, in order: app-wide interactions (sliding tab indicator, floating + with quick actions, swipe actions, bottom sheets, swipeable toasts), then Leads, Inbox and Tasks moved to NativeWind with the guide's animations, onboarding, Assign, Pipeline, Listings and map, and the Deal record (sample data in development builds only until the server has deals).
+**Design overhaul (2026-12-14, owner's guide: [DESIGN_GUIDE.md](DESIGN_GUIDE.md)):** NativeWind 4.2.7 + Tailwind 3.4 + React Native Reusables set up (tokens generated from the web's `globals.css`), and the Dashboard rebuilt on it with `GET /api/mobile/dashboard` (Skia charts; needs a new development build). App-wide interactions done (custom tab bar, floating + with quick actions, swipe actions on leads and tasks, bottom sheets, swipeable messages, appearance switch). Next, in order: Leads, Inbox and Tasks moved to NativeWind with the guide's animations, onboarding, Assign, Pipeline, Listings and map, and the Deal record (sample data in development builds only until the server has deals).
 
 **Next:** the owner decisions marked **(check)** in STORE_LISTING.md; screenshots once the demo company exists.
 

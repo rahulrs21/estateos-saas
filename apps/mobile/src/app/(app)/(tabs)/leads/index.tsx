@@ -4,10 +4,11 @@ import { leadStatusDots, spacing } from "@estateos/shared/tokens";
 import { FlashList } from "@shopify/flash-list";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
 import { ApiError } from "@/api/client";
-import { NO_LEAD_FILTERS, useLeadList, type LeadListFilters } from "@/api/leads";
+import { NO_LEAD_FILTERS, useArchiveLead, useLeadList, type LeadListFilters } from "@/api/leads";
+import type { SwipeAction } from "@/components/motion/swipe-row";
 import { Button } from "@/design/button";
 import { FilterChip } from "@/design/chip";
 import { IconButton } from "@/design/icon-button";
@@ -17,6 +18,7 @@ import { EmptyState, ErrorState, OfflineBanner } from "@/design/states";
 import { useTheme } from "@/design/theme";
 import { useActiveCompany } from "@/features/company/active-company";
 import { LeadRow, LeadRowSkeleton } from "@/features/leads/lead-row";
+import { callUrl, whatsAppUrl } from "@/lib/contact";
 
 /** Waits until typing pauses before searching, so each keystroke is not a request. */
 function useDebounced<T>(value: T, delayMs = 350) {
@@ -57,7 +59,35 @@ export default function LeadsScreen() {
   const filtered = Boolean(filters.search || filters.status || filters.assignedTo || filters.overdue || filters.createdToday);
 
   const openLead = useCallback((id: string) => router.push({ pathname: "/leads/[leadId]", params: { leadId: id } }), []);
-  const renderItem = useCallback(({ item, index }: { item: MobileLeadSummary; index: number }) => <LeadRow lead={item} onPress={openLead} now={now} order={index} />, [openLead, now]);
+  const archive = useArchiveLead(company.id);
+  const role = firstPage?.role ?? company.role;
+
+  // Swipe right to call or WhatsApp; swipe left to assign (owners, admins and managers) or archive
+  // (owners and administrators). This only decides what is offered; the server checks every change.
+  const swipeFor = useCallback((lead: MobileLeadSummary): { left: SwipeAction[]; right: SwipeAction[] } => {
+    const call = callUrl(lead.phone);
+    const whatsApp = whatsAppUrl(lead.phone);
+    const left: SwipeAction[] = [
+      ...(call ? [{ key: "call", label: "Call", icon: "phone" as const, className: "bg-primary", textClassName: "text-primary-foreground", iconColor: colors.primaryForeground, onPress: () => { void Linking.openURL(call); } }] : []),
+      ...(whatsApp ? [{ key: "whatsapp", label: "WhatsApp", icon: "message" as const, className: "bg-tile-green-fg", textClassName: "text-background", iconColor: colors.background, onPress: () => { void Linking.openURL(whatsApp); } }] : []),
+    ];
+    const right: SwipeAction[] = lead.archived ? [] : [
+      ...(role === "OWNER" || role === "ADMIN" || role === "MANAGER"
+        ? [{ key: "assign", label: "Assign", icon: "personBadge" as const, className: "bg-tile-blue-fg", textClassName: "text-background", iconColor: colors.background, onPress: () => router.push({ pathname: "/lead-assign", params: { leadId: lead.id } }) }]
+        : []),
+      ...(role === "OWNER" || role === "ADMIN"
+        ? [{ key: "archive", label: "Archive", icon: "trash" as const, className: "bg-destructive", textClassName: "text-background", iconColor: colors.background, onPress: () => {
+          Alert.alert(`Archive ${lead.name}?`, "The lead leaves your lists and keeps its history. An administrator can find it on the web.", [
+            { text: "Cancel", style: "cancel" },
+            { text: "Archive", style: "destructive", onPress: () => archive.mutate(lead.id) },
+          ]);
+        } }]
+        : []),
+    ];
+    return { left, right };
+  }, [colors, role, archive]);
+
+  const renderItem = useCallback(({ item, index }: { item: MobileLeadSummary; index: number }) => <LeadRow lead={item} onPress={openLead} now={now} order={index} swipe={swipeFor(item)} />, [openLead, now, swipeFor]);
 
   async function refresh() {
     setRefreshing(true);
@@ -112,7 +142,7 @@ export default function LeadsScreen() {
             if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
           }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />}
-          contentContainerStyle={{ paddingTop: spacing[3], paddingBottom: spacing[12] }}
+          contentContainerStyle={{ paddingTop: spacing[3], paddingBottom: 112 }}
           ListHeaderComponent={list.isPlaceholderData ? <View style={styles.updating}><ActivityIndicator color={colors.primary} /></View> : null}
           ListEmptyComponent={
             filtered ? (
