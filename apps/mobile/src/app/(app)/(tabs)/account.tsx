@@ -63,6 +63,12 @@ export default function AccountScreen() {
         <ListRow title="Version" icon="update" iconTone="amber" detail={Constants.expoConfig?.version ?? "Unknown"} />
       </ListSection>
 
+      {config.variant === "development" ? (
+        <ListSection title="Developer" footer="Checks the phone side of Copilot voice mode. Nothing leaves the phone.">
+          <ListRow title="Voice check" icon="sparkles" iconTone="violet" onPress={() => router.push("/voice-check")} />
+        </ListSection>
+      ) : null}
+
       <ListSection>
         <ListRow title="Sign out" icon="signOut" tone="destructive" chevron={false} onPress={confirmSignOut} />
       </ListSection>

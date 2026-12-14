@@ -106,6 +106,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       "@react-native-firebase/app",
       "@react-native-firebase/auth",
       "@react-native-firebase/messaging",
+      // Copilot voice (docs/mobile/PLAN.md, voice spike): the microphone while the app is open only; no
+      // background audio and no foreground service, so the phone never records behind the person's back.
+      ["react-native-audio-api", {
+        iosBackgroundMode: false,
+        iosMicrophonePermission: "EstateOS uses the microphone only while you speak a question to the Copilot.",
+        androidPermissions: ["android.permission.RECORD_AUDIO"],
+        androidForegroundService: false,
+      }],
       // React Native Firebase v27 needs dynamic frameworks on iOS (static ones fail to build).
       // On Android, its Firebase BoM (35.2.0) ships firebase-auth built with Kotlin 2.4, which
       // React Native's default Kotlin 2.2 compiler cannot read. Kotlin 2.3 reads it; Expo then

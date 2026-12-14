@@ -165,6 +165,17 @@ export default function SignedInLayout() {
               }}
             />
             <Stack.Screen
+              name="voice-check"
+              options={{
+                title: "Voice check",
+                headerShadowVisible: false,
+                headerTintColor: theme.colors.primary,
+                headerStyle: { backgroundColor: theme.materials.canvas },
+                headerTitleStyle: { color: theme.colors.foreground },
+                headerBackTitle: "Back",
+              }}
+            />
+            <Stack.Screen
               name="notifications"
               options={{
                 title: "Notifications",

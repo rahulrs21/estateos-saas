@@ -127,7 +127,20 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 
 **Done:** chat (details in [../MOBILE_APP.md](../MOBILE_APP.md#ai-copilot-m6)): the `copilot` and `copilot-history` screens, `api.stream()` with Expo's native fetch, shared stream and card schemas (`src/modules/mobile/copilot.ts`, guarded against drift by `tests/mobile-copilot.test.ts`), and native rendering of the shared Markdown subset. `ai/markdown.ts` needed strict-index guards (no behaviour change; the 143 AI tests pass).
 
-**Next: the voice spike.** The web's voice mode streams the microphone to Deepgram with a short-lived token (`/api/voice/deepgram-token`) and plays replies through `/api/voice/tts-token`. On the phone that needs live microphone audio (a native module such as `expo-audio`'s recording, or a PCM streaming module) and playback, so a new build. The spike should answer: can the phone stream 16 kHz PCM to Deepgram's WebSocket with the token, play TTS with low latency, and handle interruption and the audio session (calls, Bluetooth)? Then decide between that and push-to-talk (record, then send).
+### Voice spike (in progress)
+
+**Question:** can the phone do what the web's voice mode does: stream the microphone to Deepgram Flux (`wss://api.deepgram.com/v2/listen`, 16 kHz, 16-bit little-endian PCM, the short-lived token as the `bearer` subprotocol) and play ElevenLabs' streamed speech (24 kHz 16-bit PCM over `stream-input`), with interruption, echo cancellation and the phone's audio session?
+
+**What the server already gives:** `POST /api/voice/deepgram-token` and `/api/voice/tts-token` use the same request checks as the chat (bearer sign-in works), refuse voice when the month's allowance is used, and never expose the API keys. The questions still go through `POST /api/ai/chat` (`mode: "voice"`). **This environment has no voice keys:** `.env.local` has no `DEEPGRAM_API_KEY`, `ELEVENLABS_API_KEY` or `ELEVENLABS_VOICE_ID`, and both are paid services (owner approval and accounts).
+
+**Library:** `react-native-audio-api` 1.0.2 (Software Mansion; the Web Audio API for React Native, so the web engine's design carries over): `AudioRecorder.onAudioReady` delivers float PCM chunks at a requested rate (16 kHz, may differ by hardware), `AudioBufferQueueSourceNode` plays queued chunks back to back, `AudioManager` handles permission and the iOS session (`playAndRecord`, `voiceChat`, `defaultToSpeaker`). Echo cancellation: Android `androidInputPreset: "voiceCommunication"`, iOS `iosVoiceProcessing: true`. Configured with the microphone only (no background audio, no foreground service). Needs a development build.
+
+**Done:** `features/voice/pcm.ts` (float to and from 16-bit PCM, resampling, level, chunk timing; tested) and a developer-only **Voice check** (Account → Developer): it records the microphone exactly as voice mode would send it, then plays it back exactly as streamed speech would arrive, and shows the delivered sample rate, chunk timing, data rate and whether playback was smooth. Nothing leaves the phone.
+
+**Decision after the check on a real phone:**
+- If the microphone delivers steady 100 ms chunks and playback is smooth: build **live voice** as on the web (port `voice-engine.ts`: Deepgram socket with turn detection, sentence-by-sentence ElevenLabs speech, barge-in through the level meter), once the voice keys exist.
+- If not: **hold to talk** (record while the button is held, then send the clip to speech-to-text and speak the answer), which tolerates uneven chunks.
+- Either way: the owner's approval and accounts for Deepgram and ElevenLabs, then voice keys in `.env.local` and, for staging, App Hosting secrets.
 
 **Later, if agents ask:** "Ask about this lead" from the lead screen; inventory screens so property, listing and project cards open on the phone.
 
