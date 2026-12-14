@@ -10,7 +10,8 @@ import { errorCode, passwordResetOutcome, SESSION_ENDED_NOTICE, signInErrorMessa
 export type SessionState =
   | { status: "initializing" }
   | { status: "signedOut"; notice: string | null }
-  | { status: "signedIn"; identity: Identity };
+  /** `restored`: the sign-in was restored when the app started, not typed in just now (the app lock asks only then). */
+  | { status: "signedIn"; identity: Identity; restored: boolean };
 
 interface SessionValue {
   state: SessionState;
@@ -47,7 +48,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       void signOut(UNVERIFIED_EMAIL_NOTICE);
       return;
     }
-    setState(current => current.status === "signedIn" && current.identity.uid === identity.uid ? current : { status: "signedIn", identity });
+    setState(current => current.status === "signedIn" && current.identity.uid === identity.uid
+      ? current
+      : { status: "signedIn", identity, restored: current.status === "initializing" });
   }), [queryClient, signOut]);
 
   const api = useMemo(() => createApiClient({

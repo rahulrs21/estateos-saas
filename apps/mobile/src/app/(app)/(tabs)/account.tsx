@@ -2,7 +2,8 @@ import { companyRoleLabels } from "@estateos/shared/mobile";
 import { spacing } from "@estateos/shared/tokens";
 import Constants from "expo-constants";
 import { router } from "expo-router";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { useState } from "react";
+import { Alert, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSession } from "@/auth/session";
@@ -13,13 +14,16 @@ import { Aurora } from "@/design/gradient";
 import { Text } from "@/design/text";
 import { useTheme } from "@/design/theme";
 import { useActiveCompany } from "@/features/company/active-company";
+import { useAppLock } from "@/features/lock/app-lock";
 import { usePush } from "@/features/push/push-provider";
 import { appConfig, variantLabels } from "@/lib/app-config";
 
 export default function AccountScreen() {
   const insets = useSafeAreaInsets();
-  const { materials } = useTheme();
+  const { colors, materials } = useTheme();
   const { signOut } = useSession();
+  const lock = useAppLock();
+  const [changingLock, setChangingLock] = useState(false);
   const push = usePush();
   const { company, me } = useActiveCompany();
   const config = appConfig();
@@ -32,6 +36,13 @@ export default function AccountScreen() {
       // The phone stops receiving this member's notifications before the session ends.
       { text: "Sign out", style: "destructive", onPress: () => { void push.unregister().finally(() => signOut()); } },
     ]);
+  }
+
+  async function changeLock(next: boolean) {
+    setChangingLock(true);
+    const message = await lock.setEnabled(next);
+    setChangingLock(false);
+    if (message) Alert.alert("App lock", message);
   }
 
   return (
@@ -54,6 +65,27 @@ export default function AccountScreen() {
           detail={<Badge label={companyRoleLabels[company.role]} tone={company.role === "AGENT" ? "neutral" : "teal"} />}
           onPress={canSwitch ? () => router.push("/switch-company") : undefined}
           accessibilityHint={canSwitch ? "Opens the list of your companies" : undefined}
+        />
+      </ListSection>
+
+      <ListSection
+        title="Security"
+        footer={lock.method
+          ? `When on, EstateOS asks for ${lock.method} when it opens and after a minute away, and hides its screen in the app switcher.`
+          : "Set a screen lock on this phone to use the app lock."}
+      >
+        <ListRow
+          title="App lock"
+          icon="lock"
+          detail={(
+            <Switch
+              accessibilityLabel="App lock"
+              value={lock.enabled}
+              disabled={changingLock || (!lock.method && !lock.enabled)}
+              onValueChange={next => { void changeLock(next); }}
+              trackColor={{ true: colors.primary, false: colors.muted }}
+            />
+          )}
         />
       </ListSection>
 

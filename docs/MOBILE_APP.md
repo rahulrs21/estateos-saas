@@ -13,7 +13,7 @@ A native iOS and Android app for agents in the field. For the plan, the decision
 | M4 | Inbox (WhatsApp and email) | Done: list, conversation, replies, read marks, assignment, status, notes, lead link, WhatsApp templates and files |
 | M5 | Tasks and push notifications (FCM through firebase-admin), including device registration | Done in code: Tasks tab, Notifications screen, device registration and push; iPhone push needs an APNs key |
 | M6 | AI Copilot: chat, then voice after a spike | Done in code: chat and live voice; voice not yet tried with the speech services |
-| M7 | Hardening, store listings, TestFlight and Play internal testing | Planned |
+| M7 | Hardening, store listings, TestFlight and Play internal testing | In progress: icons and splash, crash reports, app lock |
 
 ## Layout
 
@@ -158,6 +158,20 @@ These reads run as the signed-in member, so the database applies the inbox visib
 - **Server rules are unchanged:** every question runs as the member with their role and record permissions, the Copilot only reads, and allowances and rate limits apply; the welcome screen shows the questions left this month (`GET /api/ai/status`). When the Copilot is off for the environment, the screen says so.
 - **Voice:** live voice mode, as on the web: the Copilot's send button becomes a microphone when the box is empty and the server has voice set up (`/api/ai/status` `voice.enabled`). The phone streams 16 kHz PCM to Deepgram Flux and plays ElevenLabs' 24 kHz speech with `react-native-audio-api` (microphone only; no background audio or foreground service), using the web's turn rules shared through `@estateos/shared/ai`, short-lived tokens from `/api/voice/*`, and `POST /api/ai/chat` with `mode: "voice"`. Leaving the app ends the session. Development builds keep the Voice check (Account → Developer), which tests the microphone and speaker without the speech services. See [mobile/PLAN.md](mobile/PLAN.md).
 - `tests/mobile-copilot.test.ts` reads the web's real `encodeEvent()` output (including lines split across chunks) and fails to compile if the web's event or card types stop fitting the app's schemas.
+
+## Hardening (M7)
+
+### Icons and splash
+
+The app icons and splash image are built from the web's EstateOS mark (`src/app/icon.svg`: three white bars on brand teal) by `apps/mobile/scripts/build-icons.mjs` (run `node apps/mobile/scripts/build-icons.mjs` at the repo root; it uses the web's `sharp`). It writes the full-bleed `icon.png`, the Android adaptive layers (bars at 72% so they stay inside the safe circle, plus a monochrome layer for themed icons), the rounded splash mark, and the bars layer of the iOS 26 Liquid Glass icon (`assets/expo.icon`, brand teal as its automatic gradient).
+
+### Crash reports
+
+Firebase Crashlytics (`@react-native-firebase/crashlytics`, settings in `apps/mobile/firebase.json`) reports native crashes and unhandled JavaScript errors to the variant's Firebase project, development builds included so crashes during phone testing are visible. A screen that fails to render shows "Something went wrong" with Try again (Expo Router's `ErrorBoundary` in the root layout) and is reported through `src/lib/crash-reporting.ts`. Reports carry the error, its stack, the device model and OS, and the app variant; never the member's name, email, company or customer data. Play's Data safety form and Apple's privacy details must list crash logs and diagnostics.
+
+### App lock
+
+Account → Security → App lock (off by default). When on, EstateOS asks for Face ID, a fingerprint or the phone's screen lock (`expo-local-authentication`, device passcode allowed) when it opens on a restored sign-in and when it returns after more than a minute in the background, and covers its screen in the app switcher. Turning it on needs a successful check first. The choice is stored on the phone (`app-settings.json` in the app's documents) for the Firebase user who made it, so another person signing in starts without it; a password typed just now is not asked again. The locked screen offers Sign out. The check happens on the phone; EstateOS never receives biometrics. Rules: `src/features/lock/lock-rules.ts`.
 
 ## Firebase setup for device builds
 

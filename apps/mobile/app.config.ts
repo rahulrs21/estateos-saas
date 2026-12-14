@@ -106,6 +106,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       "@react-native-firebase/app",
       "@react-native-firebase/auth",
       "@react-native-firebase/messaging",
+      // Crash reports (docs/MOBILE_APP.md#crash-reports); settings in firebase.json.
+      "@react-native-firebase/crashlytics",
+      // The app lock (docs/MOBILE_APP.md#app-lock): the check happens on the phone; EstateOS never sees biometrics.
+      ["expo-local-authentication", { faceIDPermission: "EstateOS uses Face ID to unlock the app when you turn on the app lock." }],
       // Copilot voice (docs/mobile/PLAN.md, voice spike): the microphone while the app is open only; no
       // background audio and no foreground service, so the phone never records behind the person's back.
       ["react-native-audio-api", {
@@ -125,7 +129,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           backgroundColor: "#f6f8fa",
           dark: { backgroundColor: "#101b22" },
           image: "./assets/images/splash-icon.png",
-          imageWidth: 76,
+          imageWidth: 96,
         },
       ],
     ],

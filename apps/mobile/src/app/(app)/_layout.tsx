@@ -14,12 +14,24 @@ import { Text } from "@/design/text";
 import { useTheme } from "@/design/theme";
 import { ActiveCompanyProvider } from "@/features/company/active-company";
 import { CompanyPicker } from "@/features/company/company-picker";
+import { AppLockProvider } from "@/features/lock/app-lock";
 
 /**
  * Everything after sign-in. The server decides which companies the person belongs to and which
  * one is active; nothing inside renders until it has answered.
  */
 export default function SignedInLayout() {
+  const { state } = useSession();
+  if (state.status !== "signedIn") return null;
+  // The lock covers everything after sign-in, including the company list and blocking screens.
+  return (
+    <AppLockProvider uid={state.identity.uid} restored={state.restored}>
+      <Workspace />
+    </AppLockProvider>
+  );
+}
+
+function Workspace() {
   const theme = useTheme();
   const { signOut } = useSession();
   const me = useMe();

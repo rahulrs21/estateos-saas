@@ -75,8 +75,8 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 | M3 | Leads and pipeline: list, lead screen, stages, notes, toasts, create and edit, follow-ups, assignment, Home leads card | Done in code; tested by unit and server tests, not yet checked on a phone | `df46c0c`, `ee5c092`, `785b6e2`, `688f302`, and the Home card |
 | M4 | Inbox (WhatsApp and email): list, conversation, replies, read marks, assignment, status, notes, lead link, templates, files | Done in code; not yet checked on a phone | `0a62e7b`, `fa28ea9`, `9562a7c`, `35cc4ef`, and files |
 | M5 | Tasks, device registration, push (FCM through firebase-admin) | Done in code: Tasks tab, Notifications screen, push; not yet checked on a phone | `2a9bb38`, `6f4248e` |
-| M6 | AI Copilot: chat (`expo/fetch` streaming), then a voice spike | **In progress:** chat done; voice spike next | |
-| M7 | Hardening: Crashlytics, accessibility, performance, Maestro, biometric lock, icons and splash, store listings, TestFlight and Play internal testing | Planned | |
+| M6 | AI Copilot: chat (`expo/fetch` streaming), then voice | Done in code: chat and live voice; voice not yet tried with the speech services | `684eb6b`, `d8d77c7`, `2b04cf3` |
+| M7 | Hardening: Crashlytics, accessibility, performance, Maestro, biometric lock, icons and splash, store listings, TestFlight and Play internal testing | **In progress:** icons and splash, Crashlytics, app lock done (needs a new build) | |
 
 **Verified at M2:**
 - Web: lint, typecheck, `npm run build`, and the full `npm test` (21 suites) pass.
@@ -139,6 +139,14 @@ The owner supplies `.env.local` themselves; read only its variable names, never 
 
 All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-date.ts` helpers.
 
+## M7 Hardening and release (in progress)
+
+**Done (part 1, needs a new development build):** icons and splash from the EstateOS mark (`scripts/build-icons.mjs`), Firebase Crashlytics with a root error screen, and the app lock (`expo-local-authentication`). Details in [../MOBILE_APP.md](../MOBILE_APP.md#hardening-m7). Expo patch updates taken at the same time (`expo` 58.1.3, `expo-router` 58.1.0 and others; expo-doctor 20/20).
+
+**Next, no accounts needed:** an accessibility pass (labels, Dynamic Type at the largest sizes, contrast, screen reader order) and a performance pass (list rendering, startup, bundle size); Maestro flows for sign-in, leads, inbox and tasks against the phone; store listing drafts (descriptions, screenshots, privacy policy and Data safety answers).
+
+**Needs the owner:** the paid Apple and Google accounts, confirmed app IDs, the staging app in Firebase, a production Firebase project and API URL; then staging and production EAS builds, TestFlight and Play internal testing.
+
 ## Owner actions pending
 
 1. **Register the staging app in Firebase:** `com.estateos.app.staging` in `estateos-staging`. (The dev app, `com.estateos.app.dev`, is registered, and its `google-services.json` is uploaded to EAS as the secret file variable `GOOGLE_SERVICES_JSON`.) iOS needs `GoogleService-Info.plist` per variant, uploaded as `GOOGLE_SERVICE_INFO_PLIST`.
@@ -180,4 +188,6 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
 - **jest-expo mocks native modules,** so `requireOptionalNativeModule` finds them under Jest; do not test the "missing module" fallback by asserting null there.
 - **Strict TypeScript across shared files:** the app's `noUncheckedIndexedAccess` also checks web files reached through `packages/shared` (a regex match index in `inbox/whatsapp-templates.ts` needed a guard).
 - **Use what ships with Expo first.** `expo-file-system` (in every Expo build) picks files (`File.pickFileAsync`), downloads with headers and previews files (`File.preview`); `expo-document-picker` and `expo-sharing` were not needed.
+- **Expo native modules throw on import when the build lacks them.** Load new ones (`react-native-audio-api`, `expo-local-authentication`, Crashlytics) with `require` inside `try`, so the app keeps running on an older development build.
+- **`AppState.currentState` can be "unknown" at launch** (and is not "active" under Jest). Treat only "background" and "inactive" as hidden.
 - **Toggle chips in tests:** React Native Testing Library's `toBeChecked()` does not accept the `togglebutton` role; check `accessibilityState` instead.

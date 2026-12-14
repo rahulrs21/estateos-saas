@@ -1,20 +1,41 @@
 import { updateRequirement } from "@estateos/shared/mobile";
 import { QueryClientProvider } from "@tanstack/react-query";
 import Constants from "expo-constants";
-import { Stack, ThemeProvider } from "expo-router";
+import { Stack, ThemeProvider, type ErrorBoundaryProps } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { View } from "react-native";
 
 import { useVersionPolicy } from "@/api/queries";
 import { connectQueryLifecycle, createQueryClient } from "@/api/query-client";
 import { SessionProvider, useSession } from "@/auth/session";
+import { Button } from "@/design/button";
 import { BlockingScreen } from "@/design/states";
 import { navigationTheme, useTheme } from "@/design/theme";
+import { appConfig } from "@/lib/app-config";
+import { reportError, tagCrashReports } from "@/lib/crash-reporting";
 
 SplashScreen.preventAutoHideAsync();
+tagCrashReports(appConfig().variant);
 
 const queryClient = createQueryClient();
+
+/**
+ * A screen that failed to render: the error is reported to Crashlytics and the person can try
+ * again, instead of the app closing. Expo Router shows this in place of the broken screen.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => { reportError(error, "a screen"); }, [error]);
+  useEffect(() => { void SplashScreen.hideAsync().catch(() => undefined); }, []);
+  return (
+    <View style={{ flex: 1 }}>
+      <BlockingScreen icon="warning" title="Something went wrong" message="This screen hit a problem and was reported to the EstateOS team. Try again, or restart the app if it keeps happening.">
+        <Button title="Try again" onPress={() => { void retry(); }} />
+      </BlockingScreen>
+    </View>
+  );
+}
 
 export default function RootLayout() {
   useEffect(() => connectQueryLifecycle(), []);
