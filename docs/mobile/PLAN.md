@@ -149,6 +149,8 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
 
 **Done (part 4):** store listing drafts in [STORE_LISTING.md](STORE_LISTING.md): names, descriptions and keywords (limits checked by `apps/mobile/scripts/check-store-listing.mjs`), Apple App Privacy and Play Data safety answers, a draft privacy policy addition for the app (not published: it needs the owner and their adviser), review notes, ratings, permissions, graphics and screenshots to make, and the pre-submission checklist.
 
+**Done (part 5):** the welcome screen, the app's version of the website's landing page (details in [../MOBILE_APP.md](../MOBILE_APP.md#welcome-screen)), and the EstateOS mark on the sign-in form.
+
 **Next:** the owner decisions marked **(check)** in STORE_LISTING.md; screenshots once the demo company exists.
 
 **Needs the owner:** the paid Apple and Google accounts, confirmed app IDs, the staging app in Firebase, a production Firebase project and API URL; then staging and production EAS builds, TestFlight and Play internal testing.
@@ -194,6 +196,6 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
 - **jest-expo mocks native modules,** so `requireOptionalNativeModule` finds them under Jest; do not test the "missing module" fallback by asserting null there.
 - **Strict TypeScript across shared files:** the app's `noUncheckedIndexedAccess` also checks web files reached through `packages/shared` (a regex match index in `inbox/whatsapp-templates.ts` needed a guard).
 - **Use what ships with Expo first.** `expo-file-system` (in every Expo build) picks files (`File.pickFileAsync`), downloads with headers and previews files (`File.preview`); `expo-document-picker` and `expo-sharing` were not needed.
-- **Expo native modules throw on import when the build lacks them.** Load new ones (`react-native-audio-api`, `expo-local-authentication`, Crashlytics) with `require` inside `try`, so the app keeps running on an older development build.
+- **A native module missing from the installed build must not even be loaded.** In development, Metro reports a module that throws while loading as a crash ("Cannot find native module"), even inside `try`/`catch`, when it is first required after start-up. Check the native side first (`requireOptionalNativeModule("ExpoLocalAuthentication")`, `TurboModuleRegistry.get("AudioAPIModule")` or `"NativeRNFBTurboCrashlytics"`), then `require` the package.
 - **`AppState.currentState` can be "unknown" at launch** (and is not "active" under Jest). Treat only "background" and "inactive" as hidden.
 - **Toggle chips in tests:** React Native Testing Library's `toBeChecked()` does not accept the `togglebutton` role; check `accessibilityState` instead.

@@ -1,4 +1,5 @@
 import { spacing } from "@estateos/shared/tokens";
+import { requireOptionalNativeModule } from "expo";
 import { File, Paths } from "expo-file-system";
 import type * as LocalAuthenticationModule from "expo-local-authentication";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -24,12 +25,16 @@ import { lockedAtStart, lockEnabledFor, lockOnReturn, parseLockSettings, unlockF
 type LocalAuthentication = typeof LocalAuthenticationModule;
 let cachedAuth: LocalAuthentication | null | undefined;
 
-/** expo-local-authentication, only when the installed build includes it. */
+/**
+ * expo-local-authentication, only when the installed build includes it. The native module is
+ * checked first: in development, a module that fails while loading is reported as a crash even
+ * inside try/catch, so an older build must never load it.
+ */
 function localAuth(): LocalAuthentication | null {
   if (cachedAuth === undefined) {
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when the native module exists
-      cachedAuth = require("expo-local-authentication") as LocalAuthentication;
+      cachedAuth = requireOptionalNativeModule("ExpoLocalAuthentication") ? require("expo-local-authentication") as LocalAuthentication : null;
     } catch {
       cachedAuth = null;
     }
@@ -190,7 +195,7 @@ function LockScreen({ locked, method, onUnlocked }: { locked: boolean; method: s
           <Text variant="title2" weight="800" align="center" accessibilityRole="header">EstateOS is locked</Text>
           {locked ? <Text tone="muted" align="center">{`Unlock with ${method ?? "your screen lock"} to continue.`}</Text> : null}
           {message ? (
-            <View accessibilityRole="alert" style={[styles.notice, { backgroundColor: tiles.rose.bg }]}>
+            <View accessible accessibilityRole="alert" style={[styles.notice, { backgroundColor: tiles.rose.bg }]}>
               <Icon name="warning" size={16} color={tiles.rose.fg} />
               <Text variant="footnote" style={[styles.flex, { color: tiles.rose.fg }]}>{message}</Text>
             </View>

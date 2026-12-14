@@ -1,14 +1,15 @@
 import { radius, spacing } from "@estateos/shared/tokens";
 import { router } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type TextInput } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type TextInput } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { validateSignIn, type FieldErrors } from "@/auth/policy";
 import { useSession } from "@/auth/session";
+import { BrandMark } from "@/design/brand-mark";
 import { Button } from "@/design/button";
 import { GlassSurface } from "@/design/glass";
-import { Aurora, Gradient } from "@/design/gradient";
+import { Aurora } from "@/design/gradient";
 import { Text } from "@/design/text";
 import { TextField } from "@/design/text-field";
 import { useTheme } from "@/design/theme";
@@ -50,12 +51,17 @@ export default function SignInScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing[12], paddingBottom: insets.bottom + spacing[6] }]}
       >
-        <View style={styles.brand}>
-          <Gradient colors={materials.brand} style={styles.mark}>
-            <Text variant="title2" weight="800" style={{ color: materials.brandText }} maxFontSizeMultiplier={1}>E</Text>
-          </Gradient>
+        {/* The logo leads to the welcome screen, as it leads to the landing page on the website. */}
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="EstateOS home"
+          hitSlop={8}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/welcome"))}
+          style={({ pressed }) => [styles.brand, pressed ? styles.pressed : null]}
+        >
+          <BrandMark size={48} colors={materials.brand} />
           <Text variant="title3" weight="800">EstateOS</Text>
-        </View>
+        </Pressable>
 
         <View style={styles.heading}>
           <Text variant="largeTitle" accessibilityRole="header">Welcome back</Text>
@@ -117,7 +123,7 @@ export default function SignInScreen() {
 const styles = StyleSheet.create({
   content: { flexGrow: 1, paddingHorizontal: spacing[6], gap: spacing[6], maxWidth: 520, width: "100%", alignSelf: "center" },
   brand: { flexDirection: "row", alignItems: "center", gap: spacing[3] },
-  mark: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  pressed: { opacity: 0.7 },
   heading: { gap: spacing[2] },
   notice: { borderRadius: radius.md, padding: spacing[3] },
   form: { gap: spacing[4], padding: spacing[5] },

@@ -79,6 +79,8 @@ function RootNavigator() {
             <Stack.Screen name="(app)" />
           </Stack.Protected>
           <Stack.Protected guard={state.status === "signedOut"}>
+            {/* First, so signing out (or a first launch) lands on the welcome screen, as the website's logo leads to its landing page. */}
+            <Stack.Screen name="welcome" />
             <Stack.Screen name="sign-in" />
             <Stack.Screen
               name="forgot-password"

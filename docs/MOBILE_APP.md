@@ -181,6 +181,10 @@ Account → Security → App lock (off by default). When on, EstateOS asks for F
 - **Motion and transparency:** animations respect Reduce Motion; glass surfaces turn solid with Reduce Transparency (iOS).
 - **Performance:** long lists use FlashList. Screens poll the server on a timer only while they are showing (`useIsFocused`), since tabs stay loaded; data refreshes when the app or the screen comes back. The Android bundle is 4.6 MB of Hermes bytecode.
 
+### Welcome screen
+
+`src/app/welcome.tsx` is the app's version of the website's landing page (`src/modules/marketing/components/landing`): the same headline ("Your agency, connected."), four of its messages as swipeable cards, **Sign in**, and **Learn more about EstateOS**, which opens the website (the origin of the API address) in the in-app browser. It is the first screen of the signed-out group in `src/app/_layout.tsx`, so it shows on first launch and after signing out (with the sign-out reason, if any); the EstateOS mark on the sign-in form leads back to it, as the website's logo leads to its landing page. There is no sign-up in the app: companies join on the website or by invitation (store rules on steering people to sign up or pay outside the app). `src/design/brand-mark.tsx` draws the EstateOS mark from the web's `icon.svg` grid.
+
 ### UI flows (Maestro)
 
 `apps/mobile/.maestro/` drives the real app on a phone: `01-sign-in` (a wrong password is refused, then sign-in reaches Home), `02-leads` (a new test lead: create, note, schedule and complete a follow-up, change stage, find it in the list), `03-inbox` (filters, open a conversation and its Details; sends nothing), `04-tasks` (filters) and `05-account` (security and app details, then sign out). They run in that order and stop at the first failure.

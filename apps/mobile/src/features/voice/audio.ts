@@ -1,3 +1,4 @@
+import { TurboModuleRegistry } from "react-native";
 import type * as AudioApi from "react-native-audio-api";
 
 /*
@@ -10,6 +11,8 @@ let cached: typeof AudioApi | null | undefined;
 export function audioApi(): typeof AudioApi | null {
   if (cached === undefined) {
     try {
+      // Checked first: in development, a module that fails while loading is reported as a crash even inside try/catch.
+      if (!TurboModuleRegistry.get("AudioAPIModule")) throw new Error("not in this build");
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when the native module exists
       const module = require("react-native-audio-api") as typeof AudioApi;
       module.AudioManager.getDevicePreferredSampleRate();

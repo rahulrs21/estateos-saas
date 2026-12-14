@@ -1,4 +1,5 @@
 import type * as CrashlyticsModule from "@react-native-firebase/crashlytics";
+import { TurboModuleRegistry } from "react-native";
 
 /*
  * Crash reporting with Firebase Crashlytics (docs/MOBILE_APP.md#crash-reports). Crashes and
@@ -15,6 +16,7 @@ let cached: { module: Module; instance: ReturnType<Module["getCrashlytics"]> } |
 function crashlytics() {
   if (cached === undefined) {
     try {
+      if (!TurboModuleRegistry.get("NativeRNFBTurboCrashlytics")) throw new Error("not in this build");
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when the native module exists
       const module = require("@react-native-firebase/crashlytics") as Module;
       cached = { module, instance: module.getCrashlytics() };

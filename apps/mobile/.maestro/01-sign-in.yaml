@@ -8,6 +8,13 @@ env:
 ---
 - clearState: ${APP_ID}
 - runFlow: common/open-app.yaml
+# A fresh install opens on the welcome screen; the logo on the sign-in form leads back to it.
+- assertVisible: "Learn more about EstateOS"
+- tapOn: "Sign in"
+- assertVisible: "Welcome back"
+- tapOn: "EstateOS home"
+- assertVisible: "Learn more about EstateOS"
+- tapOn: "Sign in"
 - assertVisible: "Welcome back"
 # The server refuses a wrong password, and the app says so.
 - tapOn:

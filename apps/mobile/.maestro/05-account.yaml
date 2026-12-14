@@ -1,4 +1,4 @@
-# Account shows the company, security and app details, then signing out returns to sign-in.
+# Account shows the company, security and app details, then signing out returns to the welcome screen.
 appId: ${APP_ID}
 name: Account and sign out
 env:
@@ -19,5 +19,5 @@ env:
     text: "(?i)sign out"
     below: "Sign out of EstateOS\\?"
 - extendedWaitUntil:
-    visible: "Welcome back"
+    visible: "Learn more about EstateOS"
     timeout: 15000

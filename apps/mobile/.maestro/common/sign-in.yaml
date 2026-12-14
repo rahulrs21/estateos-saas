@@ -5,6 +5,12 @@ appId: ${APP_ID}
 env:
   APP_ID: com.estateos.app.dev
 ---
+# Signed out, the app opens on the welcome screen: go on to the sign-in form.
+- runFlow:
+    when:
+      visible: "Learn more about EstateOS"
+    commands:
+      - tapOn: "Sign in"
 - runFlow:
     when:
       visible: "Welcome back"

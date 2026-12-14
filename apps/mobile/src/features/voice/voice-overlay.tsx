@@ -89,7 +89,7 @@ export function VoiceOverlay({ state, caption, notice, cards, muted, getLevel, o
           </Text>
           <Text variant="footnote" tone="muted" align="center">{hint(state, caption)}</Text>
           {notice ? (
-            <View accessibilityRole="alert" style={[styles.notice, { backgroundColor: tiles.rose.bg }]}>
+            <View accessible accessibilityRole="alert" style={[styles.notice, { backgroundColor: tiles.rose.bg }]}>
               <Icon name="warning" size={16} color={tiles.rose.fg} />
               <Text variant="footnote" style={[styles.flex, { color: tiles.rose.fg }]}>{notice}</Text>
             </View>
