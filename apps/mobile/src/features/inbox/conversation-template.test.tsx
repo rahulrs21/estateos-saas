@@ -11,7 +11,8 @@ const mockReminder = normalizeTemplate({ name: "viewing_reminder", language: "en
 const mockBrochure = normalizeTemplate({ name: "project_brochure", language: "en_US", status: "APPROVED", category: "MARKETING",
   components: [{ type: "HEADER", format: "DOCUMENT" }, { type: "BODY", text: "Here is the brochure." }] })!;
 
-jest.mock("expo-router", () => ({ router: { back: jest.fn() }, useLocalSearchParams: () => ({ conversationId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" }) }));
+jest.mock("expo-router", () => ({
+  useIsFocused: () => true, router: { back: jest.fn() }, useLocalSearchParams: () => ({ conversationId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" }) }));
 jest.mock("@/design/toast", () => ({ useToast: () => jest.fn() }));
 jest.mock("@/features/company/active-company", () => ({
   useActiveCompany: () => ({ company: { id: "c1", name: "ProPixel", role: "AGENT" }, me: { user: { uid: "u1", email: "aisha@example.test", displayName: "Aisha Rahman" } } }),

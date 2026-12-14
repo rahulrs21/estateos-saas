@@ -33,7 +33,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldPro
           placeholderTextColor={colors.mutedForeground}
           selectionColor={colors.primary}
           secureTextEntry={hidden}
-          maxFontSizeMultiplier={1.6}
+          maxFontSizeMultiplier={2}
           {...props}
           onFocus={event => { setFocused(true); props.onFocus?.(event); }}
           onBlur={event => { setFocused(false); props.onBlur?.(event); }}

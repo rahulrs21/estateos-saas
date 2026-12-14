@@ -14,7 +14,8 @@ const mockComplete = jest.fn();
 const mockNavigate = jest.fn();
 let mockTasks: MobileTasks;
 
-jest.mock("expo-router", () => ({ router: { navigate: (...args: unknown[]) => mockNavigate(...args) } }));
+jest.mock("expo-router", () => ({
+  useIsFocused: () => true, router: { navigate: (...args: unknown[]) => mockNavigate(...args) } }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "ProPixel", role: "MANAGER" } }) }));
 jest.mock("@/api/tasks", () => ({
   ...jest.requireActual("@/api/tasks"),

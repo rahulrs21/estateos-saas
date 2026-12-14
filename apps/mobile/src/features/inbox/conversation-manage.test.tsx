@@ -11,6 +11,7 @@ const mockPush = jest.fn();
 let mockData: MobileConversation;
 
 jest.mock("expo-router", () => ({
+  useIsFocused: () => true,
   router: { push: (...args: unknown[]) => mockPush(...args), back: jest.fn(), navigate: jest.fn() },
   useLocalSearchParams: () => ({ conversationId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" }),
 }));

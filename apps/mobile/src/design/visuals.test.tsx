@@ -1,10 +1,12 @@
 import { render, screen } from "@testing-library/react-native";
-import { Text } from "react-native";
+import { AccessibilityInfo, Switch, Text } from "react-native";
 
 import { Avatar, avatarIndex } from "./avatar";
 import { GlassSurface } from "./glass";
 import { Gradient } from "./gradient";
 import { IconButton } from "./icon-button";
+import { ListRow } from "./list";
+import { useReduceTransparency } from "./reduce-transparency";
 
 describe("visual effects", () => {
   it("draw a gradient with its content on top", async () => {
@@ -15,6 +17,24 @@ describe("visual effects", () => {
   it("puts content on a glass surface", async () => {
     await render(<GlassSurface><Text>On glass</Text></GlassSurface>);
     expect(screen.getByText("On glass")).toBeOnTheScreen();
+  });
+
+  it("follows the iPhone's Reduce Transparency setting (glass turns solid)", async () => {
+    const spy = jest.spyOn(AccessibilityInfo, "isReduceTransparencyEnabled").mockResolvedValue(true);
+    function Probe() {
+      return <Text>{useReduceTransparency() ? "Solid" : "Glass"}</Text>;
+    }
+    await render(<Probe />);
+    expect(await screen.findByText("Solid")).toBeOnTheScreen();
+    spy.mockRestore();
+  });
+});
+
+describe("ListRow", () => {
+  it("keeps a switch reachable by screen readers, apart from the row's text", async () => {
+    await render(<ListRow title="App lock" subtitle="Face ID" control={<Switch accessibilityLabel="App lock switch" value={false} />} />);
+    expect(screen.getByLabelText("App lock, Face ID")).toBeOnTheScreen();
+    expect(screen.getByRole("switch", { name: "App lock switch" })).toBeOnTheScreen();
   });
 });
 

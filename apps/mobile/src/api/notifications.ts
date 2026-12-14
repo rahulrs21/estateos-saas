@@ -1,5 +1,6 @@
 import { mobileNotificationsSchema } from "@estateos/shared/mobile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsFocused } from "expo-router";
 import { z } from "zod";
 
 import { useSession } from "@/auth/session";
@@ -11,11 +12,12 @@ export const notificationKeys = { all: (companyId: string) => [companyId, "notif
 
 export function useNotifications(companyId: string) {
   const { api } = useSession();
+  const focused = useIsFocused();
   return useQuery({
     queryKey: notificationKeys.all(companyId),
     queryFn: ({ signal }) => api.request("/api/lead-distribution/notifications?limit=50", { schema: mobileNotificationsSchema, signal }),
     // Push brings new ones at once; this keeps the badge right when push is off.
-    refetchInterval: 60_000,
+    refetchInterval: focused ? 60_000 : false,
   });
 }
 

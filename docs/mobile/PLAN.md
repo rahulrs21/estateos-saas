@@ -143,7 +143,9 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
 
 **Done (part 1, needs a new development build):** icons and splash from the EstateOS mark (`scripts/build-icons.mjs`), Firebase Crashlytics with a root error screen, and the app lock (`expo-local-authentication`). Details in [../MOBILE_APP.md](../MOBILE_APP.md#hardening-m7). Expo patch updates taken at the same time (`expo` 58.1.3, `expo-router` 58.1.0 and others; expo-doctor 20/20).
 
-**Next, no accounts needed:** an accessibility pass (labels, Dynamic Type at the largest sizes, contrast, screen reader order) and a performance pass (list rendering, startup, bundle size); Maestro flows for sign-in, leads, inbox and tasks against the phone; store listing drafts (descriptions, screenshots, privacy policy and Data safety answers).
+**Done (part 2):** accessibility and performance pass (details in [../MOBILE_APP.md](../MOBILE_APP.md#accessibility-and-performance)): text to 200%, a contrast test for both themes, a deeper brand gradient, switches reachable inside list rows, solid glass with Reduce Transparency, and no background polling from hidden screens. Still to do on the phone: a TalkBack walkthrough and the largest text sizes on real screens.
+
+**Next, no accounts needed:** Maestro flows for sign-in, leads, inbox and tasks against the phone; store listing drafts (descriptions, screenshots, privacy policy and Data safety answers).
 
 **Needs the owner:** the paid Apple and Google accounts, confirmed app IDs, the staging app in Firebase, a production Firebase project and API URL; then staging and production EAS builds, TestFlight and Play internal testing.
 

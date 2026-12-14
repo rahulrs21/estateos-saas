@@ -13,7 +13,8 @@ const mockMarkRead = jest.fn();
 const mockMarkAll = jest.fn();
 let mockList: MobileNotifications;
 
-jest.mock("expo-router", () => ({ router: { navigate: (...args: unknown[]) => mockNavigate(...args) }, Stack: { Screen: () => null } }));
+jest.mock("expo-router", () => ({
+  useIsFocused: () => true, router: { navigate: (...args: unknown[]) => mockNavigate(...args) }, Stack: { Screen: () => null } }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "ProPixel", role: "OWNER" } }) }));
 jest.mock("@/api/notifications", () => ({
   useNotifications: () => ({ data: mockList, isPending: false, isError: false, dataUpdatedAt: Date.parse("2026-12-11T08:00:00.000Z"), refetch: jest.fn() }),

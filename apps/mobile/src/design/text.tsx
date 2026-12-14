@@ -33,12 +33,12 @@ export interface TextProps extends NativeTextProps {
   align?: TextStyle["textAlign"];
 }
 
-/** All app text. Follows the phone's text size setting, capped so layouts stay usable. */
+/** All app text. Follows the phone's text size setting up to 200% (WCAG 1.4.4), where layouts stay usable. */
 export function Text({ variant = "body", tone = "default", weight, align, style, ...props }: TextProps) {
   const theme = useTheme();
   return (
     <NativeText
-      maxFontSizeMultiplier={1.6}
+      maxFontSizeMultiplier={2}
       {...props}
       style={[VARIANTS[variant], { color: toneColor(tone, theme) }, weight ? { fontWeight: weight } : null, align ? { textAlign: align } : null, style]}
     />

@@ -20,7 +20,8 @@ const materials = {
     shadowOpacity: 0.08,
     /** Soft light behind headers: mint, then sky. */
     aurora: ["#bfeee0", "#d7e8ff", "#f3f6f8"] as const,
-    brand: ["#12a483", "#087563"] as const,
+    /** White text sits on it (buttons, the member's chat bubbles): both ends keep 4.5:1. */
+    brand: ["#0b866b", "#065f4f"] as const,
     brandText: "#ffffff",
   },
   dark: {

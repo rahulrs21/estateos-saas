@@ -24,6 +24,7 @@ let mockVoiceState = "idle";
 let mockMuted = false;
 
 jest.mock("expo-router", () => ({
+  useIsFocused: () => true,
   router: { navigate: (...args: unknown[]) => mockNavigate(...args), push: jest.fn() },
   Stack: { Screen: () => null },
   useLocalSearchParams: () => ({}),

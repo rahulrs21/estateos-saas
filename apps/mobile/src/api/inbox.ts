@@ -14,6 +14,7 @@ import {
   type MobileMessages,
 } from "@estateos/shared/mobile";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useIsFocused } from "expo-router";
 import { z } from "zod";
 
 import { useIdentity, useSession } from "@/auth/session";
@@ -74,6 +75,8 @@ export function useInboxList(companyId: string, filters: InboxFilters) {
   const { api } = useSession();
   const { uid } = useIdentity();
   const queryClient = useQueryClient();
+  // Tabs stay loaded when out of sight: refresh on a timer only while this screen is showing.
+  const focused = useIsFocused();
   return useInfiniteQuery({
     queryKey: inboxKeys.list(companyId, filters),
     initialPageParam: null as string | null,
@@ -81,7 +84,7 @@ export function useInboxList(companyId: string, filters: InboxFilters) {
       inCompany(await api.request(inboxListPath(filters, pageParam, includeSimulated()), { schema: mobileInboxListSchema, signal }), companyId, queryClient, uid),
     getNextPageParam: (last: MobileInboxList) => last.nextCursor,
     placeholderData: keepPreviousData,
-    refetchInterval: LIST_REFRESH_MS,
+    refetchInterval: focused ? LIST_REFRESH_MS : false,
   });
 }
 
@@ -89,18 +92,20 @@ export function useConversation(companyId: string, id: string) {
   const { api } = useSession();
   const { uid } = useIdentity();
   const queryClient = useQueryClient();
+  const focused = useIsFocused();
   return useQuery({
     queryKey: inboxKeys.conversation(companyId, id),
     enabled: isConversationId(id),
     queryFn: async ({ signal }) =>
       inCompany(await api.request(`/api/mobile/inbox/${id}`, { schema: mobileConversationSchema, signal }), companyId, queryClient, uid),
-    refetchInterval: THREAD_REFRESH_MS * 3,
+    refetchInterval: focused ? THREAD_REFRESH_MS * 3 : false,
   });
 }
 
 /** Newest page first; each further page is older. The screen shows them newest at the bottom. */
 export function useMessages(companyId: string, id: string) {
   const { api } = useSession();
+  const focused = useIsFocused();
   return useInfiniteQuery({
     queryKey: inboxKeys.messages(companyId, id),
     enabled: isConversationId(id),
@@ -108,7 +113,7 @@ export function useMessages(companyId: string, id: string) {
     queryFn: ({ pageParam, signal }) =>
       api.request(`/api/mobile/inbox/${id}/messages${pageParam ? `?${queryString({ cursor: pageParam })}` : ""}`, { schema: mobileMessagesSchema, signal }),
     getNextPageParam: (page: MobileMessages) => page.earlierCursor,
-    refetchInterval: THREAD_REFRESH_MS,
+    refetchInterval: focused ? THREAD_REFRESH_MS : false,
   });
 }
 

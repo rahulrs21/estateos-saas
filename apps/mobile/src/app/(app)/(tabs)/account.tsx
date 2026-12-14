@@ -77,7 +77,7 @@ export default function AccountScreen() {
         <ListRow
           title="App lock"
           icon="lock"
-          detail={(
+          control={(
             <Switch
               accessibilityLabel="App lock"
               value={lock.enabled}

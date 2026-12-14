@@ -32,8 +32,10 @@ export function ListSection({ title, footer, children }: { title?: string; foote
 export interface ListRowProps {
   title: string;
   subtitle?: string;
-  /** Text or an element on the trailing side, e.g. a value or a badge. */
+  /** Text or an element on the trailing side, e.g. a value or a badge (read with the row). */
   detail?: ReactNode;
+  /** An interactive control on the trailing side, such as a switch: kept separately reachable by screen readers. */
+  control?: ReactNode;
   icon?: IconName;
   leading?: ReactNode;
   onPress?: () => void;
@@ -45,7 +47,7 @@ export interface ListRowProps {
   accessibilityHint?: string;
 }
 
-export function ListRow({ title, subtitle, detail, icon, leading, onPress, chevron = Boolean(onPress), tone = "default", iconTone = "teal", accessibilityHint }: ListRowProps) {
+export function ListRow({ title, subtitle, detail, control, icon, leading, onPress, chevron = Boolean(onPress), tone = "default", iconTone = "teal", accessibilityHint }: ListRowProps) {
   const { colors, tiles } = useTheme();
   const tint = tone === "destructive" ? tiles.rose : tiles[iconTone];
   const titleColor = tone === "destructive" ? colors.destructive : colors.foreground;
@@ -60,8 +62,18 @@ export function ListRow({ title, subtitle, detail, icon, leading, onPress, chevr
       {chevron ? <Icon name="chevronRight" size={14} color={colors.mutedForeground} /> : null}
     </>
   );
+  const label = [title, subtitle, typeof detail === "string" ? detail : null].filter(Boolean).join(", ");
+  if (control) {
+    // Grouping the row would hide the control from screen readers: the text is one element, the control another.
+    return (
+      <View style={styles.row}>
+        <View style={styles.controlText} accessible accessibilityLabel={label}>{body}</View>
+        {control}
+      </View>
+    );
+  }
   if (!onPress) {
-    return <View style={styles.row} accessible accessibilityLabel={[title, subtitle, typeof detail === "string" ? detail : null].filter(Boolean).join(", ")}>{body}</View>;
+    return <View style={styles.row} accessible accessibilityLabel={label}>{body}</View>;
   }
   return (
     <Pressable
@@ -76,6 +88,7 @@ export function ListRow({ title, subtitle, detail, icon, leading, onPress, chevr
 }
 
 const styles = StyleSheet.create({
+  controlText: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing[3] },
   section: { gap: spacing[2] },
   heading: { marginHorizontal: spacing[4] },
   caps: { textTransform: "uppercase", letterSpacing: 0.6, fontSize: 12 },

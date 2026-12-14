@@ -13,7 +13,7 @@ A native iOS and Android app for agents in the field. For the plan, the decision
 | M4 | Inbox (WhatsApp and email) | Done: list, conversation, replies, read marks, assignment, status, notes, lead link, WhatsApp templates and files |
 | M5 | Tasks and push notifications (FCM through firebase-admin), including device registration | Done in code: Tasks tab, Notifications screen, device registration and push; iPhone push needs an APNs key |
 | M6 | AI Copilot: chat, then voice after a spike | Done in code: chat and live voice; voice not yet tried with the speech services |
-| M7 | Hardening, store listings, TestFlight and Play internal testing | In progress: icons and splash, crash reports, app lock |
+| M7 | Hardening, store listings, TestFlight and Play internal testing | In progress: icons and splash, crash reports, app lock, accessibility and performance pass |
 
 ## Layout
 
@@ -172,6 +172,14 @@ Firebase Crashlytics (`@react-native-firebase/crashlytics`, settings in `apps/mo
 ### App lock
 
 Account → Security → App lock (off by default). When on, EstateOS asks for Face ID, a fingerprint or the phone's screen lock (`expo-local-authentication`, device passcode allowed) when it opens on a restored sign-in and when it returns after more than a minute in the background, and covers its screen in the app switcher. Turning it on needs a successful check first. The choice is stored on the phone (`app-settings.json` in the app's documents) for the Firebase user who made it, so another person signing in starts without it; a password typed just now is not asked again. The locked screen offers Sign out. The check happens on the phone; EstateOS never receives biometrics. Rules: `src/features/lock/lock-rules.ts`.
+
+### Accessibility and performance
+
+- **Text size:** all text follows the phone's setting up to 200% (`maxFontSizeMultiplier={2}` in `Text` and `TextField`); a few large numbers and composers keep lower caps so layouts hold.
+- **Contrast:** `src/design/contrast.test.ts` checks every text and surface pair in light and dark mode against WCAG's 4.5:1. The brand gradient's light end was deepened (`#0b866b` to `#065f4f`) so white button text passes. Known gap: the light amber tile is 4.48:1; it is the web's `--tile-amber-fg` token, to be changed there first.
+- **Screen readers:** buttons have roles and names; list rows read as one element, except that a row's `control` (a switch) stays separately reachable; confirmations are announced; headings are marked.
+- **Motion and transparency:** animations respect Reduce Motion; glass surfaces turn solid with Reduce Transparency (iOS).
+- **Performance:** long lists use FlashList. Screens poll the server on a timer only while they are showing (`useIsFocused`), since tabs stay loaded; data refreshes when the app or the screen comes back. The Android bundle is 4.6 MB of Hermes bytecode.
 
 ## Firebase setup for device builds
 
