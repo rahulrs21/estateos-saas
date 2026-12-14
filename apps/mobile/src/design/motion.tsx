@@ -15,6 +15,9 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import { PRESS_IN, PRESS_OUT, PRESS_SCALE, SPRING, staggerDelay } from "@/lib/motion";
+import "@/lib/nativewind-interop";
+
 import { Gradient } from "./gradient";
 import { Text, type TextProps } from "./text";
 
@@ -24,14 +27,12 @@ import { Text, type TextProps } from "./text";
  * of it delays what a person can do: content is usable while it settles.
  */
 
-const RISE = { damping: 18, stiffness: 160, mass: 0.9 };
-
-/** Rises and fades into place the first time it appears; `order` staggers siblings (about 60 ms apart). */
+/** Rises and fades into place the first time it appears; `order` staggers siblings (40 ms apart, up to 8). */
 export function Reveal({ order = 0, children, style }: { order?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const reduceMotion = useReducedMotion();
   return (
     <Animated.View
-      entering={reduceMotion ? undefined : FadeInDown.delay(Math.min(order, 12) * 60).springify().damping(RISE.damping).stiffness(RISE.stiffness)}
+      entering={reduceMotion ? undefined : FadeInDown.delay(staggerDelay(order)).springify().damping(SPRING.damping).stiffness(SPRING.stiffness)}
       style={style}
     >
       {children}
@@ -42,28 +43,30 @@ export function Reveal({ order = 0, children, style }: { order?: number; childre
 export interface PressScaleProps extends Omit<PressableProps, "style" | "children"> {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
-  /** How far it shrinks while pressed (0.96 by default). */
+  /** NativeWind classes for the part that scales (the visible control). */
+  className?: string;
+  /** How far it shrinks while pressed (0.97 by default). */
   scaleTo?: number;
   /** A light tap on the phone's haptics when pressed (on by default). */
   haptic?: boolean;
 }
 
 /** A pressable that gives a little spring when pressed, like the controls in the big shopping apps. */
-export function PressScale({ children, style, scaleTo = 0.96, haptic = true, onPressIn, onPressOut, onPress, ...props }: PressScaleProps) {
+export function PressScale({ children, style, className, scaleTo = PRESS_SCALE, haptic = true, onPressIn, onPressOut, onPress, ...props }: PressScaleProps) {
   const reduceMotion = useReducedMotion();
   const scale = useSharedValue(1);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   return (
     <Pressable
       {...props}
-      onPressIn={event => { if (!reduceMotion) scale.set(withSpring(scaleTo, { damping: 20, stiffness: 400 })); onPressIn?.(event); }}
-      onPressOut={event => { scale.set(withSpring(1, { damping: 14, stiffness: 260 })); onPressOut?.(event); }}
+      onPressIn={event => { if (!reduceMotion) scale.set(withSpring(scaleTo, PRESS_IN)); onPressIn?.(event); }}
+      onPressOut={event => { scale.set(withSpring(1, PRESS_OUT)); onPressOut?.(event); }}
       onPress={event => {
         if (haptic) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
         onPress?.(event);
       }}
     >
-      <Animated.View style={[style, animated]}>{children}</Animated.View>
+      <Animated.View className={className} style={[style, animated]}>{children}</Animated.View>
     </Pressable>
   );
 }

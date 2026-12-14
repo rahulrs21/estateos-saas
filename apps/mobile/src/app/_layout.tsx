@@ -1,11 +1,16 @@
+import "../global.css";
+import "@/lib/nativewind-interop";
+
 import { updateRequirement } from "@estateos/shared/mobile";
 import { QueryClientProvider } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { Stack, ThemeProvider, type ErrorBoundaryProps } from "expo-router";
+import { colorScheme } from "nativewind";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { useVersionPolicy } from "@/api/queries";
 import { connectQueryLifecycle, createQueryClient } from "@/api/query-client";
@@ -17,6 +22,8 @@ import { appConfig } from "@/lib/app-config";
 import { reportError, tagCrashReports } from "@/lib/crash-reporting";
 
 SplashScreen.preventAutoHideAsync();
+// NativeWind's dark: classes and the dark tokens follow the phone's light or dark setting.
+colorScheme.set("system");
 tagCrashReports(appConfig().variant);
 
 const queryClient = createQueryClient();
@@ -40,11 +47,14 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 export default function RootLayout() {
   useEffect(() => connectQueryLifecycle(), []);
   return (
-    <QueryClientProvider client={queryClient}>
-      <SessionProvider>
-        <RootNavigator />
-      </SessionProvider>
-    </QueryClientProvider>
+    // Gestures (chart scrubbing, swipe actions, sheets) need one root for the whole app.
+    <GestureHandlerRootView style={StyleSheet.absoluteFill}>
+      <QueryClientProvider client={queryClient}>
+        <SessionProvider>
+          <RootNavigator />
+        </SessionProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }
 

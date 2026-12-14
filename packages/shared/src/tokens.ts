@@ -47,6 +47,16 @@ export const colors = {
 export type ColorScheme = keyof typeof colors;
 export type ColorToken = keyof typeof colors.light;
 
+/**
+ * Categorical chart series, as on the web dashboard (--series-1 to --series-5 and --series-other in
+ * src/app/globals.css): validated for colour-blind separation and 3:1 contrast on cards.
+ */
+export const series = {
+  light: ["#0f8a74", "#e46a2e", "#3d7fd9", "#c98500", "#9085e9"],
+  dark: ["#199e83", "#d95926", "#3987e5", "#c98500", "#9085e9"],
+} as const;
+export const seriesOther = { light: "#9aa8b1", dark: "#5d6f7a" } as const;
+
 /** Tinted tiles (background + foreground), as on the web dashboard. */
 export const tiles = {
   light: {
