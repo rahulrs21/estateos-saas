@@ -76,7 +76,9 @@ describe("Tasks", () => {
     };
     await render(<SafeAreaProvider initialMetrics={metrics}><TasksScreen /></SafeAreaProvider>);
     expect(screen.getByText("3 open · 1 overdue")).toBeOnTheScreen();
-    expect(screen.getByText("Overdue")).toBeOnTheScreen();
+    // The header counts what is due (spoken as one), and the list has a section per group.
+    expect(screen.getByLabelText("Overdue, 1")).toBeOnTheScreen();
+    expect(screen.getAllByText("Overdue")).toHaveLength(2);
     expect(screen.getByText("Due today")).toBeOnTheScreen();
     expect(screen.getByText("Next 7 days")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("togglebutton", { name: "Team queue" }));

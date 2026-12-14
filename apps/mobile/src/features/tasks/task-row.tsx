@@ -2,21 +2,23 @@ import type { AgendaDue } from "@estateos/shared/tasks";
 import type { MobileTask } from "@estateos/shared/mobile";
 import { minTouchTarget, spacing } from "@estateos/shared/tokens";
 import { memo } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { Icon } from "@/design/icon";
+import { PressScale, Reveal } from "@/design/motion";
 import { Text } from "@/design/text";
 import { elevation, shape, useTheme } from "@/design/theme";
 import { dueLabel, relativeDue } from "@/lib/dates";
 
-/** One open task: a round button completes it, the rest opens what it is about. */
-export const TaskRow = memo(function TaskRow({ task, due, now, onComplete, onOpen }: {
+/** One open task: a round button completes it, the rest opens what it is about. `order` staggers the first rows in. */
+export const TaskRow = memo(function TaskRow({ task, due, now, onComplete, onOpen, order }: {
   task: MobileTask;
   due: AgendaDue;
   now: Date;
   onComplete: (task: MobileTask) => void;
   /** Opens the lead the task is about; absent when there is nothing to open on the phone. */
   onOpen?: (task: MobileTask) => void;
+  order?: number;
 }) {
   const theme = useTheme();
   const { colors, materials, tiles } = theme;
@@ -25,25 +27,28 @@ export const TaskRow = memo(function TaskRow({ task, due, now, onComplete, onOpe
   const when = `${dueLabel(task.dueAt, now)} · ${relativeDue(task.dueAt, now)}`;
   const kind = task.kind === "FOLLOW_UP" ? "Follow-up" : task.fromWorkflow ? "Workflow task" : "Task";
 
-  return (
+  const row = (
     <View style={styles.cell}>
       <View style={[styles.card, elevation(theme, 1), { backgroundColor: colors.card, borderColor: materials.glassBorder }]}>
-        <Pressable
+        <PressScale
           accessibilityRole="button"
           accessibilityLabel={`Complete: ${task.title}`}
           hitSlop={8}
           onPress={() => onComplete(task)}
-          style={({ pressed }) => [styles.check, pressed ? styles.pressed : null]}
+          scaleTo={0.8}
+          style={styles.check}
         >
           <View style={[styles.circle, { borderColor: overdue ? colors.destructive : colors.input }]} />
-        </Pressable>
-        <Pressable
+        </PressScale>
+        <PressScale
           accessibilityRole={onOpen ? "button" : undefined}
           accessibilityLabel={[task.title, kind, context, when, task.queue ? "in the team queue" : null].filter(Boolean).join(", ")}
           accessibilityHint={onOpen ? "Opens the lead" : undefined}
           disabled={!onOpen}
+          haptic={Boolean(onOpen)}
+          scaleTo={0.98}
           onPress={() => onOpen?.(task)}
-          style={({ pressed }) => [styles.body, pressed ? styles.pressed : null]}
+          style={styles.body}
         >
           <Text weight="700" numberOfLines={2}>{task.title}</Text>
           <View style={styles.meta}>
@@ -64,11 +69,12 @@ export const TaskRow = memo(function TaskRow({ task, due, now, onComplete, onOpe
               </View>
             ) : null}
           </View>
-        </Pressable>
+        </PressScale>
         {onOpen ? <Icon name="chevronRight" size={14} color={colors.mutedForeground} /> : null}
       </View>
     </View>
   );
+  return order !== undefined && order < 8 ? <Reveal order={order}>{row}</Reveal> : row;
 });
 
 const styles = StyleSheet.create({
@@ -81,5 +87,4 @@ const styles = StyleSheet.create({
   context: { flex: 1 },
   badges: { flexDirection: "row", gap: spacing[1] + 2, marginTop: 2 },
   badge: { borderRadius: 999, paddingHorizontal: spacing[2], paddingVertical: 2 },
-  pressed: { opacity: 0.7 },
 });

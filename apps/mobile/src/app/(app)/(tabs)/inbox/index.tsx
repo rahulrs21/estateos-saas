@@ -4,15 +4,13 @@ import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
 import { useInboxList, type InboxFilters, type MobileInboxView } from "@/api/inbox";
 import { useInboxCounts } from "@/api/queries";
 import { Button } from "@/design/button";
 import { FilterChip } from "@/design/chip";
-import { Aurora } from "@/design/gradient";
-import { ScreenHeader } from "@/design/screen-header";
+import { BrandHeader } from "@/design/brand-header";
 import { SearchField } from "@/design/search-field";
 import { EmptyState, ErrorState, OfflineBanner } from "@/design/states";
 import { useTheme } from "@/design/theme";
@@ -45,7 +43,6 @@ function useDebounced<T>(value: T, delayMs = 350) {
 
 export default function InboxScreen() {
   const { colors, materials } = useTheme();
-  const insets = useSafeAreaInsets();
   const { company } = useActiveCompany();
   const [view, setView] = useState<MobileInboxView>("ALL");
   const [searchText, setSearchText] = useState("");
@@ -62,7 +59,7 @@ export default function InboxScreen() {
   }, [list.data]);
 
   const open = useCallback((id: string) => router.push({ pathname: "/inbox/[conversationId]", params: { conversationId: id } }), []);
-  const renderItem = useCallback(({ item }: { item: MobileConversationSummary }) => <ConversationRow conversation={item} onPress={open} now={now} />, [open, now]);
+  const renderItem = useCallback(({ item, index }: { item: MobileConversationSummary; index: number }) => <ConversationRow conversation={item} onPress={open} now={now} order={index} />, [open, now]);
 
   async function refresh() {
     setRefreshing(true);
@@ -71,20 +68,18 @@ export default function InboxScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: materials.canvas, paddingTop: insets.top }]}>
-      <Aurora colors={materials.aurora} height={260} />
-      <View style={styles.header}>
-        <ScreenHeader title="Inbox" eyebrow={counts.data?.UNREAD ? `${counts.data.UNREAD} unread` : "WhatsApp, email and website"} />
+    <View style={[styles.screen, { backgroundColor: materials.canvas }]}>
+      <BrandHeader title="Inbox" eyebrow={counts.data?.UNREAD ? `${counts.data.UNREAD} unread` : "WhatsApp, email and website"}>
         <View style={styles.searchRow}>
-          <SearchField value={searchText} onChangeText={setSearchText} placeholder="Search names, numbers and messages" label="Search conversations" maxLength={100} />
+          <SearchField tone="onBrand" value={searchText} onChangeText={setSearchText} placeholder="Search names, numbers and messages" label="Search conversations" maxLength={100} />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {VIEWS.map(item => {
             const count = item.count ? counts.data?.[item.count] : undefined;
-            return <FilterChip key={item.view} label={count ? `${item.label} ${count > 99 ? "99+" : count}` : item.label} selected={view === item.view} onPress={() => setView(item.view)} />;
+            return <FilterChip tone="onBrand" key={item.view} label={count ? `${item.label} ${count > 99 ? "99+" : count}` : item.label} selected={view === item.view} onPress={() => setView(item.view)} />;
           })}
         </ScrollView>
-      </View>
+      </BrandHeader>
 
       <View style={styles.banner}><OfflineBanner /></View>
 
@@ -104,7 +99,7 @@ export default function InboxScreen() {
             if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
           }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />}
-          contentContainerStyle={{ paddingTop: spacing[1], paddingBottom: spacing[12] }}
+          contentContainerStyle={{ paddingTop: spacing[3], paddingBottom: spacing[12] }}
           ListHeaderComponent={list.isPlaceholderData ? <View style={styles.footer}><ActivityIndicator color={colors.primary} /></View> : null}
           ListEmptyComponent={
             search ? (
@@ -126,7 +121,6 @@ export default function InboxScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { gap: spacing[3], paddingTop: spacing[3], paddingBottom: spacing[2] },
   searchRow: { paddingHorizontal: spacing[4] },
   chips: { gap: spacing[2], paddingHorizontal: spacing[4] },
   footer: { paddingVertical: spacing[4], alignItems: "center" },

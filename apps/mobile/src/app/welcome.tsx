@@ -19,6 +19,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSession } from "@/auth/session";
+import { HERO_BAND as HERO, HERO_GLOW as GLOW, MINT } from "@/design/brand";
 import { BrandMark } from "@/design/brand-mark";
 import { Gradient } from "@/design/gradient";
 import { Icon, type IconName } from "@/design/icon";
@@ -34,10 +35,6 @@ import { appConfig } from "@/lib/app-config";
  * invitation.
  */
 
-/** The hero's colours, the same in light and dark mode, like the website's own palette. */
-const HERO = ["#032e27", "#05574a", "#0a7a64"] as const;
-const GLOW = ["#2dd4bf", "#38bdf8", "#a7f3d0"] as const;
-const MINT = "#b9f7df";
 const HEADLINE = ["Your", "agency,", "connected."] as const;
 const AUTO_ADVANCE_MS = 5000;
 

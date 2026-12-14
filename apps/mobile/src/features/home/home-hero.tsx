@@ -6,6 +6,7 @@ import { StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
 
 import { Avatar } from "@/design/avatar";
+import { HERO_BAND, HERO_GLOW, MINT } from "@/design/brand";
 import { Gradient } from "@/design/gradient";
 import { Icon } from "@/design/icon";
 import { FloatingOrbs, PressScale } from "@/design/motion";
@@ -13,9 +14,6 @@ import { Text } from "@/design/text";
 import { useActiveCompany } from "@/features/company/active-company";
 import { dubaiDayLabel, firstName, greeting } from "@/lib/greeting";
 
-/** The brand band's colours: the website hero's deep teal, in light and dark mode alike. */
-export const HERO_BAND = ["#032e27", "#05574a", "#0a7a64"] as const;
-const GLOW = ["#2dd4bf", "#38bdf8", "#a7f3d0"] as const;
 
 /**
  * The top of Home: a deep brand band with drifting light (as behind the website's hero), the
@@ -35,7 +33,7 @@ export function HomeHero({ topInset, unread, overlap }: { topInset: number; unre
     <View style={[styles.band, { paddingTop: topInset + spacing[3], paddingBottom: overlap + spacing[5] }]}>
       {focused ? <StatusBar style="light" /> : null}
       <Gradient colors={HERO_BAND} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
-      <FloatingOrbs colors={GLOW} width={width} />
+      <FloatingOrbs colors={HERO_GLOW} width={width} />
 
       <View style={styles.row}>
         <Animated.View entering={rise(0)} style={styles.headerText}>
@@ -73,7 +71,7 @@ export function HomeHero({ topInset, unread, overlap }: { topInset: number; unre
           onPress={() => router.push("/switch-company")}
           style={styles.pill}
         >
-          <Icon name="building" size={15} color="#b9f7df" />
+          <Icon name="building" size={15} color={MINT} />
           <Text variant="footnote" weight="800" numberOfLines={1} style={styles.white}>{company.name}</Text>
           <Text variant="footnote" style={styles.role}>· {companyRoleLabels[company.role]}</Text>
           {canSwitch ? <Icon name="chevronDown" size={13} color="#ffffff" /> : null}

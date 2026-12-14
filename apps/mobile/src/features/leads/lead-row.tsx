@@ -1,9 +1,10 @@
 import type { MobileLeadSummary } from "@estateos/shared/mobile";
 import { spacing } from "@estateos/shared/tokens";
 import { memo } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { Avatar } from "@/design/avatar";
+import { PressScale, Reveal } from "@/design/motion";
 import { Skeleton } from "@/design/skeleton";
 import { Text } from "@/design/text";
 import { elevation, shape, useTheme } from "@/design/theme";
@@ -11,8 +12,11 @@ import { compactTime, followUpState } from "@/lib/dates";
 
 import { FollowUpBadge, PriorityBadge, StagePill } from "./lead-badges";
 
-/** One lead on a raised card: who, what they want, where they stand, and who has them. */
-export const LeadRow = memo(function LeadRow({ lead, onPress, now }: { lead: MobileLeadSummary; onPress: (id: string) => void; now: Date }) {
+/**
+ * One lead on a raised card: who, what they want, where they stand, and who has them. `order`
+ * (the row's position) lets the first rows slide in one after another.
+ */
+export const LeadRow = memo(function LeadRow({ lead, onPress, now, order }: { lead: MobileLeadSummary; onPress: (id: string) => void; now: Date; order?: number }) {
   const theme = useTheme();
   const { colors, materials } = theme;
   const followUp = lead.archived ? null : followUpState(lead.followUpAt, now);
@@ -26,20 +30,16 @@ export const LeadRow = memo(function LeadRow({ lead, onPress, now }: { lead: Mob
     lead.assignee ? `assigned to ${lead.assignee.name}` : "unassigned",
   ].filter(Boolean).join(", ");
 
-  return (
+  const card = (
     <View style={styles.cell}>
-      <Pressable
+      <PressScale
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityHint="Opens the lead"
         testID="lead-row"
+        scaleTo={0.97}
         onPress={() => onPress(lead.id)}
-        style={({ pressed }) => [
-          styles.card,
-          elevation(theme, 1),
-          { backgroundColor: pressed ? colors.muted : colors.card, borderColor: materials.glassBorder },
-          pressed ? styles.pressed : null,
-        ]}
+        style={[styles.card, elevation(theme, 1), { backgroundColor: colors.card, borderColor: materials.glassBorder }]}
       >
         <Avatar name={lead.name} size={46} />
         <View style={styles.body}>
@@ -56,9 +56,10 @@ export const LeadRow = memo(function LeadRow({ lead, onPress, now }: { lead: Mob
             <Text variant="caption" tone="muted" numberOfLines={1} style={styles.assignee}>{lead.assignee?.name ?? "Unassigned"}</Text>
           </View>
         </View>
-      </Pressable>
+      </PressScale>
     </View>
   );
+  return order !== undefined && order < 8 ? <Reveal order={order}>{card}</Reveal> : card;
 });
 
 export function LeadRowSkeleton() {
@@ -80,7 +81,6 @@ export function LeadRowSkeleton() {
 const styles = StyleSheet.create({
   cell: { paddingHorizontal: spacing[4], paddingVertical: 5 },
   card: { flexDirection: "row", gap: spacing[3], padding: spacing[3] + 2, borderRadius: shape.card, borderCurve: "continuous", borderWidth: StyleSheet.hairlineWidth },
-  pressed: { transform: [{ scale: 0.99 }] },
   body: { flex: 1, gap: 5, minWidth: 0 },
   line: { flexDirection: "row", alignItems: "baseline", gap: spacing[2] },
   name: { flex: 1 },

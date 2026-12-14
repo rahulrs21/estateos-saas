@@ -2,21 +2,25 @@ import { CHANNEL_LABELS } from "@estateos/shared/inbox";
 import type { MobileConversationSummary } from "@estateos/shared/mobile";
 import { radius, spacing } from "@estateos/shared/tokens";
 import { memo } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { Avatar } from "@/design/avatar";
+import { PressScale, Reveal } from "@/design/motion";
 import { Icon, type IconName } from "@/design/icon";
 import { Text } from "@/design/text";
 import { elevation, shape, useTheme } from "@/design/theme";
 import { compactTime } from "@/lib/dates";
 
 export const CHANNEL_ICONS: Record<MobileConversationSummary["channel"], IconName> = { WHATSAPP: "message", EMAIL: "mail", WEBSITE: "globe", INTERNAL: "chat" };
+/** Each channel's own colour on the avatar badge (WhatsApp green, email blue, website violet). */
+const CHANNEL_COLORS: Record<MobileConversationSummary["channel"], string> = { WHATSAPP: "#16a34a", EMAIL: "#2563eb", WEBSITE: "#7c3aed", INTERNAL: "#64748b" };
 
-/** One conversation: who, on which channel, the latest message, and whether it is unread. */
-export const ConversationRow = memo(function ConversationRow({ conversation, onPress, now }: {
+/** One conversation: who, on which channel, the latest message, and whether it is unread. `order` staggers the first rows in. */
+export const ConversationRow = memo(function ConversationRow({ conversation, onPress, now, order }: {
   conversation: MobileConversationSummary;
   onPress: (id: string) => void;
   now: Date;
+  order?: number;
 }) {
   const theme = useTheme();
   const { colors, materials } = theme;
@@ -31,25 +35,26 @@ export const ConversationRow = memo(function ConversationRow({ conversation, onP
     conversation.optedOut ? "opted out" : null,
   ].filter(Boolean).join(", ");
 
-  return (
+  const row = (
     <View style={styles.cell}>
-      <Pressable
+      <PressScale
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityHint="Opens the conversation"
         testID="conversation-row"
+        scaleTo={0.97}
         onPress={() => onPress(conversation.id)}
-        style={({ pressed }) => [
+        style={[
           styles.row,
           elevation(theme, 1),
-          { backgroundColor: pressed ? colors.muted : colors.card, borderColor: unread ? colors.primary : materials.glassBorder },
+          { backgroundColor: colors.card, borderColor: unread ? colors.primary : materials.glassBorder },
           unread ? styles.unreadCard : null,
         ]}
       >
         <View>
           <Avatar name={conversation.title} size={46} />
-          <View style={[styles.channel, { backgroundColor: colors.card, borderColor: colors.card }]}>
-            <Icon name={CHANNEL_ICONS[conversation.channel]} size={11} color={colors.mutedForeground} />
+          <View style={[styles.channel, { backgroundColor: CHANNEL_COLORS[conversation.channel], borderColor: colors.card }]}>
+            <Icon name={CHANNEL_ICONS[conversation.channel]} size={11} color="#ffffff" />
           </View>
         </View>
         <View style={styles.body}>
@@ -70,9 +75,10 @@ export const ConversationRow = memo(function ConversationRow({ conversation, onP
             {[conversation.assignee?.name ?? "Unassigned", conversation.lead ? `Lead: ${conversation.lead.name}` : null, conversation.optedOut ? "Opted out" : null].filter(Boolean).join(" · ")}
           </Text>
         </View>
-      </Pressable>
+      </PressScale>
     </View>
   );
+  return order !== undefined && order < 8 ? <Reveal order={order}>{row}</Reveal> : row;
 });
 
 const styles = StyleSheet.create({

@@ -5,15 +5,13 @@ import { FlashList } from "@shopify/flash-list";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
 import { NO_LEAD_FILTERS, useLeadList, type LeadListFilters } from "@/api/leads";
 import { Button } from "@/design/button";
 import { FilterChip } from "@/design/chip";
-import { Aurora } from "@/design/gradient";
 import { IconButton } from "@/design/icon-button";
-import { ScreenHeader } from "@/design/screen-header";
+import { BrandHeader } from "@/design/brand-header";
 import { SearchField } from "@/design/search-field";
 import { EmptyState, ErrorState, OfflineBanner } from "@/design/states";
 import { useTheme } from "@/design/theme";
@@ -32,7 +30,6 @@ function useDebounced<T>(value: T, delayMs = 350) {
 
 export default function LeadsScreen() {
   const { colors, materials } = useTheme();
-  const insets = useSafeAreaInsets();
   const { company } = useActiveCompany();
   const { filter, at } = useLocalSearchParams<{ filter?: string; at?: string }>();
   const [searchText, setSearchText] = useState("");
@@ -60,7 +57,7 @@ export default function LeadsScreen() {
   const filtered = Boolean(filters.search || filters.status || filters.assignedTo || filters.overdue || filters.createdToday);
 
   const openLead = useCallback((id: string) => router.push({ pathname: "/leads/[leadId]", params: { leadId: id } }), []);
-  const renderItem = useCallback(({ item }: { item: MobileLeadSummary }) => <LeadRow lead={item} onPress={openLead} now={now} />, [openLead, now]);
+  const renderItem = useCallback(({ item, index }: { item: MobileLeadSummary; index: number }) => <LeadRow lead={item} onPress={openLead} now={now} order={index} />, [openLead, now]);
 
   async function refresh() {
     setRefreshing(true);
@@ -72,29 +69,26 @@ export default function LeadsScreen() {
   const toggleMine = () => setChoices(current => ({ ...current, assignedTo: current.assignedTo ? null : firstPage?.membershipId ?? null }));
 
   return (
-    <View style={[styles.screen, { backgroundColor: materials.canvas, paddingTop: insets.top }]}>
-      <Aurora colors={materials.aurora} height={260} />
-      <View style={styles.header}>
-        <ScreenHeader
-          title="Leads"
-          eyebrow={firstPage ? (firstPage.total === 1 ? "1 lead" : `${firstPage.total.toLocaleString("en-GB")} leads`) : " "}
-          actions={<IconButton icon="plus" label="New lead" tone="brand" onPress={() => router.push("/lead-form")} />}
-        />
-
+    <View style={[styles.screen, { backgroundColor: materials.canvas }]}>
+      <BrandHeader
+        title="Leads"
+        eyebrow={firstPage ? (firstPage.total === 1 ? "1 lead" : `${firstPage.total.toLocaleString("en-GB")} leads`) : " "}
+        actions={<IconButton icon="plus" label="New lead" tone="onBrand" onPress={() => router.push("/lead-form")} />}
+      >
         <View style={styles.searchRow}>
-          <SearchField value={searchText} onChangeText={setSearchText} placeholder="Search name, email or phone" label="Search leads" />
+          <SearchField tone="onBrand" value={searchText} onChangeText={setSearchText} placeholder="Search name, email or phone" label="Search leads" />
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityLabel="Filters">
-          <FilterChip label="Mine" icon="person" selected={Boolean(choices.assignedTo)} disabled={!firstPage && !choices.assignedTo} onPress={toggleMine} />
-          <FilterChip label="Today" icon="calendar" selected={choices.createdToday} onPress={() => setChoices(current => ({ ...current, createdToday: !current.createdToday }))} />
-          <FilterChip label="Overdue" icon="clock" selected={choices.overdue} onPress={() => setChoices(current => ({ ...current, overdue: !current.overdue }))} />
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          <FilterChip tone="onBrand" label="Mine" icon="person" selected={Boolean(choices.assignedTo)} disabled={!firstPage && !choices.assignedTo} onPress={toggleMine} />
+          <FilterChip tone="onBrand" label="Today" icon="calendar" selected={choices.createdToday} onPress={() => setChoices(current => ({ ...current, createdToday: !current.createdToday }))} />
+          <FilterChip tone="onBrand" label="Overdue" icon="clock" selected={choices.overdue} onPress={() => setChoices(current => ({ ...current, overdue: !current.overdue }))} />
+          <View style={styles.divider} />
           {(firstPage?.stages ?? []).map(stage => (
-            <FilterChip key={stage.status} label={stage.name} dot={leadStatusDots[stage.status]} selected={choices.status === stage.status} onPress={() => toggleStatus(stage.status)} />
+            <FilterChip tone="onBrand" key={stage.status} label={stage.name} dot={leadStatusDots[stage.status]} selected={choices.status === stage.status} onPress={() => toggleStatus(stage.status)} />
           ))}
         </ScrollView>
-      </View>
+      </BrandHeader>
 
       <OfflineBannerRow />
 
@@ -118,7 +112,7 @@ export default function LeadsScreen() {
             if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
           }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />}
-          contentContainerStyle={{ paddingTop: spacing[1], paddingBottom: spacing[12] }}
+          contentContainerStyle={{ paddingTop: spacing[3], paddingBottom: spacing[12] }}
           ListHeaderComponent={list.isPlaceholderData ? <View style={styles.updating}><ActivityIndicator color={colors.primary} /></View> : null}
           ListEmptyComponent={
             filtered ? (
@@ -159,10 +153,9 @@ function OfflineBannerRow() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { gap: spacing[3], paddingTop: spacing[3], paddingBottom: spacing[2] },
   searchRow: { paddingHorizontal: spacing[4] },
   chips: { gap: spacing[2], paddingHorizontal: spacing[4], alignItems: "center" },
-  divider: { width: StyleSheet.hairlineWidth, height: 22, marginHorizontal: spacing[1] },
+  divider: { width: StyleSheet.hairlineWidth, height: 22, marginHorizontal: spacing[1], backgroundColor: "rgba(255,255,255,0.35)" },
   footer: { paddingVertical: spacing[5], alignItems: "center" },
   updating: { paddingVertical: spacing[2], alignItems: "center" },
   banner: { paddingHorizontal: spacing[4] },
