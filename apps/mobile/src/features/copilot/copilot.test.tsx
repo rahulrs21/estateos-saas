@@ -3,6 +3,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { applyEvent, itemsFromHistory, type CopilotItem } from "@/api/copilot";
 import CopilotScreen from "@/app/(app)/copilot";
+import { ToastProvider } from "@/design/toast";
 
 import { ChatItem } from "./chat-item";
 import { MarkdownView } from "./markdown-view";
@@ -15,6 +16,12 @@ const mockStop = jest.fn();
 let mockStatus: unknown;
 let mockBusy = false;
 let mockItems: CopilotItem[] = [];
+const mockVoiceStart = jest.fn();
+const mockVoiceEnd = jest.fn();
+const mockVoiceTap = jest.fn();
+const mockToggleMute = jest.fn();
+let mockVoiceState = "idle";
+let mockMuted = false;
 
 jest.mock("expo-router", () => ({
   router: { navigate: (...args: unknown[]) => mockNavigate(...args), push: jest.fn() },
@@ -27,6 +34,14 @@ jest.mock("@/api/copilot", () => ({
   useCopilotStatus: () => ({ data: mockStatus, isPending: false, isError: false }),
   useCopilotConversation: () => ({ data: undefined, isPending: false }),
   useCopilotChat: () => ({ items: mockItems, conversationId: null, busy: mockBusy, send: mockSend, stop: mockStop, load: jest.fn(), reset: jest.fn() }),
+  useCopilotConversationLoader: () => jest.fn(),
+}));
+jest.mock("@tanstack/react-query", () => ({ ...jest.requireActual("@tanstack/react-query"), useQueryClient: () => ({ invalidateQueries: jest.fn() }) }));
+jest.mock("@/features/voice/use-voice-mode", () => ({
+  useVoiceMode: () => ({
+    state: mockVoiceState, caption: mockVoiceState === "listening" ? "Show my overdue follow-ups" : "", notice: null, cards: [], muted: mockMuted,
+    getLevel: () => 0.4, start: mockVoiceStart, tap: mockVoiceTap, toggleMute: mockToggleMute, end: mockVoiceEnd,
+  }),
 }));
 
 const lead = "33333333-3333-4333-8333-333333333333";
@@ -91,11 +106,17 @@ describe("MarkdownView", () => {
 });
 
 describe("Copilot screen", () => {
-  beforeEach(() => { mockSend.mockClear(); mockStop.mockClear(); mockBusy = false; mockItems = []; });
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockBusy = false;
+    mockItems = [];
+    mockVoiceState = "idle";
+    mockMuted = false;
+  });
 
   it("welcomes with starter questions and the month's allowance", async () => {
     mockStatus = { enabled: true, maxInputChars: 4000, usage: { user: { used: 12, limit: 300 }, organization: { used: 40, limit: 2000 } } };
-    await render(<SafeAreaProvider initialMetrics={metrics}><CopilotScreen /></SafeAreaProvider>);
+    await render(<SafeAreaProvider initialMetrics={metrics}><ToastProvider><CopilotScreen /></ToastProvider></SafeAreaProvider>);
     expect(screen.getByText("288 questions left for you this month.")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("togglebutton", { name: "Summarize today's lead follow-ups" }));
     expect(mockSend).toHaveBeenCalledWith("Summarize today's lead follow-ups");
@@ -105,14 +126,49 @@ describe("Copilot screen", () => {
     mockStatus = { enabled: true, maxInputChars: 4000 };
     mockBusy = true;
     mockItems = [answer({ key: "q", role: "user", text: "Hi", status: "done" }), answer({ text: "Hel" })];
-    await render(<SafeAreaProvider initialMetrics={metrics}><CopilotScreen /></SafeAreaProvider>);
+    await render(<SafeAreaProvider initialMetrics={metrics}><ToastProvider><CopilotScreen /></ToastProvider></SafeAreaProvider>);
     await fireEvent.press(screen.getByRole("button", { name: "Stop the answer" }));
     expect(mockStop).toHaveBeenCalled();
   });
 
   it("explains when the Copilot is off", async () => {
     mockStatus = { enabled: false, message: "The AI Copilot is turned off for this EstateOS environment." };
-    await render(<SafeAreaProvider initialMetrics={metrics}><CopilotScreen /></SafeAreaProvider>);
+    await render(<SafeAreaProvider initialMetrics={metrics}><ToastProvider><CopilotScreen /></ToastProvider></SafeAreaProvider>);
     expect(screen.getByText("The AI Copilot is turned off for this EstateOS environment.")).toBeOnTheScreen();
+  });
+
+  it("keeps a send button when voice mode is not set up on the server", async () => {
+    mockStatus = { enabled: true, maxInputChars: 4000, voice: { enabled: false } };
+    await render(<SafeAreaProvider initialMetrics={metrics}><ToastProvider><CopilotScreen /></ToastProvider></SafeAreaProvider>);
+    expect(screen.queryByRole("button", { name: "Talk to the Copilot" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Ask" })).toBeDisabled();
+  });
+
+  it("offers voice when the message box is empty, and opens voice mode", async () => {
+    mockStatus = { enabled: true, maxInputChars: 4000, voice: { enabled: true } };
+    await render(<SafeAreaProvider initialMetrics={metrics}><ToastProvider><CopilotScreen /></ToastProvider></SafeAreaProvider>);
+    await fireEvent.press(screen.getByRole("button", { name: "Talk to the Copilot" }));
+    expect(mockVoiceStart).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Copilot voice")).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Start voice mode" }));
+    expect(mockVoiceStart).toHaveBeenCalledTimes(2);
+    await fireEvent.press(screen.getAllByRole("button", { name: "End voice mode" })[0]!);
+    expect(mockVoiceEnd).toHaveBeenCalled();
+    expect(screen.queryByText("Copilot voice")).toBeNull();
+  });
+
+  it("shows what voice mode heard, and the orb and mute control it", async () => {
+    mockStatus = { enabled: true, maxInputChars: 4000, voice: { enabled: true } };
+    await render(<SafeAreaProvider initialMetrics={metrics}><ToastProvider><CopilotScreen /></ToastProvider></SafeAreaProvider>);
+    mockVoiceState = "listening";
+    await fireEvent.press(screen.getByRole("button", { name: "Talk to the Copilot" }));
+    expect(screen.getByText("Listening")).toBeOnTheScreen();
+    expect(screen.getByText("Show my overdue follow-ups")).toBeOnTheScreen();
+    expect(screen.getByText("Tap the orb when you have finished.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Finish the question" }));
+    expect(mockVoiceTap).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("togglebutton", { name: "Mute the microphone" }));
+    expect(mockToggleMute).toHaveBeenCalled();
   });
 });

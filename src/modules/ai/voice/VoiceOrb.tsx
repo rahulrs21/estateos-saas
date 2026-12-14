@@ -9,7 +9,9 @@ const ExodeUICanvas = dynamic(
   { ssr: false, loading: () => <div className="h-full w-full rounded-full bg-teal-500/10 animate-pulse" /> }
 );
 
-export type VoiceState = "idle" | "listening" | "thinking" | "speaking";
+import type { VoiceState } from "./voice-state";
+
+export type { VoiceState };
 
 type Props = {
   state: VoiceState;

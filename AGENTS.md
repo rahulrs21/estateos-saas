@@ -84,8 +84,9 @@ Mobile app (in progress): an Expo React Native app in
 `apps/mobile`, sharing pure code through `packages/shared`.
 Plan, phases and rules: docs/MOBILE_APP.md. Work happens on
 branch feature/mobile-app. M0 to M2 (foundation, Bearer
-auth, app shell), M3 (leads), M4 (inbox) and M5 (tasks,
-push) are done in code; next is M6 (AI Copilot).
+auth, app shell), M3 (leads), M4 (inbox), M5 (tasks,
+push) and M6 (AI Copilot chat and voice) are done in
+code; next is M7 (hardening and store testing).
 docs/mobile/PLAN.md lists what is next.
 Keep files re-exported by `packages/shared` free of React,
 Next.js, Node and browser APIs (`npm run test:shared`).

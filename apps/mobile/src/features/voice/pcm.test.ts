@@ -1,4 +1,4 @@
-import { ChunkStats, floatToPcm16, level, pcm16ToFloat, resample } from "./pcm";
+import { ChunkStats, decodeBase64, floatToPcm16, level, pcm16ToFloat, resample } from "./pcm";
 
 describe("voice audio conversion", () => {
   it("turns float samples into Deepgram's 16-bit little-endian PCM and back", () => {
@@ -34,5 +34,16 @@ describe("voice audio conversion", () => {
     const stats = new ChunkStats();
     [0, 100, 200, 450].forEach(at => stats.add(1600, 16000, 3200, at));
     expect(stats.summary()).toEqual({ chunks: 4, sampleRate: 16000, averageGapMs: 150, longestGapMs: 250, bytesPerSecond: 28444, seconds: 0.5 });
+  });
+
+  it("decodes the speech service's base64 audio, with or without padding", () => {
+    expect(Array.from(decodeBase64("AAD/fwCA"))).toEqual([0x00, 0x00, 0xff, 0x7f, 0x00, 0x80]);
+    expect(Array.from(decodeBase64("TWFu"))).toEqual([77, 97, 110]);
+    expect(Array.from(decodeBase64("TWE="))).toEqual([77, 97]);
+    expect(Array.from(decodeBase64("TQ=="))).toEqual([77]);
+    expect(Array.from(decodeBase64("TW\nFu"))).toEqual([77, 97, 110]);
+    expect(decodeBase64("").length).toBe(0);
+    const bytes = new Uint8Array(256).map((_, index) => index);
+    expect(Array.from(decodeBase64(Buffer.from(bytes).toString("base64")))).toEqual(Array.from(bytes));
   });
 });

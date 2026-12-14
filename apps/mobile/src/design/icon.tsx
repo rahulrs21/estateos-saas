@@ -50,6 +50,9 @@ export const ICONS = {
   stop: { ios: "stop.fill", android: "stop" },
   compose: { ios: "square.and.pencil", android: "edit_square" },
   trash: { ios: "trash", android: "delete" },
+  mic: { ios: "mic.fill", android: "mic" },
+  micOff: { ios: "mic.slash.fill", android: "mic_off" },
+  close: { ios: "xmark", android: "close" },
 } as const satisfies Record<string, { ios: SymbolViewProps["name"] & string; android: NonNullable<Extract<SymbolViewProps["name"], object>["android"]> }>;
 
 export type IconName = keyof typeof ICONS;

@@ -68,6 +68,8 @@ export const copilotStatusSchema = z.object({
     user: z.object({ used: z.number(), limit: z.number() }),
     organization: z.object({ used: z.number(), limit: z.number() }),
   }).optional(),
+  /** Whether voice mode is set up on the server (never which key is missing). */
+  voice: z.object({ enabled: z.boolean() }).optional(),
 });
 export type CopilotStatus = z.infer<typeof copilotStatusSchema>;
 

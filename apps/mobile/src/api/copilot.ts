@@ -54,6 +54,20 @@ export function useCopilotConversation(companyId: string, id: string | null) {
   });
 }
 
+/** Fetches a conversation fresh (to show the exchanges spoken in voice mode as chat messages). */
+export function useCopilotConversationLoader(companyId: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  return useCallback((id: string) => {
+    if (!isLeadId(id)) return Promise.reject(new ApiError(0, "INVALID_PATH", "This conversation is unavailable."));
+    return queryClient.fetchQuery({
+      queryKey: copilotKeys.conversation(companyId, id),
+      queryFn: ({ signal }) => api.request(`/api/ai/conversations/${id}`, { schema: copilotConversationSchema, signal }),
+      staleTime: 0,
+    });
+  }, [api, companyId, queryClient]);
+}
+
 export function useDeleteCopilotConversation(companyId: string) {
   const { api } = useSession();
   const queryClient = useQueryClient();
@@ -111,6 +125,29 @@ export function applyEvent(item: CopilotItem, event: CopilotStreamEvent): Copilo
   }
 }
 
+/**
+ * Reads a Copilot answer stream as it arrives, calling `onEvent` for each event. True when the
+ * stream ended properly (with "done" or "error"); false when it was cut off.
+ */
+export async function readCopilotStream(body: ReadableStream<Uint8Array>, onEvent: (event: CopilotStreamEvent) => void): Promise<boolean> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finished = false;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const { events, rest } = decodeCopilotLines(buffer);
+    buffer = rest;
+    for (const event of events) {
+      if (event.type === "done" || event.type === "error") finished = true;
+      onEvent(event);
+    }
+  }
+  return finished;
+}
+
 let nextKey = 0;
 const key = (prefix: string) => `${prefix}-${Date.now()}-${(nextKey += 1)}`;
 
@@ -160,20 +197,10 @@ export function useCopilotChat(companyId: string) {
         organizationId: companyId,
         signal: abort.signal,
       });
-      const reader = body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const { events, rest } = decodeCopilotLines(buffer);
-        buffer = rest;
-        for (const event of events) {
-          if (event.type === "start" || event.type === "done") setConversationId(event.conversationId);
-          updateLast(item => applyEvent(item, event));
-        }
-      }
+      await readCopilotStream(body, event => {
+        if (event.type === "start" || event.type === "done") setConversationId(event.conversationId);
+        updateLast(item => applyEvent(item, event));
+      });
       // A stream that ends without "done" or "error" was cut off: nothing was saved.
       updateLast(item => (item.status === "streaming" ? { ...item, status: "failed", error: { message: "The answer was cut off. It was not saved.", retryable: true } } : item));
     } catch (error) {

@@ -46,7 +46,7 @@ export const ChatItem = memo(function ChatItem({ item, onRetry }: { item: Copilo
         {item.text ? <MarkdownView source={item.text} /> : streaming ? (
           <View style={styles.thinking}><ActivityIndicator size="small" color={colors.primary} /><Text variant="footnote" tone="muted">Thinking…</Text></View>
         ) : null}
-        {item.cards.length ? <Cards cards={item.cards} /> : null}
+        {item.cards.length ? <CopilotCards cards={item.cards} /> : null}
         {item.status === "stopped" ? <Text variant="caption" tone="muted">Stopped. This answer was not saved.</Text> : null}
         {item.status === "failed" ? (
           <View style={styles.failure} accessibilityRole="alert">
@@ -59,7 +59,8 @@ export const ChatItem = memo(function ChatItem({ item, onRetry }: { item: Copilo
   );
 });
 
-function Cards({ cards }: { cards: CopilotCard[] }) {
+/** Record cards from an answer, side by side; each opens its lead, project or listing where the app has one. */
+export function CopilotCards({ cards }: { cards: CopilotCard[] }) {
   const { colors, tiles } = useTheme();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cards}>

@@ -1,4 +1,5 @@
-import type { VoiceState } from "./VoiceOrb";
+/** What voice mode is doing; the orb and the overlay show it. */
+export type VoiceState = "idle" | "listening" | "thinking" | "speaking";
 
 /**
  * The voice session's state machine:

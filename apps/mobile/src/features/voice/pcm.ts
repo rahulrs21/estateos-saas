@@ -16,7 +16,7 @@ export function floatToPcm16(samples: Float32Array): Uint8Array {
 }
 
 /** 16-bit little-endian PCM bytes to float samples (a trailing odd byte is ignored). */
-export function pcm16ToFloat(bytes: Uint8Array): Float32Array {
+export function pcm16ToFloat(bytes: Uint8Array): Float32Array<ArrayBuffer> {
   const count = Math.floor(bytes.byteLength / 2);
   const view = new DataView(bytes.buffer, bytes.byteOffset, count * 2);
   const samples = new Float32Array(count);
@@ -85,4 +85,29 @@ export class ChunkStats {
       seconds: Math.round(seconds * 10) / 10,
     };
   }
+}
+
+const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const BASE64_VALUES = new Int16Array(128).fill(-1);
+for (let index = 0; index < BASE64.length; index += 1) BASE64_VALUES[BASE64.charCodeAt(index)] = index;
+
+/** Base64 to bytes (the speech service sends audio as base64). Padding, whitespace and unknown characters are skipped. */
+export function decodeBase64(value: string): Uint8Array {
+  const out = new Uint8Array(Math.floor((value.length * 3) / 4));
+  let length = 0;
+  let bits = 0;
+  let count = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    const digit = code < 128 ? BASE64_VALUES[code] ?? -1 : -1;
+    if (digit < 0) continue;
+    bits = (bits << 6) | digit;
+    count += 6;
+    if (count >= 8) {
+      count -= 8;
+      out[length] = (bits >> count) & 0xff;
+      length += 1;
+    }
+  }
+  return out.slice(0, length);
 }
