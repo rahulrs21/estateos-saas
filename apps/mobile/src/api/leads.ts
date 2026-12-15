@@ -2,6 +2,7 @@ import { canonicalUuid, leadStageRequest, type LeadStageChoice, type LeadStageOp
 import {
   createdLeadSchema,
   mobileLeadDetailSchema,
+  mobileLeadInsightsSchema,
   mobileLeadFormSchema,
   mobileLeadListSchema,
   type LeadFormRequest,
@@ -40,6 +41,7 @@ export const leadKeys = {
   all: (companyId: string) => [companyId, "leads"] as const,
   list: (companyId: string, filters: LeadListFilters) => [companyId, "leads", "list", filters] as const,
   detail: (companyId: string, leadId: string) => [companyId, "leads", "detail", leadId] as const,
+  insights: (companyId: string, leadId: string) => [companyId, "leads", "insights", leadId] as const,
   count: (companyId: string, filters: LeadListFilters) => [companyId, "leads", "count", filters] as const,
 };
 
@@ -108,6 +110,20 @@ export function useLead(companyId: string, leadId: string) {
     enabled: isLeadId(leadId),
     queryFn: async ({ signal }) =>
       inCompany(await api.request(`/api/mobile/leads/${leadId}`, { schema: mobileLeadDetailSchema, signal }), companyId, queryClient, uid),
+  });
+}
+
+/** Lead detail's AI card and Best Match (rule-based score, next step, best property match). */
+export function useLeadInsights(companyId: string, leadId: string) {
+  const { api } = useSession();
+  const { uid } = useIdentity();
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: leadKeys.insights(companyId, leadId),
+    enabled: isLeadId(leadId),
+    queryFn: async ({ signal }) =>
+      inCompany(await api.request(`/api/mobile/leads/${leadId}/insights`, { schema: mobileLeadInsightsSchema, signal }), companyId, queryClient, uid),
+    staleTime: 60_000,
   });
 }
 

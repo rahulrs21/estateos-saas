@@ -92,6 +92,8 @@ export const mobileLeadDetailSchema = z.object({
     bedrooms: text,
     /** Formatted ("AED 1,200,000 – 1,500,000"), or null when no budget was given. */
     budget: text,
+    /** The same, compact ("AED 1.2M – 1.5M"), for Lead detail's requirements. Added 2026-12-15. */
+    budgetShort: text.optional().default(null),
     followUpNote: text,
     updatedAt: z.string(),
   }),
@@ -204,6 +206,7 @@ export function toMobileLeadDetail(data: LeadDetailData): MobileLeadDetail {
       propertyInterest: clean(lead.propertyInterest),
       bedrooms: clean(lead.bedroomPreference),
       budget: hasBudget ? leadBudget(lead) : null,
+      budgetShort: leadBudgetCompact(lead),
       followUpNote: clean(lead.followUpNote),
       updatedAt: lead.updatedAt,
     },

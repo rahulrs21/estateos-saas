@@ -108,7 +108,7 @@ export async function loadLeadState(context: Context, rawLeadId: string) {
 
 type LeadState = Awaited<ReturnType<typeof loadLeadState>>;
 
-function evaluateState(state: LeadState) {
+export function evaluateState(state: LeadState) {
   const {scoring, followUp} = buildSalesInputs(state.raw);
   const result = evaluateLead(scoring, scoringConfig());
   const suggestions = followUpSuggestions({...followUp, missing: result.missing});

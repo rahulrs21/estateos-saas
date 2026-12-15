@@ -71,6 +71,25 @@ export function inboxListPath(filters: InboxFilters, cursor: string | null, simu
   return `/api/mobile/inbox?${queryString({ view: filters.view, search: filters.search.trim(), cursor, includeSimulated: simulated ? "1" : null })}`;
 }
 
+/** The newest conversation linked to a lead, for Lead detail's "message" tile (the web inbox's own leadId filter). */
+export function leadConversationPath(leadId: string) {
+  return `/api/mobile/inbox?${queryString({ view: "ALL", leadId })}`;
+}
+
+export function useLeadConversation(companyId: string, leadId: string) {
+  const { api } = useSession();
+  const { uid } = useIdentity();
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: [...inboxKeys.all(companyId), "for-lead", leadId] as const,
+    enabled: isLeadId(leadId),
+    queryFn: async ({ signal }) =>
+      inCompany(await api.request(leadConversationPath(leadId), { schema: mobileInboxListSchema, signal }), companyId, queryClient, uid),
+    select: list => list.conversations[0]?.id ?? null,
+    staleTime: 60_000,
+  });
+}
+
 export function useInboxList(companyId: string, filters: InboxFilters) {
   const { api } = useSession();
   const { uid } = useIdentity();

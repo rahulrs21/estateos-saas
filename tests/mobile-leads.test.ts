@@ -68,6 +68,7 @@ test("GET /api/mobile/leads/[leadId] describes the timeline as the web does and 
   const view = toMobileLeadDetail(data);
   assert.deepEqual(mobileLeadDetailSchema.parse(view), view);
   assert.equal(view.lead.budget, "AED 1,200,000 – 1,500,000");
+  assert.equal(view.lead.budgetShort, "AED 1.2M – 1.5M");
   assert.deepEqual(view.timeline.map(entry => [entry.title, entry.actor, entry.description, entry.note]), [
     ["Pipeline changed", "Aisha Rahman", "Moved to contacted.", null],
     ["Website enquiry received", "From the website form", null, "Looking for a 2 bed"],

@@ -1,0 +1,168 @@
+import type { MobileLeadDetail, MobileLeadInsights } from "@estateos/shared/mobile";
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import { Alert, Linking } from "react-native";
+
+import LeadDetailScreen from "@/app/(app)/lead/[leadId]";
+
+import { activityRows, createdFooter, languageName, lookingFor, pipelineView, requirementRows, stageChoiceFor } from "./lead-detail-model";
+
+const leadId = "33333333-3333-4333-8333-333333333333";
+const mockPush = jest.fn();
+const mockMove = jest.fn();
+const mockNote = jest.fn();
+let mockDetail: { data?: MobileLeadDetail; isError: boolean; error: unknown; refetch: jest.Mock };
+let mockInsights: { data?: MobileLeadInsights; refetch: jest.Mock };
+let mockConversation: string | null = null;
+
+jest.mock("@/auth/session", () => ({}));
+jest.mock("expo-router", () => ({
+  router: { push: (...args: unknown[]) => mockPush(...args) },
+  Stack: { Screen: () => null },
+  useLocalSearchParams: () => ({ leadId }),
+}));
+jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "OWNER" } }) }));
+jest.mock("@/api/inbox", () => ({ useLeadConversation: () => ({ data: mockConversation }) }));
+jest.mock("@/api/leads", () => ({
+  isLeadId: (value: string) => value === leadId,
+  useLead: () => mockDetail,
+  useLeadPreview: () => undefined,
+  useLeadInsights: () => mockInsights,
+  useMoveLeadStage: () => ({ mutate: mockMove, isPending: false }),
+  useAddLeadNote: () => ({ mutate: mockNote, isPending: false }),
+}));
+
+const names = ["New", "Contacted", "Qualified", "Viewing Scheduled", "Viewing Completed", "Negotiation", "Won", "Lost"];
+const statuses = ["NEW", "CONTACTED", "QUALIFIED", "VIEWING_SCHEDULED", "VIEWING_COMPLETED", "NEGOTIATION", "WON", "LOST"];
+const stageId = (index: number) => `5555555${index}-5555-4555-8555-555555555555`;
+
+const detail = (overrides: Partial<MobileLeadDetail["lead"]> = {}): MobileLeadDetail => ({
+  companyId: "c1", membershipId: "m1", role: "OWNER",
+  lead: {
+    id: leadId, name: "Huda Al Kaabi", phone: "+44 7700 900047", email: "huda.alkaabi.demo@example.net", status: "VIEWING_COMPLETED", stage: "Viewing Completed",
+    priority: "URGENT", assignee: null, interest: "Townhouse · Yas Island", budget: "AED 2,250,000 – 3,230,000", location: "Yas Island", channel: "MANUAL", campaign: null,
+    followUpAt: null, createdAt: "2026-11-17T07:00:00.000Z", archived: false, leadNumber: null, pipelineId: "p1", pipelineStageId: stageId(4), archivedAt: null,
+    alternatePhone: null, nationality: "Emirati", preferredLanguage: "ar", source: null, branch: null, transactionType: "BUY", propertyType: "Townhouse",
+    preferredLocation: "Yas Island", propertyInterest: null, bedrooms: "3", budgetShort: "AED 2.25M – 3.23M", followUpNote: null, updatedAt: "2026-12-07T06:44:00.000Z",
+    ...overrides,
+  },
+  pipelines: [{ id: "p1", isDefault: true, stages: names.map((name, index) => ({ id: stageId(index), name, position: index, status: statuses[index]! })) }],
+  timeline: [
+    { id: "a1", kind: "LEAD_STATUS_CHANGED", title: "Moved to Viewing Completed", actor: "Rahul DXB", description: null, note: null, createdAt: "2026-12-07T06:44:00.000Z" },
+    { id: "a2", kind: "LEAD_NOTE_ADDED", title: "Note added", actor: "Rahul DXB", description: null, note: "Interested in a second viewing with family.", createdAt: "2026-11-17T07:57:00.000Z" },
+  ],
+  hasMoreActivities: false, followUps: [], followUpTotal: 0, enquiry: null, canManageAssignments: true, assignees: [],
+});
+
+const insights: MobileLeadInsights = {
+  companyId: "c1", score: 70,
+  nextStep: { title: "Follow up after the viewing", detail: "She wants a second viewing with family.", severity: "HIGH", message: true },
+  match: { reviewed: 22, matched: 1, best: { propertyId: "22222222-2222-4222-8222-222222222222", price: "AED 2,810,000", title: "Marisol Yas Gardens · DEMO-P-023", reason: "In budget · Yas Island · 3 beds" } },
+};
+
+describe("Lead detail model", () => {
+  it("draws the path to a sale and knows the next step and Lost", () => {
+    const view = pipelineView(stageChoiceFor(detail()));
+    expect(view.steps.map(step => step.done)).toEqual([true, true, true, true, true, false, false]);
+    expect(view.next?.name).toBe("Negotiation");
+    expect(view.lost?.status).toBe("LOST");
+  });
+
+  it("stops at the end, and never moves a closed or archived lead", () => {
+    const won = pipelineView(stageChoiceFor(detail({ status: "WON", stage: "Won", pipelineStageId: stageId(6) })));
+    expect(won.next).toBeNull();
+    expect(won.lost).toBeNull();
+    const archived = pipelineView(stageChoiceFor(detail({ archivedAt: "2026-12-10T00:00:00.000Z" })));
+    expect(archived.next).toBeNull();
+  });
+
+  it("words requirements, language and activity like the design", () => {
+    expect(requirementRows(detail().lead)).toEqual([
+      { label: "Budget", value: "AED 2.25M – 3.23M" }, { label: "Looking for", value: "3-bed townhouse" },
+      { label: "Transaction", value: "Buy" }, { label: "Location", value: "Yas Island" },
+    ]);
+    expect(lookingFor({ bedrooms: "Studio", propertyType: "Apartment", propertyInterest: null })).toBe("Studio apartment");
+    expect(lookingFor({ bedrooms: null, propertyType: null, propertyInterest: "Something near the beach" })).toBe("Something near the beach");
+    expect(languageName("ar")).toBe("Arabic");
+    expect(languageName("Malayalam")).toBe("Malayalam");
+    expect(activityRows(detail().timeline)).toEqual([
+      { id: "a1", title: "Moved to Viewing Completed", meta: "7 Dec, 10:44 AM · Rahul DXB" },
+      { id: "a2", title: "“Interested in a second viewing with family.”", meta: "Note · 17 Nov, 11:57 AM · Rahul DXB" },
+    ]);
+    expect(createdFooter(detail().lead)).toBe("Lead created 17 Nov 2026 · Added by hand");
+  });
+});
+
+describe("Lead detail screen", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockDetail = { data: detail(), isError: false, error: null, refetch: jest.fn() };
+    mockInsights = { data: insights, refetch: jest.fn() };
+    mockConversation = null;
+  });
+
+  it("shows the lead as the design lays it out", async () => {
+    await render(<LeadDetailScreen />);
+    expect(screen.getByRole("header", { name: "Huda Al Kaabi" })).toBeOnTheScreen();
+    expect(screen.getByText(" · Urgent")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "mobile, +44 7700 900047" })).toBeOnTheScreen();
+    expect(screen.getByLabelText("nationality, Emirati, language, Arabic")).toBeOnTheScreen();
+    expect(screen.getByText("Score 70/100")).toBeOnTheScreen();
+    expect(screen.getByText("BEST MATCH · 1 OF 22 AVAILABLE")).toBeOnTheScreen();
+    expect(screen.getByText("Lead created 17 Nov 2026 · Added by hand")).toBeOnTheScreen();
+  });
+
+  it("moves the lead one stage on, and asks before marking it lost", async () => {
+    const alert = jest.spyOn(Alert, "alert");
+    await render(<LeadDetailScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Move to Negotiation" }));
+    expect(mockMove.mock.calls[0]?.[0].option.name).toBe("Negotiation");
+    await fireEvent.press(screen.getByRole("button", { name: "Mark as Lost" }));
+    expect(mockMove).toHaveBeenCalledTimes(1);
+    const buttons = alert.mock.calls[0]?.[2];
+    buttons?.find(button => button.text === "Mark as Lost")?.onPress?.();
+    expect(mockMove.mock.calls[1]?.[0].option.status).toBe("LOST");
+  });
+
+  it("messages in the app when there is a conversation, else on WhatsApp", async () => {
+    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    const { rerender } = await render(<LeadDetailScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Message Huda Al Kaabi" }));
+    expect(openURL).toHaveBeenCalledWith("https://wa.me/447700900047");
+    mockConversation = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+    await rerender(<LeadDetailScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Message Huda Al Kaabi" }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/chat/[conversationId]", params: { conversationId: mockConversation } });
+    await fireEvent.press(screen.getByRole("button", { name: "Draft Message" }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/chat/[conversationId]", params: { conversationId: mockConversation } });
+  });
+
+  it("adds a note, and opens the best match, the agent and the viewing sheet", async () => {
+    await render(<LeadDetailScreen />);
+    await fireEvent.changeText(screen.getByLabelText("Add a note"), "Prefers mornings");
+    await fireEvent.press(screen.getByRole("button", { name: "Save note" }));
+    expect(mockNote.mock.calls[0]?.[0]).toBe("Prefers mornings");
+    await fireEvent.press(screen.getByRole("button", { name: "AED 2,810,000, Marisol Yas Gardens · DEMO-P-023, In budget · Yas Island · 3 beds" }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/property/[propertyId]", params: { propertyId: "22222222-2222-4222-8222-222222222222" } });
+    await fireEvent.press(screen.getByRole("button", { name: "Agent, Unassigned" }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/lead-assign", params: { leadId } });
+    await fireEvent.press(screen.getByRole("button", { name: "Schedule a viewing with Huda Al Kaabi" }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/lead-follow-up", params: { leadId, title: "Viewing with Huda Al Kaabi" } });
+  });
+
+  it("hides the AI card on Not Now, and keeps the screen useful without insights", async () => {
+    await render(<LeadDetailScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Not Now" }));
+    expect(screen.queryByText("Suggested next step")).toBeNull();
+    mockInsights = { data: undefined, refetch: jest.fn() };
+    await render(<LeadDetailScreen />);
+    expect(screen.queryByText(/BEST MATCH/)).toBeNull();
+  });
+
+  it("offers a retry when the lead does not load", async () => {
+    mockDetail = { data: undefined, isError: true, error: new Error("offline"), refetch: jest.fn() };
+    await render(<LeadDetailScreen />);
+    expect(screen.getByText("This lead did not load.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Try Again" }));
+    expect(mockDetail.refetch).toHaveBeenCalled();
+  });
+});

@@ -20,7 +20,8 @@ type When = { kind: "preset"; at: string } | { kind: "custom"; day: number; minu
 
 /** Schedules a follow-up on a lead, in Dubai time, without replacing the others (as on the web). */
 export default function LeadFollowUpScreen() {
-  const { leadId = "" } = useLocalSearchParams<{ leadId: string }>();
+  // `title` prefills the follow-up (Lead detail's "viewing" tile).
+  const { leadId = "", title: suggested = "" } = useLocalSearchParams<{ leadId: string; title?: string }>();
   const { company } = useActiveCompany();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -30,12 +31,13 @@ export default function LeadFollowUpScreen() {
   const [now] = useState(() => new Date());
   const presets = useMemo(() => followUpPresets(now), [now]);
   const days = useMemo(() => followUpDays(now), [now]);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(suggested.slice(0, 200));
   const [when, setWhen] = useState<When | null>(presets[0] ? { kind: "preset", at: presets[0].at } : null);
   const [error, setError] = useState<string | null>(null);
 
   const dueAt = when?.kind === "preset" ? when.at : when && when.minutes !== null ? dubaiDateTime(when.day, when.minutes, now) : null;
-  const dirty = title.trim().length > 0;
+  // A prefilled title the member has not changed is not unsaved work.
+  const dirty = title.trim().length > 0 && title.trim() !== suggested.trim();
   const allowLeave = usePreventRemove(dirty && !schedule.isSuccess, ({ repeat }) => {
     Alert.alert("Discard this follow-up?", "It will not be scheduled.", [
       { text: "Keep editing", style: "cancel" },
