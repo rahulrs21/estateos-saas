@@ -217,6 +217,12 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
     - **Fields:** first and last name, "+971 ⌄" and mobile, email, Buy or Rent, property type, a budget picked from ranges (yearly rents for Rent), area, assign to (members who manage assignments), and the follow-up switch with date and time pills in Dubai time (tomorrow at 10 AM by default).
     - **From the inbox:** creating a lead from a conversation opens this sheet, prefilled and linked.
     - **Not yet:** editing a lead still uses the older lead form.
+  - **09 Inventory, done.** It uses `GET /api/mobile/inventory`.
+    - **Header:** the "Available ⌄" status menu (native on iPhone, an action sheet on Android) filters both segments: Available, Reserved, Sold, Rented or All.
+    - **Search and segments:** search (native on iPhone), and Properties and Listings with their counts.
+    - **List:** the first result as the hero card with a 170 pt photo, then rows with 56 pt photos, price, project and beds, and the status in colour.
+    - **Photos:** they load with the member's sign-in from `/api/inventory/media/[id]/content`.
+    - **Not yet:** the map and "+" buttons; there is no map list for the phone yet, and adding properties is web-only.
   - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.
 - **Next, in order:** the remaining screens one at a time, on the server's data, then the final check against the screenshots. Remove the gallery and `src/design` when the screens are done.
 
