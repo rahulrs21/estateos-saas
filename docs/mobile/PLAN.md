@@ -162,7 +162,10 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
   - The flows the design does not show (stage, follow-up, assignment, notes, conversation details and templates, attachments, notifications, company switcher, voice, app lock, sign-in) stay, restyled.
   - Android maps wait for a Google Maps key.
 - **Step 2, done:** the shared components (section 3 of the spec) in `src/components/ui`, and a temporary component gallery for development builds.
-- **Next, in order:** the 11 screens one at a time, on the server's data, then the final check against the screenshots. Remove the gallery and `src/design` when the screens are done.
+- **Step 3, screens:**
+  - **01 Today, done.** It uses the 30-day dashboard (`/api/mobile/dashboard?range=30d`) for New Leads, Won and Negotiating, and the member's tasks for Up Next.
+  - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.
+- **Next, in order:** the remaining screens one at a time, on the server's data, then the final check against the screenshots. Remove the gallery and `src/design` when the screens are done.
 
 **Next:** the owner decisions marked **(check)** in STORE_LISTING.md; screenshots once the demo company exists.
 

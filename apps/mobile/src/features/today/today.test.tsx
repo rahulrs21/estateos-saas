@@ -1,0 +1,143 @@
+import type { MobileDashboard, MobileTask } from "@estateos/shared/mobile";
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+
+import TodayScreen from "@/app/(app)/(tabs)/(today)/index";
+import { demoToday } from "@/mocks";
+
+import { newLeadsWidget, outcomeCaptions, percentText, shortDay, todayEyebrow, upNextRows } from "./today-model";
+
+const mockPush = jest.fn();
+const mockNavigate = jest.fn();
+let mockDashboard: { data?: MobileDashboard; isError: boolean; error: unknown; refetch: jest.Mock };
+let mockTasks: { data?: { tasks: MobileTask[] }; isPending: boolean; isError: boolean; error: unknown; refetch: jest.Mock };
+
+jest.mock("@/auth/session", () => ({}));
+jest.mock("expo-router", () => ({ router: { push: (...args: unknown[]) => mockPush(...args), navigate: (...args: unknown[]) => mockNavigate(...args) } }));
+jest.mock("@/lib/app-config", () => ({ appConfig: () => ({ variant: "staging", apiUrl: "https://example.test", androidMaps: false }) }));
+jest.mock("@/features/company/active-company", () => ({
+  useActiveCompany: () => ({
+    company: { id: "c1", name: "Demo Realty", role: "OWNER" },
+    me: { user: { uid: "u1", email: "rahul@example.test", displayName: "Rahul DXB" }, companies: [], activeCompany: null, hasPendingInvitations: false },
+  }),
+}));
+jest.mock("@/api/dashboard", () => ({ useDashboard: () => mockDashboard }));
+jest.mock("@/api/tasks", () => ({ useTasks: () => mockTasks }));
+
+/** 16 Nov to 15 Dec 2026 with the design's counts. */
+const volume = demoToday.newLeads.daily.map((count, index) => {
+  const date = new Date(Date.UTC(2026, 10, 16 + index));
+  return { date: date.toISOString().slice(0, 10), count };
+});
+
+const dashboard: MobileDashboard = {
+  companyId: "c1", range: "30d", from: "2026-11-16", to: "2026-12-15", bucket: "day", label: "Last 30 days", versus: "previous 30 days", scope: "COMPANY",
+  leads: { status: "ok", data: { total: 67, won: 2, wonPercent: 2.98, overdueFollowUps: 1, change: null, volume, sources: { total: 67, slices: [] }, stages: [] } },
+  pipeline: { status: "ok", data: { negotiation: 3, openLeads: 40 } },
+  tasks: { status: "ok", data: { overdue: 1, dueToday: 0, dueNext7Days: 1, truncated: false } },
+  activity: { status: "ok", data: [] },
+};
+
+const now = new Date("2026-12-15T06:00:00.000Z"); // 10 AM on Tuesday 15 December in Dubai
+const lead = "33333333-3333-4333-8333-333333333333";
+const task = (overrides: Partial<MobileTask>): MobileTask => ({
+  kind: "FOLLOW_UP", id: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", title: "Share new listings", dueAt: "2026-11-29T13:30:00.000Z",
+  leadId: lead, leadName: "Lukas Brandt", listing: null, queue: false, fromWorkflow: false, ...overrides,
+});
+
+describe("Today model", () => {
+  it("says the Dubai date as the design does", () => {
+    expect(todayEyebrow(now)).toBe("TUESDAY, 15 DECEMBER");
+    // 11 PM UTC on the 14th is already the 15th in Dubai.
+    expect(todayEyebrow(new Date("2026-12-14T23:00:00.000Z"))).toBe("TUESDAY, 15 DECEMBER");
+  });
+
+  it("builds the New Leads widget from the 30-day series", () => {
+    expect(newLeadsWidget({ total: 67, volume })).toEqual({
+      total: 67, perDay: "2.2 per day", daily: demoToday.newLeads.daily, labels: ["16 Nov", "Best day: 17 Nov, 50 leads", "15 Dec"],
+    });
+    expect(newLeadsWidget({ total: 0, volume: volume.map(point => ({ ...point, count: 0 })) }).labels[1]).toBe("No leads yet");
+    expect(newLeadsWidget({ total: 1, volume: [{ date: "2026-12-15", count: 1 }] }).labels[1]).toBe("Best day: 15 Dec, 1 lead");
+  });
+
+  it("words the outcomes like the design", () => {
+    expect(outcomeCaptions({ total: 67, wonPercent: 2.98 }, 3)).toEqual({ won: "3% win rate", negotiating: "4.5% of leads" });
+    expect(outcomeCaptions({ total: 0, wonPercent: 0 }, 0)).toEqual({ won: "0% win rate", negotiating: "0% of leads" });
+    expect(percentText(Number.NaN)).toBe("0");
+    expect(shortDay("2026-01-05")).toBe("5 Jan");
+  });
+
+  it("lists the soonest tasks: overdue in red, upcoming follow-ups with a calendar, never the team queue", () => {
+    const rows = upNextRows([
+      task({}),
+      task({ id: "q", kind: "WORK_TASK", title: "Unassigned", leadId: null, leadName: null, queue: true, dueAt: "2026-12-01T06:00:00.000Z" }),
+      task({ id: "b", title: "Book a second viewing", leadName: "Huda Al Kaabi", dueAt: "2026-12-15T13:00:00.000Z" }),
+      task({ id: "c", kind: "WORK_TASK", title: "Check photos", leadId: null, leadName: null, listing: "DEMO-L-007 · Lakeside", dueAt: "2026-12-16T06:00:00.000Z" }),
+    ], now);
+    expect(rows.map(row => [row.title, row.subtitle, row.tile, row.overdue])).toEqual([
+      ["Share new listings", "Lukas Brandt · 15 days overdue", "red", true],
+      ["Book a second viewing", "Huda Al Kaabi · Today, 5:00 PM", "purple", false],
+      ["Check photos", "DEMO-L-007 · Lakeside · Tomorrow, 10:00 AM", "blue", false],
+    ]);
+    expect(rows[0]?.href).toEqual({ pathname: "/lead/[leadId]", params: { leadId: lead } });
+    expect(rows[2]?.href).toBe("/agenda");
+  });
+});
+
+describe("Today screen", () => {
+  const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
+  const renderToday = () => render(<SafeAreaProvider initialMetrics={metrics}><TodayScreen /></SafeAreaProvider>);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers({ now });
+    mockDashboard = { data: dashboard, isError: false, error: null, refetch: jest.fn() };
+    mockTasks = { data: { tasks: [task({})] }, isPending: false, isError: false, error: null, refetch: jest.fn() };
+  });
+  afterEach(() => { jest.useRealTimers(); });
+
+  it("shows the server's figures as the design lays them out", async () => {
+    await renderToday();
+    expect(screen.getByText("TUESDAY, 15 DECEMBER")).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Today" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "New Leads, 67, 2.2 per day, Last 30 days" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Won, 2, 3% win rate" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Negotiating, 3, 4.5% of leads" })).toBeOnTheScreen();
+    expect(screen.getByText("Lukas Brandt · 15 days overdue")).toBeOnTheScreen();
+    expect(screen.queryByText("Component gallery")).toBeNull();
+  });
+
+  it("opens New Lead, Account, Agenda and the task's lead", async () => {
+    await renderToday();
+    await fireEvent.press(screen.getByRole("button", { name: "New lead" }));
+    expect(mockPush).toHaveBeenLastCalledWith("/new-lead");
+    await fireEvent.press(screen.getByRole("button", { name: "Account, Rahul DXB" }));
+    expect(mockPush).toHaveBeenLastCalledWith("/account");
+    await fireEvent.press(screen.getByRole("button", { name: "See all in Agenda" }));
+    expect(mockPush).toHaveBeenLastCalledWith("/agenda");
+    await fireEvent.press(screen.getByRole("button", { name: "Share new listings, Lukas Brandt · 15 days overdue" }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/lead/[leadId]", params: { leadId: lead } });
+    await fireEvent.press(screen.getByRole("button", { name: "Won, 2, 3% win rate" }));
+    expect(mockNavigate).toHaveBeenLastCalledWith("/leads");
+  });
+
+  it("keeps the widgets' shape while loading, and offers a retry when the figures fail", async () => {
+    mockDashboard = { data: undefined, isError: true, error: new Error("offline"), refetch: jest.fn() };
+    mockTasks = { data: undefined, isPending: true, isError: false, error: null, refetch: jest.fn() };
+    await renderToday();
+    expect(screen.getByRole("button", { name: "New Leads, –, Last 30 days" })).toBeOnTheScreen();
+    expect(screen.getByLabelText("Loading tasks")).toBeOnTheScreen();
+    expect(screen.getByText("The figures did not load.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Try Again" }));
+    expect(mockDashboard.refetch).toHaveBeenCalled();
+  });
+
+  it("says when nothing is due, and shows a section's own error", async () => {
+    mockDashboard = { data: { ...dashboard, pipeline: { status: "error", message: "The pipeline figures did not load." } }, isError: false, error: null, refetch: jest.fn() };
+    mockTasks = { data: { tasks: [] }, isPending: false, isError: false, error: null, refetch: jest.fn() };
+    await renderToday();
+    expect(screen.getByText("Nothing due")).toBeOnTheScreen();
+    expect(screen.getByText("The pipeline figures did not load.")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Negotiating, –" })).toBeOnTheScreen();
+  });
+});

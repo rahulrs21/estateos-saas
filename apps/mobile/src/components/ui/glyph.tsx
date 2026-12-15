@@ -50,7 +50,7 @@ export const SYMBOLS = {
   chart: { ios: "chart.bar.fill", android: "bar_chart" },
   shield: { ios: "checkmark.shield.fill", android: "verified_user" },
   trophy: { ios: "checkmark.seal.fill", android: "verified" },
-  handshake: { ios: "arrow.left.arrow.right.circle.fill", android: "handshake" },
+  trendUp: { ios: "chart.line.uptrend.xyaxis.circle.fill", android: "trending_up" },
   bell: { ios: "bell.fill", android: "notifications" },
 } as const satisfies Record<string, { ios: SymbolViewProps["name"] & string; android: AndroidSymbol }>;
 

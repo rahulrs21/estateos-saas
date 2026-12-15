@@ -85,7 +85,7 @@ describe("StatWidget and BarSparkline", () => {
   it("reads as one button with its figures; the chart itself is hidden from screen readers", async () => {
     const onPress = jest.fn();
     await render(
-      <StatWidget size="large" symbol="peopleFill" label="New Leads" labelColor="tint" value={67} caption="2.2 per day" aside="Last 30 days" onPress={onPress}>
+      <StatWidget size="large" symbol="person" label="New Leads" labelColor="tint" value={67} caption="2.2 per day" aside="Last 30 days" onPress={onPress}>
         <BarSparkline values={demoToday.newLeads.daily} labels={["16 Nov", "Best day: 17 Nov, 50 leads", "15 Dec"]} />
       </StatWidget>,
     );

@@ -91,7 +91,7 @@ function Gallery() {
         </StatWidget>
         <View style={styles.widgets}>
           <StatWidget symbol="checkCircle" label="Won" labelColor="successText" value={demoToday.won.value} caption={demoToday.won.caption} onPress={() => undefined} />
-          <StatWidget symbol="handshake" label="Negotiating" labelColor="warningText" value={demoToday.negotiating.value} caption={demoToday.negotiating.caption} onPress={() => undefined} />
+          <StatWidget symbol="trendUp" label="Negotiating" labelColor="warningText" value={demoToday.negotiating.value} caption={demoToday.negotiating.caption} onPress={() => undefined} />
         </View>
       </Block>
 
