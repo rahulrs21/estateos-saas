@@ -82,7 +82,8 @@ function Workspace() {
             {/* Pushed over the tabs, so the tab bar hides (DESIGN_SPEC.md, section 2). */}
             <Stack.Screen name="agenda" options={{ ...pushOptions(colors), title: "Agenda", headerTitle: "" }} />
             <Stack.Screen name="lead/[leadId]" options={{ ...pushOptions(colors), title: "" }} />
-            <Stack.Screen name="chat/[conversationId]" options={{ ...pushOptions(colors, colors.surface), title: "" }} />
+            {/* Chat draws its own taller bar (avatar and name), as Messages does; swipe back still works. */}
+            <Stack.Screen name="chat/[conversationId]" options={{ ...pushOptions(colors, colors.surface), title: "Chat", headerShown: false }} />
             <Stack.Screen name="property/[propertyId]" options={{ ...pushOptions(colors), title: "" }} />
             <Stack.Screen
               name="lead-filter"

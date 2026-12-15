@@ -1,4 +1,5 @@
 import type { ImageSource } from "expo-image";
+import type { ComponentRef, Ref } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { useColors } from "@/theme";
@@ -129,16 +130,25 @@ export interface ComposerProps {
   /** chat: "+" circle and an outlined field with the mic inside. ai: one rounded box with mic and a tint send button. */
   variant?: "chat" | "ai";
   sending?: boolean;
+  /** The text box, so a screen can focus it (the mic opens the keyboard for dictation). */
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
+  maxLength?: number;
+  editable?: boolean;
+  /** Overrides "send when there is text" (a picked file can go without a caption). */
+  sendEnabled?: boolean;
 }
 
 /** The message box at the bottom of Chat and Ask AI. */
-export function Composer({ value, onChangeText, placeholder, accessibilityLabel, onSend, onMic, onAttach, variant = "chat", sending = false }: ComposerProps) {
+export function Composer({ value, onChangeText, placeholder, accessibilityLabel, onSend, onMic, onAttach, variant = "chat", sending = false, inputRef, maxLength, editable = true, sendEnabled }: ComposerProps) {
   const colors = useColors();
-  const canSend = value.trim().length > 0 && !sending;
+  const canSend = (sendEnabled ?? value.trim().length > 0) && !sending;
   const input = (
     <TextInput
+      ref={inputRef}
       value={value}
       onChangeText={onChangeText}
+      maxLength={maxLength}
+      editable={editable}
       placeholder={placeholder}
       placeholderTextColor={colors.placeholder}
       accessibilityLabel={accessibilityLabel}

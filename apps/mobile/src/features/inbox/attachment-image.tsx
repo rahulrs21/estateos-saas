@@ -1,9 +1,9 @@
-import { radius } from "@estateos/shared/tokens";
 import { Image } from "expo-image";
-import { StyleSheet, View, type StyleProp, type ImageStyle } from "react-native";
+import { StyleSheet, View, type ImageStyle, type StyleProp } from "react-native";
 
 import { attachmentPath, useFileSource } from "@/api/inbox";
-import { Skeleton } from "@/design/skeleton";
+import { useColors } from "@/theme";
+import { radius } from "@/theme/tokens";
 
 /**
  * A received photo, fetched with the member's sign-in through the authorized attachment route.
@@ -16,23 +16,15 @@ export function AttachmentImage({ conversationId, attachmentId, style, contentFi
   contentFit?: "cover" | "contain";
   label: string;
 }) {
+  const colors = useColors();
   const source = useFileSource(attachmentPath(conversationId, attachmentId, true));
-  if (!source.data) return <View style={[styles.frame, style]}><Skeleton width="100%" height={200} rounded={radius.lg} /></View>;
-  return (
-    <Image
-      source={source.data}
-      cachePolicy="memory"
-      contentFit={contentFit}
-      transition={150}
-      accessibilityLabel={label}
-      style={[styles.frame, style]}
-    />
-  );
+  if (!source.data) return <View style={[styles.frame, { backgroundColor: colors.imagePlaceholder }, style]} accessibilityLabel={`${label}, loading`} />;
+  return <Image source={source.data} cachePolicy="memory" contentFit={contentFit} transition={0} accessibilityLabel={label} style={[styles.frame, style]} />;
 }
 
 /** Photos the conversation can show inline; other files open in the phone's viewer. */
 export const isPhoto = (mimeType: string) => mimeType === "image/jpeg" || mimeType === "image/png" || mimeType === "image/webp" || mimeType === "image/gif";
 
 const styles = StyleSheet.create({
-  frame: { width: 220, height: 200, borderRadius: radius.lg, overflow: "hidden" },
+  frame: { width: 230, height: 180, borderRadius: radius.bubble, overflow: "hidden" },
 });

@@ -90,6 +90,20 @@ export function useLeadConversation(companyId: string, leadId: string) {
   });
 }
 
+const draftSchema = z.object({ draft: z.string().nullable() });
+
+/**
+ * Asks the inbox assistant (Claude, counted against the company's AI allowance) for a reply draft
+ * for the message box: an explicit tap only, never on its own. Nothing is saved or sent; the member
+ * reads and edits the draft before sending. Owners and admins turn it on in Inbox settings.
+ */
+export function useDraftReply(companyId: string, id: string) {
+  const { api } = useSession();
+  return useMutation({
+    mutationFn: () => api.request(`/api/inbox/conversations/${id}/assistant`, { method: "POST", body: { target: "composer" }, schema: draftSchema, organizationId: companyId }),
+  });
+}
+
 export function useInboxList(companyId: string, filters: InboxFilters) {
   const { api } = useSession();
   const { uid } = useIdentity();

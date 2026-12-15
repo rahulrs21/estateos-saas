@@ -198,6 +198,12 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
     - **Not yet:**
       - The compose button (the app cannot start a conversation).
       - The lead's stage after the channel ("· Viewing scheduled"; the list query has no lead status, a SQL Connect change).
+  - **06 Chat, done.** It reuses the inbox endpoints, with no server change.
+    - **Bar:** like Messages, drawn by the screen: back with the unread count, the avatar and name (opening the lead, or the conversation's details), and call for WhatsApp numbers.
+    - **Thread:** the WhatsApp line ("WhatsApp · Today 9:58 AM", "Reply window open for 21 more hours"), day labels, bubbles at 75%, inline photos and files, and "Delivered" on the newest sent message.
+    - **"+":** a native action sheet (a panel on Android) with photo or video, document, WhatsApp template, Assign to Me and Conversation Details.
+    - **Suggested replies:** "Draft a Reply" asks the inbox assistant (AI allowance) only when tapped, and puts the draft in the message box to edit; it is never sent in one tap.
+    - **Closed message box:** it says why, with Choose a Template when a template can be sent.
   - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.
 - **Next, in order:** the remaining screens one at a time, on the server's data, then the final check against the screenshots. Remove the gallery and `src/design` when the screens are done.
 

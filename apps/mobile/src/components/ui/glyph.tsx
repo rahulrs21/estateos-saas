@@ -52,6 +52,9 @@ export const SYMBOLS = {
   trophy: { ios: "checkmark.seal.fill", android: "verified" },
   trendUp: { ios: "chart.line.uptrend.xyaxis.circle.fill", android: "trending_up" },
   bell: { ios: "bell.fill", android: "notifications" },
+  play: { ios: "play.circle.fill", android: "play_circle" },
+  doc: { ios: "doc.fill", android: "description" },
+  photo: { ios: "photo.fill", android: "image" },
 } as const satisfies Record<string, { ios: SymbolViewProps["name"] & string; android: AndroidSymbol }>;
 
 export type SymbolName = keyof typeof SYMBOLS;
