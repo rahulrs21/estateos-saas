@@ -213,6 +213,10 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
       - The design's "Send on WhatsApp" and "Book Viewing" pills (answers carry no actions).
       - Photos in answer rows.
       - Restyling the voice overlay and the History sheet.
+  - **08 New Lead, done.** A form sheet that creates through `POST /api/leads` with the shared `leadFormRequest`, then opens the new lead.
+    - **Fields:** first and last name, "+971 ⌄" and mobile, email, Buy or Rent, property type, a budget picked from ranges (yearly rents for Rent), area, assign to (members who manage assignments), and the follow-up switch with date and time pills in Dubai time (tomorrow at 10 AM by default).
+    - **From the inbox:** creating a lead from a conversation opens this sheet, prefilled and linked.
+    - **Not yet:** editing a lead still uses the older lead form.
   - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.
 - **Next, in order:** the remaining screens one at a time, on the server's data, then the final check against the screenshots. Remove the gallery and `src/design` when the screens are done.
 

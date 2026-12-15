@@ -80,7 +80,7 @@ describe("Conversation details", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Link to a lead" }));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/conversation-link", params: { conversationId: mockData.conversation.id } });
     await fireEvent.press(screen.getByRole("button", { name: "Create a lead from this conversation" }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/lead-form", params: { fromConversationId: mockData.conversation.id } });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/new-lead", params: { fromConversationId: mockData.conversation.id } });
     expect(screen.queryByRole("button", { name: "Unlink" })).toBeNull();
   });
 

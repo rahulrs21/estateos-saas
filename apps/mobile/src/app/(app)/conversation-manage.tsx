@@ -141,7 +141,7 @@ function Customer({ data }: { data: MobileConversation }) {
         <ListRow
           title="Create a lead from this conversation"
           icon="plus"
-          onPress={() => router.push({ pathname: "/lead-form", params: { fromConversationId: conversation.id } })}
+          onPress={() => router.push({ pathname: "/new-lead", params: { fromConversationId: conversation.id } })}
           accessibilityHint="Opens a new lead, filled in from this conversation"
         />
       ) : null}
