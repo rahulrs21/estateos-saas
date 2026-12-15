@@ -80,7 +80,7 @@ function Workspace() {
           <Stack screenOptions={{ contentStyle: { backgroundColor: colors.groupedBackground } }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Today" }} />
             {/* Pushed over the tabs, so the tab bar hides (DESIGN_SPEC.md, section 2). */}
-            <Stack.Screen name="agenda" options={{ ...pushOptions(colors), title: "December" }} />
+            <Stack.Screen name="agenda" options={{ ...pushOptions(colors), title: "Agenda", headerTitle: "" }} />
             <Stack.Screen name="lead/[leadId]" options={{ ...pushOptions(colors), title: "" }} />
             <Stack.Screen name="chat/[conversationId]" options={{ ...pushOptions(colors, colors.surface), title: "" }} />
             <Stack.Screen name="property/[propertyId]" options={{ ...pushOptions(colors), title: "" }} />

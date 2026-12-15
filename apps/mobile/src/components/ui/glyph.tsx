@@ -60,7 +60,7 @@ export interface GlyphProps {
   name: SymbolName;
   size?: number;
   color: ColorValue;
-  weight?: "regular" | "medium" | "semibold" | "bold";
+  weight?: "light" | "regular" | "medium" | "semibold" | "bold";
 }
 
 /** A decorative glyph: hidden from screen readers (the control it sits in carries the label). */

@@ -182,6 +182,15 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
     - **Activity:** an inline note and history.
     - **Schedule Follow-up and Mark as Lost** (with a confirmation).
     - **Server:** the detail gained `budgetShort`, an additive field.
+  - **04 Agenda, done.** It reuses `/api/mobile/tasks` and the web's completion endpoints.
+    - **Header:** the month and "2026 · Dubai time".
+    - **Week strip:** Mon to Sun in Dubai time; today in red and the selected day in black; it swipes through this week and the next eleven.
+    - **Sections:** Overdue in red, then the chosen day (with "No Events" when empty), then Completed.
+    - **Rows:** Reminders-style; the circle completes the task and the row opens its lead.
+    - **Not yet:**
+      - The design's "+" (there is no endpoint to create a task).
+      - The Call button on a task (tasks do not carry the lead's phone).
+      - Earlier completed tasks: the tasks read returns pending ones only, so Completed lists what was done during the visit.
   - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.
 - **Next, in order:** the remaining screens one at a time, on the server's data, then the final check against the screenshots. Remove the gallery and `src/design` when the screens are done.
 

@@ -14,12 +14,14 @@ export interface LargeTitleHeaderProps {
   eyebrow?: string;
   /** Under the title: Agenda's "2026 · Dubai time", Ask AI's allowance line. */
   subtitle?: string;
+  /** 15 pt on Agenda, 13 pt (the default) on Ask AI. */
+  subtitleVariant?: "subhead" | "footnote";
   /** Beside the title, aligned to its baseline: Today's "+" and avatar. */
   accessory?: ReactNode;
 }
 
 /** The large title block, drawn in the content (Android, Today, and screens without a native large title). */
-export function LargeTitleHeader({ title, eyebrow, subtitle, accessory }: LargeTitleHeaderProps) {
+export function LargeTitleHeader({ title, eyebrow, subtitle, subtitleVariant = "footnote", accessory }: LargeTitleHeaderProps) {
   return (
     <View style={styles.header}>
       <View style={styles.titleRow}>
@@ -29,14 +31,14 @@ export function LargeTitleHeader({ title, eyebrow, subtitle, accessory }: LargeT
         </View>
         {accessory ? <View style={styles.accessory}>{accessory}</View> : null}
       </View>
-      {subtitle ? <Text variant="footnote" color="secondaryLabel" style={styles.subtitle}>{subtitle}</Text> : null}
+      {subtitle ? <Text variant={subtitleVariant} color="secondaryLabel" style={styles.subtitle}>{subtitle}</Text> : null}
     </View>
   );
 }
 
 /** Only the subtitle, under a native iOS large title. */
-function SubtitleOnly({ subtitle }: { subtitle?: string }) {
-  return subtitle ? <Text variant="footnote" color="secondaryLabel" style={[styles.subtitle, styles.underNative]}>{subtitle}</Text> : null;
+function SubtitleOnly({ subtitle, subtitleVariant = "footnote" }: { subtitle?: string; subtitleVariant?: "subhead" | "footnote" }) {
+  return subtitle ? <Text variant={subtitleVariant} color="secondaryLabel" style={[styles.subtitle, styles.underNative]}>{subtitle}</Text> : null;
 }
 
 export interface LargeTitleScreenProps extends LargeTitleHeaderProps {
@@ -59,7 +61,7 @@ export interface LargeTitleScreenProps extends LargeTitleHeaderProps {
 
 /** A scrolling screen with a large title, over the grouped background (DESIGN_SPEC.md, section 3). */
 export function LargeTitleScreen({
-  title, eyebrow, subtitle, accessory, header = "largeTitle", background = "groupedBackground", gap = space.groupGap, inset = true,
+  title, eyebrow, subtitle, subtitleVariant, accessory, header = "largeTitle", background = "groupedBackground", gap = space.groupGap, inset = true,
   refreshControl, contentContainerStyle, children,
 }: LargeTitleScreenProps) {
   const colors = useColors();
@@ -86,7 +88,7 @@ export function LargeTitleScreen({
           contentContainerStyle,
         ]}
       >
-        {drawTitle ? <LargeTitleHeader title={title} eyebrow={eyebrow} subtitle={subtitle} accessory={accessory} /> : <SubtitleOnly subtitle={subtitle} />}
+        {drawTitle ? <LargeTitleHeader title={title} eyebrow={eyebrow} subtitle={subtitle} subtitleVariant={subtitleVariant} accessory={accessory} /> : <SubtitleOnly subtitle={subtitle} subtitleVariant={subtitleVariant} />}
         {children}
       </Animated.ScrollView>
       {header === "none" ? (
