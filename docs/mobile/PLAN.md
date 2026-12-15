@@ -164,6 +164,11 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
 - **Step 2, done:** the shared components (section 3 of the spec) in `src/components/ui`, and a temporary component gallery for development builds.
 - **Step 3, screens:**
   - **01 Today, done.** It uses the 30-day dashboard (`/api/mobile/dashboard?range=30d`) for New Leads, Won and Negotiating, and the member's tasks for Up Next.
+  - **02 Leads, done.** It has search (the native search bar on iPhone), All, New, Qualified and Won with their counts, and leads grouped by month.
+    - **Rows:** each shows the budget with where the lead wants to buy, or else how it came in, plus the stage.
+    - **Filter:** a native menu on iPhone and a sheet on Android, with Assigned to Me, Follow-up Overdue and Created Today. Links use `?filter=mine|overdue|today`.
+    - **Server:** the list summary gained `budget` (compact, from the shared `leadBudgetCompact`) and `location`, as additive fields that installed apps ignore.
+    - **Removed:** the old swipe actions are gone; the design has none.
   - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.
 - **Next, in order:** the remaining screens one at a time, on the server's data, then the final check against the screenshots. Remove the gallery and `src/design` when the screens are done.
 

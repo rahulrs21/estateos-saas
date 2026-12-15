@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { canChangeLeadStage, leadStageChoice, leadStageRequest } from "../src/modules/leads/stage-options";
 import type { LeadDetailData, LeadListData, LeadPipeline, LeadRecord } from "../src/modules/leads/types";
+import { leadBudgetCompact } from "../src/modules/leads/presentation";
 import { mobileLeadDetailSchema, mobileLeadListSchema, toMobileLeadDetail, toMobileLeadList } from "../src/modules/mobile/leads";
 
 const company = "11111111-1111-4111-8111-111111111111";
@@ -46,7 +47,7 @@ test("GET /api/mobile/leads carries one page, the filters, and matches the app's
   assert.deepEqual(view.stages.map(entry => entry.name), ["New enquiry", "Contacted", "Qualified", "Won", "Lost"], "stage filters follow pipeline order");
   assert.deepEqual(view.leads[0], {
     id: leadId, name: "Omar Haddad", phone: "+971 50 000 0000", email: "omar@example.test", status: "CONTACTED", stage: "Contacted",
-    priority: "HIGH", assignee: { id: member, name: "Aisha Rahman" }, interest: "Apartment · Dubai Marina", channel: "META_LEAD_AD",
+    priority: "HIGH", assignee: { id: member, name: "Aisha Rahman" }, interest: "Apartment · Dubai Marina", budget: "AED 1.2M – 1.5M", location: "Dubai Marina", channel: "META_LEAD_AD",
     campaign: "Winter launch", followUpAt: "2026-12-12T08:00:00.000Z", createdAt: "2026-12-01T06:00:00.000Z", archived: false,
   });
   assert.ok(!JSON.stringify(view).includes("private contact note"), "contact notes stay on the server");
@@ -136,4 +137,26 @@ test("assignment rules: managers and up reassign; only owners and admins overrid
   assert.equal(canReassignLead({ canManageAssignments: true, archived: true }), false);
   assert.equal(canReassignLead({ canManageAssignments: false, archived: false }), false);
   assert.deepEqual((["OWNER", "ADMIN", "MANAGER", "AGENT"] as const).map(canOverrideClosedLead), [true, true, false, false]);
+});
+
+test("list rows show a compact budget, as the mobile design does", () => {
+  const budget = (budgetMin: number | null, budgetMax: number | null) => leadBudgetCompact({ budgetMin, budgetMax, currency: "AED" });
+  assert.equal(budget(2250000, 3230000), "AED 2.25M – 3.23M");
+  assert.equal(budget(604000, 868000), "AED 604K – 868K");
+  assert.equal(budget(null, 5000000), "Up to AED 5M");
+  assert.equal(budget(1450000, null), "From AED 1.45M");
+  assert.equal(budget(999999, 2500000000), "AED 1M – 2.5B");
+  assert.equal(budget(0, 950), "AED 0 – 950");
+  assert.equal(budget(null, null), null);
+});
+
+test("an app on this version still reads a server without the list budget (fields added 2026-12-15)", () => {
+  const { budget, location, ...older } = toMobileLeadList({
+    ...workspace, leads: [lead], total: 1, hasNext: false, metrics: { total: 1, new: 0, qualified: 0, won: 0 },
+    filters: { page: 1, pageSize: 25 } as LeadListData["filters"],
+  }).leads[0]!;
+  assert.ok(budget && location);
+  const parsed = mobileLeadListSchema.parse({ companyId: company, membershipId: member, role: "AGENT", leads: [older], total: 1, page: 1, hasNext: false, metrics: { total: 1, new: 0, qualified: 0, won: 0 }, stages: [], assignees: [] });
+  assert.equal(parsed.leads[0]?.budget, null);
+  assert.equal(parsed.leads[0]?.location, null);
 });

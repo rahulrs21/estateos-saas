@@ -76,6 +76,25 @@ export function leadBudget(lead: Pick<LeadRecord, "budgetMin" | "budgetMax" | "c
   return "Not specified";
 }
 
+/** "604K", "2.25M", "1.2B": at most two decimals, trailing zeros dropped; 999,999 reads "1M", not "1000K". */
+function compactAmount(value: number) {
+  const units = [[1e9, "B"], [1e6, "M"], [1e3, "K"], [1, ""]] as const;
+  let index = units.findIndex(([divisor]) => value >= divisor);
+  if (index < 0) index = units.length - 1;
+  const round = (at: number) => Math.round((value / units[at]![0]) * 100) / 100;
+  if (index > 0 && round(index) >= 1000) index -= 1;
+  return `${round(index).toFixed(2).replace(/\.00$/, "").replace(/(\.\d)0$/, "$1")}${units[index]![1]}`;
+}
+
+/** A budget for list rows: "AED 2.25M – 3.23M", "Up to AED 5M", "From AED 604K"; null when none was given. */
+export function leadBudgetCompact(lead: Pick<LeadRecord, "budgetMin" | "budgetMax" | "currency">) {
+  const currency = lead.currency || "AED";
+  if (lead.budgetMin != null && lead.budgetMax != null) return `${currency} ${compactAmount(lead.budgetMin)} – ${compactAmount(lead.budgetMax)}`;
+  if (lead.budgetMin != null) return `From ${currency} ${compactAmount(lead.budgetMin)}`;
+  if (lead.budgetMax != null) return `Up to ${currency} ${compactAmount(lead.budgetMax)}`;
+  return null;
+}
+
 export function leadInitials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase();
 }

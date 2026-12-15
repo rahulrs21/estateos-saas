@@ -84,6 +84,10 @@ function Workspace() {
             <Stack.Screen name="lead/[leadId]" options={{ ...pushOptions(colors), title: "" }} />
             <Stack.Screen name="chat/[conversationId]" options={{ ...pushOptions(colors, colors.surface), title: "" }} />
             <Stack.Screen name="property/[propertyId]" options={{ ...pushOptions(colors), title: "" }} />
+            <Stack.Screen
+              name="lead-filter"
+              options={{ ...formSheetOptions(colors, "Filter"), sheetAllowedDetents: "fitToContents", headerLeft: () => <HeaderButton title="Cancel" onPress={() => router.back()} /> }}
+            />
             {/* Temporary: the component gallery, development builds only (gallery.tsx). */}
             <Stack.Screen name="gallery" options={largeTitleOptions(colors, "Components")} />
             <Stack.Screen

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { LEAD_CHANNELS } from "../lead-capture/attribution";
 import { leadActivityActor, leadActivityDescription, leadActivityLabel } from "../leads/activity";
-import { leadBudget } from "../leads/presentation";
+import { leadBudget, leadBudgetCompact } from "../leads/presentation";
 import { leadStatusLabels, leadStatusOptions } from "../leads/status";
 import { isLeadStatus } from "../leads/stage-options";
 import { leadStatuses, type LeadDetailData, type LeadListData, type LeadPipeline, type LeadRecord, type LeadStatus } from "../leads/types";
@@ -35,6 +35,10 @@ export const mobileLeadSummarySchema = z.object({
   assignee: memberSchema.nullable(),
   /** What the lead is looking for, in a few words ("Apartment · Dubai Marina"). */
   interest: text,
+  /** The budget for list rows ("AED 2.25M – 3.23M", "Up to AED 5M"); null when none was given. Added 2026-12-15. */
+  budget: text.optional().default(null),
+  /** Where the lead wants to buy or rent ("Yas Island"). Added 2026-12-15. */
+  location: text.optional().default(null),
   channel: z.enum(LEAD_CHANNELS).nullable(),
   campaign: text,
   followUpAt: text,
@@ -139,6 +143,8 @@ function summary(lead: LeadRecord): MobileLeadSummary {
     priority: lead.priority ?? "NORMAL",
     assignee: lead.assignedMembership ? { id: lead.assignedMembership.id, name: memberName(lead.assignedMembership) } : null,
     interest: interestOf(lead),
+    budget: leadBudgetCompact(lead),
+    location: clean(lead.preferredLocation),
     channel: lead.origin?.channel ?? null,
     campaign: lead.origin?.campaign ?? null,
     followUpAt: lead.followUpAt ?? null,
