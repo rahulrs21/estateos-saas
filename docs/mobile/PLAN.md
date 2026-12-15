@@ -223,6 +223,14 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
     - **List:** the first result as the hero card with a 170 pt photo, then rows with 56 pt photos, price, project and beds, and the status in colour.
     - **Photos:** they load with the member's sign-in from `/api/inventory/media/[id]/content`.
     - **Not yet:** the map and "+" buttons; there is no map list for the phone yet, and adding properties is web-only.
+  - **10 Property detail, done.** It uses `GET /api/mobile/inventory/properties/[id]`, and draws its own top.
+    - **Photos:** full-bleed and swipeable at 360 pt, with frosted back, share and more buttons.
+    - **Heading:** the status line in colour, the price, title and place.
+    - **Info strip and DETAILS:** the info strip, then Reference, Project, Developer and Agent.
+    - **LOCATION:** `react-native-maps`, Apple Maps on iPhone, with a pin, or an area when approximate. Android builds without a Maps key show the place with "Open in Maps".
+    - **Bottom bar:** frosted, with Share (the system share sheet, with no private link) and Book Viewing.
+    - **Book Viewing:** a new sheet: pick the lead, date and time (Dubai), then `POST /api/leads/[leadId]/viewings` with the member attending.
+    - **Not yet:** INTERESTED LEADS (needs a property-side shortlist read in SQL Connect).
   - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.
 - **Next, in order:** the remaining screens one at a time, on the server's data, then the final check against the screenshots. Remove the gallery and `src/design` when the screens are done.
 

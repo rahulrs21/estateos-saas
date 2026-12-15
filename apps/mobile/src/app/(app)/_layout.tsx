@@ -84,7 +84,8 @@ function Workspace() {
             <Stack.Screen name="lead/[leadId]" options={{ ...pushOptions(colors), title: "" }} />
             {/* Chat draws its own taller bar (avatar and name), as Messages does; swipe back still works. */}
             <Stack.Screen name="chat/[conversationId]" options={{ ...pushOptions(colors, colors.surface), title: "Chat", headerShown: false }} />
-            <Stack.Screen name="property/[propertyId]" options={{ ...pushOptions(colors), title: "" }} />
+            {/* Property detail runs its photo to the top edge with frosted buttons over it, so it draws its own top. */}
+            <Stack.Screen name="property/[propertyId]" options={{ ...pushOptions(colors), title: "Property", headerShown: false }} />
             <Stack.Screen
               name="lead-filter"
               options={{ ...formSheetOptions(colors, "Filter"), sheetAllowedDetents: "fitToContents", headerLeft: () => <HeaderButton title="Cancel" onPress={() => router.back()} /> }}
@@ -92,6 +93,10 @@ function Workspace() {
             <Stack.Screen
               name="inbox-filter"
               options={{ ...formSheetOptions(colors, "Filter"), sheetAllowedDetents: "fitToContents", headerLeft: () => <HeaderButton title="Cancel" onPress={() => router.back()} /> }}
+            />
+            <Stack.Screen
+              name="book-viewing"
+              options={{ ...formSheetOptions(colors, "Book Viewing"), headerLeft: () => <HeaderButton title="Cancel" onPress={() => router.back()} /> }}
             />
             {/* Temporary: the component gallery, development builds only (gallery.tsx). */}
             <Stack.Screen name="gallery" options={largeTitleOptions(colors, "Components")} />

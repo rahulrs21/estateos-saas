@@ -1,0 +1,124 @@
+import type { MobileLeadList, MobilePropertyDetail } from "@estateos/shared/mobile";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { Share } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+
+import BookViewingSheet from "@/app/(app)/book-viewing";
+import PropertyDetailScreen from "@/app/(app)/property/[propertyId]";
+import { demoPropertyDetail } from "@/mocks";
+
+import { detailRows, infoStrip, mapsUrl, placeLine, shareMessage, statusLine } from "./property-model";
+
+const propertyId = "22222222-2222-4222-8222-222222222222";
+const mockPush = jest.fn();
+const mockBack = jest.fn();
+const mockBook = jest.fn();
+let mockDetail: { data?: MobilePropertyDetail; isError: boolean; error: unknown; refetch: jest.Mock };
+
+jest.mock("@/auth/session", () => ({}));
+jest.mock("@/design/toast", () => ({ useToast: () => jest.fn() }));
+jest.mock("expo-router", () => ({
+  router: { push: (...args: unknown[]) => mockPush(...args), back: () => mockBack() },
+  Stack: { Screen: ({ options }: { options: { headerRight?: () => unknown } }) => (options.headerRight ? options.headerRight() : null) },
+  useLocalSearchParams: () => ({ propertyId, title: "3-bed townhouse, Marisol Yas Gardens" }),
+}));
+jest.mock("expo-blur", () => ({ BlurView: () => null }));
+jest.mock("react-native-maps", () => {
+  const { View } = jest.requireActual("react-native");
+  const Map = ({ children }: { children?: unknown }) => <View testID="map">{children as never}</View>;
+  return { __esModule: true, default: Map, Marker: ({ children }: { children?: unknown }) => <View testID="pin">{children as never}</View>, Circle: () => <View testID="area" /> };
+});
+jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "AGENT" } }) }));
+jest.mock("@/api/inbox", () => ({ useFileSource: () => ({ data: undefined }) }));
+jest.mock("@/api/inventory", () => ({
+  ...jest.requireActual("@/api/inventory"),
+  useProperty: () => mockDetail,
+  useBookViewing: () => ({ mutate: mockBook, isPending: false }),
+}));
+const leadPage: MobileLeadList = {
+  companyId: "c1", membershipId: "44444444-4444-4444-8444-444444444444", role: "AGENT", total: 1, page: 1, hasNext: false,
+  metrics: { total: 1, new: 0, qualified: 0, won: 0 }, stages: [], assignees: [],
+  leads: [{ id: "33333333-3333-4333-8333-333333333333", name: "Huda Al Kaabi", phone: null, email: null, status: "VIEWING_COMPLETED", stage: "Viewed", priority: "NORMAL",
+    assignee: null, interest: null, budget: "AED 2.25M – 3.23M", location: "Yas Island", channel: null, campaign: null, followUpAt: null, createdAt: "2026-11-17T08:00:00.000Z", archived: false }],
+};
+jest.mock("@/api/leads", () => ({
+  ...jest.requireActual("@/api/leads"),
+  useLeadList: () => ({ data: { pages: [leadPage] }, isPending: false, isError: false, refetch: jest.fn() }),
+}));
+
+const property = { ...demoPropertyDetail.property, id: propertyId };
+const now = new Date("2026-12-15T06:00:00.000Z");
+const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
+
+describe("Property detail model", () => {
+  it("words the header and the info strip as the design does", () => {
+    expect(statusLine(property)).toEqual({ text: "AVAILABLE · FOR SALE · OFF PLAN", color: "successText" });
+    expect(placeLine(property)).toBe("Yas Island, Abu Dhabi · Unit C1-33");
+    expect(infoStrip(property)).toEqual([
+      { label: "BEDS", value: "3" }, { label: "BATHS", value: "4" }, { label: "SQ FT", value: "2,350" }, { label: "AED/SQ FT", value: "1,196" },
+    ]);
+    expect(detailRows(property).map(row => row.value)).toEqual(["DEMO-P-023", "Marisol Yas Gardens", "Marisol Bay Developers", "Unassigned"]);
+  });
+
+  it("shares what identifies the property, never an internal link", () => {
+    expect(shareMessage(property)).toBe("3-bed townhouse, Marisol Yas Gardens\nAED 2,810,000\nYas Island, Abu Dhabi · Unit C1-33\nRef DEMO-P-023");
+    expect(mapsUrl({ precision: "EXACT", latitude: 24.4888, longitude: 54.6042, radiusMeters: null }, "Yas Island", "ios")).toBe("https://maps.apple.com/?ll=24.4888,54.6042&q=Yas%20Island");
+  });
+});
+
+describe("Property detail screen", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockDetail = { data: { ...demoPropertyDetail, property }, isError: false, error: null, refetch: jest.fn() };
+  });
+
+  it("shows the property, its map pin and the bottom bar", async () => {
+    await render(<SafeAreaProvider initialMetrics={metrics}><PropertyDetailScreen /></SafeAreaProvider>);
+    expect(screen.getByText("AVAILABLE · FOR SALE · OFF PLAN")).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "AED 2,810,000" })).toBeOnTheScreen();
+    expect(screen.getByLabelText("beds 3, baths 4, sq ft 2,350, aed/sq ft 1,196")).toBeOnTheScreen();
+    expect(screen.getByTestId("pin")).toBeOnTheScreen();
+  });
+
+  it("shares, books a viewing and goes back", async () => {
+    const share = jest.spyOn(Share, "share").mockResolvedValue({ action: "sharedAction", activityType: undefined });
+    await render(<SafeAreaProvider initialMetrics={metrics}><PropertyDetailScreen /></SafeAreaProvider>);
+    await fireEvent.press(screen.getAllByRole("button", { name: "Share" })[0]!);
+    expect(share).toHaveBeenCalledWith({ message: shareMessage(property) });
+    await fireEvent.press(screen.getByRole("button", { name: "Book Viewing" }));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/book-viewing", params: { propertyId, title: property.title } });
+    await fireEvent.press(screen.getByRole("button", { name: "Back" }));
+    expect(mockBack).toHaveBeenCalled();
+  });
+
+  it("hides an approximate location's exact point, and the map when there is none", async () => {
+    mockDetail = { data: { ...demoPropertyDetail, property, location: { precision: "APPROXIMATE", latitude: 24.5, longitude: 54.6, radiusMeters: 1000 } }, isError: false, error: null, refetch: jest.fn() };
+    const { rerender } = await render(<SafeAreaProvider initialMetrics={metrics}><PropertyDetailScreen /></SafeAreaProvider>);
+    expect(screen.getByTestId("area")).toBeOnTheScreen();
+    expect(screen.queryByTestId("pin")).toBeNull();
+    mockDetail = { data: { ...demoPropertyDetail, property, location: null }, isError: false, error: null, refetch: jest.fn() };
+    await rerender(<SafeAreaProvider initialMetrics={metrics}><PropertyDetailScreen /></SafeAreaProvider>);
+    expect(screen.queryByText("LOCATION")).toBeNull();
+  });
+});
+
+describe("Book Viewing", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers({ now });
+  });
+  afterEach(() => { jest.useRealTimers(); });
+
+  it("books the chosen lead for tomorrow at 10 AM in Dubai, with the member attending", async () => {
+    await render(<SafeAreaProvider initialMetrics={metrics}><BookViewingSheet /></SafeAreaProvider>);
+    expect(screen.getByRole("button", { name: "Book" })).toBeDisabled();
+    await fireEvent.press(screen.getByRole("button", { name: "Huda Al Kaabi" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Book" }));
+    expect(mockBook.mock.calls[0]?.[0]).toEqual({
+      leadId: "33333333-3333-4333-8333-333333333333", propertyId, scheduledAt: "2026-12-16T06:00:00.000Z",
+      assignedMembershipId: "44444444-4444-4444-8444-444444444444", notes: null,
+    });
+    await act(async () => { mockBook.mock.calls[0]?.[1].onSuccess(); });
+    expect(mockBack).toHaveBeenCalled();
+  });
+});

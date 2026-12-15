@@ -4,7 +4,8 @@ import {
   type MobileInventoryList,
   type MobileInventoryQuery,
 } from "@estateos/shared/mobile";
-import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { z } from "zod";
 
 import { useIdentity, useSession } from "@/auth/session";
 
@@ -71,5 +72,33 @@ export function useProperty(companyId: string, propertyId: string) {
     enabled: isPropertyId(propertyId),
     queryFn: async ({ signal }) =>
       inCompany(await api.request(`/api/mobile/inventory/properties/${propertyId}`, { schema: mobilePropertyDetailSchema, signal }), companyId, queryClient, uid),
+  });
+}
+
+export interface ViewingRequest {
+  leadId: string;
+  propertyId: string;
+  /** ISO time, in the future and within a year (the server checks again). */
+  scheduledAt: string;
+  /** Who attends: the signed-in member. */
+  assignedMembershipId: string;
+  notes: string | null;
+}
+
+/**
+ * Books a viewing of a property with a lead through the web's own endpoint
+ * (POST /api/leads/[leadId]/viewings); the server checks the member's access to both.
+ */
+export function useBookViewing(companyId: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ leadId, ...body }: ViewingRequest) =>
+      api.request(`/api/leads/${leadId}/viewings`, { method: "POST", body: { ...body, customerConfirmation: "PENDING" }, schema: z.unknown(), organizationId: companyId }),
+    onSuccess: (_data, { leadId }) => Promise.all([
+      queryClient.invalidateQueries({ queryKey: [companyId, "leads", "detail", leadId] }),
+      queryClient.invalidateQueries({ queryKey: [companyId, "leads", "insights", leadId] }),
+      queryClient.invalidateQueries({ queryKey: [companyId, "tasks"] }),
+    ]),
   });
 }
