@@ -2,7 +2,7 @@ import { radius, spacing } from "@estateos/shared/tokens";
 import { router, useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as WebBrowser from "expo-web-browser";
-import { useEffect, useRef, useState } from "react";
+import { useMemo } from "react";
 import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, {
   Extrapolation,
@@ -23,7 +23,8 @@ import { HERO_BAND as HERO, HERO_GLOW as GLOW, MINT } from "@/design/brand";
 import { BrandMark } from "@/design/brand-mark";
 import { Gradient } from "@/design/gradient";
 import { Icon, type IconName } from "@/design/icon";
-import { FloatingOrbs, PressScale, Reveal, Shine } from "@/design/motion";
+import { FloatingOrbs, PressScale, Reveal } from "@/design/motion";
+import { DURATION, EASE_OUT } from "@/lib/motion";
 import { Text } from "@/design/text";
 import { LivePreview } from "@/features/welcome/live-preview";
 import { appConfig } from "@/lib/app-config";
@@ -36,7 +37,6 @@ import { appConfig } from "@/lib/app-config";
  */
 
 const HEADLINE = ["Your", "agency,", "connected."] as const;
-const AUTO_ADVANCE_MS = 5000;
 
 /** Four of the website's messages (tour, AI and security sections). */
 export const WELCOME_CARDS: { icon: IconName; title: string; text: string }[] = [
@@ -58,7 +58,9 @@ export default function WelcomeScreen() {
   const reduceMotion = useReducedMotion();
   const { state } = useSession();
   const notice = state.status === "signedOut" ? state.notice : null;
-  const [buttonWidth, setButtonWidth] = useState(0);
+  // The headline words rise one after another (60 ms apart), as on the website.
+  const words = useMemo(() => HEADLINE.map((_, index) => FadeInDown.duration(DURATION.enter).easing(EASE_OUT).delay(150 + index * 60)), []);
+  const actionsIn = useMemo(() => FadeIn.duration(DURATION.enter).easing(EASE_OUT).delay(350), []);
 
   return (
     <View style={styles.fill}>
@@ -84,7 +86,7 @@ export default function WelcomeScreen() {
           {/* The words rise in one after another, as on the website; read as one heading. */}
           <View accessible accessibilityRole="header" accessibilityLabel={HEADLINE.join(" ")} style={styles.headline}>
             {HEADLINE.map((word, index) => (
-              <Animated.View key={word} entering={reduceMotion ? undefined : FadeInDown.delay(250 + index * 130).springify().damping(15)}>
+              <Animated.View key={word} entering={reduceMotion ? undefined : words[index]}>
                 <Text variant="largeTitle" style={[styles.headlineWord, { color: index === HEADLINE.length - 1 ? MINT : "#ffffff" }]}>{word}</Text>
               </Animated.View>
             ))}
@@ -107,15 +109,13 @@ export default function WelcomeScreen() {
           <Highlights width={width} />
         </Reveal>
 
-        <Animated.View entering={reduceMotion ? undefined : FadeIn.delay(700).duration(500)} style={styles.actions}>
+        <Animated.View entering={reduceMotion ? undefined : actionsIn} style={styles.actions}>
           <PressScale
             accessibilityRole="button"
             accessibilityLabel="Sign in"
             onPress={() => router.push("/sign-in")}
-            onLayout={event => setButtonWidth(event.nativeEvent.layout.width)}
             style={styles.primary}
           >
-            <Shine width={buttonWidth} height={56} />
             <Text variant="headline" weight="800" style={{ color: HERO[1] }}>Sign in</Text>
             <Icon name="chevronRight" size={16} color={HERO[1]} />
           </PressScale>
@@ -139,27 +139,15 @@ export default function WelcomeScreen() {
 }
 
 /**
- * The website's messages as cards that ease in and out of focus as they scroll, and move on by
- * themselves every few seconds until the person swipes (never with Reduce Motion).
+ * The website's messages as cards that ease in and out of focus as the person swipes (driven by the
+ * scroll position on the UI thread). They never move on by themselves: the person is reading.
  */
 function Highlights({ width }: { width: number }) {
-  const reduceMotion = useReducedMotion();
   const cardWidth = Math.max(240, width - spacing[6] * 2);
   const step = cardWidth + spacing[3];
   const scrollX = useSharedValue(0);
   const scroller = useAnimatedRef<Animated.ScrollView>();
-  const page = useRef(0);
-  const [touched, setTouched] = useState(false);
   const onScroll = useAnimatedScrollHandler(event => { scrollX.set(event.contentOffset.x); });
-
-  useEffect(() => {
-    if (reduceMotion || touched) return;
-    const timer = setInterval(() => {
-      page.current = (page.current + 1) % WELCOME_CARDS.length;
-      scroller.current?.scrollTo({ x: page.current * step, animated: true });
-    }, AUTO_ADVANCE_MS);
-    return () => clearInterval(timer);
-  }, [reduceMotion, touched, step, scroller]);
 
   return (
     <View>
@@ -172,7 +160,6 @@ function Highlights({ width }: { width: number }) {
         showsHorizontalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={16}
-        onScrollBeginDrag={() => setTouched(true)}
         contentContainerStyle={styles.cards}
       >
         {WELCOME_CARDS.map((card, index) => (

@@ -85,7 +85,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       icon: "./assets/expo.icon",
       supportsTablet: true,
       // Push notifications (docs/MOBILE_APP.md#push). Sending to iPhones also needs an APNs key in the Firebase project.
-      infoPlist: { UIBackgroundModes: ["remote-notification"] },
+      // CADisableMinimumFrameDurationOnPhone: animations run at 120 fps on ProMotion iPhones.
+      infoPlist: { UIBackgroundModes: ["remote-notification"], CADisableMinimumFrameDurationOnPhone: true },
       entitlements: { "aps-environment": variant === "production" ? "production" : "development" },
     },
     android: {

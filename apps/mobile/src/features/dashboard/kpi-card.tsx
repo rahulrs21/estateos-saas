@@ -1,9 +1,6 @@
-import { useEffect } from "react";
 import { View } from "react-native";
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming, Easing } from "react-native-reanimated";
 
-import "@/lib/nativewind-interop";
-import { CountUp, PressableScale, Reveal, Shimmer } from "@/components/motion";
+import { PressableScale, Shimmer } from "@/components/motion";
 import { Text } from "@/components/ui/text";
 import { Icon, type IconName } from "@/design/icon";
 import { useTheme, type Theme } from "@/design/theme";
@@ -31,11 +28,13 @@ export interface KpiCardProps {
   /** A bar under the number, 0 to 1, with its caption ("3% won"). */
   progress?: { value: number; label: string; tone?: Tone } | null;
   onPress?: () => void;
-  order?: number;
 }
 
-/** One of the dashboard's headline figures, as on the web: icon, label, a number that counts up, its change and a bar. */
-export function KpiCard({ icon, tone, label, value, note, progress, onPress, order = 0 }: KpiCardProps) {
+/**
+ * One of the dashboard's headline figures, as on the web: icon, label, the number, its change and a
+ * bar. Still: it is data read many times a day, so it is there at once rather than counting up.
+ */
+export function KpiCard({ icon, tone, label, value, note, progress, onPress }: KpiCardProps) {
   const { tiles } = useTheme();
   const spoken = [label, value === undefined ? "loading" : value === null ? "unavailable" : String(value), note?.text, progress?.label].filter(Boolean).join(", ");
   const body = (
@@ -47,13 +46,13 @@ export function KpiCard({ icon, tone, label, value, note, progress, onPress, ord
       {value === undefined ? <Shimmer width={64} height={28} /> : value === null ? (
         <Text className="text-2xl font-bold">–</Text>
       ) : (
-        <CountUp value={value} className="text-2xl font-bold text-foreground" style={{ fontVariant: ["tabular-nums"] }} maxFontSizeMultiplier={1.4} />
+        <Text className="text-2xl font-bold text-foreground" style={{ fontVariant: ["tabular-nums"] }} maxFontSizeMultiplier={1.4}>{(value).toLocaleString("en-US")}</Text>
       )}
       <View className="mt-auto gap-2">
         {note ? <Text className={cn("text-xs font-semibold", NOTE[note.tone])} numberOfLines={2}>{note.text}</Text> : null}
         {progress ? (
           <View className="flex-row items-center gap-2">
-            <Bar value={progress.value} className={BAR[progress.tone ?? tone]} delay={200 + order * 60} />
+            <Bar value={progress.value} className={BAR[progress.tone ?? tone]} />
             <Text className="text-xs text-muted-foreground" numberOfLines={1}>{progress.label}</Text>
           </View>
         ) : null}
@@ -61,28 +60,22 @@ export function KpiCard({ icon, tone, label, value, note, progress, onPress, ord
     </View>
   );
   return (
-    <Reveal order={order} style={{ flexGrow: 1, flexBasis: 150 }}>
+    <View style={{ flexGrow: 1, flexBasis: 150 }}>
       {onPress ? (
         <PressableScale accessibilityRole="button" accessibilityLabel={spoken} onPress={onPress}>{body}</PressableScale>
       ) : (
         <View accessible accessibilityLabel={spoken}>{body}</View>
       )}
-    </Reveal>
+    </View>
   );
 }
 
-/** A progress bar that fills from the left when it appears (a transform, so it runs on the UI thread). */
-function Bar({ value, className, delay }: { value: number; className: string; delay: number }) {
-  const reduceMotion = useReducedMotion();
-  const fill = useSharedValue(reduceMotion ? value : 0);
-  useEffect(() => {
-    const target = Math.max(0, Math.min(1, value));
-    fill.set(reduceMotion ? target : withDelay(delay, withTiming(target, { duration: 800, easing: Easing.out(Easing.cubic) })));
-  }, [value, delay, reduceMotion, fill]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scaleX: Math.max(fill.get(), 0.02) }] }));
+/** A progress bar, at its value. */
+function Bar({ value, className }: { value: number; className: string }) {
+  const percent = `${Math.round(Math.max(0, Math.min(1, value)) * 1000) / 10}%` as const;
   return (
     <View className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-      <Animated.View className={cn("h-full w-full rounded-full", className)} style={[{ transformOrigin: "left" }, style]} />
+      <View className={cn("h-full rounded-full", className)} style={{ width: percent, minWidth: 3 }} />
     </View>
   );
 }

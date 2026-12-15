@@ -3,10 +3,10 @@ import * as Haptics from "expo-haptics";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, { FadeOutUp, SlideInUp, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { FadeInUp, FadeOutUp, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { SPRING } from "@/lib/motion";
+import { DURATION, EASE_OUT, SNAP_BACK } from "@/lib/motion";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "./icon";
@@ -58,7 +58,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Slides down from the top with a spring; swipe it up or sideways (or tap it) to dismiss. */
+/** Built once: a message comes down from the top (250 ms ease-out) and leaves the way it came, faster. */
+const TOAST_ENTER = FadeInUp.duration(DURATION.enter).easing(EASE_OUT);
+const TOAST_EXIT = FadeOutUp.duration(DURATION.exit).easing(EASE_OUT);
+
+/**
+ * A message at the top. Swipe it up or sideways to dismiss (a flick is enough: velocity or
+ * distance); let go short of that and it springs back with the finger's speed. Tap dismisses too.
+ */
 function ToastView({ toast, onDismiss }: { toast: ToastMessage; onDismiss: () => void }) {
   const { colors, tiles } = useTheme();
   const insets = useSafeAreaInsets();
@@ -66,27 +73,27 @@ function ToastView({ toast, onDismiss }: { toast: ToastMessage; onDismiss: () =>
   const tint = toast.tone === "success" ? tiles.teal.fg : colors.destructive;
   const x = useSharedValue(0);
   const y = useSharedValue(0);
-  const swipe = Gesture.Pan()
+  const swipe = useMemo(() => Gesture.Pan()
     .onUpdate(event => {
       x.set(event.translationX);
       y.set(Math.min(0, event.translationY));
     })
     .onEnd(event => {
-      const away = event.translationY < -24 || Math.abs(event.translationX) > 90 || event.velocityY < -600 || Math.abs(event.velocityX) > 800;
+      const away = event.translationY < -24 || Math.abs(event.translationX) > 90 || event.velocityY < -500 || Math.abs(event.velocityX) > 500;
       if (away) {
-        if (Math.abs(event.translationX) > Math.abs(event.translationY)) x.set(withTiming(Math.sign(event.translationX) * 500, { duration: 180 }));
-        else y.set(withTiming(-200, { duration: 180 }));
+        if (Math.abs(event.translationX) > Math.abs(event.translationY)) x.set(withTiming(Math.sign(event.translationX) * 500, { duration: DURATION.exit, easing: EASE_OUT }));
+        else y.set(withTiming(-200, { duration: DURATION.exit, easing: EASE_OUT }));
         scheduleOnRN(onDismiss);
       } else {
-        x.set(withSpring(0, SPRING));
-        y.set(withSpring(0, SPRING));
+        x.set(withSpring(0, { ...SNAP_BACK, velocity: event.velocityX }));
+        y.set(withSpring(0, { ...SNAP_BACK, velocity: event.velocityY }));
       }
-    });
+    }), [x, y, onDismiss]);
   const dragged = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { translateY: y.get() }], opacity: 1 - Math.min(0.6, Math.abs(x.get()) / 400) }));
   return (
     <Animated.View
-      entering={reduceMotion ? undefined : SlideInUp.springify().damping(SPRING.damping).stiffness(SPRING.stiffness)}
-      exiting={FadeOutUp.duration(160)}
+      entering={reduceMotion ? FadeInUp.duration(DURATION.enter).withInitialValues({ transform: [{ translateY: 0 }] }) : TOAST_ENTER}
+      exiting={TOAST_EXIT}
       pointerEvents="box-none"
       style={[styles.host, { top: insets.top + spacing[2] }]}
     >

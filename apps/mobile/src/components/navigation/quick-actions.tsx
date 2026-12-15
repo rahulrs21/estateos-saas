@@ -2,7 +2,7 @@ import * as Haptics from "expo-haptics";
 import { router, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 
 import "@/lib/nativewind-interop";
 import { PressableScale } from "@/components/motion";
@@ -10,7 +10,7 @@ import { Text } from "@/components/ui/text";
 import { Gradient } from "@/design/gradient";
 import { Icon, type IconName } from "@/design/icon";
 import { useTheme } from "@/design/theme";
-import { SPRING, staggerDelay } from "@/lib/motion";
+import { DURATION, EASE_OUT } from "@/lib/motion";
 
 /** What the + offers: only actions the app can really do on the phone. */
 const ACTIONS: { icon: IconName; label: string; hint: string; colors: readonly [string, string]; href: Href }[] = [
@@ -20,15 +20,16 @@ const ACTIONS: { icon: IconName; label: string; hint: string; colors: readonly [
 ];
 
 /**
- * The floating + (docs/mobile/DESIGN_GUIDE.md, "App-wide"): it turns into a ×, the screen dims, and
- * the quick actions fan out above it one after another.
+ * The floating + (docs/mobile/DESIGN_GUIDE.md, "App-wide"): an occasional action, so a standard
+ * animation: it turns into a × and the screen dims (200 ms ease-out), and the actions rise in 40 ms
+ * apart, nearest first. Opening is a commit, so it gets a light tick.
  */
 export function QuickActions({ bottomOffset }: { bottomOffset: number }) {
   const { materials } = useTheme();
   const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
   const turn = useSharedValue(0);
-  useEffect(() => { turn.set(withSpring(open ? 1 : 0, SPRING)); }, [open, turn]);
+  useEffect(() => { turn.set(withTiming(open ? 1 : 0, { duration: DURATION.small, easing: EASE_OUT })); }, [open, turn]);
   const plus = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get() * 45}deg` }] }));
 
   function toggle(next: boolean) {
@@ -41,8 +42,6 @@ export function QuickActions({ bottomOffset }: { bottomOffset: number }) {
       accessibilityRole="button"
       accessibilityLabel={open ? "Close quick actions" : "Quick actions"}
       accessibilityState={{ expanded: open }}
-      haptic={false}
-      scaleTo={0.9}
       onPress={() => toggle(!open)}
       style={styles.fab}
     >
@@ -56,13 +55,13 @@ export function QuickActions({ bottomOffset }: { bottomOffset: number }) {
     <>
       <View pointerEvents="box-none" style={[styles.anchor, { bottom: bottomOffset }]}>{open ? null : button}</View>
       <Modal visible={open} transparent animationType="none" statusBarTranslucent onRequestClose={() => setOpen(false)}>
-        <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(180)} exiting={reduceMotion ? undefined : FadeOut.duration(150)} style={StyleSheet.absoluteFill}>
+        <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(DURATION.small).easing(EASE_OUT)} exiting={reduceMotion ? undefined : FadeOut.duration(150).easing(EASE_OUT)} style={StyleSheet.absoluteFill}>
           <Pressable accessibilityRole="button" accessibilityLabel="Close quick actions" onPress={() => setOpen(false)} className="flex-1 bg-black/45" />
         </Animated.View>
         <View pointerEvents="box-none" style={[styles.anchor, { bottom: bottomOffset }]}>
           <View className="mb-4 items-end gap-3">
             {ACTIONS.map((action, index) => (
-              <Animated.View key={action.label} entering={reduceMotion ? undefined : FadeInDown.delay(staggerDelay(ACTIONS.length - 1 - index) + 40).springify().damping(SPRING.damping).stiffness(SPRING.stiffness)}>
+              <Animated.View key={action.label} entering={reduceMotion ? undefined : ENTER[ACTIONS.length - 1 - index]}>
                 <PressableScale
                   accessibilityRole="button"
                   accessibilityLabel={action.label}
@@ -84,6 +83,9 @@ export function QuickActions({ bottomOffset }: { bottomOffset: number }) {
     </>
   );
 }
+
+/** Built once at module scope: nearest action first, 40 ms apart. */
+const ENTER = ACTIONS.map((_, index) => FadeInDown.duration(DURATION.small).easing(EASE_OUT).delay(index * 40));
 
 const SIZE = 58;
 const styles = StyleSheet.create({

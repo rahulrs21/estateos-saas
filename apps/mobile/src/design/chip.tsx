@@ -35,8 +35,6 @@ export function FilterChip({ label, selected, onPress, icon, dot, disabled = fal
       accessibilityLabel={label}
       accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}
-      haptic={false}
-      scaleTo={0.93}
       hitSlop={{ top: 6, bottom: 6 }}
       onPress={() => {
         Haptics.selectionAsync().catch(() => undefined);

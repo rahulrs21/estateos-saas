@@ -1,43 +1,25 @@
-import * as Haptics from "expo-haptics";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
-import Animated, {
-  cancelAnimation,
-  Easing,
-  FadeInDown,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withSequence,
-  withSpring,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { cancelAnimation, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming } from "react-native-reanimated";
 
-import { PRESS_IN, PRESS_OUT, PRESS_SCALE, SPRING, staggerDelay } from "@/lib/motion";
+import { DURATION, EASE_IN_OUT, EASE_OUT, PRESS_SCALE, staggerDelay } from "@/lib/motion";
 import "@/lib/nativewind-interop";
 
-import { Gradient } from "./gradient";
-import { Text, type TextProps } from "./text";
-
 /*
- * The app's motion: things rise into place when a screen opens, press with a spring, numbers count
- * up and soft light drifts behind hero areas. Every piece is still with Reduce Motion on, and none
- * of it delays what a person can do: content is usable while it settles.
+ * The app's motion pieces (Emil Kowalski's animate-expo standard; see src/lib/motion.ts). Press
+ * feedback everywhere, entrances only on rare screens, ambient light only on the welcome screen.
+ * Every piece respects Reduce Motion.
  */
 
-/** Rises and fades into place the first time it appears; `order` staggers siblings (40 ms apart, up to 8). */
+/**
+ * Rises and fades in the first time it appears; `order` staggers siblings. For rare screens only
+ * (welcome): never on a screen opened all day, and never on a row of a virtualized list (rows are
+ * recycled, so the entrance would replay while scrolling).
+ */
 export function Reveal({ order = 0, children, style }: { order?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const reduceMotion = useReducedMotion();
-  return (
-    <Animated.View
-      entering={reduceMotion ? undefined : FadeInDown.delay(staggerDelay(order)).springify().damping(SPRING.damping).stiffness(SPRING.stiffness)}
-      style={style}
-    >
-      {children}
-    </Animated.View>
-  );
+  const entering = useMemo(() => FadeInDown.duration(DURATION.enter).easing(EASE_OUT).delay(staggerDelay(order)), [order]);
+  return <Animated.View entering={reduceMotion ? undefined : entering} style={style}>{children}</Animated.View>;
 }
 
 export interface PressScaleProps extends Omit<PressableProps, "style" | "children"> {
@@ -45,53 +27,38 @@ export interface PressScaleProps extends Omit<PressableProps, "style" | "childre
   style?: StyleProp<ViewStyle>;
   /** NativeWind classes for the part that scales (the visible control). */
   className?: string;
-  /** How far it shrinks while pressed (0.97 by default). */
+  /** How far it shrinks while pressed (0.97: anything larger belongs to rarer moments). */
   scaleTo?: number;
-  /** A light tap on the phone's haptics when pressed (on by default). */
-  haptic?: boolean;
 }
 
-/** A pressable that gives a little spring when pressed, like the controls in the big shopping apps. */
-export function PressScale({ children, style, className, scaleTo = PRESS_SCALE, haptic = true, onPressIn, onPressOut, onPress, ...props }: PressScaleProps) {
+/**
+ * Press feedback for every pressable: 3% smaller in 120 ms with a strong ease-out, on press-in, as
+ * a Reanimated CSS transition (no shared value, no per-frame work). With Reduce Motion it dims
+ * instead of scaling. No haptic here: haptics belong to commits (a snap, a success), not to taps.
+ */
+export function PressScale({ children, style, className, scaleTo = PRESS_SCALE, onPressIn, onPressOut, hitSlop = 8, ...props }: PressScaleProps) {
   const reduceMotion = useReducedMotion();
-  const scale = useSharedValue(1);
-  const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  const [pressed, setPressed] = useState(false);
   return (
     <Pressable
       {...props}
-      onPressIn={event => { if (!reduceMotion) scale.set(withSpring(scaleTo, PRESS_IN)); onPressIn?.(event); }}
-      onPressOut={event => { scale.set(withSpring(1, PRESS_OUT)); onPressOut?.(event); }}
-      onPress={event => {
-        if (haptic) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-        onPress?.(event);
-      }}
+      hitSlop={hitSlop}
+      pressRetentionOffset={16}
+      onPressIn={event => { setPressed(true); onPressIn?.(event); }}
+      onPressOut={event => { setPressed(false); onPressOut?.(event); }}
     >
-      <Animated.View className={className} style={[style, animated]}>{children}</Animated.View>
+      <Animated.View
+        className={className}
+        style={[
+          style,
+          styles.press,
+          pressed ? (reduceMotion ? { opacity: 0.85 } : { transform: [{ scale: scaleTo }] }) : null,
+        ]}
+      >
+        {children}
+      </Animated.View>
     </Pressable>
   );
-}
-
-/** A number that counts up to its value (and from one value to the next), easing out. */
-export function CountUp({ value, duration = 900, ...props }: { value: number; duration?: number } & TextProps) {
-  const reduceMotion = useReducedMotion();
-  const [shown, setShown] = useState(0);
-  const last = useRef(0);
-
-  useEffect(() => {
-    if (reduceMotion) return;
-    const from = last.current;
-    const started = Date.now();
-    let frame = requestAnimationFrame(function tick() {
-      const progress = Math.min(1, (Date.now() - started) / duration);
-      const next = Math.round(from + (value - from) * (1 - (1 - progress) ** 3));
-      last.current = next;
-      setShown(next);
-      if (progress < 1) frame = requestAnimationFrame(tick);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [value, duration, reduceMotion]);
-
-  return <Text {...props}>{(reduceMotion ? value : shown).toLocaleString("en-US")}</Text>;
 }
 
 /** One soft glow: rings of fading colour, denser in the middle, drifting slowly on a loop. */
@@ -100,7 +67,7 @@ function Orb({ color, size, top, left, drift, duration, delay }: { color: string
   const t = useSharedValue(0);
   useEffect(() => {
     if (reduceMotion) return;
-    t.set(withDelay(delay, withRepeat(withTiming(1, { duration, easing: Easing.inOut(Easing.sin) }), -1, true)));
+    t.set(withDelay(delay, withRepeat(withTiming(1, { duration, easing: EASE_IN_OUT }), -1, true)));
     return () => cancelAnimation(t);
   }, [reduceMotion, t, duration, delay]);
   const style = useAnimatedStyle(() => ({
@@ -119,7 +86,10 @@ function Orb({ color, size, top, left, drift, duration, delay }: { color: string
   );
 }
 
-/** Soft light drifting behind a hero area, like the moving sky behind the website's hero. Decorative. */
+/**
+ * Soft light drifting behind the welcome screen, like the website's moving sky. Rare-screen
+ * delight only: never behind a screen opened all day. Decorative.
+ */
 export function FloatingOrbs({ colors, width }: { colors: readonly [string, string, string]; width: number }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -130,47 +100,12 @@ export function FloatingOrbs({ colors, width }: { colors: readonly [string, stri
   );
 }
 
-/** A band of light sweeping across a button every few seconds, to draw the eye to it. Decorative. */
-export function Shine({ width, height, every = 3600 }: { width: number; height: number; every?: number }) {
-  const reduceMotion = useReducedMotion();
-  const x = useSharedValue(-120);
-  useEffect(() => {
-    if (reduceMotion || !width) return;
-    x.set(withRepeat(withSequence(withTiming(-120, { duration: 0 }), withDelay(every, withTiming(width + 120, { duration: 900, easing: Easing.inOut(Easing.quad) }))), -1));
-    return () => cancelAnimation(x);
-  }, [reduceMotion, width, every, x]);
-  const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { rotate: "18deg" }] }));
-  if (reduceMotion || !width) return null;
-  return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Animated.View style={[styles.shine, { height: height * 2.4, top: -height * 0.7 }, style]}>
-        <Gradient colors={["rgba(255,255,255,0)", "rgba(255,255,255,0.55)", "rgba(255,255,255,0)"]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
-      </Animated.View>
-    </View>
-  );
-}
-
-/** A dot that breathes, for "live" and "needs attention". Decorative. */
-export function PulseDot({ color, size = 8 }: { color: string; size?: number }) {
-  const reduceMotion = useReducedMotion();
-  const t = useSharedValue(0);
-  useEffect(() => {
-    if (reduceMotion) return;
-    t.set(withRepeat(withTiming(1, { duration: 1400, easing: Easing.out(Easing.quad) }), -1, false));
-    return () => cancelAnimation(t);
-  }, [reduceMotion, t]);
-  const halo = useAnimatedStyle(() => ({ opacity: 0.55 * (1 - t.get()), transform: [{ scale: 1 + t.get() * 1.6 }] }));
-  return (
-    <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, backgroundColor: color }, halo]} />
-      <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, backgroundColor: color }]} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
+  press: {
+    transitionProperty: "transform",
+    transitionDuration: DURATION.press,
+    transitionTimingFunction: "cubic-bezier(0.23, 1, 0.32, 1)",
+  },
   orb: { position: "absolute", alignItems: "center", justifyContent: "center" },
   ring: { position: "absolute", opacity: 0.09 },
-  clip: { overflow: "hidden" },
-  shine: { position: "absolute", width: 70 },
 });

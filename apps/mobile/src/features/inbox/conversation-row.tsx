@@ -5,7 +5,7 @@ import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { Avatar } from "@/design/avatar";
-import { PressScale, Reveal } from "@/design/motion";
+import { PressScale } from "@/design/motion";
 import { Icon, type IconName } from "@/design/icon";
 import { Text } from "@/design/text";
 import { elevation, shape, useTheme } from "@/design/theme";
@@ -42,7 +42,6 @@ export const ConversationRow = memo(function ConversationRow({ conversation, onP
         accessibilityLabel={label}
         accessibilityHint="Opens the conversation"
         testID="conversation-row"
-        scaleTo={0.97}
         onPress={() => onPress(conversation.id)}
         style={[
           styles.row,
@@ -78,7 +77,7 @@ export const ConversationRow = memo(function ConversationRow({ conversation, onP
       </PressScale>
     </View>
   );
-  return order !== undefined && order < 8 ? <Reveal order={order}>{row}</Reveal> : row;
+  return row;
 });
 
 const styles = StyleSheet.create({

@@ -40,7 +40,6 @@ export function PeriodSheet({ sheetRef, range, onSelect }: { sheetRef: RefObject
                 accessibilityRole="radio"
                 accessibilityLabel={RANGE_LABELS[item].long}
                 accessibilityState={{ checked: selected }}
-                haptic={false}
                 onPress={() => {
                   void Haptics.selectionAsync().catch(() => undefined);
                   onSelect(item);

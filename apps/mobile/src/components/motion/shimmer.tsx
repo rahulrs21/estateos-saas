@@ -15,7 +15,8 @@ export function Shimmer({ width = "100%", height = 16, className, rounded }: { w
   const x = useSharedValue(-1);
   useEffect(() => {
     if (reduceMotion || !measured) return;
-    x.set(withRepeat(withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.quad) }), -1, false));
+    // Constant motion: linear.
+    x.set(withRepeat(withTiming(1, { duration: 1200, easing: Easing.linear }), -1, false));
     return () => cancelAnimation(x);
   }, [reduceMotion, measured, x]);
   const sweep = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() * measured }] }));

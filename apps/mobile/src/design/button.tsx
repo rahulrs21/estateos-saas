@@ -1,10 +1,11 @@
 import { minTouchTarget, spacing } from "@estateos/shared/tokens";
-import * as Haptics from "expo-haptics";
 import { ActivityIndicator, Pressable, StyleSheet, View, type PressableProps } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 
 import { Gradient } from "./gradient";
 import { Icon, type IconName } from "./icon";
+import { DURATION, EASE_OUT, PRESS_SCALE } from "@/lib/motion";
+
 import { Text } from "./text";
 import { elevation, shape, useTheme, type Theme } from "./theme";
 
@@ -29,8 +30,8 @@ function palette(variant: ButtonVariant, { colors, materials }: Theme) {
 }
 
 /**
- * The app's button: 48 pt tall, a light tap haptic, a gentle press (held still with Reduce Motion
- * on), and a spinner while `loading`. The primary button carries the brand gradient.
+ * The app's button: 48 pt tall, a gentle press (3% in 120 ms, ease-out; held still with Reduce
+ * Motion on), and a spinner while `loading`. No haptic on a plain tap: haptics mark commits. The primary button carries the brand gradient.
  */
 export function Button({ title, variant = "primary", loading = false, block = true, icon, disabled, onPress, ...props }: ButtonProps) {
   const theme = useTheme();
@@ -59,12 +60,10 @@ export function Button({ title, variant = "primary", loading = false, block = tr
         accessibilityLabel={title}
         accessibilityState={{ disabled: inactive, busy: loading }}
         disabled={inactive}
-        onPressIn={() => { if (!reduceMotion) scale.set(withTiming(0.97, { duration: 90 })); }}
-        onPressOut={() => { scale.set(withTiming(1, { duration: 140 })); }}
-        onPress={event => {
-          Haptics.selectionAsync().catch(() => undefined);
-          onPress?.(event);
-        }}
+        onPressIn={() => { if (!reduceMotion) scale.set(withTiming(PRESS_SCALE, { duration: DURATION.press, easing: EASE_OUT })); }}
+        onPressOut={() => { scale.set(withTiming(1, { duration: DURATION.press, easing: EASE_OUT })); }}
+        pressRetentionOffset={16}
+        onPress={onPress}
         style={[styles.base, { backgroundColor: colors.background, borderColor: colors.border }]}
         {...props}
       >

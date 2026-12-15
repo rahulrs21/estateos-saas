@@ -2,7 +2,7 @@ import type { MobileDashboard } from "@estateos/shared/mobile";
 import { router } from "expo-router";
 import { View } from "react-native";
 
-import { PressableScale, Reveal, Shimmer } from "@/components/motion";
+import { PressableScale, Shimmer } from "@/components/motion";
 import { Text } from "@/components/ui/text";
 import { Icon, type IconName } from "@/design/icon";
 import { useTheme, type Theme } from "@/design/theme";
@@ -21,12 +21,12 @@ const TONES: Record<Tone, { icon: IconName; tile: keyof Theme["tiles"]; classNam
 };
 
 /** "Your activity" from the web dashboard: the latest changes on leads you can see; each opens its lead. */
-export function ActivityCard({ dashboard, order = 0 }: { dashboard: MobileDashboard | undefined; order?: number }) {
+export function ActivityCard({ dashboard }: { dashboard: MobileDashboard | undefined }) {
   const { tiles } = useTheme();
   const activity = dashboard?.activity;
   const now = new Date();
   return (
-    <Reveal order={order}>
+    <View>
       <View className="gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm shadow-black/5">
         <Text className="text-base font-bold" accessibilityRole="header">Recent activity</Text>
         {!activity ? (
@@ -57,6 +57,6 @@ export function ActivityCard({ dashboard, order = 0 }: { dashboard: MobileDashbo
           );
         })}
       </View>
-    </Reveal>
+    </View>
   );
 }

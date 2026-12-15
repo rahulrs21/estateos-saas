@@ -1,20 +1,16 @@
 import { companyRoleLabels, type MobileDashboardRange, type MobileLeadSummary } from "@estateos/shared/mobile";
 import { router, useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { RefreshControl, StyleSheet, View } from "react-native";
 import Animated, {
-  cancelAnimation,
-  Easing,
+  Extrapolation,
   interpolate,
   useAnimatedReaction,
   useAnimatedRef,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
-  withTiming,
-  Extrapolation,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,7 +20,7 @@ import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { useDashboard } from "@/api/dashboard";
 import { NO_LEAD_FILTERS, useLeadList } from "@/api/leads";
 import { useNotifications } from "@/api/notifications";
-import { PressableScale, Reveal, Shimmer } from "@/components/motion";
+import { PressableScale, Shimmer } from "@/components/motion";
 import { Text } from "@/components/ui/text";
 import { Avatar } from "@/design/avatar";
 import { BrandMark } from "@/design/brand-mark";
@@ -54,7 +50,8 @@ const COLLAPSE_AT = 220;
 /**
  * The dashboard, as on the web (src/modules/dashboard): a greeting over the photo slideshow, the
  * headline figures, lead performance, lead sources, recent activity and recent leads. The hero
- * gives way to a compact blurred bar on scroll; pulling down refreshes with the EstateOS mark spinning.
+ * gives way to a compact blurred bar on scroll (opacity, from the scroll position on the UI thread).
+ * Nothing else moves: this screen opens many times a day, so its content is simply there.
  */
 export default function DashboardScreen() {
   const theme = useTheme();
@@ -126,11 +123,10 @@ export default function DashboardScreen() {
       accessibilityLabel={`Dashboard, ${company.name}, ${companyRoleLabels[company.role]}`}
       accessibilityHint={me.companies.length > 1 ? "Switches company" : undefined}
       disabled={me.companies.length < 2}
-      haptic={me.companies.length > 1}
       onPress={() => router.push("/switch-company")}
       className="flex-1 flex-row items-center gap-3"
     >
-      <SpinningMark spinning={refreshing} tone={tone} />
+      <Mark tone={tone} />
       <View className="flex-1">
         <Text className={cn("text-base font-bold", tone === "light" ? "text-white" : "text-foreground")} numberOfLines={1}>Dashboard</Text>
         <Text className={cn("text-xs", tone === "light" ? "text-white/80" : "text-muted-foreground")} numberOfLines={1}>
@@ -163,7 +159,7 @@ export default function DashboardScreen() {
           <OfflineBanner />
 
           {(push.permission === "undetermined" || push.permission === "denied") && !pushDismissed ? (
-            <Reveal order={0}>
+            <View>
               <View className="gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm shadow-black/5">
                 <View className="flex-row items-start gap-3">
                   <Gradient colors={theme.materials.brand} style={styles.pushIcon}><Icon name="bell" size={20} color={theme.materials.brandText} /></Gradient>
@@ -181,12 +177,11 @@ export default function DashboardScreen() {
                   <Button title="Not now" variant="plain" block={false} onPress={() => setPushDismissed(true)} />
                 </View>
               </View>
-            </Reveal>
+            </View>
           ) : null}
 
           <View className="flex-row flex-wrap gap-3">
             <KpiCard
-              order={1}
               icon="leads"
               tone="teal"
               label="New leads"
@@ -195,7 +190,6 @@ export default function DashboardScreen() {
               onPress={() => router.navigate({ pathname: "/leads", params: { filter: "today", at: String(Date.now()) } })}
             />
             <KpiCard
-              order={2}
               icon="checkCircle"
               tone="green"
               label="Won"
@@ -204,7 +198,6 @@ export default function DashboardScreen() {
               progress={leads ? { value: leads.wonPercent / 100, label: `${leads.wonPercent}% won` } : null}
             />
             <KpiCard
-              order={3}
               icon="tasks"
               tone="blue"
               label="Tasks due in 7 days"
@@ -214,7 +207,6 @@ export default function DashboardScreen() {
               onPress={() => router.navigate("/tasks")}
             />
             <KpiCard
-              order={4}
               icon="money"
               tone="amber"
               label="In negotiation"
@@ -224,15 +216,15 @@ export default function DashboardScreen() {
             />
           </View>
 
-          <Reveal order={5} style={styles.actionsRow}>
+          <View style={styles.actionsRow}>
             {QUICK_ACTIONS.map(action => <QuickAction key={action.label} {...action} />)}
-          </Reveal>
+          </View>
 
-          <PerformanceCard dashboard={data} range={range} onRange={setRange} loading={dashboard.isPlaceholderData || dashboard.isFetching && !refreshing} order={6} />
-          <SourcesCard dashboard={data} order={7} />
-          <ActivityCard dashboard={data} order={8} />
+          <PerformanceCard dashboard={data} range={range} onRange={setRange} loading={dashboard.isPlaceholderData || dashboard.isFetching && !refreshing} />
+          <SourcesCard dashboard={data} />
+          <ActivityCard dashboard={data} />
 
-          <Reveal order={8}>
+          <View>
             <View className="gap-1 rounded-2xl border border-border bg-card py-2 shadow-sm shadow-black/5">
               <View className="flex-row items-center justify-between px-4 py-2">
                 <Text className="text-base font-bold" accessibilityRole="header">Recent leads</Text>
@@ -251,7 +243,7 @@ export default function DashboardScreen() {
                 </View>
               )}
             </View>
-          </Reveal>
+          </View>
 
           {dashboard.isError && !data ? (
             <View className="items-start gap-2">
@@ -273,22 +265,10 @@ export default function DashboardScreen() {
   );
 }
 
-/** The EstateOS mark; it spins while the dashboard refreshes. */
-function SpinningMark({ spinning, tone }: { spinning: boolean; tone: "light" | "theme" }) {
+/** The EstateOS mark (still: the refresh control already shows that the dashboard is refreshing). */
+function Mark({ tone }: { tone: "light" | "theme" }) {
   const { materials } = useTheme();
-  const turn = useSharedValue(0);
-  useEffect(() => {
-    if (!spinning) { cancelAnimation(turn); turn.set(withTiming(0, { duration: 200 })); return; }
-    turn.set(0);
-    turn.set(withRepeat(withTiming(1, { duration: 900, easing: Easing.linear }), -1, false));
-    return () => cancelAnimation(turn);
-  }, [spinning, turn]);
-  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get() * 360}deg` }] }));
-  return (
-    <Animated.View style={style}>
-      <BrandMark size={36} colors={tone === "light" ? ["rgba(255,255,255,0.28)", "rgba(255,255,255,0.1)"] : materials.brand} />
-    </Animated.View>
-  );
+  return <BrandMark size={36} colors={tone === "light" ? ["rgba(255,255,255,0.28)", "rgba(255,255,255,0.1)"] : materials.brand} />;
 }
 
 /** The dashboard's shortcuts: a colour each, so they are easy to find at a glance. */
@@ -301,7 +281,7 @@ const QUICK_ACTIONS: { icon: IconName; label: string; colors: readonly [string, 
 
 function QuickAction({ icon, label, colors, onPress }: (typeof QUICK_ACTIONS)[number]) {
   return (
-    <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} scaleTo={0.92} className="flex-1 items-center gap-2 py-2">
+    <PressableScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} className="flex-1 items-center gap-2 py-2">
       <Gradient colors={colors} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={styles.quickIcon}>
         <Icon name={icon} size={22} color="#ffffff" />
       </Gradient>
@@ -316,7 +296,6 @@ function RecentLead({ lead, now, first }: { lead: MobileLeadSummary; now: Date; 
       accessibilityRole="button"
       accessibilityLabel={`${lead.name}, ${lead.stage}, ${lead.interest ?? ""}`}
       onPress={() => router.navigate({ pathname: "/leads/[leadId]", params: { leadId: lead.id } })}
-      scaleTo={0.98}
       className={cn("flex-row items-center gap-3 px-4 py-3", first ? null : "border-t border-border")}
     >
       <Avatar name={lead.name} size={40} />

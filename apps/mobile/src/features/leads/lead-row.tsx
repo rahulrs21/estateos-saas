@@ -5,7 +5,7 @@ import { StyleSheet, View } from "react-native";
 
 import { Avatar } from "@/design/avatar";
 import { SwipeRow, swipeAccessibility, type SwipeAction } from "@/components/motion/swipe-row";
-import { PressScale, Reveal } from "@/design/motion";
+import { PressScale } from "@/design/motion";
 import { Skeleton } from "@/design/skeleton";
 import { Text } from "@/design/text";
 import { elevation, shape, useTheme } from "@/design/theme";
@@ -47,7 +47,6 @@ export const LeadRow = memo(function LeadRow({ lead, onPress, now, order, swipe 
         accessibilityLabel={label}
         accessibilityHint="Opens the lead"
         testID="lead-row"
-        scaleTo={0.97}
         onPress={() => onPress(lead.id)}
         style={[styles.card, elevation(theme, 1), { backgroundColor: colors.card, borderColor: materials.glassBorder }]}
       >
@@ -70,7 +69,7 @@ export const LeadRow = memo(function LeadRow({ lead, onPress, now, order, swipe 
       </SwipeRow>
     </View>
   );
-  return order !== undefined && order < 8 ? <Reveal order={order}>{card}</Reveal> : card;
+  return card;
 });
 
 export function LeadRowSkeleton() {

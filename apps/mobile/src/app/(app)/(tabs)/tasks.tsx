@@ -10,7 +10,6 @@ import { useCompleteTask, useTasks } from "@/api/tasks";
 import { FilterChip } from "@/design/chip";
 import { Icon, type IconName } from "@/design/icon";
 import { BrandHeader } from "@/design/brand-header";
-import { CountUp } from "@/design/motion";
 import { EmptyState, ErrorState, OfflineBanner } from "@/design/states";
 import { Text } from "@/design/text";
 import { useTheme, type Theme } from "@/design/theme";
@@ -116,7 +115,7 @@ function DueSummary({ all, now }: { all: MobileTask[]; now: Date }) {
     <View style={styles.summary}>
       {items.map(item => (
         <View key={item.due} style={styles.summaryItem} accessible accessibilityLabel={`${item.label}, ${counts[item.due]}`}>
-          <CountUp value={counts[item.due]} variant="title2" weight="800" style={styles.summaryNumber} maxFontSizeMultiplier={1.3} />
+          <Text variant="title2" weight="800" style={styles.summaryNumber} maxFontSizeMultiplier={1.3}>{(counts[item.due]).toLocaleString("en-US")}</Text>
           <View style={styles.summaryLabel}>
             <View style={[styles.summaryDot, { backgroundColor: item.dot }]} />
             <Text variant="caption" weight="700" style={styles.summaryText} numberOfLines={1}>{item.label}</Text>

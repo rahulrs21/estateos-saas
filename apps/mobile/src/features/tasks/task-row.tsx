@@ -8,7 +8,7 @@ import * as Haptics from "expo-haptics";
 
 import { SwipeRow, swipeAccessibility, type SwipeAction } from "@/components/motion/swipe-row";
 import { Icon } from "@/design/icon";
-import { PressScale, Reveal } from "@/design/motion";
+import { PressScale } from "@/design/motion";
 import { Text } from "@/design/text";
 import { elevation, shape, useTheme } from "@/design/theme";
 import { dueLabel, relativeDue } from "@/lib/dates";
@@ -48,7 +48,6 @@ export const TaskRow = memo(function TaskRow({ task, due, now, onComplete, onOpe
           accessibilityLabel={`Complete: ${task.title}`}
           hitSlop={8}
           onPress={() => onComplete(task)}
-          scaleTo={0.8}
           style={styles.check}
         >
           <View style={[styles.circle, { borderColor: overdue ? colors.destructive : colors.input }]} />
@@ -59,8 +58,6 @@ export const TaskRow = memo(function TaskRow({ task, due, now, onComplete, onOpe
           accessibilityLabel={[task.title, kind, context, when, task.queue ? "in the team queue" : null].filter(Boolean).join(", ")}
           accessibilityHint={onOpen ? "Opens the lead" : undefined}
           disabled={!onOpen}
-          haptic={Boolean(onOpen)}
-          scaleTo={0.98}
           onPress={() => onOpen?.(task)}
           style={styles.body}
         >
@@ -89,7 +86,7 @@ export const TaskRow = memo(function TaskRow({ task, due, now, onComplete, onOpe
       </SwipeRow>
     </View>
   );
-  return order !== undefined && order < 8 ? <Reveal order={order}>{row}</Reveal> : row;
+  return row;
 });
 
 const styles = StyleSheet.create({

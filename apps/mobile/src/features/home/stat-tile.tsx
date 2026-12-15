@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 
 import { Gradient } from "@/design/gradient";
 import { Icon, type IconName } from "@/design/icon";
-import { CountUp, PressScale, PulseDot } from "@/design/motion";
+import { PressScale } from "@/design/motion";
 import { Skeleton } from "@/design/skeleton";
 import { Text } from "@/design/text";
 import { elevation, useTheme, type Theme } from "@/design/theme";
@@ -36,14 +36,14 @@ export function StatTile({ label, icon, tone, value, onPress, accessibilityHint,
             <Icon name={icon} size={18} color={colors.card} />
           </View>
           <View style={styles.topEnd}>
-            {alert && value ? <PulseDot color={tint.fg} /> : null}
+            {alert && value ? <View style={[styles.dot, { backgroundColor: tint.fg }]} /> : null}
             {onPress ? <Icon name="chevronRight" size={14} color={colors.mutedForeground} /> : null}
           </View>
         </View>
         {value === undefined ? <Skeleton width={56} height={34} /> : value === null ? (
           <Text variant="title1" weight="800" maxFontSizeMultiplier={1.3}>–</Text>
         ) : (
-          <CountUp value={value} variant="title1" weight="800" style={styles.number} maxFontSizeMultiplier={1.3} />
+          <Text variant="title1" weight="800" style={styles.number} maxFontSizeMultiplier={1.3}>{(value).toLocaleString("en-US")}</Text>
         )}
         <Text variant="footnote" weight="600" tone="muted" numberOfLines={2}>{label}</Text>
       </View>
@@ -64,5 +64,6 @@ const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   topEnd: { flexDirection: "row", alignItems: "center", gap: spacing[2] },
   icon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  dot: { width: 8, height: 8, borderRadius: 4 },
   number: { fontSize: 34, lineHeight: 40, letterSpacing: -1 },
 });

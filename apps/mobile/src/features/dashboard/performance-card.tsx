@@ -3,16 +3,16 @@ import { Circle, Group, LinearGradient, Line as SkiaLine, vec } from "@shopify/r
 import * as Haptics from "expo-haptics";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
-import Animated, { Easing, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedReaction, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Area, CartesianChart, Line, useChartPressState } from "victory-native";
 
 import "@/lib/nativewind-interop";
-import { CountUp, Reveal, Shimmer } from "@/components/motion";
+import { Shimmer } from "@/components/motion";
 import { Text } from "@/components/ui/text";
 import { Icon } from "@/design/icon";
 import { useTheme } from "@/design/theme";
-import { SPRING } from "@/lib/motion";
+import { DURATION, EASE_IN_OUT, EASE_OUT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { changeText, RANGE_LABELS, RANGES, rangeText } from "./ranges";
@@ -22,21 +22,23 @@ type Leads = Extract<MobileDashboard["leads"], { status: "ok" }>["data"];
 const POINT_DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /**
- * New leads over the period, as on the web's "Lead performance" card: the line draws from left to
- * right, and pressing and dragging scrubs through the days with a tooltip and a light tick on
- * each new day. Period tabs switch the range with a sliding indicator.
+ * New leads over the period, as on the web's "Lead performance" card. Pressing and dragging scrubs
+ * through the days with a tooltip and a tick per day. When the person changes the period, the new
+ * line draws in (state indication); on an ordinary visit the chart is simply there.
  */
-export function PerformanceCard({ dashboard, range, onRange, loading, order = 0 }: {
+export function PerformanceCard({ dashboard, range, onRange, loading }: {
   dashboard: MobileDashboard | undefined;
   range: MobileDashboardRange;
   onRange: (range: MobileDashboardRange) => void;
   loading: boolean;
-  order?: number;
 }) {
   const leads = dashboard?.leads.status === "ok" ? dashboard.leads.data : null;
   const failed = dashboard?.leads.status === "error" ? dashboard.leads.message : null;
+  // Draw the line in only after the person picked another period, not on every visit.
+  const [firstRange] = useState(range);
+  const drawIn = range !== firstRange;
   return (
-    <Reveal order={order}>
+    <View>
       <View className="gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm shadow-black/5">
         <View className="flex-row items-start gap-3">
           <View className="h-9 w-9 items-center justify-center rounded-xl bg-tile-teal"><ChartIcon /></View>
@@ -54,12 +56,12 @@ export function PerformanceCard({ dashboard, range, onRange, loading, order = 0 
           <View className="gap-3"><Shimmer height={180} rounded={16} /><Shimmer height={72} rounded={14} /></View>
         ) : (
           <>
-            <Chart key={`${dashboard?.from}:${dashboard?.to}`} leads={leads} dimmed={loading} />
+            <Chart key={`${dashboard?.from}:${dashboard?.to}`} leads={leads} dimmed={loading} drawIn={drawIn} />
             <Summary leads={leads} days={RANGE_LABELS[range].days} versus={dashboard?.versus ?? "previous period"} />
           </>
         )}
       </View>
-    </Reveal>
+    </View>
   );
 }
 
@@ -73,7 +75,7 @@ function RangeTabs({ range, onRange }: { range: MobileDashboardRange; onRange: (
   const [width, setWidth] = useState(0);
   const index = RANGES.indexOf(range);
   const x = useSharedValue(index);
-  useEffect(() => { x.set(withSpring(index, SPRING)); }, [index, x]);
+  useEffect(() => { x.set(withTiming(index, { duration: DURATION.indicator, easing: EASE_IN_OUT })); }, [index, x]);
   const segment = width / RANGES.length;
   const indicator = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() * segment }] }));
   return (
@@ -99,20 +101,21 @@ function RangeTabs({ range, onRange }: { range: MobileDashboardRange; onRange: (
   );
 }
 
-function Chart({ leads, dimmed }: { leads: Leads; dimmed: boolean }) {
+function Chart({ leads, dimmed, drawIn }: { leads: Leads; dimmed: boolean; drawIn: boolean }) {
   const { colors } = useTheme();
   const reduceMotion = useReducedMotion();
   const data = useMemo(() => leads.volume.map((point, index) => ({ index, count: point.count, date: point.date })), [leads.volume]);
   const max = Math.max(1, ...data.map(point => point.count));
   const { state, isActive } = useChartPressState({ x: 0, y: { count: 0 } });
   const [active, setActive] = useState<number | null>(null);
-  const draw = useSharedValue(reduceMotion ? 1 : 0);
+  const draw = useSharedValue(reduceMotion || !drawIn ? 1 : 0);
   // The scrub guide follows the finger on the UI thread.
   const guide = useDerivedValue(() => [{ translateX: state.x.position.get() }]);
 
   useEffect(() => {
-    draw.set(reduceMotion ? 1 : withTiming(1, { duration: 1100, easing: Easing.out(Easing.cubic) }));
-  }, [reduceMotion, draw]);
+    if (reduceMotion || !drawIn) return;
+    draw.set(withTiming(1, { duration: 300, easing: EASE_OUT }));
+  }, [reduceMotion, drawIn, draw]);
 
   // A light tick each time the finger reaches another day, and the tooltip follows it.
   useAnimatedReaction(
@@ -183,7 +186,7 @@ function Summary({ leads, days, versus }: { leads: Leads; days: number; versus: 
       <View className="flex-row border-b border-border">
         <View className={cn(cell, "border-r border-border")} accessible accessibilityLabel={`Total new leads, ${leads.total}`}>
           <Text className="text-xs text-muted-foreground">Total new leads</Text>
-          <CountUp value={leads.total} className="text-lg font-bold text-foreground" style={{ fontVariant: ["tabular-nums"] }} />
+          <Text className="text-lg font-bold text-foreground" style={{ fontVariant: ["tabular-nums"] }}>{(leads.total).toLocaleString("en-US")}</Text>
         </View>
         <View className={cell} accessible accessibilityLabel={`Average per day, ${average.toFixed(1)}`}>
           <Text className="text-xs text-muted-foreground">Average per day</Text>

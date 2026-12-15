@@ -38,6 +38,23 @@ substance.
 - **Native packages** (Skia, maps, Lottie, bottom sheet, keyboard controller) need a new development build each
   time one is added; check `npx expo install` picks the SDK's version.
 
+- **Motion follows Emil Kowalski's `animate-expo` standard** (owner's decision, 2026-12-14; the skills from
+  github.com/emilkowalski/skills are installed in `~/.claude/skills`; use `animate-expo` for anything that moves
+  and `review-animations` to check it). Where this guide's motion sections disagree, the standard wins:
+  - **Frequency first.** Tab switches and screens opened all day (Dashboard, Leads, Inbox, Tasks) do not animate:
+    no section entrances, no numbers counting up, no ambient light, no auto-advancing or looping decoration.
+    Delight is for rare screens (welcome).
+  - **Never an entrance on a virtualized list row** (FlashList, SectionList): rows are recycled and would replay it.
+  - **Tab bar: the platform's `NativeTabs`**, not a custom bar with a sliding indicator.
+  - **Press feedback: 0.97 in 120 ms, ease-out**, as a Reanimated CSS transition (`PressableScale`), no spring,
+    one scale everywhere.
+  - **Easing:** `EASE_OUT` (0.23, 1, 0.32, 1) for entering and responding, `EASE_IN_OUT` (0.77, 0, 0.175, 1) for
+    on-screen movement, linear for constant motion; never ease-in. UI motion stays under 300 ms.
+  - **Springs only where a finger lets go**, in Apple's form `{ duration, dampingRatio, velocity }` (`SNAP_BACK`).
+  - **Haptics mark commits** (a step, a snap, a success, a menu opening), never a plain tap or a tab switch.
+  - Data (KPIs, the donut, bars) is shown at its value. The chart draws in (300 ms) only after the person changes
+    the period, to show the change. Constants: `src/lib/motion.ts`.
+
 ---
 
 ## Product

@@ -1,12 +1,10 @@
 import { series, seriesOther } from "@estateos/shared/tokens";
 import type { MobileDashboard } from "@estateos/shared/mobile";
 import { Canvas, Path, Skia } from "@shopify/react-native-skia";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { View } from "react-native";
-import Animated, { Easing, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withDelay, withTiming, type SharedValue } from "react-native-reanimated";
 
-import "@/lib/nativewind-interop";
-import { CountUp, Reveal, Shimmer } from "@/components/motion";
+import { Shimmer } from "@/components/motion";
 import { Text } from "@/components/ui/text";
 import { useTheme } from "@/design/theme";
 
@@ -17,10 +15,10 @@ const STROKE = 18;
 const GAP = 0.012;
 
 /**
- * Lead sources by channel, as on the web's donut: segments sweep in one after another, the total
- * counts up in the middle, and the legend's bars grow in turn.
+ * Lead sources by channel, as on the web's donut, with the total in the middle and a bar per
+ * channel. Still: this is data, read on a screen opened many times a day.
  */
-export function SourcesCard({ dashboard, order = 0 }: { dashboard: MobileDashboard | undefined; order?: number }) {
+export function SourcesCard({ dashboard }: { dashboard: MobileDashboard | undefined }) {
   const { scheme } = useTheme();
   const sources = dashboard?.leads.status === "ok" ? dashboard.leads.data.sources : null;
   const failed = dashboard?.leads.status === "error" ? dashboard.leads.message : null;
@@ -28,7 +26,7 @@ export function SourcesCard({ dashboard, order = 0 }: { dashboard: MobileDashboa
   const colorOf = (label: string, index: number) => (label === "Other" ? seriesOther[scheme] : palette[index % palette.length] ?? seriesOther[scheme]);
 
   return (
-    <Reveal order={order}>
+    <View>
       <View className="gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm shadow-black/5">
         <View className="gap-0.5">
           <Text className="text-base font-bold" accessibilityRole="header">Lead sources</Text>
@@ -43,23 +41,17 @@ export function SourcesCard({ dashboard, order = 0 }: { dashboard: MobileDashboa
             <Donut key={sources.slices.map(slice => `${slice.label}:${slice.count}`).join("|")} sources={sources} colorOf={colorOf} />
             <View className="flex-1 gap-3">
               {sources.slices.map((slice, index) => (
-                <LegendRow key={slice.label} label={slice.label} count={slice.count} percent={slice.percent} color={colorOf(slice.label, index)} index={index} />
+                <LegendRow key={slice.label} label={slice.label} count={slice.count} percent={slice.percent} color={colorOf(slice.label, index)} />
               ))}
             </View>
           </View>
         )}
       </View>
-    </Reveal>
+    </View>
   );
 }
 
 function Donut({ sources, colorOf }: { sources: Sources; colorOf: (label: string, index: number) => string }) {
-  const reduceMotion = useReducedMotion();
-  const sweep = useSharedValue(reduceMotion ? 1 : 0);
-  useEffect(() => {
-    sweep.set(reduceMotion ? 1 : withDelay(150, withTiming(1, { duration: 1100, easing: Easing.out(Easing.cubic) })));
-  }, [reduceMotion, sweep]);
-
   // Each slice starts where the ones before it end.
   const segments = sources.slices.map((slice, index) => {
     const start = sources.slices.slice(0, index).reduce((sum, previous) => sum + previous.count, 0) / sources.total;
@@ -69,18 +61,18 @@ function Donut({ sources, colorOf }: { sources: Sources; colorOf: (label: string
   return (
     <View style={{ width: SIZE, height: SIZE }} accessible accessibilityLabel={`${sources.total} new leads: ${sources.slices.map(slice => `${slice.label} ${slice.percent}%`).join(", ")}`}>
       <Canvas style={{ width: SIZE, height: SIZE }}>
-        {segments.map(segment => <Segment key={segment.label} {...segment} sweep={sweep} gap={segments.length > 1 ? GAP : 0} />)}
+        {segments.map(segment => <Segment key={segment.label} {...segment} gap={segments.length > 1 ? GAP : 0} />)}
       </Canvas>
       <View className="absolute inset-0 items-center justify-center" pointerEvents="none">
-        <CountUp value={sources.total} className="text-xl font-bold text-foreground" style={{ fontVariant: ["tabular-nums"] }} maxFontSizeMultiplier={1.3} />
+        <Text className="text-xl font-bold text-foreground" style={{ fontVariant: ["tabular-nums"] }} maxFontSizeMultiplier={1.3}>{(sources.total).toLocaleString("en-US")}</Text>
         <Text className="text-xs text-muted-foreground">leads</Text>
       </View>
     </View>
   );
 }
 
-/** One slice of the donut: drawn as the overall sweep passes through its share. */
-function Segment({ start, end, color, sweep, gap }: { start: number; end: number; color: string; sweep: SharedValue<number>; gap: number }) {
+/** One slice of the donut. */
+function Segment({ start, end, color, gap }: { start: number; end: number; color: string; gap: number }) {
   const path = useMemo(() => {
     const inset = STROKE / 2;
     const rect = Skia.XYWHRect(inset, inset, SIZE - STROKE, SIZE - STROKE);
@@ -88,17 +80,10 @@ function Segment({ start, end, color, sweep, gap }: { start: number; end: number
     const angle = Math.max(0.5, (end - start - gap) * 360);
     return Skia.PathBuilder.Make().arcToOval(rect, from, angle, true).build();
   }, [start, end, gap]);
-  const trim = useDerivedValue(() => Math.max(0, Math.min(1, (sweep.get() - start) / Math.max(end - start, 0.0001))));
-  return <Path path={path} style="stroke" strokeWidth={STROKE} strokeCap="butt" color={color} end={trim} />;
+  return <Path path={path} style="stroke" strokeWidth={STROKE} strokeCap="butt" color={color} />;
 }
 
-function LegendRow({ label, count, percent, color, index }: { label: string; count: number; percent: number; color: string; index: number }) {
-  const reduceMotion = useReducedMotion();
-  const grow = useSharedValue(reduceMotion ? percent / 100 : 0);
-  useEffect(() => {
-    grow.set(reduceMotion ? percent / 100 : withDelay(250 + index * 90, withTiming(percent / 100, { duration: 700, easing: Easing.out(Easing.cubic) })));
-  }, [reduceMotion, percent, index, grow]);
-  const bar = useAnimatedStyle(() => ({ transform: [{ scaleX: Math.max(grow.get(), 0.02) }] }));
+function LegendRow({ label, count, percent, color }: { label: string; count: number; percent: number; color: string }) {
   return (
     <View className="gap-1.5" accessible accessibilityLabel={`${label}, ${count} leads, ${percent}%`}>
       <View className="flex-row items-center gap-2">
@@ -108,7 +93,7 @@ function LegendRow({ label, count, percent, color, index }: { label: string; cou
         <Text className="w-9 text-right text-xs text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>{percent}%</Text>
       </View>
       <View className="h-1 overflow-hidden rounded-full bg-muted">
-        <Animated.View className="h-full w-full rounded-full" style={[{ backgroundColor: color, transformOrigin: "left" }, bar]} />
+        <View className="h-full rounded-full" style={{ backgroundColor: color, width: `${Math.max(percent, 2)}%` }} />
       </View>
     </View>
   );

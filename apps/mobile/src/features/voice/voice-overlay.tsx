@@ -5,7 +5,6 @@ import { useEffect } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import Animated, {
   cancelAnimation,
-  Easing,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -20,6 +19,7 @@ import { Icon } from "@/design/icon";
 import { Text } from "@/design/text";
 import { useTheme } from "@/design/theme";
 import { CopilotCards } from "@/features/copilot/chat-item";
+import { EASE_IN_OUT } from "@/lib/motion";
 
 const ORB = 168;
 
@@ -140,7 +140,7 @@ function Orb({ state, getLevel, onPress }: { state: VoiceState; getLevel: () => 
     cancelAnimation(halo);
     if (reduceMotion) { scale.set(1); halo.set(state === "idle" ? 0.15 : 0.35); return; }
     if (state === "thinking") {
-      scale.set(withRepeat(withSequence(withTiming(1.06, { duration: 700, easing: Easing.inOut(Easing.quad) }), withTiming(0.96, { duration: 700, easing: Easing.inOut(Easing.quad) })), -1, true));
+      scale.set(withRepeat(withSequence(withTiming(1.06, { duration: 700, easing: EASE_IN_OUT }), withTiming(0.96, { duration: 700, easing: EASE_IN_OUT })), -1, true));
       halo.set(withTiming(0.3, { duration: 300 }));
       return;
     }

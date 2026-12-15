@@ -1,5 +1,4 @@
 import { minTouchTarget } from "@estateos/shared/tokens";
-import * as Haptics from "expo-haptics";
 import { StyleSheet, View } from "react-native";
 
 import { ON_WHITE } from "./brand";
@@ -32,12 +31,7 @@ export function IconButton({ icon, label, onPress, tone = "glass", size = minTou
       accessibilityState={{ disabled }}
       disabled={disabled}
       hitSlop={6}
-      haptic={false}
-      scaleTo={0.9}
-      onPress={() => {
-        Haptics.selectionAsync().catch(() => undefined);
-        onPress();
-      }}
+      onPress={onPress}
       style={{ width: size, height: size, opacity: disabled ? 0.4 : 1 }}
     >
       {tone === "onBrand" ? (
