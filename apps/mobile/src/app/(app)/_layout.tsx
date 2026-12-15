@@ -88,6 +88,10 @@ function Workspace() {
               name="lead-filter"
               options={{ ...formSheetOptions(colors, "Filter"), sheetAllowedDetents: "fitToContents", headerLeft: () => <HeaderButton title="Cancel" onPress={() => router.back()} /> }}
             />
+            <Stack.Screen
+              name="inbox-filter"
+              options={{ ...formSheetOptions(colors, "Filter"), sheetAllowedDetents: "fitToContents", headerLeft: () => <HeaderButton title="Cancel" onPress={() => router.back()} /> }}
+            />
             {/* Temporary: the component gallery, development builds only (gallery.tsx). */}
             <Stack.Screen name="gallery" options={largeTitleOptions(colors, "Components")} />
             <Stack.Screen

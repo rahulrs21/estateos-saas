@@ -10,7 +10,7 @@ jest.mock("@/auth/session", () => ({}));
 const conversation: MobileConversationSummary = {
   id: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", channel: "WHATSAPP", title: "Omar Haddad", customerIdentity: "+971501234567", subject: null,
   status: "OPEN", priority: "NORMAL", lastMessageAt: "2026-12-09T09:00:00.000Z", preview: "Is the villa available?", unreadCount: 3,
-  optedOut: false, assignee: null, lead: { id: "33333333-3333-4333-8333-333333333333", name: "Omar Haddad" }, adHeadline: null,
+  optedOut: false, assignee: null, lead: { id: "33333333-3333-4333-8333-333333333333", name: "Omar Haddad" }, adHeadline: null, needsMatching: false,
 };
 
 describe("reply rules", () => {

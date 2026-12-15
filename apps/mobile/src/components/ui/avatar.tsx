@@ -10,6 +10,7 @@ import { Text } from "./text";
 function initialsSize(size: number) {
   if (size >= 90) return 38;
   if (size >= 60) return 24;
+  if (size >= 48) return 18;
   if (size >= 46) return 17;
   if (size >= 40) return 15;
   return 14;

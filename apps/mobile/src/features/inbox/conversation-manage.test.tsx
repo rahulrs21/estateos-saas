@@ -30,7 +30,7 @@ const base = (permissions: Partial<MobileConversation["permissions"]>): MobileCo
   conversation: {
     id: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", channel: "WHATSAPP", title: "Omar Haddad", customerIdentity: "+971501234567", subject: null,
     status: "OPEN", priority: "NORMAL", lastMessageAt: "2026-12-09T09:00:00.000Z", preview: null, unreadCount: 0, optedOut: false,
-    assignee: { id: "m1", name: "Aisha Rahman" }, lead: null, adHeadline: null, revision: 3, contact: null, channelName: null, serviceWindow: null,
+    assignee: { id: "m1", name: "Aisha Rahman" }, lead: null, adHeadline: null, needsMatching: true, revision: 3, contact: null, channelName: null, serviceWindow: null,
   },
   permissions: { me: "me", assignOthers: false, takeForSelf: false, statuses: ["PENDING", "RESOLVED", "CLOSED"], ...permissions },
   composer: { sendMode: "WHATSAPP", approvalRequired: false, templateOnly: false, templates: false, media: false, note: "" },

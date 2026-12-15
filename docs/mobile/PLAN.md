@@ -191,6 +191,13 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
       - The design's "+" (there is no endpoint to create a task).
       - The Call button on a task (tasks do not carry the lead's phone).
       - Earlier completed tasks: the tasks read returns pending ones only, so Completed lists what was done during the visit.
+  - **05 Inbox, done.** A white screen with search (native on iPhone), All, Mine and Unassigned, and a Filter.
+    - **Filter:** a native menu on iPhone and a sheet on Android, for Unread, Needs Matching, Open, Pending and Resolved.
+    - **Rows:** Mail-style, with the unread dot, the 48 pt avatar, the time, a two-line preview, and the channel in colour with "· Unassigned".
+    - **Server:** the list summary gained `needsMatching` (no lead and no contact; additive), and the mobile views include the Filter's.
+    - **Not yet:**
+      - The compose button (the app cannot start a conversation).
+      - The lead's stage after the channel ("· Viewing scheduled"; the list query has no lead status, a SQL Connect change).
   - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.
 - **Next, in order:** the remaining screens one at a time, on the server's data, then the final check against the screenshots. Remove the gallery and `src/design` when the screens are done.
 

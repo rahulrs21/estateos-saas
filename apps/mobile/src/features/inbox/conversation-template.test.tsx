@@ -28,7 +28,7 @@ const mockConversation: MobileConversation = {
   conversation: {
     id: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", channel: "WHATSAPP", title: "Omar Haddad", customerIdentity: "+971501234567", subject: null,
     status: "OPEN", priority: "NORMAL", lastMessageAt: "2026-12-09T09:00:00.000Z", preview: null, unreadCount: 0, optedOut: false,
-    assignee: null, lead: null, adHeadline: null, revision: 1, contact: { id: "c9", name: "Omar Haddad" }, channelName: null, serviceWindow: { open: false, closesAt: null },
+    assignee: null, lead: null, adHeadline: null, needsMatching: false, revision: 1, contact: { id: "c9", name: "Omar Haddad" }, channelName: null, serviceWindow: { open: false, closesAt: null },
   },
   permissions: { me: "m", assignOthers: false, takeForSelf: false, statuses: [] },
   composer: { sendMode: "WHATSAPP", approvalRequired: true, templateOnly: true, templates: true, media: false, note: "" },

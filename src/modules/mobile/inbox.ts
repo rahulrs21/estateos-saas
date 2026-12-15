@@ -16,8 +16,8 @@ const text = z.string().nullable();
 const count = z.number().int().nonnegative();
 const member = z.object({ id, name: z.string() });
 
-/** Mobile inbox views: the web's, without the matching queue and status views the app does not show yet. */
-export const MOBILE_INBOX_VIEWS = ["ALL", "UNREAD", "MINE", "UNASSIGNED"] as const satisfies readonly (typeof INBOX_VIEWS)[number][];
+/** Mobile inbox views: the segments (All, Mine, Unassigned) and the Filter menu's (the rest). */
+export const MOBILE_INBOX_VIEWS = ["ALL", "UNREAD", "MINE", "UNASSIGNED", "NEEDS_MATCHING", "OPEN", "PENDING", "RESOLVED"] as const satisfies readonly (typeof INBOX_VIEWS)[number][];
 
 export const mobileConversationSummarySchema = z.object({
   id,
@@ -36,6 +36,8 @@ export const mobileConversationSummarySchema = z.object({
   lead: z.object({ id, name: z.string() }).nullable(),
   /** The ad the customer came from, when a click-to-WhatsApp ad started it. */
   adHeadline: text,
+  /** Linked to neither a lead nor a contact yet ("Needs matching"). Added 2026-12-15. */
+  needsMatching: z.boolean().optional().default(false),
 });
 export type MobileConversationSummary = z.infer<typeof mobileConversationSummarySchema>;
 
@@ -176,6 +178,7 @@ function summary(row: ConversationRow): MobileConversationSummary {
     assignee: memberOf(row.assignedMembership),
     lead: row.lead ? { id: canonical(row.lead.id), name: row.lead.fullName } : null,
     adHeadline: clean(row.adHeadline),
+    needsMatching: !row.contact && !row.lead,
   };
 }
 

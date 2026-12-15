@@ -23,6 +23,8 @@ test("GET /api/mobile/inbox matches the app's schema, with dashed IDs and the co
   assert.equal(first?.adHeadline, "Marina villas");
   assert.equal(second?.title, "+971501234567", "with no contact and no name, the number is the title");
   assert.equal(second?.assignee, null);
+  assert.equal(first?.needsMatching, false);
+  assert.equal(second?.needsMatching, true, "no lead and no contact: Needs matching");
 });
 
 test("GET /api/mobile/inbox/[id] carries the web reply panel's rules and counts unsent replies", () => {
