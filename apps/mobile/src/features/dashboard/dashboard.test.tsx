@@ -2,9 +2,9 @@ import type { MobileDashboard } from "@estateos/shared/mobile";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import { KpiCard } from "./kpi-card";
-import { PerformanceCard } from "./performance-card";
+import { BarChart, PerformanceCard } from "./performance-card";
 import { changeText, rangeText } from "./ranges";
-import { SourcesCard } from "./sources-card";
+import { SourcesCard, Total } from "./sources-card";
 
 // Skia and the chart draw natively; under Jest they render nothing.
 jest.mock("@shopify/react-native-skia", () => {
@@ -62,6 +62,13 @@ describe("dashboard cards", () => {
     await render(<SourcesCard dashboard={dashboard} />);
     expect(screen.getByLabelText("67 new leads: WhatsApp 60%, Meta Lead Ads 30%, Other 10%")).toBeOnTheScreen();
     expect(screen.getByLabelText("WhatsApp, 40 leads, 60%")).toBeOnTheScreen();
+  });
+
+  it("fall back to plain bars and the total where the build has no Skia", async () => {
+    if (dashboard.leads.status !== "ok") throw new Error("no leads");
+    await render(<><BarChart leads={dashboard.leads.data} dimmed={false} /><Total total={67} /></>);
+    expect(screen.getByLabelText("Chart of new leads: 67 in 3 points, the most in one point 50.")).toBeOnTheScreen();
+    expect(screen.getByLabelText("67 new leads")).toBeOnTheScreen();
   });
 
   it("word periods and changes as the web does", () => {

@@ -1,18 +1,17 @@
 import { series, seriesOther } from "@estateos/shared/tokens";
 import type { MobileDashboard } from "@estateos/shared/mobile";
-import { Canvas, Path, Skia } from "@shopify/react-native-skia";
 import { useMemo } from "react";
-import { View } from "react-native";
+import { TurboModuleRegistry, View } from "react-native";
 
 import { Shimmer } from "@/components/motion";
 import { Text } from "@/components/ui/text";
 import { useTheme } from "@/design/theme";
 
-type Sources = Extract<MobileDashboard["leads"], { status: "ok" }>["data"]["sources"];
-
 const SIZE = 132;
-const STROKE = 18;
-const GAP = 0.012;
+
+/** The Skia donut, only when the installed build has Skia's native module (see performance-card.tsx). */
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only when the native module exists
+const skiaDonut: typeof import("./sources-donut") | null = TurboModuleRegistry.get("RNSkiaModule") ? require("./sources-donut") : null;
 
 /**
  * Lead sources by channel, as on the web's donut, with the total in the middle and a bar per
@@ -38,7 +37,9 @@ export function SourcesCard({ dashboard }: { dashboard: MobileDashboard | undefi
           <Text className="text-sm text-muted-foreground">No new leads in this period yet.</Text>
         ) : (
           <View className="flex-row items-center gap-4">
-            <Donut key={sources.slices.map(slice => `${slice.label}:${slice.count}`).join("|")} sources={sources} colorOf={colorOf} />
+            {skiaDonut
+              ? <skiaDonut.Donut key={sources.slices.map(slice => `${slice.label}:${slice.count}`).join("|")} sources={sources} colorOf={colorOf} />
+              : <Total total={sources.total} />}
             <View className="flex-1 gap-3">
               {sources.slices.map((slice, index) => (
                 <LegendRow key={slice.label} label={slice.label} count={slice.count} percent={slice.percent} color={colorOf(slice.label, index)} />
@@ -51,36 +52,14 @@ export function SourcesCard({ dashboard }: { dashboard: MobileDashboard | undefi
   );
 }
 
-function Donut({ sources, colorOf }: { sources: Sources; colorOf: (label: string, index: number) => string }) {
-  // Each slice starts where the ones before it end.
-  const segments = sources.slices.map((slice, index) => {
-    const start = sources.slices.slice(0, index).reduce((sum, previous) => sum + previous.count, 0) / sources.total;
-    return { start, end: start + slice.count / sources.total, color: colorOf(slice.label, index), label: slice.label };
-  });
-
+/** The total on its own, for a build without Skia (the legend's bars show the split). */
+export function Total({ total }: { total: number }) {
   return (
-    <View style={{ width: SIZE, height: SIZE }} accessible accessibilityLabel={`${sources.total} new leads: ${sources.slices.map(slice => `${slice.label} ${slice.percent}%`).join(", ")}`}>
-      <Canvas style={{ width: SIZE, height: SIZE }}>
-        {segments.map(segment => <Segment key={segment.label} {...segment} gap={segments.length > 1 ? GAP : 0} />)}
-      </Canvas>
-      <View className="absolute inset-0 items-center justify-center" pointerEvents="none">
-        <Text className="text-xl font-bold text-foreground" style={{ fontVariant: ["tabular-nums"] }} maxFontSizeMultiplier={1.3}>{(sources.total).toLocaleString("en-US")}</Text>
-        <Text className="text-xs text-muted-foreground">leads</Text>
-      </View>
+    <View className="items-center justify-center rounded-full border-[10px] border-muted" style={{ width: SIZE, height: SIZE }} accessible accessibilityLabel={`${total} new leads`}>
+      <Text className="text-xl font-bold" style={{ fontVariant: ["tabular-nums"] }} maxFontSizeMultiplier={1.3}>{total.toLocaleString("en-US")}</Text>
+      <Text className="text-xs text-muted-foreground">leads</Text>
     </View>
   );
-}
-
-/** One slice of the donut. */
-function Segment({ start, end, color, gap }: { start: number; end: number; color: string; gap: number }) {
-  const path = useMemo(() => {
-    const inset = STROKE / 2;
-    const rect = Skia.XYWHRect(inset, inset, SIZE - STROKE, SIZE - STROKE);
-    const from = (start + gap / 2) * 360 - 90;
-    const angle = Math.max(0.5, (end - start - gap) * 360);
-    return Skia.PathBuilder.Make().arcToOval(rect, from, angle, true).build();
-  }, [start, end, gap]);
-  return <Path path={path} style="stroke" strokeWidth={STROKE} strokeCap="butt" color={color} />;
 }
 
 function LegendRow({ label, count, percent, color }: { label: string; count: number; percent: number; color: string }) {
