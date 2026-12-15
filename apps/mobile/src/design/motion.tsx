@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { cancelAnimation, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming } from "react-native-reanimated";
+import Animated, { cancelAnimation, cubicBezier, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming } from "react-native-reanimated";
 
 import { DURATION, EASE_IN_OUT, EASE_OUT, PRESS_SCALE, staggerDelay } from "@/lib/motion";
 import "@/lib/nativewind-interop";
@@ -51,7 +51,7 @@ export function PressScale({ children, style, className, scaleTo = PRESS_SCALE, 
         className={className}
         style={[
           style,
-          styles.press,
+          PRESS_TRANSITION,
           pressed ? (reduceMotion ? { opacity: 0.85 } : { transform: [{ scale: scaleTo }] }) : null,
         ]}
       >
@@ -100,12 +100,18 @@ export function FloatingOrbs({ colors, width }: { colors: readonly [string, stri
   );
 }
 
+/**
+ * The press transition, for Reanimated's CSS transitions (outside StyleSheet.create, whose types
+ * are React Native's own). Reanimated takes its own cubicBezier(), not a CSS cubic-bezier() string:
+ * the string throws on device ("Invalid predefined timing function").
+ */
+const PRESS_TRANSITION = {
+  transitionProperty: "transform",
+  transitionDuration: DURATION.press,
+  transitionTimingFunction: cubicBezier(0.23, 1, 0.32, 1),
+} as const;
+
 const styles = StyleSheet.create({
-  press: {
-    transitionProperty: "transform",
-    transitionDuration: DURATION.press,
-    transitionTimingFunction: "cubic-bezier(0.23, 1, 0.32, 1)",
-  },
   orb: { position: "absolute", alignItems: "center", justifyContent: "center" },
   ring: { position: "absolute", opacity: 0.09 },
 });
