@@ -136,10 +136,12 @@ export interface ComposerProps {
   editable?: boolean;
   /** Overrides "send when there is text" (a picked file can go without a caption). */
   sendEnabled?: boolean;
+  /** Ask AI: while an answer streams, the send button stops it. */
+  onStop?: () => void;
 }
 
 /** The message box at the bottom of Chat and Ask AI. */
-export function Composer({ value, onChangeText, placeholder, accessibilityLabel, onSend, onMic, onAttach, variant = "chat", sending = false, inputRef, maxLength, editable = true, sendEnabled }: ComposerProps) {
+export function Composer({ value, onChangeText, placeholder, accessibilityLabel, onSend, onMic, onAttach, variant = "chat", sending = false, inputRef, maxLength, editable = true, sendEnabled, onStop }: ComposerProps) {
   const colors = useColors();
   const canSend = (sendEnabled ?? value.trim().length > 0) && !sending;
   const input = (
@@ -167,17 +169,23 @@ export function Composer({ value, onChangeText, placeholder, accessibilityLabel,
       <View style={[styles.aiBox, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
         {input}
         {mic}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Send"
-          accessibilityState={{ disabled: !canSend }}
-          disabled={!canSend}
-          onPress={onSend}
-          hitSlop={4}
-          style={({ pressed }) => [styles.send, { backgroundColor: colors.tint }, pressed ? styles.pressed : null, canSend ? null : styles.dim]}
-        >
-          <Glyph name="arrowUp" size={18} color={colors.onTint} weight="bold" />
-        </Pressable>
+        {sending && onStop ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Stop the answer" onPress={onStop} hitSlop={4} style={({ pressed }) => [styles.send, { backgroundColor: colors.tint }, pressed ? styles.pressed : null]}>
+            <Glyph name="stop" size={14} color={colors.onTint} />
+          </Pressable>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send"
+            accessibilityState={{ disabled: !canSend }}
+            disabled={!canSend}
+            onPress={onSend}
+            hitSlop={4}
+            style={({ pressed }) => [styles.send, { backgroundColor: colors.tint }, pressed ? styles.pressed : null, canSend ? null : styles.dim]}
+          >
+            <Glyph name="arrowUp" size={18} color={colors.onTint} weight="bold" />
+          </Pressable>
+        )}
       </View>
     );
   }

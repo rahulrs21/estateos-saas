@@ -55,6 +55,8 @@ export const SYMBOLS = {
   play: { ios: "play.circle.fill", android: "play_circle" },
   doc: { ios: "doc.fill", android: "description" },
   photo: { ios: "photo.fill", android: "image" },
+  stop: { ios: "stop.fill", android: "stop" },
+  warning: { ios: "exclamationmark.triangle.fill", android: "warning" },
 } as const satisfies Record<string, { ios: SymbolViewProps["name"] & string; android: AndroidSymbol }>;
 
 export type SymbolName = keyof typeof SYMBOLS;

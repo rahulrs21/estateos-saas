@@ -18,7 +18,7 @@ import { Aurora, Gradient } from "@/design/gradient";
 import { Icon } from "@/design/icon";
 import { Text } from "@/design/text";
 import { useTheme } from "@/design/theme";
-import { CopilotCards } from "@/features/copilot/chat-item";
+import { RecordCards } from "@/features/copilot/ask-ai-items";
 import { EASE_IN_OUT } from "@/lib/motion";
 
 const ORB = 168;
@@ -96,7 +96,7 @@ export function VoiceOverlay({ state, caption, notice, cards, muted, getLevel, o
           ) : null}
         </View>
 
-        {cards.length ? <View style={styles.cards}><CopilotCards cards={cards} /></View> : null}
+        {cards.length ? <View style={styles.cards}><RecordCards cards={cards} /></View> : null}
 
         <View style={[styles.controls, { paddingBottom: insets.bottom + spacing[4] }]}>
           <Pressable

@@ -94,10 +94,17 @@ export const copilotConversationSchema = z.object({
 });
 export type CopilotConversation = z.infer<typeof copilotConversationSchema>;
 
-/** The phone's screen for a card's record: leads open in the app; inventory stays on the web for now. */
-export function cardRoute(card: Pick<CopilotCard, "kind" | "link">): { pathname: "/lead/[leadId]"; params: { leadId: string } } | null {
+/** The phone's screen for a card's record: leads and properties open in the app; listings and projects stay on the web. */
+export type CardRoute =
+  | { pathname: "/lead/[leadId]"; params: { leadId: string } }
+  | { pathname: "/property/[propertyId]"; params: { propertyId: string } };
+
+export function cardRoute(card: Pick<CopilotCard, "kind" | "link">): CardRoute | null {
   const lead = /^\/leads\/([0-9a-f-]{36})$/.exec(card.link);
-  return card.kind === "lead" && lead ? { pathname: "/lead/[leadId]", params: { leadId: lead[1]! } } : null;
+  if (card.kind === "lead" && lead) return { pathname: "/lead/[leadId]", params: { leadId: lead[1]! } };
+  const property = /^\/properties\/([0-9a-f-]{36})$/.exec(card.link);
+  if (card.kind === "property" && property) return { pathname: "/property/[propertyId]", params: { propertyId: property[1]! } };
+  return null;
 }
 
 /** Suggestions for an empty chat, from the questions the Copilot is built for (docs/AI_COPILOT.md). */

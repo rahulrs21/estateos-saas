@@ -204,6 +204,15 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
     - **"+":** a native action sheet (a panel on Android) with photo or video, document, WhatsApp template, Assign to Me and Conversation Details.
     - **Suggested replies:** "Draft a Reply" asks the inbox assistant (AI allowance) only when tapped, and puts the draft in the message box to edit; it is never sent in one tap.
     - **Closed message box:** it says why, with Choose a Template when a template can be sent.
+  - **07 Ask AI, done.** It is the web Copilot under the design, with History and New chat.
+    - **Header:** "Read-only answers from {company}'s CRM · used of limit this month".
+    - **Thread:** question bubbles in the tint, and answer cards ("EstateOS AI", tool progress, Markdown, record rows). Leads and properties open in the app.
+    - **Bottom:** the suggestion chips and the message box pinned above the tab bar, with send, stop, and the mic for live voice mode when the server has it.
+    - **Server:** the shared `cardRoute` now opens property cards too.
+    - **Not yet:**
+      - The design's "Send on WhatsApp" and "Book Viewing" pills (answers carry no actions).
+      - Photos in answer rows.
+      - Restyling the voice overlay and the History sheet.
   - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.
 - **Next, in order:** the remaining screens one at a time, on the server's data, then the final check against the screenshots. Remove the gallery and `src/design` when the screens are done.
 

@@ -1,0 +1,94 @@
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+
+import type { CopilotItem } from "@/api/copilot";
+import AskAiScreen from "@/app/(app)/(tabs)/ask-ai/index";
+
+import { allowanceLine } from "./ask-ai-model";
+
+const mockSend = jest.fn();
+const mockStop = jest.fn();
+const mockReset = jest.fn();
+const mockVoiceStart = jest.fn();
+let mockStatus: unknown;
+let mockBusy = false;
+let mockItems: CopilotItem[] = [];
+
+jest.mock("@/auth/session", () => ({}));
+jest.mock("@/design/toast", () => ({ useToast: () => jest.fn() }));
+jest.mock("expo-router", () => ({
+  router: { push: jest.fn(), navigate: jest.fn() },
+  Stack: { Screen: () => null },
+  useLocalSearchParams: () => ({}),
+}));
+jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "AGENT" } }) }));
+jest.mock("@tanstack/react-query", () => ({ ...jest.requireActual("@tanstack/react-query"), useQueryClient: () => ({ invalidateQueries: jest.fn() }) }));
+jest.mock("@/api/copilot", () => ({
+  ...jest.requireActual("@/api/copilot"),
+  useCopilotStatus: () => ({ data: mockStatus, isError: false, refetch: jest.fn() }),
+  useCopilotConversation: () => ({ data: undefined, isPending: false }),
+  useCopilotChat: () => ({ items: mockItems, conversationId: null, busy: mockBusy, send: mockSend, stop: mockStop, load: jest.fn(), reset: mockReset }),
+  useCopilotConversationLoader: () => jest.fn(),
+}));
+jest.mock("@/features/voice/use-voice-mode", () => ({
+  useVoiceMode: () => ({ state: "idle", caption: "", notice: null, cards: [], muted: false, getLevel: () => 0, start: mockVoiceStart, tap: jest.fn(), toggleMute: jest.fn(), end: jest.fn() }),
+}));
+jest.mock("@/features/voice/voice-overlay", () => ({ VoiceOverlay: () => null }));
+
+const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
+const renderAskAi = () => render(<SafeAreaProvider initialMetrics={metrics}><AskAiScreen /></SafeAreaProvider>);
+const enabled = (voice = false) => ({ enabled: true, maxInputChars: 4000, usage: { user: { used: 58, limit: 300 } }, voice: { enabled: voice } });
+
+describe("Ask AI", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockStatus = enabled();
+    mockBusy = false;
+    mockItems = [];
+  });
+
+  it("words the allowance as the design does", () => {
+    expect(allowanceLine("Demo Realty", { used: 58, limit: 300 })).toBe("Read-only answers from Demo Realty's CRM · 58 of 300 this month");
+    expect(allowanceLine("Demo Realty", null)).toBe("Read-only answers from Demo Realty's CRM");
+  });
+
+  it("asks a suggested question, or a typed one", async () => {
+    await renderAskAi();
+    expect(screen.getByText("Read-only answers from Demo Realty's CRM · 58 of 300 this month")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Summarize today's lead follow-ups" }));
+    expect(mockSend).toHaveBeenLastCalledWith("Summarize today's lead follow-ups");
+    await fireEvent.changeText(screen.getByLabelText("Ask EstateOS AI"), "Who is overdue?");
+    await fireEvent.press(screen.getByRole("button", { name: "Send" }));
+    expect(mockSend).toHaveBeenLastCalledWith("Who is overdue?");
+  });
+
+  it("shows the conversation, and stops a streaming answer", async () => {
+    mockBusy = true;
+    mockItems = [
+      { key: "q", role: "user", text: "Which properties match Huda Al Kaabi?", cards: [], tools: [], status: "done", error: null },
+      { key: "a", role: "assistant", text: "", cards: [], tools: [{ id: "t", label: "Searching listings", state: "running" }], status: "streaming", error: null },
+    ];
+    await renderAskAi();
+    expect(screen.getByText("Which properties match Huda Al Kaabi?")).toBeOnTheScreen();
+    expect(screen.getByText("Searching listings")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Summarize today's lead follow-ups" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Stop the answer" }));
+    expect(mockStop).toHaveBeenCalled();
+  });
+
+  it("offers voice only when the server has it set up", async () => {
+    await renderAskAi();
+    expect(screen.queryByRole("button", { name: "Dictate" })).toBeNull();
+    mockStatus = enabled(true);
+    await renderAskAi();
+    await fireEvent.press(screen.getAllByRole("button", { name: "Dictate" }).at(-1)!);
+    expect(mockVoiceStart).toHaveBeenCalled();
+  });
+
+  it("says when Ask AI is off", async () => {
+    mockStatus = { enabled: false, message: "AI is not turned on for this company." };
+    await renderAskAi();
+    expect(screen.getByText("Ask AI is off")).toBeOnTheScreen();
+    expect(screen.getByText("AI is not turned on for this company.")).toBeOnTheScreen();
+  });
+});

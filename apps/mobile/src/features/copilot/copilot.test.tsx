@@ -2,15 +2,16 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import { applyEvent, itemsFromHistory, type CopilotItem } from "@/api/copilot";
 
-import { ChatItem } from "./chat-item";
+import { AskAiItem } from "./ask-ai-items";
 import { MarkdownView } from "./markdown-view";
 
 jest.mock("@/auth/session", () => ({}));
 
 const mockNavigate = jest.fn();
+const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
   useIsFocused: () => true,
-  router: { navigate: (...args: unknown[]) => mockNavigate(...args), push: jest.fn() },
+  router: { navigate: (...args: unknown[]) => mockNavigate(...args), push: (...args: unknown[]) => mockPush(...args) },
 }));
 
 const lead = "33333333-3333-4333-8333-333333333333";
@@ -44,9 +45,9 @@ describe("Copilot answers", () => {
     expect(items.map(item => [item.role, item.status])).toEqual([["user", "done"], ["assistant", "done"]]);
   });
 
-  it("show progress, open lead cards in the app, and say what was not saved", async () => {
+  it("show progress, open lead and property cards in the app, and say what was not saved", async () => {
     const onRetry = jest.fn();
-    await render(<ChatItem onRetry={onRetry} item={answer({
+    await render(<AskAiItem onRetry={onRetry} item={answer({
       text: "Here is **Omar**.", status: "failed", error: { message: "The connection dropped.", retryable: true },
       tools: [{ id: "t1", label: "Searching leads", state: "done" }],
       cards: [{ kind: "lead", id: lead, title: "Omar Haddad", subtitle: "Qualified", price: "AED 2,000,000", link: `/leads/${lead}`, fields: {} },
@@ -54,10 +55,11 @@ describe("Copilot answers", () => {
     })} />);
     expect(screen.getByText("Searching leads")).toBeOnTheScreen();
     expect(screen.getByText("The connection dropped. What is shown above was not saved.")).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole("button", { name: "Omar Haddad, Qualified, AED 2,000,000" }));
-    expect(mockNavigate).toHaveBeenCalledWith({ pathname: "/lead/[leadId]", params: { leadId: lead } });
-    expect(screen.getByText("On the web")).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Omar Haddad, Qualified" }));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/lead/[leadId]", params: { leadId: lead } });
+    await fireEvent.press(screen.getByRole("button", { name: "EST-1042" }));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/property/[propertyId]", params: { propertyId: lead } });
+    await fireEvent.press(screen.getByRole("button", { name: "Try Again" }));
     expect(onRetry).toHaveBeenCalled();
   });
 });
