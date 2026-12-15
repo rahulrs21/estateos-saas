@@ -1,12 +1,14 @@
 import type { NativeStackNavigationOptions } from "expo-router";
+import { Platform } from "react-native";
 
 import type { Colors } from "@/theme/tokens";
 
 /*
  * Native stack headers in the design's style (DESIGN_SPEC.md, section 2). The system draws them:
  * iOS large titles that collapse on scroll, the tint on bar buttons and the back chevron with the
- * previous screen's title. Large titles are iOS-only: Android shows the standard bar for now, and
- * the shared LargeTitleScreen component (next step) draws the large title there.
+ * previous screen's title. Large titles are iOS-only: on Android the bar keeps its buttons but no
+ * title, and LargeTitleScreen draws the large title in the content. `title` still names the screen
+ * for back buttons and the screen reader.
  */
 
 /** A tab's root screen: large title over the grouped background, no hairline under it. */
@@ -22,6 +24,7 @@ export function largeTitleOptions(colors: Colors, title: string, background: str
     headerTitleStyle: { color: colors.label },
     headerLargeTitleStyle: { color: colors.label },
     contentStyle: { backgroundColor: background },
+    ...(Platform.OS === "android" ? { headerTitle: "" } : null),
   };
 }
 
@@ -37,17 +40,9 @@ export function pushOptions(colors: Colors, background: string = colors.groupedB
   };
 }
 
-/** Account: a page sheet with "Done". */
+/** Account: a page sheet with "Done" and a large title. */
 export function modalOptions(colors: Colors, title: string): NativeStackNavigationOptions {
-  return {
-    presentation: "modal",
-    title,
-    headerShadowVisible: false,
-    headerTintColor: colors.tint,
-    headerStyle: { backgroundColor: colors.groupedBackground },
-    headerTitleStyle: { color: colors.label },
-    contentStyle: { backgroundColor: colors.groupedBackground },
-  };
+  return { ...largeTitleOptions(colors, title), presentation: "modal" };
 }
 
 /** New Lead: a form sheet with the grabber, Cancel / title / Add in its header. */

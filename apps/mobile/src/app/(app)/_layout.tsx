@@ -1,6 +1,6 @@
 import { spacing } from "@estateos/shared/tokens";
 import { router, Stack } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
@@ -15,9 +15,9 @@ import { useTheme } from "@/design/theme";
 import { ActiveCompanyProvider } from "@/features/company/active-company";
 import { CompanyPicker } from "@/features/company/company-picker";
 import { AppLockProvider } from "@/features/lock/app-lock";
-import { formSheetOptions, modalOptions, pushOptions } from "@/navigation/options";
+import { HeaderButton } from "@/components/ui/buttons";
+import { formSheetOptions, largeTitleOptions, modalOptions, pushOptions } from "@/navigation/options";
 import { useColors } from "@/theme";
-import { type } from "@/theme/tokens";
 
 /**
  * Everything after sign-in. The server decides which companies the person belongs to and which
@@ -84,13 +84,15 @@ function Workspace() {
             <Stack.Screen name="lead/[leadId]" options={{ ...pushOptions(colors), title: "" }} />
             <Stack.Screen name="chat/[conversationId]" options={{ ...pushOptions(colors, colors.surface), title: "" }} />
             <Stack.Screen name="property/[propertyId]" options={{ ...pushOptions(colors), title: "" }} />
+            {/* Temporary: the component gallery, development builds only (gallery.tsx). */}
+            <Stack.Screen name="gallery" options={largeTitleOptions(colors, "Components")} />
             <Stack.Screen
               name="account"
-              options={{ ...modalOptions(colors, "Account"), headerRight: () => <HeaderTextButton label="Done" bold onPress={() => router.back()} /> }}
+              options={{ ...modalOptions(colors, "Account"), headerRight: () => <HeaderButton title="Done" bold onPress={() => router.back()} /> }}
             />
             <Stack.Screen
               name="new-lead"
-              options={{ ...formSheetOptions(colors, "New Lead"), headerLeft: () => <HeaderTextButton label="Cancel" onPress={() => router.back()} /> }}
+              options={{ ...formSheetOptions(colors, "New Lead"), headerLeft: () => <HeaderButton title="Cancel" onPress={() => router.back()} /> }}
             />
             <Stack.Screen
               name="switch-company"
@@ -245,16 +247,6 @@ function Workspace() {
   );
 }
 
-/** A text bar button in the tint ("Done", "Cancel"), at least 44 pt to tap. */
-function HeaderTextButton({ label, bold = false, onPress }: { label: string; bold?: boolean; onPress: () => void }) {
-  const colors = useColors();
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={8} style={({ pressed }) => [styles.headerButton, pressed ? styles.pressed : null]}>
-      <NativeText style={[type.body, { color: colors.tint, fontWeight: bold ? "600" : "400" }]}>{label}</NativeText>
-    </Pressable>
-  );
-}
-
 function ChooseCompany({ companies, onSignOut }: { companies: Parameters<typeof CompanyPicker>[0]["companies"]; onSignOut: () => void }) {
   const insets = useSafeAreaInsets();
   return (
@@ -270,8 +262,6 @@ function ChooseCompany({ companies, onSignOut }: { companies: Parameters<typeof 
 }
 
 const styles = StyleSheet.create({
-  headerButton: { minHeight: 44, minWidth: 44, justifyContent: "center" },
-  pressed: { opacity: 0.7 },
   choose: { paddingHorizontal: spacing[4], gap: spacing[6], maxWidth: 560, width: "100%", alignSelf: "center" },
   chooseHeading: { gap: spacing[2], paddingHorizontal: spacing[2] },
 });

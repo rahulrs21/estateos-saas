@@ -1,5 +1,7 @@
 import { router, type Href } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+
+import { LargeTitleScreen, type LargeTitleScreenProps } from "@/components/ui/large-title-screen";
 
 import { useColors } from "@/theme";
 import { hairline, radius, separatorInset, size, space, type } from "@/theme/tokens";
@@ -12,11 +14,11 @@ export type PlaceholderLink =
  * Temporary: stands in for a screen until it is built from the design (step 3), and lists where
  * the screen leads, so the navigation can be checked on a phone. Removed screen by screen.
  */
-export function Placeholder({ name, links = [] }: { name: string; links?: PlaceholderLink[] }) {
+export function Placeholder({ name, links = [], header = "largeTitle" }: { name: string; links?: PlaceholderLink[]; header?: LargeTitleScreenProps["header"] }) {
   const colors = useColors();
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: colors.groupedBackground }} contentContainerStyle={styles.content}>
-      <Text style={[type.footnote, styles.note, { color: colors.secondaryLabel }]}>{name}: being rebuilt from the new design.</Text>
+    <LargeTitleScreen title={name} header={header}>
+      <Text style={[type.footnote, styles.note, { color: colors.secondaryLabel }]}>Being rebuilt from the new design.</Text>
       {links.length ? (
         <View style={[styles.group, { backgroundColor: colors.surface }]}>
           {links.map((link, index) => (
@@ -32,12 +34,11 @@ export function Placeholder({ name, links = [] }: { name: string; links?: Placeh
           ))}
         </View>
       ) : null}
-    </ScrollView>
+    </LargeTitleScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: space.screen, gap: space.groupGap },
   note: { paddingHorizontal: space.rowHorizontal },
   group: { borderRadius: radius.group, borderCurve: "continuous", overflow: "hidden" },
   row: { minHeight: size.rowMin, justifyContent: "center", paddingVertical: space.rowVertical, paddingHorizontal: space.rowHorizontal },

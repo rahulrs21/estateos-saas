@@ -200,6 +200,20 @@ The owner's new design replaces the earlier UI completely. Its source of truth i
 - **Added packages (a new development build is needed):** `@react-native-segmented-control/segmented-control` and `react-native-maps`.
   - **iPhone maps:** Apple Maps, no key needed.
   - **Android maps:** Google Maps, which needs a Maps SDK for Android key restricted to the app ID, given to the build as `GOOGLE_MAPS_ANDROID_API_KEY`. Without it, `extra.androidMaps` is false and Android shows the place name instead of a map.
+- **Shared components** (`apps/mobile/src/components/ui`, section 3 of the spec):
+  - **Screens and lists:** `LargeTitleScreen` and `LargeTitleHeader`, `GroupedSection` (with `Separator`), and `ListRow`. `ListRow` covers value, chevron, pop-up menu, icon tile, avatar with subtitle, tinted and destructive text, centred, overline and inline switch.
+  - **Avatars and labels:** `IconTile`, `Monogram` and `StageLabel`.
+  - **Controls:** `SegmentedControl` (UISegmentedControl on iPhone, drawn from the tokens on Android), `SearchField`, `PrimaryButton`, `TintedButton` and `HeaderButton`.
+  - **Today and Lead detail:** `StatWidget`, `BarSparkline` and `ActionTile`.
+  - **Chat and Ask AI:** `Bubble`, `PropertyCardBubble`, `SuggestedReplyChip`, `SuggestionChip` and `Composer` (Chat and Ask AI variants).
+  - **Basics:** `Photo` (expo-image slots), `Text` (the type scale) and `Glyph` (SF Symbols, with Material Symbols on Android).
+  - **`LargeTitleScreen` header modes:**
+    - `largeTitle`: the native iOS large title, drawn in the content on Android.
+    - `plain`: a native bar for buttons, with the title drawn in the content.
+    - `none`: no bar (Today, whose eyebrow date and avatar cannot sit in a native header).
+  - **Touch targets** are 44 pt or more (hit slop on the 36 pt composer buttons).
+  - **Tests:** `components.test.tsx`.
+- **Component gallery** (temporary, development builds only): `src/app/(app)/gallery.tsx`, linked from Today. It shows every component with the design's demo data, and works like the design: the stage advances, the suggested reply sends and the switch toggles. Other builds redirect it home.
 - **Demo data:** `src/mocks/` holds the design's demo data, word for word. It is for the component gallery and tests only; screens read the server.
 - **Interested leads** on Property detail are not served yet. Reading shortlists from the property's side needs a new SQL Connect query and a connector deploy.
 

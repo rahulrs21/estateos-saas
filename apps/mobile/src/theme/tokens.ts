@@ -25,6 +25,8 @@ const light = {
   placeholder: "#8A8A8E",
   /** Hairline list separators (StyleSheet.hairlineWidth). */
   separator: "rgba(60,60,67,0.29)",
+  /** The lighter outline of the property card bubble and the Ask AI input. */
+  cardBorder: "rgba(60,60,67,0.18)",
   /** Search field and segmented-control track. */
   fill: "rgba(118,118,128,0.12)",
   /** Disclosure chevrons, the empty checkbox ring. */
@@ -84,6 +86,7 @@ const dark: Colors = {
   secondaryLabel: "#98989F",
   placeholder: "#8D8D93",
   separator: "rgba(84,84,88,0.65)",
+  cardBorder: "rgba(84,84,88,0.45)",
   fill: "rgba(118,118,128,0.24)",
   chevron: "#5A5A5E",
   monogramBg: "#3A3A3C",
