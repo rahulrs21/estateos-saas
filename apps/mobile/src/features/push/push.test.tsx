@@ -24,7 +24,7 @@ jest.mock("@/api/notifications", () => ({
 
 describe("tapping a push", () => {
   it("opens the lead, the inbox, or the notification list", () => {
-    expect(pushDestination({ notificationId: "n1", organizationId: "c1", type: "LEAD_ASSIGNED", leadId: "l1" })).toEqual({ pathname: "/leads/[leadId]", params: { leadId: "l1" } });
+    expect(pushDestination({ notificationId: "n1", organizationId: "c1", type: "LEAD_ASSIGNED", leadId: "l1" })).toEqual({ pathname: "/lead/[leadId]", params: { leadId: "l1" } });
     expect(pushDestination({ notificationId: "n2", organizationId: "c1", type: "INBOX_ASSIGNED" })).toEqual({ pathname: "/inbox" });
     expect(pushDestination({ notificationId: "n3", organizationId: "c1", type: "APPROVAL_REQUESTED" })).toEqual({ pathname: "/notifications" });
   });
@@ -44,7 +44,7 @@ describe("Notifications", () => {
     await render(<NotificationsScreen />);
     await fireEvent.press(screen.getByRole("button", { name: /^Unread, New lead assigned, Omar Haddad/ }));
     expect(mockMarkRead).toHaveBeenCalledWith("n1");
-    expect(mockNavigate).toHaveBeenCalledWith({ pathname: "/leads/[leadId]", params: { leadId: "l1" } });
+    expect(mockNavigate).toHaveBeenCalledWith({ pathname: "/lead/[leadId]", params: { leadId: "l1" } });
     await fireEvent.press(screen.getByRole("button", { name: /^Conversation assigned/ }));
     expect(mockMarkRead).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenLastCalledWith("/inbox");

@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, View, type PressableProps, type StyleProp, type 
 import Animated, { cancelAnimation, cubicBezier, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming } from "react-native-reanimated";
 
 import { DURATION, EASE_IN_OUT, EASE_OUT, PRESS_SCALE, staggerDelay } from "@/lib/motion";
-import "@/lib/nativewind-interop";
 
 /*
  * The app's motion pieces (Emil Kowalski's animate-expo standard; see src/lib/motion.ts). Press
@@ -25,8 +24,6 @@ export function Reveal({ order = 0, children, style }: { order?: number; childre
 export interface PressScaleProps extends Omit<PressableProps, "style" | "children"> {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
-  /** NativeWind classes for the part that scales (the visible control). */
-  className?: string;
   /** How far it shrinks while pressed (0.97: anything larger belongs to rarer moments). */
   scaleTo?: number;
 }
@@ -36,7 +33,7 @@ export interface PressScaleProps extends Omit<PressableProps, "style" | "childre
  * a Reanimated CSS transition (no shared value, no per-frame work). With Reduce Motion it dims
  * instead of scaling. No haptic here: haptics belong to commits (a snap, a success), not to taps.
  */
-export function PressScale({ children, style, className, scaleTo = PRESS_SCALE, onPressIn, onPressOut, hitSlop = 8, ...props }: PressScaleProps) {
+export function PressScale({ children, style, scaleTo = PRESS_SCALE, onPressIn, onPressOut, hitSlop = 8, ...props }: PressScaleProps) {
   const reduceMotion = useReducedMotion();
   const [pressed, setPressed] = useState(false);
   return (
@@ -48,7 +45,6 @@ export function PressScale({ children, style, className, scaleTo = PRESS_SCALE, 
       onPressOut={event => { setPressed(false); onPressOut?.(event); }}
     >
       <Animated.View
-        className={className}
         style={[
           style,
           PRESS_TRANSITION,

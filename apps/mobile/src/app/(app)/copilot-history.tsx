@@ -44,7 +44,7 @@ export default function CopilotHistoryScreen() {
               accessibilityRole="button"
               accessibilityLabel={`${item.title}, ${compactTime(item.lastMessageAt)}`}
               accessibilityHint="Opens the conversation"
-              onPress={() => router.navigate({ pathname: "/copilot", params: { conversationId: item.id, at: String(Date.now()) } })}
+              onPress={() => router.navigate({ pathname: "/ask-ai", params: { conversationId: item.id, at: String(Date.now()) } })}
               style={({ pressed }) => [styles.body, pressed ? styles.pressed : null]}
             >
               <Text weight="700" numberOfLines={2}>{item.title}</Text>

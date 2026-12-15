@@ -1,0 +1,235 @@
+import { StyleSheet, type TextStyle } from "react-native";
+
+/*
+ * The EstateOS mobile design tokens (estateos-mobile-design/DESIGN_SPEC.md, section 1). Screens and
+ * components use only these values. Light is the spec, value for value. Dark is not in the spec:
+ * it uses the matching iOS dark system colours, and a lighter brand green, because #0A7C62 on a
+ * dark card is only about 3.3:1 (tokens.test.ts checks every text colour against its background).
+ */
+
+const light = {
+  /** Brand: links, nav-bar buttons, the active tab, primary buttons, outgoing chat bubbles. */
+  tint: "#0A7C62",
+  tintPressed: "#075A47",
+  /** Tinted (secondary) buttons, AI action chips. */
+  tintFill: "rgba(10,124,98,0.12)",
+  /** Text and glyphs on a filled tint (primary buttons, outgoing bubbles). */
+  onTint: "#FFFFFF",
+  /** The screen behind grouped lists. */
+  groupedBackground: "#F2F2F7",
+  /** Cards, list groups, Inbox and Chat backgrounds. */
+  surface: "#FFFFFF",
+  label: "#000000",
+  /** Secondary text, section headers, inactive tab labels. */
+  secondaryLabel: "#6C6C70",
+  placeholder: "#8A8A8E",
+  /** Hairline list separators (StyleSheet.hairlineWidth). */
+  separator: "rgba(60,60,67,0.29)",
+  /** Search field and segmented-control track. */
+  fill: "rgba(118,118,128,0.12)",
+  /** Disclosure chevrons, the empty checkbox ring. */
+  chevron: "#C4C4C6",
+  /** 40 pt list avatars. */
+  monogramBg: "#E5E5EA",
+  monogramText: "#3A3A3C",
+  /** 46–96 pt avatars (lead header, inbox, chat), with white initials. */
+  avatarLargeBg: "#D1D1D6",
+  avatarLargeText: "#FFFFFF",
+  /** "Mark as Lost", "Sign Out", Agenda's today circle and "Overdue" heading. */
+  destructive: "#D70015",
+  /** Overdue dates and lines. */
+  overdueText: "#C4001A",
+  /** "Won", "Available", match reasons, the "WhatsApp" channel label. */
+  successText: "#1E7D32",
+  /** "Negotiating", "Reserved", "Needs matching". */
+  warningText: "#B25000",
+  /** "Email" channel label. */
+  infoText: "#0060C7",
+  /** "Website" channel label. */
+  purpleText: "#6E3FC2",
+  /** Tab badge. */
+  badge: "#FF3B30",
+  switchOn: "#34C759",
+  /** The switch track when off. */
+  switchOff: "rgba(120,120,128,0.16)",
+  chatIncoming: "#E9E9EB",
+  /** Tab bar, chat header, bottom action bar: with a 20 blur. */
+  tabBarBg: "rgba(249,249,249,0.94)",
+  /** Pressed list rows. */
+  rowPressed: "#D1D1D6",
+  /** The selected segment of a segmented control. */
+  segmentSelected: "#FFFFFF",
+  /** Today's New Leads chart: best day, other days with leads, days without. */
+  chartPeak: "#0A7C62",
+  chartBar: "#5FB89E",
+  chartEmpty: "#E5E5EA",
+  /** Image slots while a photo loads, or when there is none. */
+  imagePlaceholder: "#E5E5EA",
+  /** Selected Agenda day (not today). */
+  selectedDay: "#000000",
+  onSelectedDay: "#FFFFFF",
+} as const;
+
+export type ColorToken = keyof typeof light;
+export type Colors = Record<ColorToken, string>;
+
+const dark: Colors = {
+  tint: "#2FBF98",
+  tintPressed: "#259C7C",
+  tintFill: "rgba(47,191,152,0.18)",
+  onTint: "#001B14",
+  groupedBackground: "#000000",
+  surface: "#1C1C1E",
+  label: "#FFFFFF",
+  secondaryLabel: "#98989F",
+  placeholder: "#8D8D93",
+  separator: "rgba(84,84,88,0.65)",
+  fill: "rgba(118,118,128,0.24)",
+  chevron: "#5A5A5E",
+  monogramBg: "#3A3A3C",
+  monogramText: "#E5E5EA",
+  avatarLargeBg: "#636366",
+  avatarLargeText: "#FFFFFF",
+  destructive: "#FF453A",
+  overdueText: "#FF6961",
+  successText: "#30D158",
+  warningText: "#FF9F0A",
+  infoText: "#409CFF",
+  purpleText: "#DA8FFF",
+  badge: "#FF453A",
+  switchOn: "#30D158",
+  switchOff: "rgba(120,120,128,0.32)",
+  chatIncoming: "#2C2C2E",
+  tabBarBg: "rgba(22,22,23,0.94)",
+  rowPressed: "#3A3A3C",
+  segmentSelected: "#636366",
+  chartPeak: "#2FBF98",
+  chartBar: "#2E7D68",
+  chartEmpty: "#3A3A3C",
+  imagePlaceholder: "#2C2C2E",
+  selectedDay: "#FFFFFF",
+  onSelectedDay: "#000000",
+};
+
+export const colors = { light: light as Colors, dark } as const;
+export type ColorScheme = keyof typeof colors;
+
+/** The 8 pt dot before a stage name. */
+export const stageColors = {
+  NEW: "#007AFF",
+  CONTACTED: "#8E8E93",
+  QUALIFIED: "#0A7C62",
+  VIEWING_SCHEDULED: "#AF52DE",
+  VIEWING_COMPLETED: "#AF52DE",
+  NEGOTIATION: "#FF9500",
+  WON: "#34C759",
+  LOST: "#C7C7CC",
+  CONVERTED: "#34C759",
+} as const;
+
+/** Settings-style icon tiles, with a white glyph. */
+export const tileColors = {
+  red: "#FF3B30",
+  purple: "#AF52DE",
+  blue: "#007AFF",
+  gray: "#8E8E93",
+  orange: "#FF9500",
+  green: "#34C759",
+  indigo: "#5856D6",
+} as const;
+export type TileColor = keyof typeof tileColors;
+export const tileGlyph = "#FFFFFF";
+
+/**
+ * Type styles: the system font (SF Pro on iOS), never a custom one; font scaling stays on.
+ * Sizes and line heights in points.
+ */
+export const type = {
+  largeTitle: { fontSize: 34, lineHeight: 41, fontWeight: "700", letterSpacing: -0.68 },
+  title1: { fontSize: 28, lineHeight: 34, fontWeight: "700" },
+  title2: { fontSize: 22, lineHeight: 28, fontWeight: "700" },
+  title3: { fontSize: 20, lineHeight: 25, fontWeight: "700" },
+  headline: { fontSize: 17, lineHeight: 22, fontWeight: "600" },
+  body: { fontSize: 17, lineHeight: 22, fontWeight: "400" },
+  subhead: { fontSize: 15, lineHeight: 20, fontWeight: "400" },
+  /** Section headers use it UPPERCASE with +0.02em tracking (sectionHeader). */
+  footnote: { fontSize: 13, lineHeight: 18, fontWeight: "400" },
+  sectionHeader: { fontSize: 13, lineHeight: 18, fontWeight: "400", letterSpacing: 0.26, textTransform: "uppercase" },
+  /** Today's eyebrow date ("TUESDAY, 15 DECEMBER"). */
+  eyebrow: { fontSize: 13, lineHeight: 18, fontWeight: "600", letterSpacing: 0.26 },
+  caption: { fontSize: 12, lineHeight: 16, fontWeight: "400" },
+  caption2: { fontSize: 11, lineHeight: 13, fontWeight: "500" },
+  tabLabel: { fontSize: 10, lineHeight: 12, fontWeight: "500" },
+  /** New Leads count. */
+  statLarge: { fontSize: 44, lineHeight: 48, fontWeight: "700", letterSpacing: -1.32 },
+  /** Small widget counts. */
+  statSmall: { fontSize: 34, lineHeight: 40, fontWeight: "700" },
+} as const satisfies Record<string, TextStyle>;
+export type TypeStyle = keyof typeof type;
+
+export const space = {
+  /** Screen side padding. */
+  screen: 16,
+  /** Between grouped sections. */
+  groupGap: 20,
+  /** A section header sits this far above its group. */
+  headerGap: 6,
+  rowVertical: 11,
+  rowHorizontal: 16,
+  avatarRowVertical: 10,
+} as const;
+
+export const radius = {
+  group: 12,
+  widget: 20,
+  heroCard: 16,
+  tile: 7,
+  button: 12,
+  search: 10,
+  segmentTrack: 9,
+  segment: 7,
+  bubble: 18,
+  pill: 999,
+} as const;
+
+export const size = {
+  /** Never smaller, for anything tappable. */
+  touch: 44,
+  rowMin: 44,
+  primaryButton: 50,
+  inlineButton: 44,
+  search: 36,
+  segmented: 32,
+  segmentedInForm: 28,
+  iconTile: 29,
+  monogram: 40,
+  inboxAvatar: 48,
+  chatAvatar: 46,
+  leadAvatar: 96,
+  accountAvatar: 60,
+  stageDot: 8,
+  thumbnail: 56,
+  navBar: 44,
+  tabBar: 49,
+} as const;
+
+/** Where a separator starts: after the avatar or tile, so it lines up with the text. */
+export const separatorInset = {
+  plain: 16,
+  avatar: 68,
+  iconTile: 59,
+} as const;
+
+export const hairline = StyleSheet.hairlineWidth;
+
+/** Pressed buttons dim to this opacity. */
+export const PRESSED_OPACITY = 0.7;
+
+/** The selected segment's shadow (0 3 8 rgba(0,0,0,0.12)). */
+export const segmentShadow = {
+  shadowColor: "#000000",
+  shadowOpacity: 0.12,
+  shadowRadius: 8,
+  shadowOffset: { width: 0, height: 3 },
+  elevation: 2,
+} as const;

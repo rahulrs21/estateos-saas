@@ -42,7 +42,8 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## EstateOS
 
-This app is part of the EstateOS repo. Read `../../AGENTS.md` (security and development rules), `../../docs/MOBILE_APP.md` (architecture, variants, shared code) and `../../docs/mobile/DESIGN_GUIDE.md` (design, NativeWind and motion rules for every screen) first.
+This app is part of the EstateOS repo. Read `../../AGENTS.md` (security and development rules), `../../docs/MOBILE_APP.md` (architecture, variants, shared code) and `../../estateos-mobile-design/DESIGN_SPEC.md` (the design every screen matches, with screenshots and screen markup) first.
+- Style with the tokens in `src/theme/tokens.ts` only (`useColors()` from `@/theme`), the system font, and SF Symbols through `expo-symbols`. No NativeWind.
 
 - Shared logic comes from `@estateos/shared/<module>` (`../../packages/shared`). Do not copy web code into this app; re-export pure files instead and run `npm run test:shared` at the repo root.
 - The app holds no secrets and never decides organization or role; the server does.

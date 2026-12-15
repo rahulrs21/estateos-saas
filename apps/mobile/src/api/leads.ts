@@ -76,7 +76,7 @@ export const isLeadId = (value: unknown): value is string => typeof value === "s
  * The server answers for the company that is active on the server. When that changed elsewhere
  * (on the web, or on another phone), reload who the person is instead of showing it here.
  */
-function inCompany<T extends { companyId: string }>(view: T, companyId: string, queryClient: QueryClient, uid: string): T {
+export function inCompany<T extends { companyId: string }>(view: T, companyId: string, queryClient: QueryClient, uid: string): T {
   if (view.companyId !== companyId) {
     void queryClient.invalidateQueries({ queryKey: ["me", uid] });
     throw new ApiError(409, "COMPANY_CHANGED", "Your active company changed on another device. Reloading your workspace.");

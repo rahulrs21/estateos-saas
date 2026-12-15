@@ -2,9 +2,9 @@ import { File, Paths } from "expo-file-system";
 import { Appearance } from "react-native";
 
 /*
- * Light or dark mode (docs/mobile/DESIGN_GUIDE.md, "App-wide"): the phone's setting by default, or
+ * Light or dark mode: the phone's setting by default, or
  * always light or always dark. The choice is stored on this phone and applied through React
- * Native's own override, so every screen (and NativeWind's dark: classes) follows it.
+ * Native's own override, so every screen follows it.
  */
 
 export type AppearanceMode = "system" | "light" | "dark";

@@ -5,6 +5,8 @@ import { z } from "zod";
 const appConfigSchema = z.object({
   variant: z.enum(["development", "staging", "production"]),
   apiUrl: z.url({ protocol: /^https?$/ }).transform(url => url.replace(/\/+$/, "")),
+  /** Whether this build has a Google Maps key, so Android can draw maps (iPhone always can). */
+  androidMaps: z.boolean().default(false),
 }).refine(config => config.variant === "development" || config.apiUrl.startsWith("https://"), {
   message: "Staging and production builds must talk to the server over https.",
   path: ["apiUrl"],

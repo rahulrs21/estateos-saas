@@ -132,7 +132,7 @@ function Customer({ data }: { data: MobileConversation }) {
           title={conversation.lead.name}
           subtitle="Linked lead"
           icon="leads"
-          onPress={() => { router.back(); router.navigate({ pathname: "/leads/[leadId]", params: { leadId: conversation.lead!.id } }); }}
+          onPress={() => { router.back(); router.navigate({ pathname: "/lead/[leadId]", params: { leadId: conversation.lead!.id } }); }}
           accessibilityHint="Opens the lead"
         />
       ) : conversation.contact ? <ListRow title={conversation.contact.name} subtitle="Linked contact" icon="person" /> : null}

@@ -1,5 +1,7 @@
 # EstateOS Mobile: design and motion guide
 
+> **Superseded on 2026-12-15** by the Apple-style design in [`estateos-mobile-design/DESIGN_SPEC.md`](../../estateos-mobile-design/DESIGN_SPEC.md). NativeWind and React Native Reusables were removed. This guide is kept for its history.
+
 The owner's design and motion guide for the app (2026-12-14). Every new or reworked screen follows it.
 The first section records how it applies in this repository; the guide itself follows unchanged in
 substance.

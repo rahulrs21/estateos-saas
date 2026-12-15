@@ -1,60 +1,71 @@
-import { classifyDue } from "@estateos/shared/tasks";
-import { useSegments } from "expo-router";
+import { useNavigation, useSegments } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
-import { Platform, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useEffect } from "react";
 
 import { useInboxCounts } from "@/api/queries";
-import { useTasks } from "@/api/tasks";
-import { QuickActions } from "@/components/navigation/quick-actions";
-import { useTheme } from "@/design/theme";
 import { useActiveCompany } from "@/features/company/active-company";
+import { useColors } from "@/theme";
 
-/** The native tab bar's height above the safe area (UITabBar; Material 3 navigation bar). */
-const TAB_BAR_HEIGHT = Platform.OS === "ios" ? 56 : 80;
+/** Trigger names: Today is a group, so its screen is the app's home, "/". */
+const TABS = {
+  "(today)": "Today",
+  leads: "Leads",
+  inbox: "Inbox",
+  inventory: "Inventory",
+  "ask-ai": "Ask AI",
+} as const;
+type Tab = keyof typeof TABS;
+const isTab = (value: string | undefined): value is Tab => value !== undefined && value in TABS;
 
 /**
- * The platform's own tab bar (UITabBar with Liquid Glass on iOS 26, the Material navigation bar on
- * Android): tab switches happen all day, so they get the platform's behaviour and no custom motion
- * (Emil Kowalski's animate-expo standard). Inbox shows the unread count and Tasks the overdue count.
- * The floating + shows on the tabs' own screens, not over a lead or conversation opened from them.
+ * The native tab bar (DESIGN_SPEC.md, section 2): translucent, tint on the active tab, filled
+ * symbol when selected, the unread count on Inbox. Tab switches get the platform's own behaviour.
  */
 export default function TabsLayout() {
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const segments = useSegments();
+  const colors = useColors();
   const { company } = useActiveCompany();
   const unread = useInboxCounts(company.id).data?.UNREAD ?? 0;
-  const overdue = useTasks(company.id, data => data.tasks.filter(task => classifyDue(task.dueAt, new Date()) === "OVERDUE").length).data ?? 0;
-  // ["(app)", "(tabs)", "leads", "[leadId]"]: a detail screen inside a tab.
-  const detail = segments.length > 3;
+
+  // Screens pushed over the tabs (Agenda, Lead detail, Chat, Property) show "‹ Today", "‹ Leads"…:
+  // the native back button takes the previous route's title, so this route takes the active tab's.
+  // While a pushed screen is on top, the segments name it, so the title keeps the last tab's.
+  const navigation = useNavigation();
+  const segments = useSegments();
+  const tab = segments[1] === "(tabs)" ? segments[2] : undefined;
+  useEffect(() => {
+    if (isTab(tab)) navigation.setOptions({ title: TABS[tab] });
+  }, [navigation, tab]);
+
   return (
-    <View style={{ flex: 1 }}>
-      <NativeTabs tintColor={colors.primary} iconColor={{ default: colors.mutedForeground, selected: colors.primary }} backgroundColor={colors.card}>
-        <NativeTabs.Trigger name="index">
-          <NativeTabs.Trigger.Label>Dashboard</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf={{ default: "square.grid.2x2", selected: "square.grid.2x2.fill" }} md="dashboard" />
-        </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="leads">
-          <NativeTabs.Trigger.Label>Leads</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf={{ default: "person.2", selected: "person.2.fill" }} md="group" />
-        </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="inbox">
-          <NativeTabs.Trigger.Label>Inbox</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf={{ default: "tray", selected: "tray.fill" }} md="inbox" />
-          <NativeTabs.Trigger.Badge hidden={unread === 0}>{unread > 99 ? "99+" : String(unread)}</NativeTabs.Trigger.Badge>
-        </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="tasks">
-          <NativeTabs.Trigger.Label>Tasks</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf={{ default: "checklist", selected: "checklist" }} md="checklist" />
-          <NativeTabs.Trigger.Badge hidden={overdue === 0}>{overdue > 99 ? "99+" : String(overdue)}</NativeTabs.Trigger.Badge>
-        </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="account">
-          <NativeTabs.Trigger.Label>Account</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf={{ default: "person.crop.circle", selected: "person.crop.circle.fill" }} md="account_circle" />
-        </NativeTabs.Trigger>
-      </NativeTabs>
-      {detail ? null : <QuickActions bottomOffset={TAB_BAR_HEIGHT + insets.bottom + 14} />}
-    </View>
+    <NativeTabs
+      tintColor={colors.tint}
+      iconColor={{ default: colors.secondaryLabel, selected: colors.tint }}
+      labelStyle={{ default: { fontSize: 10, fontWeight: "500", color: colors.secondaryLabel }, selected: { fontSize: 10, fontWeight: "600", color: colors.tint } }}
+      backgroundColor={colors.tabBarBg}
+      blurEffect="systemChromeMaterial"
+      badgeBackgroundColor={colors.badge}
+    >
+      <NativeTabs.Trigger name="(today)">
+        <NativeTabs.Trigger.Label>{TABS["(today)"]}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} md="home" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="leads">
+        <NativeTabs.Trigger.Label>{TABS.leads}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "person.2", selected: "person.2.fill" }} md="group" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="inbox">
+        <NativeTabs.Trigger.Label>{TABS.inbox}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "bubble.left", selected: "bubble.left.fill" }} md="chat_bubble" />
+        <NativeTabs.Trigger.Badge hidden={unread === 0}>{unread > 99 ? "99+" : String(unread)}</NativeTabs.Trigger.Badge>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="inventory">
+        <NativeTabs.Trigger.Label>{TABS.inventory}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "building.2", selected: "building.2.fill" }} md="apartment" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="ask-ai">
+        <NativeTabs.Trigger.Label>{TABS["ask-ai"]}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "sparkles", selected: "sparkles" }} md="auto_awesome" />
+      </NativeTabs.Trigger>
+    </NativeTabs>
   );
 }

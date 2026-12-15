@@ -1,22 +1,10 @@
 import { Stack } from "expo-router";
 
-import { useTheme } from "@/design/theme";
+import { largeTitleOptions } from "@/navigation/options";
+import { useColors } from "@/theme";
 
-/** The Leads tab: the list, and each lead pushed on top of it, with the tab bar kept in view. */
-export default function LeadsLayout() {
-  const { colors, materials } = useTheme();
-  return (
-    <Stack
-      screenOptions={{
-        contentStyle: { backgroundColor: materials.canvas },
-        headerShadowVisible: false,
-        headerStyle: { backgroundColor: materials.canvas },
-        headerTintColor: colors.primary,
-        headerTitleStyle: { color: colors.foreground },
-      }}
-    >
-      <Stack.Screen name="index" options={{ headerShown: false, title: "Leads" }} />
-      <Stack.Screen name="[leadId]" options={{ title: "", headerBackTitle: "Leads" }} />
-    </Stack>
-  );
+/** The Leads tab: a native stack for its large title. Detail screens push over the tabs instead (see (app)/_layout.tsx). */
+export default function LeadsTabLayout() {
+  const colors = useColors();
+  return <Stack screenOptions={largeTitleOptions(colors, "Leads", colors.groupedBackground)} />;
 }

@@ -65,6 +65,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   // EXPO_PUBLIC_API_URL overrides the default, e.g. a LAN address for a physical phone in development.
   const apiUrl = process.env.EXPO_PUBLIC_API_URL || settings.apiUrl;
   if (!apiUrl) throw new Error(`The ${variant} variant needs EXPO_PUBLIC_API_URL (the EstateOS server it talks to).`);
+  const androidMapsKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY?.trim() || null;
   if (variant !== "development" && !apiUrl.startsWith("https://")) throw new Error(`The ${variant} variant must use an https:// API URL.`);
 
   return {
@@ -124,9 +125,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // React Native's default Kotlin 2.2 compiler cannot read. Kotlin 2.3 reads it; Expo then
       // picks KSP 2.3.x by itself.
       ["expo-build-properties", { ios: { useFrameworks: "dynamic" }, android: { kotlinVersion: "2.3.21" } }],
-      // So the Android build fits EAS's machine with Skia: fewer workers, in-process Kotlin, and only
-      // the processor types needed (development builds run on real 64-bit phones).
+      // So the Android build fits EAS's machine: fewer workers, in-process Kotlin, and only the
+      // processor types needed (development builds run on real 64-bit phones).
       ["./plugins/with-gradle-memory", { architectures: variant === "development" ? "arm64-v8a" : "armeabi-v7a,arm64-v8a" }],
+      // Property detail's map: Apple Maps on iPhone (no key). Android draws Google Maps, which needs a
+      // Maps SDK for Android key restricted to this app ID; until GOOGLE_MAPS_ANDROID_API_KEY is set
+      // for the build, Android shows the place name instead of a map (extra.androidMaps).
+      ["react-native-maps", androidMapsKey ? { androidGoogleMapsApiKey: androidMapsKey } : {}],
       [
         "expo-splash-screen",
         {
@@ -145,6 +150,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       variant,
       apiUrl,
       firebaseProject: settings.firebaseProject,
+      androidMaps: Boolean(androidMapsKey),
       eas: { projectId: "ccbba11e-33b5-4321-b7af-6c2e1b73c02e" },
     },
   };

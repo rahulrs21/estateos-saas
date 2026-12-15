@@ -133,6 +133,7 @@ These reads run as the signed-in member, so the database applies the inbox visib
 - Tasks tab (badge: overdue count): the member's pending lead follow-ups and work tasks, and the team queue (unassigned work tasks) for owners, admins and managers, grouped as on the web (Overdue, Due today, Next 7 days, Later; `classifyDue`, Dubai calendar days, shared through `@estateos/shared/tasks`). Filters: All, Follow-ups, Work tasks, Team queue. Each row shows what the task is about, when it is due ("Today, 3:00 PM · in 1 h") and whether a workflow created it; the round button completes it at once (and puts it back, with the reason, if the server refuses), and the rest opens the lead.
 - `GET /api/mobile/tasks`: built by `toMobileTasks()` (`src/modules/mobile/tasks.ts`) from the web's own `listMyTasks()`, which runs as the member, so the database decides what each one sees. Completing uses the web's endpoints: `POST /api/leads/[leadId]/follow-ups/[followUpId]/complete` and `POST /api/tasks/work/[taskId]/complete`.
 - Home's "Open tasks" comes from the same list and opens the Tasks tab.
+- In the 2026-12-15 redesign the Tasks tab became **Agenda**, opened from Today. It uses the same endpoint and completion rules (see [Apple-style redesign](#apple-style-redesign-2026-12-15)).
 
 ## Push notifications (M5)
 
@@ -185,26 +186,33 @@ Account → Security → App lock (off by default). When on, EstateOS asks for F
 
 `src/app/welcome.tsx` is the app's version of the website's landing page (`src/modules/marketing/components/landing`): the same headline ("Your agency, connected."), four of its messages as swipeable cards, **Sign in**, and **Learn more about EstateOS**, which opens the website (the origin of the API address) in the in-app browser. It is the first screen of the signed-out group in `src/app/_layout.tsx`, so it shows on first launch and after signing out (with the sign-out reason, if any); the EstateOS mark on the sign-in form leads back to it, as the website's logo leads to its landing page. There is no sign-up in the app: companies join on the website or by invitation (store rules on steering people to sign up or pay outside the app). `src/design/brand-mark.tsx` draws the EstateOS mark from the web's `icon.svg` grid.
 
-### Dashboard and the NativeWind design system
+### Apple-style redesign (2026-12-15)
 
-The design rules for every screen are in [mobile/DESIGN_GUIDE.md](mobile/DESIGN_GUIDE.md): NativeWind with the web's tokens (generated into `src/global.css` by `scripts/build-theme.mjs`), React Native Reusables in `src/components/ui`, and the motion principles. Screens move over one at a time; the first is the **Dashboard** tab (formerly Home).
+The owner's new design replaces the earlier UI completely. Its source of truth is [`estateos-mobile-design/DESIGN_SPEC.md`](../estateos-mobile-design/DESIGN_SPEC.md), with a screenshot and the exact markup for each of the 11 screens. It follows Apple's Human Interface Guidelines: large titles, inset grouped lists, the system font, native controls, and the EstateOS green as the one brand colour.
 
-- **Data:** `GET /api/mobile/dashboard?range=today|7d|30d|90d|1y` returns the web dashboard's own figures (`loadDashboard` in `src/modules/dashboard/server/dashboard-data.ts`, with its role rules) in the shape `src/modules/mobile/dashboard.ts` checks; each section fails on its own. Tests: `tests/mobile-dashboard.test.ts`.
-- **Screen:** the web's greeting banner (its Unsplash photos, bundled in `assets/images/banner`, one per day), KPI cards (new leads, won, tasks due in 7 days, in negotiation) with their change and bars, the 30-day lead performance chart (victory-native on Skia: press and drag to scrub with a tooltip and a tick per day; the line draws in only after the period changes; period tabs with a sliding indicator; the web's four summary figures), lead sources as a donut with bars, recent activity and recent leads. The hero gives way to a compact blurred bar on scroll.
+- **Tokens:** `apps/mobile/src/theme/tokens.ts` holds every colour, type style, size, radius and inset. The light values are the spec's, value for value. Dark mode is not in the spec, so it uses the matching iOS dark system colours and a lighter green (`#2FBF98`), because `#0A7C62` on a dark card is only about 3.3:1. `src/theme/tokens.test.ts` checks that every text colour reaches 4.5:1 on its backgrounds. `useColors()` in `src/theme` follows the phone, or the Appearance choice in Account. The one exception is placeholder text: the spec's `#8A8A8E` is about 3.4:1 on white, and is kept as designed.
+- **Navigation** (`src/app/(app)`):
+  - **Tabs:** native tabs (Today, Leads, Inbox, Inventory and Ask AI), each a native stack with an iOS large title. Today is the `(today)` group, so it is `/`.
+  - **Pushed over the tabs:** Agenda, Lead detail (`/lead/[leadId]`), Chat (`/chat/[conversationId]`) and Property detail (`/property/[propertyId]`) are pushed on the signed-in stack, which hides the tab bar as the design shows. Their back buttons show the tab's name: the tabs layout gives its route the active tab's title.
+  - **Modal and sheet:** Account opens as a modal with Done, and New Lead as a form sheet with a grabber.
+  - **Header styles** live in `src/navigation/options.ts`. Large titles are iOS-only (`headerLargeTitleEnabled` in SDK 58; `headerLargeTitle` is deprecated).
+- **Removed:** NativeWind and Tailwind, React Native Reusables (`src/components`), the Dashboard and its Skia charts (`@shopify/react-native-skia`, `victory-native`), `@gorhom/bottom-sheet`, the floating + menu and the swipe rows. `src/design` stays until the kept modals and the signed-out screens are restyled.
+- **Added packages (a new development build is needed):** `@react-native-segmented-control/segmented-control` and `react-native-maps`.
+  - **iPhone maps:** Apple Maps, no key needed.
+  - **Android maps:** Google Maps, which needs a Maps SDK for Android key restricted to the app ID, given to the build as `GOOGLE_MAPS_ANDROID_API_KEY`. Without it, `extra.androidMaps` is false and Android shows the place name instead of a map.
+- **Demo data:** `src/mocks/` holds the design's demo data, word for word. It is for the component gallery and tests only; screens read the server.
+- **Interested leads** on Property detail are not served yet. Reading shortlists from the property's side needs a new SQL Connect query and a connector deploy.
 
-### App-wide interactions
+### Inventory (read-only)
 
-- **Tab bar:** the platform's own (`NativeTabs`; Liquid Glass on iOS 26), with the Inbox (unread) and Tasks (overdue) badges. A custom animated bar was tried and removed: tab switches happen all day and get no custom motion (see the motion standard in [mobile/DESIGN_GUIDE.md](mobile/DESIGN_GUIDE.md)).
-- **Floating +** (`quick-actions.tsx`): on the tabs' own screens (hidden on a lead or conversation opened from them); it turns into a ×, dims the screen and fans out New lead, Talk to your CRM (opens the Copilot in voice mode, `?voice=1`) and Ask AI. Only actions the phone can really do: there is no endpoint yet to create a task, log a call or book a viewing from here.
-- **Swipe actions** (`src/components/motion/swipe-row.tsx`, Gesture Handler's `ReanimatedSwipeable`): on a lead, swipe right for Call and WhatsApp, left for Assign (owners, admins, managers) and Archive (owners and admins, after a confirmation, through the web's `POST /api/leads/[id]/archive`); on a task, swipe right to complete with a success tick. The buttons scale in, with a tick when fully open; screen readers get the same actions on the row.
-- **Bottom sheets:** `@gorhom/bottom-sheet` (JavaScript only, provider in the root layout); the dashboard's period opens one.
-- **Messages** slide down with a spring and can be swiped up or sideways to dismiss.
-- **Appearance:** Account → Appearance (System, Light, Dark) with a sliding segmented control; stored on the phone (`appearance.json`) and applied with `Appearance.setColorScheme`, so every screen and NativeWind follow it.
-- **Under Jest,** Gesture Handler is replaced by a small stand-in in `jest.setup.js` (its real module starts native bindings that fail there).
+- `GET /api/mobile/inventory?view=properties|listings&search=&propertyStatus=&listingStatus=&page=` returns one page of one segment, and both segments' counts (the other segment is counted with a one-row read).
+- `GET /api/mobile/inventory/properties/[propertyId]` returns Property detail.
+
+Both are built from the web's own inventory reads (`src/modules/inventory/server`), so tenant scope and role rules are unchanged; managers are refused, as on the web. `src/modules/mobile/inventory.ts` holds the schemas the app parses, shared through `@estateos/shared/mobile`. Unknown query parameters are refused, so a client cannot name an organization. Internal notes, raw coordinates and Google place IDs never leave the server. The location is the web's mode-aware display location: exact for owners and admins or when the property shows it exactly, an area when approximate, and nothing when hidden. Photos load from the existing `/api/inventory/media/[id]/content` with the bearer token. Tests: `tests/mobile-inventory.test.ts`.
 
 ### Motion
 
-Motion follows Emil Kowalski's `animate-expo` standard (summarised in [mobile/DESIGN_GUIDE.md](mobile/DESIGN_GUIDE.md); constants in `src/lib/motion.ts`, pieces in `src/design/motion.tsx` and `src/components/motion/`). Screens opened all day are still: no entrances, count-ups or ambient light on the Dashboard, Leads, Inbox or Tasks, and never an entrance on a list row. Every pressable uses `PressableScale` (0.97 in 120 ms, ease-out, a CSS transition). Occasional things animate briefly (the floating + menu, messages, sheets, the period indicator: 200 to 250 ms, ease-out or ease-in-out), springs only settle after a finger lets go, and haptics mark commits. The welcome screen (rare) keeps its delight: the drifting light, the headline rising word by word, the sample notifications arriving and the cards that follow the swipe. Everything respects Reduce Motion, and iPhones run animations at 120 fps (`CADisableMinimumFrameDurationOnPhone`).
+The design asks for no unnecessary animation. Press feedback: rows highlight with `rowPressed` and buttons dim to 70% (`PRESSED_OPACITY`). Native navigation, sheets and controls keep the platform's own motion. `src/lib/motion.ts` and `src/design/motion.tsx` remain for the screens not yet restyled. Everything respects Reduce Motion, and iPhones run animations at 120 fps (`CADisableMinimumFrameDurationOnPhone`).
 
 ### UI flows (Maestro)
 

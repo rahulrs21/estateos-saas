@@ -5,7 +5,12 @@ describe("parseAppConfig", () => {
     expect(parseAppConfig({ variant: "development", apiUrl: "http://10.0.2.2:3000/" })).toEqual({
       variant: "development",
       apiUrl: "http://10.0.2.2:3000",
+      androidMaps: false,
     });
+  });
+
+  it("knows when the build has a Google Maps key for Android", () => {
+    expect(parseAppConfig({ variant: "development", apiUrl: "http://localhost:3000", androidMaps: true }).androidMaps).toBe(true);
   });
 
   it("accepts staging over https", () => {

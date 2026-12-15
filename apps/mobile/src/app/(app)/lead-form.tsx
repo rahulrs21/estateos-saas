@@ -119,7 +119,7 @@ function LeadEditor({ form, title }: { form: MobileLeadForm; title: string }) {
         toast(saved.notice ? `${done}. ${saved.notice}` : done);
         router.back();
         // From a conversation, the member stays in the inbox; otherwise the new lead opens.
-        if (saved.leadId && !form.fromConversation) router.push({ pathname: "/leads/[leadId]", params: { leadId: saved.leadId } });
+        if (saved.leadId && !form.fromConversation) router.push({ pathname: "/lead/[leadId]", params: { leadId: saved.leadId } });
       },
       onError: error => {
         setMessage(error instanceof ApiError ? error.message : "The lead could not be saved. Try again.");

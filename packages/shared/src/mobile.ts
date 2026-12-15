@@ -8,3 +8,4 @@ export * from "../../../src/modules/mobile/tasks";
 export * from "../../../src/modules/mobile/notifications";
 export * from "../../../src/modules/mobile/copilot";
 export * from "../../../src/modules/mobile/dashboard";
+export * from "../../../src/modules/mobile/inventory";

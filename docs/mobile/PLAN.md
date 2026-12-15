@@ -153,6 +153,16 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
 
 **Design overhaul (2026-12-14, owner's guide: [DESIGN_GUIDE.md](DESIGN_GUIDE.md)):** NativeWind 4.2.7 + Tailwind 3.4 + React Native Reusables set up (tokens generated from the web's `globals.css`), and the Dashboard rebuilt on it with `GET /api/mobile/dashboard` (Skia charts; needs a new development build). App-wide interactions done (custom tab bar, floating + with quick actions, swipe actions on leads and tasks, bottom sheets, swipeable messages, appearance switch). Next, in order: Leads, Inbox and Tasks moved to NativeWind with the guide's animations, onboarding, Assign, Pipeline, Listings and map, and the Deal record (sample data in development builds only until the server has deals).
 
+**Apple-style redesign (2026-12-15, the owner's [DESIGN_SPEC.md](../../estateos-mobile-design/DESIGN_SPEC.md); details in [../MOBILE_APP.md](../MOBILE_APP.md#apple-style-redesign-2026-12-15)):** it replaces the NativeWind design above.
+
+- **Step 1, done:** the tokens, the new navigation with placeholder screens, the demo data in `src/mocks/`, and the read-only `/api/mobile/inventory` endpoints. NativeWind, Skia, the bottom sheet and the old screens were removed. Segmented control and maps were added, so a new development build is needed.
+- **Decisions (owner, 2026-12-15):**
+  - Screens use the server's data; mocks are for the gallery and tests only.
+  - Dark mode uses iOS dark colours.
+  - The flows the design does not show (stage, follow-up, assignment, notes, conversation details and templates, attachments, notifications, company switcher, voice, app lock, sign-in) stay, restyled.
+  - Android maps wait for a Google Maps key.
+- **Next, in order:** the shared components (section 3 of the spec) with a temporary component gallery, then the 11 screens one at a time, then the final check against the screenshots.
+
 **Next:** the owner decisions marked **(check)** in STORE_LISTING.md; screenshots once the demo company exists.
 
 **Needs the owner:** the paid Apple and Google accounts, confirmed app IDs, the staging app in Firebase, a production Firebase project and API URL; then staging and production EAS builds, TestFlight and Play internal testing.

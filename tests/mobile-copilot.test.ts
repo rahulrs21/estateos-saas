@@ -37,7 +37,7 @@ test("errors arrive with whether a retry can help", () => {
 });
 
 test("lead cards open the lead on the phone; inventory cards stay on the web", () => {
-  assert.deepEqual(cardRoute(card), { pathname: "/leads/[leadId]", params: { leadId: lead } });
+  assert.deepEqual(cardRoute(card), { pathname: "/lead/[leadId]", params: { leadId: lead } });
   assert.equal(cardRoute({ kind: "property", link: `/properties/${lead}` }), null);
   assert.equal(cardRoute({ kind: "lead", link: "/leads/not-a-uuid" }), null);
 });

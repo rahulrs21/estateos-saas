@@ -23,7 +23,7 @@ const PushContext = createContext<PushValue | null>(null);
 
 /** Where a tapped notification leads: the lead, the inbox, or the notification list. */
 export function pushDestination(data: PushData) {
-  if (data.leadId) return { pathname: "/leads/[leadId]" as const, params: { leadId: data.leadId } };
+  if (data.leadId) return { pathname: "/lead/[leadId]" as const, params: { leadId: data.leadId } };
   if (data.type === "INBOX_MESSAGE" || data.type === "INBOX_ASSIGNED") return { pathname: "/inbox" as const };
   return { pathname: "/notifications" as const };
 }

@@ -95,9 +95,9 @@ export const copilotConversationSchema = z.object({
 export type CopilotConversation = z.infer<typeof copilotConversationSchema>;
 
 /** The phone's screen for a card's record: leads open in the app; inventory stays on the web for now. */
-export function cardRoute(card: Pick<CopilotCard, "kind" | "link">): { pathname: "/leads/[leadId]"; params: { leadId: string } } | null {
+export function cardRoute(card: Pick<CopilotCard, "kind" | "link">): { pathname: "/lead/[leadId]"; params: { leadId: string } } | null {
   const lead = /^\/leads\/([0-9a-f-]{36})$/.exec(card.link);
-  return card.kind === "lead" && lead ? { pathname: "/leads/[leadId]", params: { leadId: lead[1]! } } : null;
+  return card.kind === "lead" && lead ? { pathname: "/lead/[leadId]", params: { leadId: lead[1]! } } : null;
 }
 
 /** Suggestions for an empty chat, from the questions the Copilot is built for (docs/AI_COPILOT.md). */

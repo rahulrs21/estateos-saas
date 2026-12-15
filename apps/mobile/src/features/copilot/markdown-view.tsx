@@ -13,7 +13,7 @@ const LEAD_LINK = /^\/leads\/([0-9a-f-]{36})$/;
 export function linkAction(href: string, external: boolean): (() => void) | null {
   if (external) return () => { void Linking.openURL(href); };
   const lead = LEAD_LINK.exec(href);
-  if (lead) return () => router.navigate({ pathname: "/leads/[leadId]", params: { leadId: lead[1]! } });
+  if (lead) return () => router.navigate({ pathname: "/lead/[leadId]", params: { leadId: lead[1]! } });
   return null;
 }
 

@@ -7,11 +7,11 @@ import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-nat
 import { ApiError } from "@/api/client";
 import { useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications } from "@/api/notifications";
 import { Icon, type IconName } from "@/design/icon";
+import { Skeleton } from "@/design/skeleton";
 import { EmptyState, ErrorState } from "@/design/states";
 import { Text } from "@/design/text";
 import { elevation, shape, useTheme, type Theme } from "@/design/theme";
 import { useActiveCompany } from "@/features/company/active-company";
-import { LeadRowSkeleton } from "@/features/leads/lead-row";
 import { compactTime } from "@/lib/dates";
 
 const KIND: Record<NotificationType, { icon: IconName; tone: keyof Theme["tiles"] }> = {
@@ -38,7 +38,7 @@ export default function NotificationsScreen() {
 
   function open(item: MobileNotification) {
     if (!item.readAt) markRead.mutate(item.id);
-    if (item.lead) router.navigate({ pathname: "/leads/[leadId]", params: { leadId: item.lead.id } });
+    if (item.lead) router.navigate({ pathname: "/lead/[leadId]", params: { leadId: item.lead.id } });
     else if (item.type === "INBOX_MESSAGE" || item.type === "INBOX_ASSIGNED") router.navigate("/inbox");
   }
 
@@ -60,7 +60,7 @@ export default function NotificationsScreen() {
         }}
       />
       {list.isPending ? (
-        <View style={styles.loading}>{Array.from({ length: 6 }, (_, index) => <LeadRowSkeleton key={index} />)}</View>
+        <View style={styles.loading}>{Array.from({ length: 6 }, (_, index) => <View key={index} style={styles.skeletonRow}><Skeleton width="60%" /><Skeleton width="85%" height={12} /></View>)}</View>
       ) : list.isError ? (
         <ErrorState message={list.error instanceof ApiError ? list.error.message : "Notifications did not load."} onRetry={() => list.refetch()} retrying={list.isRefetching} />
       ) : (
@@ -103,6 +103,7 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   loading: { paddingTop: spacing[2] },
+  skeletonRow: { gap: spacing[2], paddingHorizontal: spacing[4], paddingVertical: spacing[3] },
   list: { paddingVertical: spacing[3], paddingBottom: spacing[12] },
   cell: { paddingHorizontal: spacing[4], paddingVertical: 5 },
   card: { flexDirection: "row", alignItems: "flex-start", gap: spacing[3], padding: spacing[3] + 2, minHeight: minTouchTarget + 16, borderRadius: shape.card, borderCurve: "continuous", borderWidth: StyleSheet.hairlineWidth },

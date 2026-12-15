@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New lead</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0A7C62;text-decoration:none}a:hover{color:#075A47}
+button,input{font:inherit}
+input::placeholder{color:#8A8A8E}
+</style>
+</helmet>
+<div style="width:390px;height:844px;position:relative;overflow:hidden;background:#000000;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif;color:#000000;-webkit-font-smoothing:antialiased">
+
+<div aria-hidden="true" style="position:absolute;top:47px;left:12px;right:12px;height:60px;border-radius:12px 12px 0 0;background:#8A8A8E"></div>
+
+<section aria-label="New lead" style="position:absolute;top:57px;left:0;right:0;bottom:0;background:#F2F2F7;border-radius:12px 12px 0 0;display:flex;flex-direction:column">
+<div style="display:flex;justify-content:center;padding-top:6px"><span style="width:36px;height:5px;border-radius:3px;background:#C7C7CC"></span></div>
+<header style="display:flex;justify-content:space-between;align-items:center;height:48px;padding:0 8px">
+<a href="iosToday.dc.html" style="height:44px;display:flex;align-items:center;padding:0 8px;font-size:17px">Cancel</a>
+<h1 style="margin:0;font-size:17px;font-weight:600">New Lead</h1>
+<a href="iosLead.dc.html" style="height:44px;display:flex;align-items:center;padding:0 8px;font-size:17px;font-weight:600">Add</a>
+</header>
+
+<div style="flex:1;overflow:hidden;padding:8px 16px 0;display:flex;flex-direction:column;gap:22px">
+<div style="background:#FFFFFF;border-radius:12px;overflow:hidden">
+<label style="display:flex;height:44px;align-items:center;padding:0 16px"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">First name</span><input placeholder="First name" style="border:0;outline:0;background:transparent;flex:1;font-size:17px;min-width:0"></label>
+<div style="height:0.5px;background:rgba(60,60,67,0.29);margin-left:16px"></div>
+<label style="display:flex;height:44px;align-items:center;padding:0 16px"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Last name</span><input placeholder="Last name" style="border:0;outline:0;background:transparent;flex:1;font-size:17px;min-width:0"></label>
+<div style="height:0.5px;background:rgba(60,60,67,0.29);margin-left:16px"></div>
+<label style="display:flex;height:44px;align-items:center;gap:10px;padding:0 16px"><span style="font-size:17px;color:#0A7C62;display:flex;align-items:center;gap:4px">+971<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Mobile number</span><input placeholder="Mobile" style="border:0;outline:0;background:transparent;flex:1;font-size:17px;min-width:0"></label>
+<div style="height:0.5px;background:rgba(60,60,67,0.29);margin-left:16px"></div>
+<label style="display:flex;height:44px;align-items:center;padding:0 16px"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Email</span><input placeholder="Email" style="border:0;outline:0;background:transparent;flex:1;font-size:17px;min-width:0"></label>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:6px">
+<h2 style="margin:0 16px;font-size:13px;font-weight:400;color:#6C6C70;letter-spacing:0.02em">REQUIREMENTS</h2>
+<div style="background:#FFFFFF;border-radius:12px;overflow:hidden">
+<div style="padding:8px 16px"><div role="tablist" aria-label="Transaction" style="display:flex;background:rgba(118,118,128,0.12);border-radius:9px;padding:2px">
+<sc-for list="{{deal}}" as="s" hint-placeholder-count="2">
+<sc-if value="{{s.on}}" hint-placeholder-val="{{false}}"><button role="tab" aria-selected="true" onClick="{{s.pick}}" style="flex:1;height:28px;border:0;border-radius:7px;background:#FFFFFF;box-shadow:0 3px 8px rgba(0,0,0,0.12);font-size:13px;font-weight:600;cursor:pointer;padding:0">{{s.label}}</button></sc-if>
+<sc-if value="{{s.off}}" hint-placeholder-val="{{true}}"><button role="tab" aria-selected="false" onClick="{{s.pick}}" style="flex:1;height:28px;border:0;border-radius:7px;background:transparent;font-size:13px;font-weight:500;cursor:pointer;padding:0">{{s.label}}</button></sc-if>
+</sc-for>
+</div></div>
+<div style="height:0.5px;background:rgba(60,60,67,0.29);margin-left:16px"></div>
+<button style="width:100%;height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 16px;border:0;background:transparent;font-size:17px;cursor:pointer"><span>Property type</span><span style="display:flex;align-items:center;gap:6px;color:#6C6C70">Townhouse<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#6C6C70" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 9 5-5 5 5M7 15l5 5 5-5"/></svg></span></button>
+<div style="height:0.5px;background:rgba(60,60,67,0.29);margin-left:16px"></div>
+<button style="width:100%;height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 16px;border:0;background:transparent;font-size:17px;cursor:pointer"><span>Budget</span><span style="display:flex;align-items:center;gap:6px;color:#6C6C70">AED 2M – 3M<svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="#C4C4C6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1.5 6 6-6 6"/></svg></span></button>
+<div style="height:0.5px;background:rgba(60,60,67,0.29);margin-left:16px"></div>
+<button style="width:100%;height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 16px;border:0;background:transparent;font-size:17px;cursor:pointer"><span>Area</span><span style="display:flex;align-items:center;gap:6px;color:#6C6C70">Yas Island<svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="#C4C4C6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1.5 6 6-6 6"/></svg></span></button>
+</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="background:#FFFFFF;border-radius:12px;overflow:hidden">
+<button style="width:100%;height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 16px;border:0;background:transparent;font-size:17px;cursor:pointer"><span>Assign to</span><span style="display:flex;align-items:center;gap:6px;color:#6C6C70">Bany Cart<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#6C6C70" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 9 5-5 5 5M7 15l5 5 5-5"/></svg></span></button>
+<div style="height:0.5px;background:rgba(60,60,67,0.29);margin-left:16px"></div>
+<div style="height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 16px;font-size:17px">
+<span id="fu-label">Schedule follow-up</span>
+<button role="switch" aria-checked="{{fuState}}" aria-labelledby="fu-label" onClick="{{toggle}}" style="width:51px;height:31px;border:0;border-radius:16px;padding:2px;cursor:pointer;background:{{switchBg}};display:flex;justify-content:{{knobSide}}"><span style="width:27px;height:27px;border-radius:14px;background:#FFFFFF;box-shadow:0 3px 8px rgba(0,0,0,0.15),0 1px 1px rgba(0,0,0,0.16)"></span></button>
+</div>
+<sc-if value="{{fu}}" hint-placeholder-val="{{true}}">
+<div style="height:0.5px;background:rgba(60,60,67,0.29);margin-left:16px"></div>
+<div style="height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 16px;font-size:17px"><span>Remind me</span><span style="display:flex;gap:6px"><span style="background:rgba(118,118,128,0.12);border-radius:7px;padding:5px 10px;font-size:17px">16 Dec 2026</span><span style="background:rgba(118,118,128,0.12);border-radius:7px;padding:5px 10px;font-size:17px">10:00</span></span></div>
+</sc-if>
+</div>
+<p style="margin:0 16px;font-size:13px;line-height:18px;color:#6C6C70">The lead lands in Leads as New. EstateOS AI scores it once the details are in.</p>
+</div>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { buy: 0, fu: true }; }
+  renderVals() {
+    const labels = ['Buy', 'Rent'];
+    const fu = this.state.fu;
+    return {
+      deal: labels.map((label, k) => ({ label, on: k === this.state.buy, off: k !== this.state.buy, pick: () => this.setState({ buy: k }) })),
+      fu, fuState: fu ? 'true' : 'false',
+      switchBg: fu ? '#34C759' : 'rgba(120,120,128,0.16)',
+      knobSide: fu ? 'flex-end' : 'flex-start',
+      toggle: () => this.setState({ fu: !fu })
+    };
+  }
+}
+</script>
+</body>
+</html>

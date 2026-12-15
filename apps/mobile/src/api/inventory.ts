@@ -1,0 +1,75 @@
+import {
+  mobileInventoryListSchema,
+  mobilePropertyDetailSchema,
+  type MobileInventoryList,
+  type MobileInventoryQuery,
+} from "@estateos/shared/mobile";
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { useIdentity, useSession } from "@/auth/session";
+
+import { inCompany, isLeadId, queryString } from "./leads";
+
+/*
+ * Inventory in the active company, read-only (GET /api/mobile/inventory). Keys start with the
+ * company ID, so switching company drops them: [companyId, "inventory", "list", filters] and
+ * [companyId, "inventory", "property", propertyId].
+ */
+
+export interface InventoryFilters {
+  view: MobileInventoryQuery["view"];
+  search: string;
+  propertyStatus: MobileInventoryQuery["propertyStatus"] | null;
+  listingStatus: MobileInventoryQuery["listingStatus"] | null;
+}
+
+/** The design's default: "Available" properties and listings on the market. */
+export const DEFAULT_INVENTORY_FILTERS: InventoryFilters = { view: "properties", search: "", propertyStatus: "AVAILABLE", listingStatus: "ACTIVE" };
+
+export const inventoryKeys = {
+  all: (companyId: string) => [companyId, "inventory"] as const,
+  list: (companyId: string, filters: InventoryFilters) => [companyId, "inventory", "list", filters] as const,
+  property: (companyId: string, propertyId: string) => [companyId, "inventory", "property", propertyId] as const,
+};
+
+export function inventoryListPath(filters: InventoryFilters, page: number) {
+  return `/api/mobile/inventory?${queryString({
+    view: filters.view,
+    search: filters.search.trim(),
+    propertyStatus: filters.propertyStatus,
+    listingStatus: filters.listingStatus,
+    page,
+  })}`;
+}
+
+/** Property IDs are UUIDs, like lead IDs; anything else never reaches the server. */
+export const isPropertyId = isLeadId;
+
+/** A photo's address on the server; the image request carries the bearer token. */
+export const inventoryMediaPath = (mediaId: string) => `/api/inventory/media/${encodeURIComponent(mediaId)}/content`;
+
+export function useInventory(companyId: string, filters: InventoryFilters) {
+  const { api } = useSession();
+  const { uid } = useIdentity();
+  const queryClient = useQueryClient();
+  return useInfiniteQuery({
+    queryKey: inventoryKeys.list(companyId, filters),
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) =>
+      inCompany(await api.request(inventoryListPath(filters, pageParam), { schema: mobileInventoryListSchema, signal }), companyId, queryClient, uid),
+    getNextPageParam: (last: MobileInventoryList) => (last.hasNext ? last.page + 1 : undefined),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useProperty(companyId: string, propertyId: string) {
+  const { api } = useSession();
+  const { uid } = useIdentity();
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: inventoryKeys.property(companyId, propertyId),
+    enabled: isPropertyId(propertyId),
+    queryFn: async ({ signal }) =>
+      inCompany(await api.request(`/api/mobile/inventory/properties/${propertyId}`, { schema: mobilePropertyDetailSchema, signal }), companyId, queryClient, uid),
+  });
+}
