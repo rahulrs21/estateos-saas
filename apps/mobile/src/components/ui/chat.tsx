@@ -113,18 +113,13 @@ export function SuggestedReplyChip({ label, onPress, flex }: ChipProps) {
   );
 }
 
-/** A suggested question in Ask AI: 34 tall, white, label text. */
+/** A suggested question in Ask AI: a 36 pt mint pill with tint text. */
 export function SuggestionChip({ label, onPress }: ChipProps) {
   const colors = useColors();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed }) => [styles.suggestion, { backgroundColor: colors.surface }, pressed ? styles.pressed : null]}
-    >
-      <Text variant="subhead" numberOfLines={1}>{label}</Text>
-    </Pressable>
+    <PressScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.suggestion, { backgroundColor: colors.circleFill }]}>
+      <Text variant="subhead" weight="500" color="tint" numberOfLines={1}>{label}</Text>
+    </PressScale>
   );
 }
 
@@ -156,6 +151,7 @@ export interface ComposerProps {
 /** The message box at the bottom of Chat and Ask AI. */
 export function Composer({ value, onChangeText, placeholder, accessibilityLabel, onSend, onMic, onAttach, variant = "chat", sending = false, inputRef, maxLength, editable = true, sendEnabled, onStop }: ComposerProps) {
   const colors = useColors();
+  const dark = useScheme() === "dark";
   const canSend = (sendEnabled ?? value.trim().length > 0) && !sending;
   const input = (
     <TextInput
@@ -178,26 +174,27 @@ export function Composer({ value, onChangeText, placeholder, accessibilityLabel,
   ) : null;
 
   if (variant === "ai") {
+    // Ask AI in the rich look: one floating white pill with the mic and a round green send button.
     return (
-      <View style={[styles.aiBox, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+      <View style={[styles.aiBox, { backgroundColor: colors.surface }, dark ? { borderWidth: hairline, borderColor: colors.cardBorder } : bubbleShape.shadow]}>
         {input}
         {mic}
         {sending && onStop ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Stop the answer" onPress={onStop} hitSlop={4} style={({ pressed }) => [styles.send, { backgroundColor: colors.tint }, pressed ? styles.pressed : null]}>
+          <PressScale accessibilityRole="button" accessibilityLabel="Stop the answer" onPress={onStop} hitSlop={4} style={[styles.round, { backgroundColor: colors.tint }]}>
             <Glyph name="stop" size={14} color={colors.onTint} />
-          </Pressable>
+          </PressScale>
         ) : (
-          <Pressable
+          <PressScale
             accessibilityRole="button"
             accessibilityLabel="Send"
             accessibilityState={{ disabled: !canSend }}
             disabled={!canSend}
             onPress={onSend}
             hitSlop={4}
-            style={({ pressed }) => [styles.send, { backgroundColor: colors.tint }, pressed ? styles.pressed : null, canSend ? null : styles.dim]}
+            style={[styles.round, { backgroundColor: colors.tint }, canSend ? null : styles.dim]}
           >
             <Glyph name="arrowUp" size={18} color={colors.onTint} weight="bold" />
-          </Pressable>
+          </PressScale>
         )}
       </View>
     );
@@ -236,11 +233,10 @@ const styles = StyleSheet.create({
   repliesLabel: { flexDirection: "row", alignItems: "center", gap: 5, paddingLeft: 4 },
   replyChip: { height: 40, borderRadius: 20, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   shrink: { flexShrink: 1 },
-  suggestion: { height: 34, borderRadius: 17, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  suggestion: { height: 36, borderRadius: 18, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   input: { flex: 1, minWidth: 0, paddingTop: 7, paddingBottom: 7, maxHeight: 120, lineHeight: undefined },
   iconButton: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  aiBox: { flexDirection: "row", alignItems: "flex-end", gap: 8, borderRadius: 22, borderWidth: hairline, paddingVertical: 4, paddingRight: 4, paddingLeft: 16 },
-  send: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  aiBox: { flexDirection: "row", alignItems: "flex-end", gap: 6, borderRadius: 26, borderCurve: "continuous", paddingVertical: 6, paddingRight: 6, paddingLeft: 18 },
   chatRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   chatField: { flex: 1, minHeight: 40, flexDirection: "row", alignItems: "center", borderRadius: 20, borderCurve: "continuous", paddingHorizontal: 14 },

@@ -9,6 +9,7 @@ import { allowanceLine } from "./ask-ai-model";
 const mockSend = jest.fn();
 const mockStop = jest.fn();
 const mockReset = jest.fn();
+const mockPush = jest.fn();
 const mockVoiceStart = jest.fn();
 let mockStatus: unknown;
 let mockBusy = false;
@@ -17,9 +18,10 @@ let mockItems: CopilotItem[] = [];
 jest.mock("@/auth/session", () => ({}));
 jest.mock("@/design/toast", () => ({ useToast: () => jest.fn() }));
 jest.mock("expo-router", () => ({
-  router: { push: jest.fn(), navigate: jest.fn() },
+  router: { push: (...args: unknown[]) => mockPush(...args), navigate: jest.fn() },
   Stack: { Screen: () => null },
   useLocalSearchParams: () => ({}),
+  useFocusEffect: () => undefined,
 }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "AGENT" } }) }));
 jest.mock("@tanstack/react-query", () => ({ ...jest.requireActual("@tanstack/react-query"), useQueryClient: () => ({ invalidateQueries: jest.fn() }) }));
@@ -74,6 +76,18 @@ describe("Ask AI", () => {
     expect(screen.queryByRole("button", { name: "Summarize today's lead follow-ups" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Stop the answer" }));
     expect(mockStop).toHaveBeenCalled();
+  });
+
+  it("welcomes an empty chat, opens History, and starts a new chat from the header", async () => {
+    await renderAskAi();
+    expect(screen.getByText("How can I help today?")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "History" }));
+    expect(mockPush).toHaveBeenCalledWith("/copilot-history");
+    mockItems = [{ key: "q", role: "user", text: "Who is overdue?", cards: [], tools: [], status: "done", error: null }];
+    await renderAskAi();
+    expect(screen.queryByText("How can I help today?")).toBeNull();
+    await fireEvent.press(screen.getAllByRole("button", { name: "New chat" }).at(-1)!);
+    expect(mockReset).toHaveBeenCalled();
   });
 
   it("offers voice only when the server has it set up", async () => {

@@ -31,7 +31,7 @@ export function HeroHeader({ title, subtitle, actions, onBack, children }: {
       <View style={styles.titleRow}>
         <View style={styles.titleText}>
           <Text variant="largeTitle" accessibilityRole="header" style={{ color: colors.onHero }} numberOfLines={1}>{title}</Text>
-          {subtitle ? <Text variant="subhead" style={{ color: colors.onHeroMuted }} numberOfLines={1}>{subtitle}</Text> : null}
+          {subtitle ? <Text variant="subhead" style={{ color: colors.onHeroMuted }} numberOfLines={2}>{subtitle}</Text> : null}
         </View>
         {actions ? <View style={styles.actions}>{actions}</View> : null}
       </View>

@@ -1,17 +1,19 @@
 import { COPILOT_STARTERS } from "@estateos/shared/mobile";
 import { useQueryClient } from "@tanstack/react-query";
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
 import { copilotKeys, useCopilotChat, useCopilotConversation, useCopilotConversationLoader, useCopilotStatus, type CopilotItem } from "@/api/copilot";
-import { HeaderButton } from "@/components/ui/buttons";
 import { Composer, SuggestionChip } from "@/components/ui/chat";
+import { Glyph } from "@/components/ui/glyph";
 import { GroupedSection } from "@/components/ui/grouped-section";
-import { LargeTitleHeader } from "@/components/ui/large-title-screen";
+import { HeroButton, HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
+import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { useToast } from "@/design/toast";
 import { useActiveCompany } from "@/features/company/active-company";
@@ -19,14 +21,15 @@ import { AskAiItem } from "@/features/copilot/ask-ai-items";
 import { allowanceLine } from "@/features/copilot/ask-ai-model";
 import { useVoiceMode } from "@/features/voice/use-voice-mode";
 import { VoiceOverlay } from "@/features/voice/voice-overlay";
-import { useColors } from "@/theme";
-import { space } from "@/theme/tokens";
+import { useColors, useScheme } from "@/theme";
+import { radius, space } from "@/theme/tokens";
 
 const IOS = Platform.OS === "ios";
 
 /**
- * 07 Ask AI (DESIGN_SPEC.md, section 4): the web Copilot's chat (docs/AI_COPILOT.md), answered from
- * the member's own data and permissions, streamed as it is written. `?conversationId=&at=` reopens
+ * 07 Ask AI in the rich look: the web Copilot's chat (docs/AI_COPILOT.md), answered from the
+ * member's own data and permissions, streamed as it is written. The green header holds History and
+ * New chat; the chat sits on a rounded sheet over it. `?conversationId=&at=` reopens
  * a conversation from History; `?voice=1` starts in voice mode.
  */
 export default function AskAiScreen() {
@@ -34,33 +37,31 @@ export default function AskAiScreen() {
   const { company } = useActiveCompany();
   const status = useCopilotStatus(company.id);
 
-  const header = (
-    <Stack.Screen options={{
-      headerLeft: () => <HeaderButton title="History" onPress={() => router.push("/copilot-history")} />,
-    }} />
-  );
+  const header = <HeroHeader title="Ask AI" actions={<HeroButton symbol="clock" label="History" onPress={() => router.push("/copilot-history")} />} />;
 
   if (!status.data) {
     return (
-      <View style={[styles.fill, styles.padded, { backgroundColor: colors.groupedBackground }]}>
+      <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
         {header}
-        {IOS ? null : <LargeTitleHeader title="Ask AI" />}
-        {status.isError ? (
-          <GroupedSection footer={status.error instanceof ApiError ? status.error.message : "Ask AI did not load."}>
-            <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void status.refetch(); }} />
-          </GroupedSection>
-        ) : <ActivityIndicator style={styles.loading} color={colors.secondaryLabel} accessibilityLabel="Loading Ask AI" />}
+        <View style={[styles.sheet, styles.padded, { backgroundColor: colors.groupedBackground }]}>
+          {status.isError ? (
+            <GroupedSection footer={status.error instanceof ApiError ? status.error.message : "Ask AI did not load."}>
+              <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void status.refetch(); }} />
+            </GroupedSection>
+          ) : <ActivityIndicator style={styles.loading} color={colors.secondaryLabel} accessibilityLabel="Loading Ask AI" />}
+        </View>
       </View>
     );
   }
   if (!status.data.enabled) {
     return (
-      <View style={[styles.fill, styles.padded, { backgroundColor: colors.groupedBackground }]}>
+      <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
         {header}
-        {IOS ? null : <LargeTitleHeader title="Ask AI" />}
-        <GroupedSection footer={status.data.message ?? "An owner or administrator can turn on EstateOS AI on the web."}>
-          <ListRow title="Ask AI is off" titleColor="secondaryLabel" />
-        </GroupedSection>
+        <View style={[styles.sheet, styles.padded, { backgroundColor: colors.groupedBackground }]}>
+          <GroupedSection footer={status.data.message ?? "An owner or administrator can turn on EstateOS AI on the web."}>
+            <ListRow title="Ask AI is off" titleColor="secondaryLabel" />
+          </GroupedSection>
+        </View>
       </View>
     );
   }
@@ -151,55 +152,53 @@ function Chat({ subtitle, maxInputChars, voiceEnabled }: { subtitle: string; max
 
   return (
     <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.groupedBackground }]} behavior={IOS ? "padding" : undefined}>
-      <Stack.Screen options={{
-        headerLeft: () => <HeaderButton title="History" onPress={() => router.push("/copilot-history")} />,
-        headerRight: () => (
-          <HeaderButton symbol="compose" accessibilityLabel="New chat" disabled={chat.busy} onPress={() => { chat.reset(); setLoadedFor(wanted); setText(""); }} />
-        ),
-      }} />
-      <FlatList
-        ref={list}
-        data={chat.items}
-        keyExtractor={item => item.key}
-        renderItem={({ item, index }) => (
-          <AskAiItem item={item} onRetry={index === chat.items.length - 1 && lastQuestion ? () => ask(lastQuestion) : undefined} />
-        )}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.thread}
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
-        ListHeaderComponent={(
-          <View style={styles.header}>
-            {IOS ? <Text variant="footnote" color="secondaryLabel" style={styles.subtitle}>{subtitle}</Text> : <LargeTitleHeader title="Ask AI" subtitle={subtitle} />}
-            {requested && history.isPending && loadedFor !== wanted ? <ActivityIndicator color={colors.secondaryLabel} accessibilityLabel="Loading the conversation" /> : null}
-          </View>
-        )}
-        ListEmptyComponent={(
-          <Text variant="subhead" color="secondaryLabel" style={styles.intro}>
-            Ask about leads, follow-ups, listings, projects and matches. Answers come from what you can see in EstateOS; nothing is changed.
-          </Text>
+      <HeroHeader
+        title="Ask AI"
+        subtitle={subtitle}
+        actions={(
+          <>
+            <HeroButton symbol="clock" label="History" onPress={() => router.push("/copilot-history")} />
+            <HeroButton symbol="compose" label="New chat" onPress={() => { if (chat.busy) return; chat.reset(); setLoadedFor(wanted); setText(""); }} />
+          </>
         )}
       />
-      <SafeAreaView edges={keyboard ? [] : ["bottom"]} style={[styles.pinned, { backgroundColor: colors.groupedBackground }]}>
-        {chat.busy ? null : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.chips}>
-            {COPILOT_STARTERS.map(starter => <SuggestionChip key={starter} label={starter} onPress={() => ask(starter)} />)}
-          </ScrollView>
-        )}
-        <Composer
-          variant="ai"
-          value={text}
-          onChangeText={setText}
-          placeholder="Ask about leads, listings, tasks"
-          accessibilityLabel="Ask EstateOS AI"
-          maxLength={maxInputChars}
-          editable={!chat.busy}
-          sending={chat.busy}
-          onStop={chat.stop}
-          onSend={() => ask(text)}
-          onMic={voiceEnabled && !chat.busy ? openVoice : undefined}
+      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+        <FlatList
+          ref={list}
+          data={chat.items}
+          keyExtractor={item => item.key}
+          renderItem={({ item, index }) => (
+            <AskAiItem item={item} onRetry={index === chat.items.length - 1 && lastQuestion ? () => ask(lastQuestion) : undefined} />
+          )}
+          contentContainerStyle={styles.thread}
+          keyboardDismissMode="interactive"
+          keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={requested && history.isPending && loadedFor !== wanted
+            ? <ActivityIndicator color={colors.secondaryLabel} accessibilityLabel="Loading the conversation" />
+            : undefined}
+          ListEmptyComponent={<Welcome onAsk={ask} />}
         />
-      </SafeAreaView>
+        <SafeAreaView edges={keyboard ? [] : ["bottom"]} style={styles.pinned}>
+          {chat.busy || !chat.items.length ? null : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.chips}>
+              {COPILOT_STARTERS.map(starter => <SuggestionChip key={starter} label={starter} onPress={() => ask(starter)} />)}
+            </ScrollView>
+          )}
+          <Composer
+            variant="ai"
+            value={text}
+            onChangeText={setText}
+            placeholder="Ask about leads, listings, tasks"
+            accessibilityLabel="Ask EstateOS AI"
+            maxLength={maxInputChars}
+            editable={!chat.busy}
+            sending={chat.busy}
+            onStop={chat.stop}
+            onSend={() => ask(text)}
+            onMic={voiceEnabled && !chat.busy ? openVoice : undefined}
+          />
+        </SafeAreaView>
+      </View>
       {voiceOpen ? (
         <VoiceOverlay
           state={voice.state}
@@ -217,14 +216,51 @@ function Chat({ subtitle, maxInputChars, voiceEnabled }: { subtitle: string; max
   );
 }
 
+/** An empty chat: a mint welcome card, then the starter questions as cards to tap. */
+function Welcome({ onAsk }: { onAsk: (question: string) => void }) {
+  const colors = useColors();
+  const dark = useScheme() === "dark";
+  return (
+    <View style={styles.welcome}>
+      <LinearGradient colors={[colors.softStart, colors.softEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.welcomeCard}>
+        <View style={[styles.welcomeBadge, { backgroundColor: colors.tint }]}><Glyph name="sparkles" size={22} color={colors.onTint} /></View>
+        <Text variant="title2" weight="700">How can I help today?</Text>
+        <Text variant="subhead" color="secondaryLabel">
+          Ask about leads, follow-ups, listings, projects and matches. Answers come from what you can see in EstateOS; nothing is changed.
+        </Text>
+      </LinearGradient>
+      <Text variant="sectionHeader" color="secondaryLabel" accessibilityRole="header" style={styles.tryTitle}>TRY ASKING</Text>
+      {COPILOT_STARTERS.map(starter => (
+        <PressScale
+          key={starter}
+          scaleTo={0.98}
+          accessibilityRole="button"
+          accessibilityLabel={starter}
+          onPress={() => onAsk(starter)}
+          style={[styles.starter, { backgroundColor: colors.surface }, dark ? null : styles.shadow]}
+        >
+          <Text variant="body" weight="500" style={styles.starterText}>{starter}</Text>
+          <View style={[styles.starterArrow, { backgroundColor: colors.circleFill }]}><Glyph name="arrowRight" size={13} color={colors.tint} weight="bold" /></View>
+        </PressScale>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  padded: { padding: space.screen, gap: space.groupGap },
+  sheet: { flex: 1, marginTop: -24, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },
+  padded: { padding: space.screen, paddingTop: 24, gap: space.groupGap },
   loading: { marginTop: 48 },
-  thread: { paddingHorizontal: space.screen, paddingBottom: 16, gap: 12 },
-  header: { gap: 8 },
-  subtitle: { marginHorizontal: 4, marginTop: -4 },
-  intro: { marginTop: 16, marginHorizontal: 4 },
+  thread: { paddingHorizontal: space.screen, paddingTop: 20, paddingBottom: 16, gap: 12 },
   pinned: { paddingHorizontal: space.screen, paddingTop: 8, paddingBottom: 10, gap: 8 },
   chips: { gap: 8 },
+  welcome: { gap: 10 },
+  welcomeCard: { borderRadius: radius.richCard, borderCurve: "continuous", padding: 20, gap: 8 },
+  welcomeBadge: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", marginBottom: 4 },
+  tryTitle: { marginTop: 12, marginHorizontal: 4 },
+  starter: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: radius.photoCard, borderCurve: "continuous", paddingVertical: 14, paddingLeft: 16, paddingRight: 12 },
+  starterText: { flex: 1, minWidth: 0 },
+  starterArrow: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
+  shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
 });
