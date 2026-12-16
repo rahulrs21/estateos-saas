@@ -6,6 +6,8 @@ import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 
 import { ApiError } from "@/api/client";
 import { useInventory } from "@/api/inventory";
 import { useActionSheet } from "@/components/ui/action-sheet";
+import { useTabBarScroll, useTabBarSpace } from "@/components/ui/floating-tab-bar";
+import { GlassTarget } from "@/components/ui/glass-target";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroButton, HeroHeader, HeroSearch } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
@@ -28,6 +30,8 @@ const VIEWS = [{ view: "properties", label: "Properties" }, { view: "listings", 
  */
 export default function InventoryScreen() {
   const colors = useColors();
+  const tabSpace = useTabBarSpace();
+  const onTabBarScroll = useTabBarScroll();
   const { company } = useActiveCompany();
   const { show, sheet } = useActionSheet();
   const [segment, setSegment] = useState(0);
@@ -58,7 +62,7 @@ export default function InventoryScreen() {
     : <View style={styles.cardGap}><InventoryRow item={item.item} onPress={openProperty} /></View>), [openProperty]);
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
+    <GlassTarget tab="inventory" style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
       <HeroHeader
         title="Inventory"
         subtitle={counts ? `${countOf(counts.properties, "property", "properties")} · ${countOf(counts.listings, "listing")}` : " "}
@@ -69,13 +73,15 @@ export default function InventoryScreen() {
 
       <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
         <FlashList
+          onScroll={onTabBarScroll}
+          scrollEventThrottle={16}
           data={list.isPending || (list.isError && !items.length) ? [] : items}
           keyExtractor={item => item.key}
           getItemType={item => item.type}
           renderItem={renderItem}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.content}
+          contentContainerStyle={{ ...styles.content, paddingBottom: 32 + tabSpace }}
           onEndReachedThreshold={0.6}
           onEndReached={() => {
             if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
@@ -111,7 +117,7 @@ export default function InventoryScreen() {
         />
       </View>
       {sheet}
-    </View>
+    </GlassTarget>
   );
 }
 

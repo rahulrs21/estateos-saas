@@ -7,6 +7,8 @@ import { ApiError } from "@/api/client";
 import { useInboxList } from "@/api/inbox";
 import { useInboxCounts } from "@/api/queries";
 import { useActionSheet } from "@/components/ui/action-sheet";
+import { useTabBarScroll, useTabBarSpace } from "@/components/ui/floating-tab-bar";
+import { GlassTarget } from "@/components/ui/glass-target";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroButton, HeroHeader, HeroSearch } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
@@ -28,6 +30,8 @@ const SEGMENT_COUNT = { ALL: null, MINE: "MINE", UNASSIGNED: "UNASSIGNED" } as c
  */
 export default function InboxScreen() {
   const colors = useColors();
+  const tabSpace = useTabBarSpace();
+  const onTabBarScroll = useTabBarScroll();
   const { company } = useActiveCompany();
   const filter = inboxFilterFrom(useLocalSearchParams<{ filter?: string }>().filter);
   const { show, sheet } = useActionSheet();
@@ -71,7 +75,7 @@ export default function InboxScreen() {
   const filtered = Boolean(search || filter || segment > 0);
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
+    <GlassTarget tab="inbox" style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
       <HeroHeader
         title="Inbox"
         subtitle={counts ? (counts.UNREAD ? `${counts.UNREAD.toLocaleString("en-GB")} unread` : "All caught up") : " "}
@@ -82,12 +86,14 @@ export default function InboxScreen() {
 
       <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
         <FlashList
+          onScroll={onTabBarScroll}
+          scrollEventThrottle={16}
           data={list.isPending || (list.isError && !rows.length) ? [] : rows}
           keyExtractor={row => row.id}
           renderItem={renderItem}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.content}
+          contentContainerStyle={{ ...styles.content, paddingBottom: 32 + tabSpace }}
           onEndReachedThreshold={0.6}
           onEndReached={() => {
             if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
@@ -132,7 +138,7 @@ export default function InboxScreen() {
         />
       </View>
       {sheet}
-    </View>
+    </GlassTarget>
   );
 }
 

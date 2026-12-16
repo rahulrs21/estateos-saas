@@ -1,8 +1,11 @@
-import { useNavigation, useSegments } from "expo-router";
+import { router, useNavigation, useSegments } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { StyleSheet, View } from "react-native";
 
 import { useInboxCounts } from "@/api/queries";
+import { FloatingTabBar, TabBarScrollProvider, USES_FLOATING_TAB_BAR, type FloatingTab } from "@/components/ui/floating-tab-bar";
+import { glassTargetRef } from "@/components/ui/glass-target";
 import { useActiveCompany } from "@/features/company/active-company";
 import { useColors } from "@/theme";
 
@@ -17,14 +20,26 @@ const TABS = {
 type Tab = keyof typeof TABS;
 const isTab = (value: string | undefined): value is Tab => value !== undefined && value in TABS;
 
+/** The floating bar's tabs, in the same order as the triggers, with where each one goes. */
+const FLOATING: (FloatingTab & { key: Tab; href: "/" | "/leads" | "/inbox" | "/inventory" | "/ask-ai" })[] = [
+  { key: "(today)", label: TABS["(today)"], icon: "house", iconSelected: "houseFill", href: "/" },
+  { key: "leads", label: TABS.leads, icon: "people", iconSelected: "peopleFill", href: "/leads" },
+  { key: "inbox", label: TABS.inbox, icon: "bubble", iconSelected: "bubbleFill", href: "/inbox" },
+  { key: "inventory", label: TABS.inventory, icon: "building", iconSelected: "buildingFill", href: "/inventory" },
+  { key: "ask-ai", label: TABS["ask-ai"], icon: "sparkles", iconSelected: "sparkles", href: "/ask-ai" },
+];
+
 /**
- * The native tab bar (DESIGN_SPEC.md, section 2): translucent, tint on the active tab, filled
- * symbol when selected, the unread count on Inbox. Tab switches get the platform's own behaviour.
+ * The tab bar (DESIGN_SPEC.md, section 2). iPhone keeps the system bar (on iOS 26 it is Apple's
+ * floating Liquid Glass bar). Android hides the Material bar and floats an Apple-style glass pill
+ * over the screens instead (FloatingTabBar), with the native tabs still underneath, so each tab
+ * keeps its state. Tab screens leave room for it with useTabBarSpace().
  */
 export default function TabsLayout() {
   const colors = useColors();
   const { company } = useActiveCompany();
   const unread = useInboxCounts(company.id).data?.UNREAD ?? 0;
+  const badge = unread > 0 ? (unread > 99 ? "99+" : String(unread)) : null;
 
   // Screens pushed over the tabs (Agenda, Lead detail, Chat, Property) show "‹ Today", "‹ Leads"…:
   // the native back button takes the previous route's title, so this route takes the active tab's.
@@ -35,9 +50,13 @@ export default function TabsLayout() {
   useEffect(() => {
     if (isTab(tab)) navigation.setOptions({ title: TABS[tab] });
   }, [navigation, tab]);
+  // The floating bar follows the route; the last tab tapped covers the moment a pushed screen is on top.
+  const [tapped, setTapped] = useState<Tab>("(today)");
+  const current: Tab = isTab(tab) ? tab : tapped;
 
-  return (
+  const tabs = (
     <NativeTabs
+      hidden={USES_FLOATING_TAB_BAR}
       tintColor={colors.tint}
       iconColor={{ default: colors.secondaryLabel, selected: colors.tint }}
       labelStyle={{ default: { fontSize: 10, fontWeight: "500", color: colors.secondaryLabel }, selected: { fontSize: 10, fontWeight: "600", color: colors.tint } }}
@@ -46,6 +65,8 @@ export default function TabsLayout() {
       badgeBackgroundColor={colors.badge}
       // Android's Material bar shows only the selected tab's label with five tabs; every tab is labelled.
       labelVisibilityMode="labeled"
+      // iOS 26: Apple's own floating bar shrinks away while scrolling down into content, as the Android one does.
+      minimizeBehavior="onScrollDown"
     >
       <NativeTabs.Trigger name="(today)">
         <NativeTabs.Trigger.Label>{TABS["(today)"]}</NativeTabs.Trigger.Label>
@@ -71,4 +92,29 @@ export default function TabsLayout() {
       </NativeTabs.Trigger>
     </NativeTabs>
   );
+  if (!USES_FLOATING_TAB_BAR) return tabs;
+
+  const selected = Math.max(0, FLOATING.findIndex(item => item.key === current));
+  return (
+    <TabBarScrollProvider>
+      <View style={styles.fill}>
+        {tabs}
+        <FloatingTabBar
+          blurTarget={glassTargetRef(current)}
+          tabs={FLOATING.map(item => (item.key === "inbox" ? { ...item, badge } : item))}
+          selected={selected}
+          onSelect={index => {
+            const target = FLOATING[index];
+            if (!target) return;
+            setTapped(target.key);
+            router.navigate(target.href);
+          }}
+        />
+      </View>
+    </TabBarScrollProvider>
+  );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+});

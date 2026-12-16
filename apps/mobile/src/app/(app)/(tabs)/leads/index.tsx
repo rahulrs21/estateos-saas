@@ -6,6 +6,8 @@ import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 
 import { ApiError } from "@/api/client";
 import { useLeadList } from "@/api/leads";
 import { useActionSheet } from "@/components/ui/action-sheet";
+import { useTabBarScroll, useTabBarSpace } from "@/components/ui/floating-tab-bar";
+import { GlassTarget } from "@/components/ui/glass-target";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroButton, HeroHeader, HeroSearch } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
@@ -25,6 +27,8 @@ import { radius, space } from "@/theme/tokens";
  */
 export default function LeadsScreen() {
   const colors = useColors();
+  const tabSpace = useTabBarSpace();
+  const onTabBarScroll = useTabBarScroll();
   const { company } = useActiveCompany();
   const quick = quickFilterFrom(useLocalSearchParams<{ filter?: string }>().filter);
   const { show, sheet } = useActionSheet();
@@ -74,7 +78,7 @@ export default function LeadsScreen() {
   const quickLabel = quick ? LEAD_QUICK_FILTERS.find(option => option.value === quick)?.label : null;
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
+    <GlassTarget tab="leads" style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
       <HeroHeader
         title="Leads"
         subtitle={metrics ? `${countOf(metrics.total, "lead")} · ${metrics.new.toLocaleString("en-GB")} new` : " "}
@@ -90,13 +94,15 @@ export default function LeadsScreen() {
 
       <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
         <FlashList
+          onScroll={onTabBarScroll}
+          scrollEventThrottle={16}
           data={loading || (list.isError && !items.length) ? [] : items}
           keyExtractor={item => item.key}
           getItemType={item => item.type}
           renderItem={renderItem}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.content}
+          contentContainerStyle={{ ...styles.content, paddingBottom: 32 + tabSpace }}
           onEndReachedThreshold={0.6}
           onEndReached={() => {
             if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
@@ -132,7 +138,7 @@ export default function LeadsScreen() {
         />
       </View>
       {sheet}
-    </View>
+    </GlassTarget>
   );
 }
 

@@ -9,6 +9,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ApiError } from "@/api/client";
 import { copilotKeys, useCopilotChat, useCopilotConversation, useCopilotConversationLoader, useCopilotStatus, type CopilotItem } from "@/api/copilot";
 import { Composer, SuggestionChip } from "@/components/ui/chat";
+import { useTabBarSpace } from "@/components/ui/floating-tab-bar";
+import { GlassTarget } from "@/components/ui/glass-target";
 import { Glyph } from "@/components/ui/glyph";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroButton, HeroHeader } from "@/components/ui/hero-header";
@@ -77,6 +79,7 @@ export default function AskAiScreen() {
 
 function Chat({ subtitle, maxInputChars, voiceEnabled }: { subtitle: string; maxInputChars: number; voiceEnabled: boolean }) {
   const colors = useColors();
+  const tabSpace = useTabBarSpace();
   const { company } = useActiveCompany();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -151,6 +154,7 @@ function Chat({ subtitle, maxInputChars, voiceEnabled }: { subtitle: string; max
   const lastQuestion = [...chat.items].reverse().find(item => item.role === "user")?.text;
 
   return (
+    <GlassTarget tab="ask-ai" style={styles.fill}>
     <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.groupedBackground }]} behavior={IOS ? "padding" : undefined}>
       <HeroHeader
         title="Ask AI"
@@ -178,7 +182,8 @@ function Chat({ subtitle, maxInputChars, voiceEnabled }: { subtitle: string; max
             : undefined}
           ListEmptyComponent={<Welcome onAsk={ask} />}
         />
-        <SafeAreaView edges={keyboard ? [] : ["bottom"]} style={styles.pinned}>
+        {/* Above the floating tab bar (Android) until the keyboard opens and the bar slides away. */}
+        <SafeAreaView edges={keyboard || tabSpace ? [] : ["bottom"]} style={[styles.pinned, !keyboard && tabSpace ? { paddingBottom: 10 + tabSpace } : null]}>
           {chat.busy || !chat.items.length ? null : (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.chips}>
               {COPILOT_STARTERS.map(starter => <SuggestionChip key={starter} label={starter} onPress={() => ask(starter)} />)}
@@ -213,6 +218,7 @@ function Chat({ subtitle, maxInputChars, voiceEnabled }: { subtitle: string; max
         />
       ) : null}
     </KeyboardAvoidingView>
+    </GlassTarget>
   );
 }
 
