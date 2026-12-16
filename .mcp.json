@@ -3,6 +3,14 @@
     "shadcn": {
       "command": "cmd",
       "args": ["/c", "npx", "shadcn@latest", "mcp"]
+    },
+
+    "gluestack": {
+      "type": "http",
+      "url": "https://gluestack.io/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${GLUESTACK_API_KEY}"
+      }
     }
   }
 }
