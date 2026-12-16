@@ -35,6 +35,13 @@ mutation DemoSeedRelease($organizationId: UUID!, $fixtureKey: String!) {
   demoFixtureRecord_deleteMany(where: {organizationId: {eq: $organizationId}, fixtureKey: {eq: $fixtureKey}, recordId: {isNull: true}})
 }
 
+# --replace-generated-photos (local only): removes one of the seed's own generated
+# illustrations and its tracking row, so the stock photo set can take its place.
+mutation DemoSeedRemovePhoto($organizationId: UUID!, $id: UUID!, $fixtureKey: String!) {
+  inventoryMedia_delete(key: {organizationId: $organizationId, id: $id})
+  demoFixtureRecord_delete(key: {organizationId: $organizationId, fixtureKey: $fixtureKey})
+}
+
 # Natural keys, used only to finish a fixture whose run was interrupted after
 # the record was created but before it was tracked.
 query DemoSeedNaturalKeys($organizationId: UUID!) {

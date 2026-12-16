@@ -38,6 +38,14 @@ Records refer to each other by fixture key (`DEV-01`, `PRJ-03`, `DEMO-P-007`, `C
 | *(none)* | Creates, or reuses, your own demo company. You are its owner. You stay in the company you were using. |
 | `--organization <company id>` | Adds the demo data to an existing company where you are an owner or administrator. |
 | `--dry-run` | Reports what would be created and writes nothing. |
+| `--photos stock` | Three professional stock photos per property (UAE exteriors, skylines, interiors and pools from the website builder's curated, free-licence library in `src/modules/websites/stock.ts`), fetched from `images.unsplash.com` once and cached in `.tmp/demo-stock`, instead of the generated illustrations. Staging always uses them. |
+| `--replace-generated-photos` | Local only, with `--photos stock`: first removes the generated illustrations this seed added earlier (their records and files), so the stock photos take their place. Photos you uploaded are never touched. |
+
+To switch an existing local demo company to stock photos:
+
+```powershell
+npm run seed:demo -- --email you@yourcompany.com --photos stock --replace-generated-photos
+```
 
 ## Safety rules the seed follows
 

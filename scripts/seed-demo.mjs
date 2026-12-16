@@ -33,11 +33,17 @@ const requestedOrganization = option("--organization") ? canonicalId(option("--o
 const target = option("--target") ?? "local";
 const staging = target === "staging";
 const photoMode = option("--photos") ?? (staging ? "stock" : "generated");
+// Local only, with --photos stock: removes the generated illustrations this seed added earlier, so the stock photos replace them.
+const replaceGenerated = args.includes("--replace-generated-photos");
 const log = message => console.log(`[seed:demo] ${message}`);
 
 if (!email || !["local", "staging"].includes(target) || !["generated", "stock"].includes(photoMode)) {
-  console.error("Usage: npm run seed:demo -- --email <the email you sign in to EstateOS with> [--organization <company id>] [--dry-run] [--photos generated|stock]");
+  console.error("Usage: npm run seed:demo -- --email <the email you sign in to EstateOS with> [--organization <company id>] [--dry-run] [--photos generated|stock] [--replace-generated-photos]");
   console.error("       Staging: add --target staging --project <the staging project> --confirm <the staging project again>");
+  process.exit(1);
+}
+if (replaceGenerated && (staging || photoMode !== "stock")) {
+  console.error("--replace-generated-photos works only on the local emulator, together with --photos stock.");
   process.exit(1);
 }
 
@@ -209,6 +215,26 @@ try {
     const bucket = getStorage(app).bucket(bucketName);
     const stockCache = join(root, ".tmp", "demo-stock");
     let uploaded = 0;
+
+    // --replace-generated-photos: take out the illustrations this seed added before (tracked demo photos, not the
+    // stock set, stored under a demo- path as PNG), file and record, and release their tracking so they are not
+    // re-created. Anything else, including photos people uploaded, is never touched.
+    if (replaceGenerated && organizationId) {
+      const media = new Map((await natural()).inventoryMedias.map(row => [canonicalId(row.id), row]));
+      let removed = 0;
+      for (const row of [...tracked.values()]) {
+        if (row.recordType !== "InventoryMedia" || !row.recordId || /:stock-\d+$/.test(row.fixtureKey)) continue;
+        const item = media.get(canonicalId(row.recordId));
+        if (!item) continue;
+        if (!/\/demo-[^/]+\.png$/.test(item.storagePath)) { stats.skipped.push(`${row.fixtureKey} (not a generated demo photo; left alone)`); continue; }
+        if (dryRun) { removed += 1; continue; }
+        await bucket.file(item.storagePath).delete({ ignoreNotFound: true });
+        await admin("DemoSeedRemovePhoto", { ...scope, id: row.recordId, fixtureKey: row.fixtureKey });
+        tracked.delete(row.fixtureKey);
+        removed += 1;
+      }
+      log(`${dryRun ? "Would remove" : "Removed"} ${removed} generated demo illustrations.`);
+    }
     for (const [propertyIndex, property] of fixtures.properties.entries()) {
       const projectId = ids.projects[property.projectKey];
       const buildingId = ids.buildings[`${property.projectKey}:${property.buildingKey}`] ?? null;
