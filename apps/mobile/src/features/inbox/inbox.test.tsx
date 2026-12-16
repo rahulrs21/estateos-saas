@@ -1,5 +1,6 @@
 import type { MobileConversationSummary, MobileInboxList } from "@estateos/shared/mobile";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { ActionSheetIOS } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import type { InboxFilters } from "@/api/inbox";
@@ -18,9 +19,12 @@ jest.mock("expo-router", () => ({
   router: { push: (...args: unknown[]) => mockPush(...args), setParams: (...args: unknown[]) => mockSetParams(...args) },
   Stack: { Screen: () => null },
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: () => undefined,
 }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "MANAGER" } }) }));
 jest.mock("@/api/inbox", () => ({ useInboxList: (_companyId: string, filters: InboxFilters) => { mockFilters.push(filters); return mockList; } }));
+let mockCounts: { UNREAD: number; MINE: number; UNASSIGNED: number } | undefined;
+jest.mock("@/api/queries", () => ({ useInboxCounts: () => ({ data: mockCounts }) }));
 jest.mock("@shopify/flash-list", () => ({ FlashList: jest.requireActual("react-native").FlatList }));
 
 const now = new Date("2026-12-15T08:00:00.000Z"); // 12 PM in Dubai
@@ -37,7 +41,7 @@ const page = (conversations: MobileConversationSummary[]): MobileInboxList => ({
 describe("Inbox model", () => {
   it("writes rows as the design does", () => {
     expect(inboxRow(conversation({}), now)).toEqual({
-      id: "c-huda", title: "Huda Al Kaabi", initials: "HA", unread: true, time: "10:12 AM",
+      id: "c-huda", title: "Huda Al Kaabi", initials: "HA", unread: true, unreadCount: 1, time: "10:12 AM",
       preview: "Saturday works. Is the 3-bed still available?", channel: { label: "WhatsApp", color: "successText" }, detail: null,
     });
     expect(inboxRow(emma, now)).toMatchObject({ preview: "Re: Viewing confirmation", channel: { label: "Email", color: "infoText" }, time: "25 Nov" });
@@ -62,26 +66,47 @@ describe("Inbox screen", () => {
     jest.clearAllMocks();
     mockParams = {};
     mockFilters = [];
+    mockCounts = { UNREAD: 3, MINE: 4, UNASSIGNED: 12 };
     mockList = { ...base, data: { pages: [page([conversation({}), emma, unknown])] } };
   });
 
-  it("lists conversations, and opens one in Chat", async () => {
+  it("lists conversations as cards, with the unread count in the header, and opens one in Chat", async () => {
     await renderInbox();
+    expect(screen.getByText("3 unread")).toBeOnTheScreen();
     expect(screen.getByText("Needs matching")).toBeOnTheScreen();
+    expect(screen.getByText("Unassigned")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Huda Al Kaabi, unread, 10:12 AM, Saturday works. Is the 3-bed still available?, WhatsApp" }));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/chat/[conversationId]", params: { conversationId: "c-huda" } });
   });
 
-  it("asks for the chosen queue, and a filter from a link replaces it until a segment is picked", async () => {
+  it("asks for the queue chosen from the pills, with their counts", async () => {
     await renderInbox();
-    await fireEvent(screen.getByLabelText("Queue"), "change", { nativeEvent: { selectedSegmentIndex: 2 } });
+    expect(screen.getByRole("tab", { name: "All" })).toBeSelected();
+    await fireEvent.press(screen.getByRole("tab", { name: "Unassigned, 12" }));
     expect(mockFilters.at(-1)?.view).toBe("UNASSIGNED");
+  });
+
+  it("picks a filter from the filter button's sheet, and a pill clears it", async () => {
+    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
+    await renderInbox();
+    await fireEvent.press(screen.getByRole("button", { name: "Filter" }));
+    expect(sheet.mock.calls[0]?.[0].options).toEqual(["No Filter", "Unread", "Needs Matching", "Open", "Pending", "Resolved", "Cancel"]);
+    await act(async () => { sheet.mock.calls[0]?.[1](1); });
+    expect(mockSetParams).toHaveBeenCalledWith({ filter: "UNREAD" });
+
     mockParams = { filter: "UNREAD" };
     await renderInbox();
     expect(mockFilters.at(-1)?.view).toBe("UNREAD");
-    expect(screen.getByText("Unread")).toBeOnTheScreen();
-    await fireEvent(screen.getAllByLabelText("Queue").at(-1)!, "change", { nativeEvent: { selectedSegmentIndex: 1 } });
+    expect(screen.getByText("Showing: Unread")).toBeOnTheScreen();
+    expect(screen.getAllByRole("button", { name: "Filter, Unread" }).length).toBeGreaterThan(0);
+    await fireEvent.press(screen.getAllByRole("tab", { name: "Mine, 4" }).at(-1)!);
     expect(mockSetParams).toHaveBeenCalledWith({ filter: "" });
+  });
+
+  it("says when everything is read", async () => {
+    mockCounts = { UNREAD: 0, MINE: 0, UNASSIGNED: 0 };
+    await renderInbox();
+    expect(screen.getByText("All caught up")).toBeOnTheScreen();
   });
 
   it("says when there is nothing, and offers a retry when the inbox fails", async () => {

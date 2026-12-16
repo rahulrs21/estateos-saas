@@ -89,10 +89,6 @@ function Workspace() {
             {/* Property detail runs its photo to the top edge with frosted buttons over it, so it draws its own top. */}
             <Stack.Screen name="property/[propertyId]" options={{ ...pushOptions(colors), title: "Property", headerShown: false }} />
             <Stack.Screen
-              name="inbox-filter"
-              options={{ ...formSheetOptions(colors, "Filter"), sheetAllowedDetents: "fitToContents", headerLeft: () => <HeaderButton title="Cancel" onPress={() => router.back()} /> }}
-            />
-            <Stack.Screen
               name="book-viewing"
               options={{ ...formSheetOptions(colors, "Book Viewing"), headerLeft: () => <HeaderButton title="Cancel" onPress={() => router.back()} /> }}
             />

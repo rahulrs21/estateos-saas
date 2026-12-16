@@ -50,6 +50,8 @@ export interface InboxRowView {
   /** Null for someone not yet matched to a lead or contact (a person glyph), or a bare number. */
   initials: string | null;
   unread: boolean;
+  /** Messages not read yet, for the card's badge. */
+  unreadCount: number;
   time: string;
   preview: string;
   /** "WhatsApp" in green, "Email" in blue, "Website" in purple; "Needs matching" in orange. */
@@ -68,6 +70,7 @@ export function inboxRow(conversation: MobileConversationSummary, now: Date): In
     title: conversation.title,
     initials: !conversation.needsMatching && lettered ? leadInitials(conversation.title) || null : null,
     unread: conversation.unreadCount > 0,
+    unreadCount: conversation.unreadCount,
     time: compactTime(conversation.lastMessageAt, now),
     preview: preview ?? (conversation.adHeadline ? `From the ad “${conversation.adHeadline}”` : ""),
     channel: conversation.needsMatching ? { label: "Needs matching", color: "warningText" } : CHANNELS[conversation.channel],

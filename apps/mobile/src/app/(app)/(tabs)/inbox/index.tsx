@@ -1,31 +1,36 @@
 import { FlashList } from "@shopify/flash-list";
-import { router, Stack, useLocalSearchParams, type NativeStackHeaderItem } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Platform, RefreshControl, StyleSheet, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
 import { ApiError } from "@/api/client";
 import { useInboxList } from "@/api/inbox";
-import { HeaderButton } from "@/components/ui/buttons";
+import { useInboxCounts } from "@/api/queries";
+import { useActionSheet } from "@/components/ui/action-sheet";
 import { GroupedSection } from "@/components/ui/grouped-section";
-import { LargeTitleHeader } from "@/components/ui/large-title-screen";
+import { HeroButton, HeroHeader, HeroSearch } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
-import { SearchField } from "@/components/ui/search-field";
-import { SegmentedControl } from "@/components/ui/segmented-control";
+import { FilterPill } from "@/components/ui/pill";
 import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
-import { INBOX_FILTERS, INBOX_SEGMENTS, inboxFilterFrom, inboxRow, inboxView, type InboxFilterView } from "@/features/inbox/inbox-model";
-import { InboxRow } from "@/features/inbox/inbox-row";
+import { ConversationCard } from "@/features/inbox/conversation-card";
+import { INBOX_FILTERS, INBOX_SEGMENTS, inboxFilterFrom, inboxRow, inboxView, type InboxFilterView, type InboxRowView } from "@/features/inbox/inbox-model";
 import { useDebounced } from "@/lib/use-debounced";
 import { useColors } from "@/theme";
-import { space } from "@/theme/tokens";
+import { radius, space } from "@/theme/tokens";
 
-const IOS = Platform.OS === "ios";
+/** The pills' counts: Mine and Unassigned come from the inbox counts; All has none. */
+const SEGMENT_COUNT = { ALL: null, MINE: "MINE", UNASSIGNED: "UNASSIGNED" } as const;
 
-/** 05 Inbox (DESIGN_SPEC.md, section 4): WhatsApp, email and website conversations, Mail-style, on white. */
+/**
+ * 05 Inbox in the rich look: the deep green header with the unread count, Filter and search, a
+ * rounded sheet over it with the All / Mine / Unassigned pills, and each conversation as a card.
+ */
 export default function InboxScreen() {
   const colors = useColors();
   const { company } = useActiveCompany();
   const filter = inboxFilterFrom(useLocalSearchParams<{ filter?: string }>().filter);
+  const { show, sheet } = useActionSheet();
   const [segment, setSegment] = useState(0);
   const [searchText, setSearchText] = useState("");
   const search = useDebounced(searchText.trim());
@@ -33,6 +38,7 @@ export default function InboxScreen() {
 
   const filters = useMemo(() => ({ view: inboxView(segment, filter), search }), [segment, filter, search]);
   const list = useInboxList(company.id, filters);
+  const counts = useInboxCounts(company.id).data;
   const now = useMemo(() => new Date(list.dataUpdatedAt), [list.dataUpdatedAt]);
   const rows = useMemo(() => {
     const seen = new Set<string>();
@@ -42,7 +48,11 @@ export default function InboxScreen() {
   }, [list.data, now]);
 
   const openChat = useCallback((conversationId: string) => router.push({ pathname: "/chat/[conversationId]", params: { conversationId } }), []);
-  const setFilter = useCallback((value: InboxFilterView | null) => router.setParams({ filter: value ?? "" }), []);
+  const setFilter = (value: InboxFilterView | null) => router.setParams({ filter: value ?? "" });
+  const pickFilter = () => show({
+    title: "Show",
+    actions: [{ label: "No Filter", onPress: () => setFilter(null) }, ...INBOX_FILTERS.map(option => ({ label: option.label, onPress: () => setFilter(option.view) }))],
+  });
   const pickSegment = (index: number) => {
     setSegment(index);
     if (filter) setFilter(null);
@@ -53,99 +63,89 @@ export default function InboxScreen() {
     try { await list.refetch(); } finally { setRefreshing(false); }
   };
 
+  const renderItem = useCallback(({ item }: { item: InboxRowView }) => (
+    <View style={styles.cardGap}><ConversationCard row={item} onPress={openChat} /></View>
+  ), [openChat]);
+
   const filterLabel = filter ? INBOX_FILTERS.find(option => option.view === filter)?.label : null;
+  const filtered = Boolean(search || filter || segment > 0);
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.surface }]}>
-      <Stack.Screen
-        options={IOS ? {
-          headerSearchBarOptions: {
-            placeholder: "Search",
-            hideWhenScrolling: false,
-            onChangeText: event => setSearchText(event.nativeEvent.text),
-            onCancelButtonPress: () => setSearchText(""),
-          },
-          unstable_headerLeftItems: () => filterMenu(filter, setFilter),
-        } : {
-          headerLeft: () => (
-            <HeaderButton title="Filter" accessibilityLabel={filterLabel ? `Filter, ${filterLabel}` : "Filter"} onPress={() => router.push({ pathname: "/inbox-filter", params: { current: filter ?? "" } })} />
-          ),
-        }}
-      />
-      <FlashList
-        data={list.isPending || (list.isError && !rows.length) ? [] : rows}
-        keyExtractor={row => row.id}
-        renderItem={({ item }) => <InboxRow row={item} onPress={openChat} />}
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.content}
-        onEndReachedThreshold={0.6}
-        onEndReached={() => {
-          if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
-        }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
-        ListHeaderComponent={(
-          <View style={styles.header}>
-            {IOS ? null : <LargeTitleHeader title="Inbox" />}
-            {IOS ? null : <SearchField value={searchText} onChangeText={setSearchText} accessibilityLabel="Search conversations" />}
-            <SegmentedControl
-              values={INBOX_SEGMENTS.map(option => option.label)}
-              selectedIndex={filter ? -1 : segment}
-              onChange={pickSegment}
-              accessibilityLabel="Queue"
-            />
-            {filterLabel ? <Text variant="footnote" color="secondaryLabel" style={styles.filterNote}>{filterLabel}</Text> : null}
-          </View>
-        )}
-        ListEmptyComponent={list.isPending ? (
-          <View style={styles.state} accessible accessibilityLabel="Loading conversations"><ActivityIndicator color={colors.secondaryLabel} /></View>
-        ) : list.isError ? (
-          <View style={styles.errorGroup}>
-            <GroupedSection footer={list.error instanceof ApiError ? list.error.message : "The inbox did not load."}>
-              <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void list.refetch(); }} />
-            </GroupedSection>
-          </View>
-        ) : (
-          <View style={styles.state}>
-            <Text variant="title3" color="secondaryLabel">{search || filter || segment > 0 ? "No Results" : "No Conversations"}</Text>
-            <Text variant="subhead" color="secondaryLabel" style={styles.center}>
-              {search || filter || segment > 0 ? "Try another name, number or filter." : "WhatsApp, email and website enquiries appear here."}
-            </Text>
-          </View>
-        )}
-        ListFooterComponent={list.isFetchingNextPage ? <View style={styles.footer}><ActivityIndicator color={colors.secondaryLabel} /></View> : null}
-      />
+    <View style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
+      <HeroHeader
+        title="Inbox"
+        subtitle={counts ? (counts.UNREAD ? `${counts.UNREAD.toLocaleString("en-GB")} unread` : "All caught up") : " "}
+        actions={<HeroButton symbol="filter" label={filterLabel ? `Filter, ${filterLabel}` : "Filter"} active={Boolean(filter)} onPress={pickFilter} />}
+      >
+        <HeroSearch value={searchText} onChangeText={setSearchText} placeholder="Search name, number or message" accessibilityLabel="Search conversations" />
+      </HeroHeader>
+
+      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+        <FlashList
+          data={list.isPending || (list.isError && !rows.length) ? [] : rows}
+          keyExtractor={row => row.id}
+          renderItem={renderItem}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.content}
+          onEndReachedThreshold={0.6}
+          onEndReached={() => {
+            if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
+          }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+          ListHeaderComponent={(
+            <View style={styles.header}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills} accessibilityRole="tablist" accessibilityLabel="Queue">
+                {INBOX_SEGMENTS.map((option, index) => {
+                  const key = SEGMENT_COUNT[option.view];
+                  return (
+                    <FilterPill
+                      key={option.view}
+                      label={option.label}
+                      count={key ? counts?.[key] : undefined}
+                      selected={!filter && segment === index}
+                      onPress={() => pickSegment(index)}
+                    />
+                  );
+                })}
+              </ScrollView>
+              {filterLabel ? <Text variant="footnote" color="secondaryLabel" style={styles.note}>{`Showing: ${filterLabel}`}</Text> : null}
+            </View>
+          )}
+          ListEmptyComponent={list.isPending ? (
+            <View style={styles.state} accessible accessibilityLabel="Loading conversations"><ActivityIndicator color={colors.secondaryLabel} /></View>
+          ) : list.isError ? (
+            <View style={styles.errorGroup}>
+              <GroupedSection footer={list.error instanceof ApiError ? list.error.message : "The inbox did not load."}>
+                <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void list.refetch(); }} />
+              </GroupedSection>
+            </View>
+          ) : (
+            <View style={styles.state}>
+              <Text variant="title3" color="secondaryLabel">{filtered ? "No Results" : "No Conversations"}</Text>
+              <Text variant="subhead" color="secondaryLabel" style={styles.center}>
+                {filtered ? "Try another name, number or filter." : "WhatsApp, email and website enquiries appear here."}
+              </Text>
+            </View>
+          )}
+          ListFooterComponent={list.isFetchingNextPage ? <View style={styles.footer}><ActivityIndicator color={colors.secondaryLabel} /></View> : null}
+        />
+      </View>
+      {sheet}
     </View>
   );
 }
 
-/** iPhone: "Filter" on the left, a native menu of the inbox's other views. */
-function filterMenu(filter: InboxFilterView | null, setFilter: (value: InboxFilterView | null) => void): NativeStackHeaderItem[] {
-  return [{
-    type: "menu",
-    label: "Filter",
-    menu: {
-      items: [
-        { type: "action", label: "No Filter", state: filter ? "off" : "on", onPress: () => setFilter(null) },
-        ...INBOX_FILTERS.map(option => ({
-          type: "action" as const,
-          label: option.label,
-          state: filter === option.view ? ("on" as const) : ("off" as const),
-          onPress: () => setFilter(option.view),
-        })),
-      ],
-    },
-  }];
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { paddingBottom: 32 },
-  header: { gap: 10, paddingHorizontal: space.screen, paddingTop: IOS ? 8 : 0, paddingBottom: 4 },
-  filterNote: { marginHorizontal: space.rowHorizontal },
+  sheet: { flex: 1, marginTop: -24, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },
+  content: { paddingHorizontal: space.screen, paddingTop: 18, paddingBottom: 32 },
+  header: { gap: 8, marginBottom: 14 },
+  pills: { gap: 8, paddingRight: space.screen },
+  note: { marginHorizontal: 4 },
+  cardGap: { marginBottom: 10 },
   state: { alignItems: "center", gap: 6, paddingVertical: 48, paddingHorizontal: 24 },
-  errorGroup: { padding: space.screen, paddingTop: 18 },
+  errorGroup: { paddingTop: 18 },
   center: { textAlign: "center" },
   footer: { paddingVertical: 20 },
 });
