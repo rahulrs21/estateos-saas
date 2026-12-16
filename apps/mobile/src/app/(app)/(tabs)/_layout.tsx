@@ -44,6 +44,8 @@ export default function TabsLayout() {
       backgroundColor={colors.tabBarBg}
       blurEffect="systemChromeMaterial"
       badgeBackgroundColor={colors.badge}
+      // Android's Material bar shows only the selected tab's label with five tabs; every tab is labelled.
+      labelVisibilityMode="labeled"
     >
       <NativeTabs.Trigger name="(today)">
         <NativeTabs.Trigger.Label>{TABS["(today)"]}</NativeTabs.Trigger.Label>

@@ -14,6 +14,7 @@ import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
 import { LeadCard } from "@/features/leads/lead-card";
 import { LEAD_QUICK_FILTERS, LEAD_SEGMENTS, leadFilters, leadListItems, quickFilterFrom, type LeadListItem, type LeadQuickFilter } from "@/features/leads/leads-model";
+import { countOf } from "@/lib/count";
 import { useDebounced } from "@/lib/use-debounced";
 import { useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
@@ -76,7 +77,7 @@ export default function LeadsScreen() {
     <View style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
       <HeroHeader
         title="Leads"
-        subtitle={metrics ? `${metrics.total.toLocaleString("en-GB")} leads · ${metrics.new.toLocaleString("en-GB")} new` : " "}
+        subtitle={metrics ? `${countOf(metrics.total, "lead")} · ${metrics.new.toLocaleString("en-GB")} new` : " "}
         actions={(
           <>
             <HeroButton symbol="filter" label={quickLabel ? `Filter, ${quickLabel}` : "Filter"} active={Boolean(quick)} onPress={pickFilter} />
@@ -103,7 +104,7 @@ export default function LeadsScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
           ListHeaderComponent={(
             <View style={styles.header}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills} accessibilityRole="tablist" accessibilityLabel="Stage">
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillScroll} contentContainerStyle={styles.pills} accessibilityRole="tablist" accessibilityLabel="Stage">
                 {LEAD_SEGMENTS.map((option, index) => (
                   <FilterPill key={option.label} label={option.label} count={metrics?.[option.metric]} selected={segment === index} onPress={() => setSegment(index)} />
                 ))}
@@ -140,7 +141,9 @@ const styles = StyleSheet.create({
   sheet: { flex: 1, marginTop: -24, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },
   content: { paddingHorizontal: space.screen, paddingTop: 18, paddingBottom: 32 },
   header: { gap: 8 },
-  pills: { gap: 8, paddingRight: space.screen },
+  // The pills scroll to the screen edges, not the list's padding, so the last one is not cut off mid-word.
+  pillScroll: { marginHorizontal: -space.screen },
+  pills: { gap: 8, paddingHorizontal: space.screen },
   note: { marginHorizontal: 4 },
   month: { marginTop: 18, marginBottom: 8, marginHorizontal: 4 },
   cardGap: { marginBottom: 10 },

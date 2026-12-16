@@ -95,7 +95,7 @@ export default function InboxScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
           ListHeaderComponent={(
             <View style={styles.header}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills} accessibilityRole="tablist" accessibilityLabel="Queue">
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillScroll} contentContainerStyle={styles.pills} accessibilityRole="tablist" accessibilityLabel="Queue">
                 {INBOX_SEGMENTS.map((option, index) => {
                   const key = SEGMENT_COUNT[option.view];
                   return (
@@ -141,7 +141,9 @@ const styles = StyleSheet.create({
   sheet: { flex: 1, marginTop: -24, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },
   content: { paddingHorizontal: space.screen, paddingTop: 18, paddingBottom: 32 },
   header: { gap: 8, marginBottom: 14 },
-  pills: { gap: 8, paddingRight: space.screen },
+  // The pills scroll to the screen edges, not the list's padding, so the last one is not cut off mid-word.
+  pillScroll: { marginHorizontal: -space.screen },
+  pills: { gap: 8, paddingHorizontal: space.screen },
   note: { marginHorizontal: 4 },
   cardGap: { marginBottom: 10 },
   state: { alignItems: "center", gap: 6, paddingVertical: 48, paddingHorizontal: 24 },

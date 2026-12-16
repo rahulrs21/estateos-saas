@@ -14,6 +14,7 @@ import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
 import { inventoryFilters, inventoryListItems, STATUS_CHOICES, type InventoryListItem, type StatusChoice } from "@/features/inventory/inventory-model";
 import { InventoryHero, InventoryRow } from "@/features/inventory/inventory-parts";
+import { countOf } from "@/lib/count";
 import { useDebounced } from "@/lib/use-debounced";
 import { useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
@@ -60,7 +61,7 @@ export default function InventoryScreen() {
     <View style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
       <HeroHeader
         title="Inventory"
-        subtitle={counts ? `${counts.properties.toLocaleString("en-GB")} properties · ${counts.listings.toLocaleString("en-GB")} listings` : " "}
+        subtitle={counts ? `${countOf(counts.properties, "property", "properties")} · ${countOf(counts.listings, "listing")}` : " "}
         actions={<HeroButton symbol="filter" label={`Status, ${statusLabel}`} active={status !== "available"} onPress={pickStatus} />}
       >
         <HeroSearch value={searchText} onChangeText={setSearchText} placeholder="Search ref, project or area" accessibilityLabel="Search inventory" />
@@ -82,7 +83,7 @@ export default function InventoryScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
           ListHeaderComponent={(
             <View style={styles.header}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills} accessibilityRole="tablist" accessibilityLabel="View">
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillScroll} contentContainerStyle={styles.pills} accessibilityRole="tablist" accessibilityLabel="View">
                 {VIEWS.map((option, index) => (
                   <FilterPill key={option.view} label={option.label} count={counts?.[option.view]} selected={segment === index} onPress={() => setSegment(index)} />
                 ))}
@@ -119,7 +120,9 @@ const styles = StyleSheet.create({
   sheet: { flex: 1, marginTop: -24, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },
   content: { paddingHorizontal: space.screen, paddingTop: 18, paddingBottom: 32 },
   header: { gap: 8 },
-  pills: { gap: 8, paddingRight: space.screen },
+  // The pills scroll to the screen edges, not the list's padding, so the last one is not cut off mid-word.
+  pillScroll: { marginHorizontal: -space.screen },
+  pills: { gap: 8, paddingHorizontal: space.screen },
   note: { marginHorizontal: 4 },
   heroWrap: { marginTop: 14, marginBottom: 12 },
   cardGap: { marginBottom: 10 },

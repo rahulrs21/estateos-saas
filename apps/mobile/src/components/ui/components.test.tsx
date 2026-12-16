@@ -9,6 +9,8 @@ import { Monogram } from "./avatar";
 import { Bubble, Composer, SuggestedReplyChip } from "./chat";
 import { GroupedSection } from "./grouped-section";
 import { ListRow } from "./list-row";
+import { PressScale, splitPressStyle } from "./press-scale";
+import { Text } from "./text";
 import { DrawnSegmentedControl, SegmentedControl } from "./segmented-control";
 import { StageLabel } from "./stage-label";
 import { barHeights, BarSparkline, StatWidget } from "./stat-widget";
@@ -56,6 +58,32 @@ describe("ListRow", () => {
     expect(row).toBeChecked();
     await fireEvent.press(row);
     expect(onValueChange).toHaveBeenCalledWith(false);
+  });
+
+  it("lays out as a padded row when pressable (the style Pressable gets from a function)", async () => {
+    await render(<ListRow title="Discuss for viewing" onPress={jest.fn()} />);
+    expect(screen.getByRole("button", { name: "Discuss for viewing" })).toHaveStyle({ flexDirection: "row", paddingHorizontal: 16 });
+  });
+});
+
+describe("PressScale", () => {
+  it("puts placement (flex, margins) on the pressable, so flex: 1 reaches the parent's row", async () => {
+    await render(
+      <PressScale accessibilityRole="button" accessibilityLabel="Schedule Follow-up" onPress={jest.fn()} style={{ flex: 1, marginTop: 4, padding: 10, borderRadius: 22 }}>
+        <Text>Schedule Follow-up</Text>
+      </PressScale>,
+    );
+    const button = screen.getByRole("button", { name: "Schedule Follow-up" });
+    expect(button).toHaveStyle({ flex: 1, marginTop: 4 });
+    expect(button).not.toHaveStyle({ padding: 10 });
+  });
+
+  it("splits a style: placement outside, the look inside, and a growing button fills its space", () => {
+    expect(splitPressStyle([{ flex: 1, width: 80 }, { padding: 10, backgroundColor: "red" }])).toEqual({
+      outer: { flex: 1, width: 80 },
+      inner: { padding: 10, backgroundColor: "red", flexGrow: 1 },
+    });
+    expect(splitPressStyle({ borderRadius: 28 })).toEqual({ outer: {}, inner: { borderRadius: 28 } });
   });
 });
 

@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
   overviewHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   chip: { flexDirection: "row", alignItems: "center", gap: 5, borderRadius: radius.pill, paddingHorizontal: 12, minHeight: 32 },
   metrics: { flexDirection: "row" },
-  metric: { flex: 1, paddingHorizontal: 10, gap: 2 },
+  metric: { flex: 1, minWidth: 0, paddingHorizontal: 10, gap: 2 },
   metricDivider: { borderLeftWidth: StyleSheet.hairlineWidth },
   metricValue: { fontSize: 28, lineHeight: 34 },
   metricFoot: { flexDirection: "row", alignItems: "center", gap: 6 },
