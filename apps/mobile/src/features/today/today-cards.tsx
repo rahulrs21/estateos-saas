@@ -1,0 +1,280 @@
+import type { MobileDashboard, MobileInventoryItem } from "@estateos/shared/mobile";
+import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
+import { FlatList, StyleSheet, View } from "react-native";
+import Animated from "react-native-reanimated";
+
+import { Monogram } from "@/components/ui/avatar";
+import { Glyph, type SymbolName } from "@/components/ui/glyph";
+import { PressScale } from "@/components/ui/press-scale";
+import { Text } from "@/components/ui/text";
+import { InventoryPhoto } from "@/features/inventory/inventory-parts";
+import { priceOf } from "@/features/inventory/inventory-model";
+import { barHeights } from "@/components/ui/stat-widget";
+import { useColors, useScheme } from "@/theme";
+import { radius, size, type ColorToken } from "@/theme/tokens";
+
+import { newLeadsWidget, outcomeCaptions } from "./today-model";
+
+const DASH = "–";
+const EMPTY_DAYS = Array.from({ length: 30 }, () => 0);
+
+/** The soft shadow under rich cards in light mode; dark mode separates cards by colour alone. */
+function useCardShadow() {
+  return useScheme() === "dark" ? null : {
+    shadowColor: "#102A34", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2,
+  } as const;
+}
+
+/** Avatar, "Good morning," and the name, then the bell and "+" as round buttons. */
+export function TodayHeader({ greeting, name, initials, onAccount }: { greeting: string; name: string; initials: string | null; onAccount: () => void }) {
+  const colors = useColors();
+  const shadow = useCardShadow();
+  return (
+    <View style={styles.header}>
+      <PressScale accessibilityRole="button" accessibilityLabel={`Account, ${name}`} onPress={onAccount}>
+        <Monogram initials={initials} size={48} tone="brand" />
+      </PressScale>
+      <View style={styles.headerText}>
+        <Text variant="subhead" color="secondaryLabel">{`${greeting},`}</Text>
+        <Text variant="title2" numberOfLines={1} accessibilityRole="header">{name}</Text>
+      </View>
+      <PressScale accessibilityRole="button" accessibilityLabel="Notifications" onPress={() => router.push("/notifications")} style={[styles.roundButton, { backgroundColor: colors.surface }, shadow]}>
+        <Glyph name="bellOutline" size={20} color={colors.label} />
+      </PressScale>
+      <PressScale accessibilityRole="button" accessibilityLabel="New lead" onPress={() => router.push("/new-lead")} style={[styles.roundButton, { backgroundColor: colors.tint }]}>
+        <Glyph name="plus" size={20} color={colors.onTint} weight="semibold" />
+      </PressScale>
+    </View>
+  );
+}
+
+/** The deep green hero: new leads in the period, the daily average, and a bar per day in white. */
+export function HeroCard({ dashboard }: { dashboard: MobileDashboard | undefined }) {
+  const colors = useColors();
+  const leads = dashboard?.leads.status === "ok" ? dashboard.leads.data : null;
+  const widget = leads ? newLeadsWidget(leads) : null;
+  const values = widget?.daily ?? EMPTY_DAYS;
+  const max = Math.max(0, ...values);
+  const heights = barHeights(values, 56);
+  const label = dashboard?.label ?? "Last 30 days";
+  return (
+    <PressScale
+      scaleTo={0.98}
+      accessibilityRole="button"
+      accessibilityLabel={["New leads", label, widget ? String(widget.total) : "loading", widget?.perDay].filter(Boolean).join(", ")}
+      onPress={() => router.navigate("/leads")}
+    >
+      <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+        <View style={styles.heroMark} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Glyph name="houseBig" size={120} color="rgba(255,255,255,0.10)" />
+        </View>
+        <Text variant="footnote" weight="600" style={{ color: colors.onHeroMuted }}>{`New leads · ${label}`}</Text>
+        <View style={styles.heroValue}>
+          <Text style={[styles.heroNumber, { color: colors.onHero }]}>{widget ? widget.total.toLocaleString("en-GB") : DASH}</Text>
+          {widget ? <Text variant="subhead" style={{ color: colors.onHeroMuted }}>{widget.perDay}</Text> : null}
+        </View>
+        <View style={styles.bars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {values.map((value, index) => (
+            <Animated.View
+              key={index}
+              style={[
+                styles.bar,
+                BAR_TRANSITION,
+                { height: heights[index], backgroundColor: value <= 0 ? "rgba(255,255,255,0.18)" : value === max ? "#FFFFFF" : "rgba(255,255,255,0.55)" },
+              ]}
+            />
+          ))}
+        </View>
+        {widget ? (
+          <View style={styles.heroLabels} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {widget.labels.map((text, index) => <Text key={index} variant="caption" style={{ color: colors.onHeroMuted }}>{text}</Text>)}
+          </View>
+        ) : null}
+      </LinearGradient>
+    </PressScale>
+  );
+}
+
+/** Bars settle into new figures in 200 ms (childless, out of anyone else's layout). */
+const BAR_TRANSITION = { transitionProperty: "height", transitionDuration: 200, transitionTimingFunction: "ease-out" } as const;
+
+interface Metric { label: string; value: string; caption: string | null; symbol: SymbolName; color: ColorToken }
+
+/** "Pipeline overview": Won, Negotiating and Open on a soft mint card, with the period chip. */
+export function OverviewCard({ dashboard, onPickRange }: { dashboard: MobileDashboard | undefined; onPickRange: () => void }) {
+  const colors = useColors();
+  const leads = dashboard?.leads.status === "ok" ? dashboard.leads.data : null;
+  const pipeline = dashboard?.pipeline.status === "ok" ? dashboard.pipeline.data : null;
+  const captions = leads && pipeline ? outcomeCaptions(leads, pipeline.negotiation) : null;
+  const metrics: Metric[] = [
+    { label: "Won", value: leads ? String(leads.won) : DASH, caption: captions?.won ?? null, symbol: "checkCircle", color: "successText" },
+    { label: "Negotiating", value: pipeline ? String(pipeline.negotiation) : DASH, caption: captions?.negotiating ?? null, symbol: "trendUp", color: "warningText" },
+    { label: "Open", value: pipeline ? String(pipeline.openLeads) : DASH, caption: pipeline ? "in pipeline" : null, symbol: "target", color: "tint" },
+  ];
+  return (
+    <LinearGradient colors={[colors.softStart, colors.softEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.overview}>
+      <View style={styles.overviewHead}>
+        <Text variant="subhead" weight="600" accessibilityRole="header">Pipeline overview</Text>
+        <PressScale accessibilityRole="button" accessibilityLabel={`Period, ${dashboard?.label ?? "Last 30 days"}`} accessibilityHint="Changes the period" onPress={onPickRange} style={[styles.chip, { backgroundColor: colors.surface }]}>
+          <Text variant="caption" weight="600">{dashboard?.label ?? "Last 30 days"}</Text>
+          <Glyph name="chevronDown" size={9} color={colors.secondaryLabel} weight="bold" />
+        </PressScale>
+      </View>
+      <View style={styles.metrics}>
+        {metrics.map((metric, index) => (
+          <PressScale
+            key={metric.label}
+            accessibilityRole="button"
+            accessibilityLabel={[metric.label, metric.value, metric.caption].filter(Boolean).join(", ")}
+            onPress={() => router.navigate("/leads")}
+            style={[styles.metric, index > 0 ? [styles.metricDivider, { borderLeftColor: colors.separator }] : null]}
+          >
+            <Text variant="footnote" color="secondaryLabel" numberOfLines={1}>{metric.label}</Text>
+            <Text variant="statSmall" style={styles.metricValue}>{metric.value}</Text>
+            <View style={styles.metricFoot}>
+              <Text variant="caption" color="secondaryLabel" numberOfLines={1} style={styles.shrink}>{metric.caption ?? " "}</Text>
+              <Glyph name={metric.symbol} size={14} color={colors[metric.color]} />
+            </View>
+          </PressScale>
+        ))}
+      </View>
+    </LinearGradient>
+  );
+}
+
+const QUICK: { label: string; symbol: SymbolName; href: "/new-lead" | "/agenda" | "/inventory" | "/ask-ai" }[] = [
+  { label: "New Lead", symbol: "personAdd", href: "/new-lead" },
+  { label: "Agenda", symbol: "calendarFill", href: "/agenda" },
+  { label: "Inventory", symbol: "building", href: "/inventory" },
+  { label: "Ask AI", symbol: "sparkles", href: "/ask-ai" },
+];
+
+/** Quick access: four round shortcuts on a white card, the first one filled. */
+export function QuickAccess() {
+  const colors = useColors();
+  const shadow = useCardShadow();
+  return (
+    <View style={[styles.card, { backgroundColor: colors.surface }, shadow]}>
+      <Text variant="subhead" weight="600" accessibilityRole="header">Quick access</Text>
+      <View style={styles.quickRow}>
+        {QUICK.map((item, index) => (
+          <PressScale key={item.label} accessibilityRole="button" accessibilityLabel={item.label} onPress={() => router.push(item.href)} style={styles.quickItem}>
+            <View style={[styles.quickCircle, { backgroundColor: index === 0 ? colors.tint : colors.circleFill }]}>
+              <Glyph name={item.symbol} size={22} color={index === 0 ? colors.onTint : colors.tint} />
+            </View>
+            <Text variant="caption" weight="500" numberOfLines={1}>{item.label}</Text>
+          </PressScale>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** A section title with an optional "See All" on the right. */
+export function SectionTitle({ title, onSeeAll, seeAllLabel }: { title: string; onSeeAll?: () => void; seeAllLabel?: string }) {
+  return (
+    <View style={styles.sectionTitle}>
+      <Text variant="title3" accessibilityRole="header">{title}</Text>
+      {onSeeAll ? (
+        <PressScale accessibilityRole="button" accessibilityLabel={seeAllLabel ?? `See all ${title}`} onPress={onSeeAll} style={styles.seeAll}>
+          <Text variant="subhead" weight="600" color="tint">See All</Text>
+        </PressScale>
+      ) : null}
+    </View>
+  );
+}
+
+const CARD_WIDTH = 260;
+const CARD_GAP = 12;
+
+/** Available listings as photo cards that snap: the name and price over the photo, an arrow to open it. */
+export function ListingsCarousel({ items }: { items: readonly MobileInventoryItem[] }) {
+  const colors = useColors();
+  return (
+    <FlatList
+      horizontal
+      data={items}
+      keyExtractor={item => `${item.kind}:${item.id}`}
+      showsHorizontalScrollIndicator={false}
+      snapToInterval={CARD_WIDTH + CARD_GAP}
+      decelerationRate="fast"
+      contentContainerStyle={styles.carousel}
+      renderItem={({ item }) => (
+        <PressScale
+          accessibilityRole="button"
+          accessibilityLabel={[item.name, priceOf(item), item.place].filter(Boolean).join(", ")}
+          onPress={() => router.push({ pathname: "/property/[propertyId]", params: { propertyId: item.propertyId } })}
+          style={styles.photoCard}
+        >
+          <InventoryPhoto mediaId={item.coverMediaId} width={CARD_WIDTH} height={190} radius={radius.photoCard} placeholder="Photo" />
+          <LinearGradient colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.62)"]} style={styles.photoShade} pointerEvents="none" />
+          <View style={styles.photoText} pointerEvents="none">
+            <View style={styles.shrink}>
+              <Text variant="headline" numberOfLines={1} style={styles.onPhoto}>{item.name}</Text>
+              <Text variant="footnote" numberOfLines={1} style={styles.onPhotoMuted}>{[priceOf(item), item.place].filter(Boolean).join(" · ")}</Text>
+            </View>
+            <View style={[styles.photoArrow, { backgroundColor: "#FFFFFF" }]}>
+              <Glyph name="arrowRight" size={15} color={colors.heroEnd} weight="semibold" />
+            </View>
+          </View>
+        </PressScale>
+      )}
+    />
+  );
+}
+
+/** Ask EstateOS AI: a soft banner that opens the Ask AI tab. */
+export function AskAiBanner() {
+  const colors = useColors();
+  return (
+    <PressScale accessibilityRole="button" accessibilityLabel="Ask EstateOS AI, answers from your CRM" onPress={() => router.navigate("/ask-ai")}>
+      <LinearGradient colors={[colors.softStart, colors.softEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.banner}>
+        <View style={[styles.bannerIcon, { backgroundColor: colors.tint }]}><Glyph name="sparkles" size={20} color={colors.onTint} /></View>
+        <View style={styles.shrink}>
+          <Text variant="subhead" weight="600">Ask EstateOS AI</Text>
+          <Text variant="footnote" color="secondaryLabel">Answers from your CRM, in seconds</Text>
+        </View>
+        <View style={[styles.bannerArrow, { backgroundColor: colors.surface }]}><Glyph name="arrowRight" size={15} color={colors.tint} weight="semibold" /></View>
+      </LinearGradient>
+    </PressScale>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4 },
+  headerText: { flex: 1, minWidth: 0 },
+  roundButton: { width: size.touch, height: size.touch, borderRadius: size.touch / 2, alignItems: "center", justifyContent: "center" },
+  hero: { borderRadius: radius.richCard, borderCurve: "continuous", padding: 20, gap: 10, overflow: "hidden" },
+  heroMark: { position: "absolute", right: -16, top: -10 },
+  heroValue: { flexDirection: "row", alignItems: "baseline", gap: 10 },
+  heroNumber: { fontSize: 48, lineHeight: 54, fontWeight: "700", letterSpacing: -1.4 },
+  bars: { flexDirection: "row", alignItems: "flex-end", gap: 4, height: 56 },
+  bar: { flex: 1, borderRadius: 3 },
+  heroLabels: { flexDirection: "row", justifyContent: "space-between" },
+  overview: { borderRadius: radius.richCard, borderCurve: "continuous", padding: 18, gap: 14 },
+  overviewHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  chip: { flexDirection: "row", alignItems: "center", gap: 5, borderRadius: radius.pill, paddingHorizontal: 12, minHeight: 32 },
+  metrics: { flexDirection: "row" },
+  metric: { flex: 1, paddingHorizontal: 10, gap: 2 },
+  metricDivider: { borderLeftWidth: StyleSheet.hairlineWidth },
+  metricValue: { fontSize: 28, lineHeight: 34 },
+  metricFoot: { flexDirection: "row", alignItems: "center", gap: 6 },
+  card: { borderRadius: radius.richCard, borderCurve: "continuous", padding: 18, gap: 16 },
+  quickRow: { flexDirection: "row", justifyContent: "space-between" },
+  quickItem: { alignItems: "center", gap: 8, minWidth: 64 },
+  quickCircle: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
+  sectionTitle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4 },
+  seeAll: { minHeight: size.touch, justifyContent: "center" },
+  carousel: { gap: CARD_GAP, paddingHorizontal: 16 },
+  photoCard: { width: CARD_WIDTH, height: 190, borderRadius: radius.photoCard, overflow: "hidden" },
+  photoShade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 110 },
+  photoText: { position: "absolute", left: 14, right: 14, bottom: 14, flexDirection: "row", alignItems: "flex-end", gap: 10 },
+  onPhoto: { color: "#FFFFFF" },
+  onPhotoMuted: { color: "rgba(255,255,255,0.85)" },
+  photoArrow: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
+  banner: { borderRadius: radius.photoCard, borderCurve: "continuous", padding: 14, flexDirection: "row", alignItems: "center", gap: 12 },
+  bannerIcon: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
+  bannerArrow: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", marginLeft: "auto" },
+  shrink: { flex: 1, minWidth: 0 },
+});

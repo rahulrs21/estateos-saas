@@ -1,4 +1,4 @@
-import type { MobileDashboard, MobileTask } from "@estateos/shared/mobile";
+import type { MobileDashboard, MobileDashboardRange, MobileTask } from "@estateos/shared/mobile";
 import type { Href } from "expo-router";
 
 import type { SymbolName } from "@/components/ui/glyph";
@@ -103,3 +103,12 @@ export function leadFigures(dashboard: MobileDashboard | undefined) {
   if (!dashboard) return null;
   return dashboard.leads.status === "ok" ? dashboard.leads.data : null;
 }
+
+/** The periods the Pipeline overview chip offers (the web dashboard's own ranges). */
+export const RANGE_CHOICES: { range: MobileDashboardRange; label: string }[] = [
+  { range: "today", label: "Today" },
+  { range: "7d", label: "Last 7 days" },
+  { range: "30d", label: "Last 30 days" },
+  { range: "90d", label: "Last 90 days" },
+  { range: "1y", label: "Last 12 months" },
+];

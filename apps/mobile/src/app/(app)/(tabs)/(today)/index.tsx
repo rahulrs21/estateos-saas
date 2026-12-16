@@ -1,34 +1,43 @@
 import { leadInitials } from "@estateos/shared/leads";
+import type { MobileDashboardRange } from "@estateos/shared/mobile";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, RefreshControl, StyleSheet } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
 import { useDashboard } from "@/api/dashboard";
+import { DEFAULT_INVENTORY_FILTERS, useInventory } from "@/api/inventory";
 import { useTasks } from "@/api/tasks";
-import { Monogram } from "@/components/ui/avatar";
-import { Glyph } from "@/components/ui/glyph";
+import { useActionSheet } from "@/components/ui/action-sheet";
 import { GroupedSection } from "@/components/ui/grouped-section";
-import { LargeTitleScreen } from "@/components/ui/large-title-screen";
 import { ListRow } from "@/components/ui/list-row";
 import { useActiveCompany } from "@/features/company/active-company";
-import { todayEyebrow } from "@/features/today/today-model";
-import { TodayWidgets } from "@/features/today/today-widgets";
+import { AskAiBanner, HeroCard, ListingsCarousel, OverviewCard, QuickAccess, SectionTitle, TodayHeader } from "@/features/today/today-cards";
+import { RANGE_CHOICES } from "@/features/today/today-model";
 import { UpNext } from "@/features/today/up-next";
 import { appConfig } from "@/lib/app-config";
+import { greeting } from "@/lib/greeting";
 import { useColors } from "@/theme";
-import { PRESSED_OPACITY } from "@/theme/tokens";
+import { space } from "@/theme/tokens";
 
 const reason = (error: unknown, fallback: string) => (error instanceof ApiError ? error.message : fallback);
 
-/** 01 Today (DESIGN_SPEC.md, section 4): the last 30 days at a glance, and what is due next. */
+/**
+ * 01 Today, in the rich look (2026-12-16): a greeting, the deep green hero with new leads, the
+ * pipeline overview, quick access, what is due next, available listings and Ask AI.
+ */
 export default function TodayScreen() {
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   const { company, me } = useActiveCompany();
-  const dashboard = useDashboard(company.id, "30d");
+  const [range, setRange] = useState<MobileDashboardRange>("30d");
+  const dashboard = useDashboard(company.id, range);
   const tasks = useTasks(company.id);
+  const listings = useInventory(company.id, DEFAULT_INVENTORY_FILTERS);
+  const { show, sheet } = useActionSheet();
   const [refreshing, setRefreshing] = useState(false);
-  const now = new Date();
+  const [now] = useState(() => new Date());
 
   const name = me.user.displayName?.trim() || me.user.email;
   const figuresFailed = dashboard.isError || dashboard.data?.leads.status === "error" || dashboard.data?.pipeline.status === "error";
@@ -36,68 +45,70 @@ export default function TodayScreen() {
     ? reason(dashboard.error, "The figures did not load.")
     : dashboard.data?.leads.status === "error" ? dashboard.data.leads.message
       : dashboard.data?.pipeline.status === "error" ? dashboard.data.pipeline.message : "";
+  const available = (listings.data?.pages[0]?.items ?? []).slice(0, 8);
 
   const refresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([dashboard.refetch(), tasks.refetch()]);
+      await Promise.all([dashboard.refetch(), tasks.refetch(), listings.refetch()]);
     } finally {
       setRefreshing(false);
     }
   };
 
   return (
-    <LargeTitleScreen
-      header="none"
-      eyebrow={todayEyebrow(now)}
-      title="Today"
-      gap={12}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
-      accessory={(
-        <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="New lead"
-            onPress={() => router.push("/new-lead")}
-            hitSlop={4}
-            style={({ pressed }) => [styles.round, { backgroundColor: colors.surface }, pressed ? styles.pressed : null]}
-          >
-            <Glyph name="plus" size={18} color={colors.tint} weight="semibold" />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Account, ${name}`}
-            onPress={() => router.push("/account")}
-            hitSlop={4}
-            style={({ pressed }) => (pressed ? styles.pressed : null)}
-          >
-            <Monogram initials={leadInitials(name) || null} size={36} tone="brand" />
-          </Pressable>
-        </>
-      )}
-    >
-      <TodayWidgets dashboard={dashboard.data} />
-      {figuresFailed ? (
-        <GroupedSection footer={figuresMessage}>
-          <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void dashboard.refetch(); }} />
-        </GroupedSection>
-      ) : null}
-      <UpNext
-        tasks={tasks.data?.tasks}
-        loading={tasks.isPending}
-        error={tasks.isError && !tasks.data ? { message: reason(tasks.error, "Your tasks did not load."), retry: () => { void tasks.refetch(); } } : null}
-        now={now}
-      />
-      {appConfig().variant === "development" ? (
-        <GroupedSection footer="Development builds only.">
-          <ListRow title="Component gallery" onPress={() => router.push("/gallery")} />
-        </GroupedSection>
-      ) : null}
-    </LargeTitleScreen>
+    <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+      >
+        <View style={styles.padded}>
+          <TodayHeader greeting={greeting(now)} name={name} initials={leadInitials(name) || null} onAccount={() => router.push("/account")} />
+          <HeroCard dashboard={dashboard.data} />
+          <OverviewCard
+            dashboard={dashboard.data}
+            onPickRange={() => show({ title: "Period", actions: RANGE_CHOICES.map(choice => ({ label: choice.label, onPress: () => setRange(choice.range) })) })}
+          />
+          {figuresFailed ? (
+            <GroupedSection footer={figuresMessage}>
+              <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void dashboard.refetch(); }} />
+            </GroupedSection>
+          ) : null}
+          <QuickAccess />
+          <UpNext
+            tasks={tasks.data?.tasks}
+            loading={tasks.isPending}
+            error={tasks.isError && !tasks.data ? { message: reason(tasks.error, "Your tasks did not load."), retry: () => { void tasks.refetch(); } } : null}
+            now={now}
+          />
+        </View>
+
+        {available.length ? (
+          <View style={styles.section}>
+            <View style={styles.padded}>
+              <SectionTitle title="Available listings" onSeeAll={() => router.navigate("/inventory")} seeAllLabel="See all listings in Inventory" />
+            </View>
+            <ListingsCarousel items={available} />
+          </View>
+        ) : null}
+
+        <View style={styles.padded}>
+          <AskAiBanner />
+          {appConfig().variant === "development" ? (
+            <GroupedSection footer="Development builds only.">
+              <ListRow title="Component gallery" onPress={() => router.push("/gallery")} />
+            </GroupedSection>
+          ) : null}
+        </View>
+      </ScrollView>
+      {sheet}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  round: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  pressed: { opacity: PRESSED_OPACITY },
+  fill: { flex: 1 },
+  content: { gap: 18, paddingBottom: 40 },
+  padded: { paddingHorizontal: space.screen, gap: 18 },
+  section: { gap: 10 },
 });

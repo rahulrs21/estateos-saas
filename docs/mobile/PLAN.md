@@ -231,6 +231,26 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
     - **Bottom bar:** frosted, with Share (the system share sheet, with no private link) and Book Viewing.
     - **Book Viewing:** a new sheet: pick the lead, date and time (Dubai), then `POST /api/leads/[leadId]/viewings` with the member attending.
     - **Not yet:** INTERESTED LEADS (needs a property-side shortlist read in SQL Connect).
+- **Rich look and UI kits (2026-12-16, the owner's choice).**
+  - **Look:** after the Apple-style screens, the owner asked for a richer, card-based look across the whole app, in the website's exact greens (#087563 light, #6ED4BA dark), in both light and dark mode.
+  - **UI kits:**
+    - **gluestack-ui v5 on NativeWind v4 and Tailwind 3.4:** set up by hand, because its setup tool does not support Windows. Its provider and palette are in `src/components/gluestack`, and its styles in `globals.css` and `tailwind.config.js`.
+    - **Tamagui v3:** `src/theme/tamagui.config.ts`, with the themes typed as the defaults' own type; re-inferring them made type checks take about 50 minutes, against 16 seconds now. The palette comes from the tamagui-theme-generator skill (`theme-builder/`).
+    - **Providers:** both are in the root layout.
+    - **NativeWindUI:** left out; most of it is paid (needs the owner's licence).
+    - **Web peers:** `react-dom` and `react-native-web` are installed only to satisfy gluestack's web peers; Metro does not bundle them for iPhone or Android.
+  - **New development build needed:** `react-native-svg` has native code.
+  - **Bundle size:** the Android bundle went from 5.9 MB to 8.8 MB.
+  - **Today, done in the rich look:**
+    - **Top:** a greeting header, and the deep green hero with new leads and daily bars.
+    - **Pipeline overview:** with a period chip (today, 7, 30 or 90 days, 12 months).
+    - **Quick access:** four round shortcuts.
+    - **Up Next.**
+    - **Available listings:** a snapping photo carousel.
+    - **Ask AI:** the banner.
+    - **Motion:** press feedback only; bars settle in 200 ms (animate-expo).
+  - **Next:** the other screens in the rich look.
+- **Fixed (2026-12-16):** Today, tasks and lead insights were refused as "company changed on another device". `/api/me` sends company IDs with dashes, while the database (and some mobile responses) has them without. Every mobile response now uses the dashed form, and the app compares both forms (`sameCompany`). Also fixed: the Inbox tab showed a "0" badge on Android.
   - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.
 - **Next, in order:** the remaining screens one at a time, on the server's data, then the final check against the screenshots. Remove the gallery and `src/design` when the screens are done.
 

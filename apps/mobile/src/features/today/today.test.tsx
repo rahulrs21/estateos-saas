@@ -1,9 +1,10 @@
 import type { MobileDashboard, MobileTask } from "@estateos/shared/mobile";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { ActionSheetIOS } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import TodayScreen from "@/app/(app)/(tabs)/(today)/index";
-import { demoToday } from "@/mocks";
+import { demoInventoryItems, demoToday } from "@/mocks";
 
 import { newLeadsWidget, outcomeCaptions, percentText, shortDay, todayEyebrow, upNextRows } from "./today-model";
 
@@ -21,8 +22,12 @@ jest.mock("@/features/company/active-company", () => ({
     me: { user: { uid: "u1", email: "rahul@example.test", displayName: "Rahul DXB" }, companies: [], activeCompany: null, hasPendingInvitations: false },
   }),
 }));
-jest.mock("@/api/dashboard", () => ({ useDashboard: () => mockDashboard }));
 jest.mock("@/api/tasks", () => ({ useTasks: () => mockTasks }));
+const mockRanges: string[] = [];
+let mockListings: { data?: { pages: { items: typeof demoInventoryItems }[] }; refetch: jest.Mock } = { refetch: jest.fn() };
+jest.mock("@/api/dashboard", () => ({ useDashboard: (_companyId: string, range: string) => { mockRanges.push(range); return mockDashboard; } }));
+jest.mock("@/api/inventory", () => ({ ...jest.requireActual("@/api/inventory"), useInventory: () => mockListings }));
+jest.mock("@/api/inbox", () => ({ useFileSource: () => ({ data: undefined }) }));
 
 /** 16 Nov to 15 Dec 2026 with the design's counts. */
 const volume = demoToday.newLeads.daily.map((count, index) => {
@@ -90,54 +95,61 @@ describe("Today screen", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockRanges.length = 0;
     jest.useFakeTimers({ now });
     mockDashboard = { data: dashboard, isError: false, error: null, refetch: jest.fn() };
     mockTasks = { data: { tasks: [task({})] }, isPending: false, isError: false, error: null, refetch: jest.fn() };
+    mockListings = { data: { pages: [{ items: demoInventoryItems }] }, refetch: jest.fn() };
   });
   afterEach(() => { jest.useRealTimers(); });
 
-  it("shows the server's figures as the design lays them out", async () => {
+  it("greets the member and shows the server's figures in the hero and the overview", async () => {
     await renderToday();
-    expect(screen.getByText("TUESDAY, 15 DECEMBER")).toBeOnTheScreen();
-    expect(screen.getByRole("header", { name: "Today" })).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "New Leads, 67, 2.2 per day, Last 30 days" })).toBeOnTheScreen();
+    expect(screen.getByText("Good morning,")).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Rahul DXB" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "New leads, Last 30 days, 67, 2.2 per day" })).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Won, 2, 3% win rate" })).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Negotiating, 3, 4.5% of leads" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Open, 40, in pipeline" })).toBeOnTheScreen();
     expect(screen.getByText("Lukas Brandt · 15 days overdue")).toBeOnTheScreen();
     expect(screen.queryByText("Component gallery")).toBeNull();
   });
 
-  it("opens New Lead, Account, Agenda and the task's lead", async () => {
+  it("opens Account, notifications, New Lead, the quick-access screens, a listing and Ask AI", async () => {
     await renderToday();
-    await fireEvent.press(screen.getByRole("button", { name: "New lead" }));
-    expect(mockPush).toHaveBeenLastCalledWith("/new-lead");
     await fireEvent.press(screen.getByRole("button", { name: "Account, Rahul DXB" }));
     expect(mockPush).toHaveBeenLastCalledWith("/account");
-    await fireEvent.press(screen.getByRole("button", { name: "See all in Agenda" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Notifications" }));
+    expect(mockPush).toHaveBeenLastCalledWith("/notifications");
+    await fireEvent.press(screen.getAllByRole("button", { name: "New lead" })[0]!);
+    expect(mockPush).toHaveBeenLastCalledWith("/new-lead");
+    await fireEvent.press(screen.getByRole("button", { name: "Agenda" }));
     expect(mockPush).toHaveBeenLastCalledWith("/agenda");
-    await fireEvent.press(screen.getByRole("button", { name: "Share new listings, Lukas Brandt · 15 days overdue" }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/lead/[leadId]", params: { leadId: lead } });
-    await fireEvent.press(screen.getByRole("button", { name: "Won, 2, 3% win rate" }));
-    expect(mockNavigate).toHaveBeenLastCalledWith("/leads");
+    await fireEvent.press(screen.getByRole("button", { name: "Marisol Yas Gardens, AED 2,810,000, Yas Island" }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/property/[propertyId]", params: { propertyId: "demo-p-023" } });
+    await fireEvent.press(screen.getByRole("button", { name: "Ask EstateOS AI, answers from your CRM" }));
+    expect(mockNavigate).toHaveBeenLastCalledWith("/ask-ai");
   });
 
-  it("keeps the widgets' shape while loading, and offers a retry when the figures fail", async () => {
+  it("changes the period from the overview's chip", async () => {
+    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
+    await renderToday();
+    expect(mockRanges.at(-1)).toBe("30d");
+    await fireEvent.press(screen.getByRole("button", { name: "Period, Last 30 days" }));
+    expect(sheet.mock.calls[0]?.[0].options).toEqual(["Today", "Last 7 days", "Last 30 days", "Last 90 days", "Last 12 months", "Cancel"]);
+    await act(async () => { sheet.mock.calls[0]?.[1](3); });
+    expect(mockRanges.at(-1)).toBe("90d");
+  });
+
+  it("keeps the cards' shape while loading, offers a retry when the figures fail, and hides listings without any", async () => {
     mockDashboard = { data: undefined, isError: true, error: new Error("offline"), refetch: jest.fn() };
     mockTasks = { data: undefined, isPending: true, isError: false, error: null, refetch: jest.fn() };
+    mockListings = { data: undefined, refetch: jest.fn() };
     await renderToday();
-    expect(screen.getByRole("button", { name: "New Leads, –, Last 30 days" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "New leads, Last 30 days, loading" })).toBeOnTheScreen();
     expect(screen.getByLabelText("Loading tasks")).toBeOnTheScreen();
-    expect(screen.getByText("The figures did not load.")).toBeOnTheScreen();
+    expect(screen.queryByText("Available listings")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Try Again" }));
     expect(mockDashboard.refetch).toHaveBeenCalled();
-  });
-
-  it("says when nothing is due, and shows a section's own error", async () => {
-    mockDashboard = { data: { ...dashboard, pipeline: { status: "error", message: "The pipeline figures did not load." } }, isError: false, error: null, refetch: jest.fn() };
-    mockTasks = { data: { tasks: [] }, isPending: false, isError: false, error: null, refetch: jest.fn() };
-    await renderToday();
-    expect(screen.getByText("Nothing due")).toBeOnTheScreen();
-    expect(screen.getByText("The pipeline figures did not load.")).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "Negotiating, –" })).toBeOnTheScreen();
   });
 });

@@ -32,9 +32,9 @@ describe.each(["light", "dark"] as const)("%s tokens", scheme => {
   });
 });
 
-it("light tokens are the spec's values", () => {
+it("light tokens are the spec's values, with the website's green", () => {
   expect(colors.light).toMatchObject({
-    tint: "#0A7C62", tintPressed: "#075A47", tintFill: "rgba(10,124,98,0.12)", groupedBackground: "#F2F2F7", surface: "#FFFFFF",
+    tint: "#087563", tintPressed: "#065C4E", tintFill: "rgba(8,117,99,0.12)", groupedBackground: "#F2F2F7", surface: "#FFFFFF",
     label: "#000000", secondaryLabel: "#6C6C70", placeholder: "#8A8A8E", separator: "rgba(60,60,67,0.29)", fill: "rgba(118,118,128,0.12)",
     chevron: "#C4C4C6", monogramBg: "#E5E5EA", monogramText: "#3A3A3C", avatarLargeBg: "#D1D1D6", destructive: "#D70015",
     overdueText: "#C4001A", successText: "#1E7D32", warningText: "#B25000", badge: "#FF3B30", switchOn: "#34C759",

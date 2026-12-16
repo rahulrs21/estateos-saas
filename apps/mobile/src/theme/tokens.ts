@@ -3,16 +3,17 @@ import { StyleSheet, type TextStyle } from "react-native";
 /*
  * The EstateOS mobile design tokens (estateos-mobile-design/DESIGN_SPEC.md, section 1). Screens and
  * components use only these values. Light is the spec, value for value. Dark is not in the spec:
- * it uses the matching iOS dark system colours, and a lighter brand green, because #0A7C62 on a
- * dark card is only about 3.3:1 (tokens.test.ts checks every text colour against its background).
+ * it uses the matching iOS dark system colours. The greens are the website's own (globals.css
+ * --primary: #087563 light, #6ED4BA dark, with #0D3029 text on it); tokens.test.ts checks every
+ * text colour against its background.
  */
 
 const light = {
   /** Brand: links, nav-bar buttons, the active tab, primary buttons, outgoing chat bubbles. */
-  tint: "#0A7C62",
-  tintPressed: "#075A47",
+  tint: "#087563",
+  tintPressed: "#065C4E",
   /** Tinted (secondary) buttons, AI action chips. */
-  tintFill: "rgba(10,124,98,0.12)",
+  tintFill: "rgba(8,117,99,0.12)",
   /** Text and glyphs on a filled tint (primary buttons, outgoing bubbles). */
   onTint: "#FFFFFF",
   /** The screen behind grouped lists. */
@@ -62,7 +63,7 @@ const light = {
   /** The selected segment of a segmented control. */
   segmentSelected: "#FFFFFF",
   /** Today's New Leads chart: best day, other days with leads, days without. */
-  chartPeak: "#0A7C62",
+  chartPeak: "#087563",
   chartBar: "#5FB89E",
   chartEmpty: "#E5E5EA",
   /** Image slots while a photo loads, or when there is none. */
@@ -70,16 +71,29 @@ const light = {
   /** Selected Agenda day (not today). */
   selectedDay: "#000000",
   onSelectedDay: "#FFFFFF",
+  /** The rich look (2026-12-16): the hero card's deep green gradient, top-left to bottom-right. */
+  heroStart: "#0B8A72",
+  heroEnd: "#05493D",
+  /** Text on the hero gradient, and its quieter lines. */
+  onHero: "#FFFFFF",
+  onHeroMuted: "rgba(255,255,255,0.78)",
+  /** Soft mint cards (Pipeline overview, Ask AI banner). */
+  softStart: "#EAF5F1",
+  softEnd: "#D3ECE3",
+  /** The quick-access circles. */
+  circleFill: "#E9F3EF",
+  /** The soft shadow under rich cards (light mode only; dark mode separates by surface colour). */
+  cardShadow: "rgba(16,42,52,0.08)",
 } as const;
 
 export type ColorToken = keyof typeof light;
 export type Colors = Record<ColorToken, string>;
 
 const dark: Colors = {
-  tint: "#2FBF98",
-  tintPressed: "#259C7C",
-  tintFill: "rgba(47,191,152,0.18)",
-  onTint: "#001B14",
+  tint: "#6ED4BA",
+  tintPressed: "#4FBFA2",
+  tintFill: "rgba(110,212,186,0.16)",
+  onTint: "#0D3029",
   groupedBackground: "#000000",
   surface: "#1C1C1E",
   label: "#FFFFFF",
@@ -106,12 +120,20 @@ const dark: Colors = {
   tabBarBg: "rgba(22,22,23,0.94)",
   rowPressed: "#3A3A3C",
   segmentSelected: "#636366",
-  chartPeak: "#2FBF98",
+  chartPeak: "#6ED4BA",
   chartBar: "#2E7D68",
   chartEmpty: "#3A3A3C",
   imagePlaceholder: "#2C2C2E",
   selectedDay: "#FFFFFF",
   onSelectedDay: "#000000",
+  heroStart: "#13574C",
+  heroEnd: "#0A2A25",
+  onHero: "#FFFFFF",
+  onHeroMuted: "rgba(255,255,255,0.74)",
+  softStart: "#18302B",
+  softEnd: "#122420",
+  circleFill: "#213C37",
+  cardShadow: "rgba(0,0,0,0)",
 };
 
 export const colors = { light: light as Colors, dark } as const;
@@ -121,7 +143,7 @@ export type ColorScheme = keyof typeof colors;
 export const stageColors = {
   NEW: "#007AFF",
   CONTACTED: "#8E8E93",
-  QUALIFIED: "#0A7C62",
+  QUALIFIED: "#087563",
   VIEWING_SCHEDULED: "#AF52DE",
   VIEWING_COMPLETED: "#AF52DE",
   NEGOTIATION: "#FF9500",
@@ -192,6 +214,9 @@ export const radius = {
   segmentTrack: 9,
   segment: 7,
   bubble: 18,
+  /** The rich look's large cards (hero, overview, quick access) and photo cards. */
+  richCard: 24,
+  photoCard: 20,
   pill: 999,
 } as const;
 
