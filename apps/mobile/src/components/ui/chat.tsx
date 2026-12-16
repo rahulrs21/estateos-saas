@@ -2,11 +2,12 @@ import type { ImageSource } from "expo-image";
 import type { ComponentRef, Ref } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
-import { useColors } from "@/theme";
+import { useColors, useScheme } from "@/theme";
 import { PRESSED_OPACITY, hairline, radius, type } from "@/theme/tokens";
 
 import { Glyph } from "./glyph";
 import { Photo } from "./photo";
+import { PressScale } from "./press-scale";
 import { Text } from "./text";
 
 export interface BubbleProps {
@@ -16,13 +17,29 @@ export interface BubbleProps {
   status?: string;
 }
 
-/** A chat bubble: incoming grey on the left, outgoing in the tint on the right; up to 75% wide, rounded 18. */
+/** Bubble shapes in the rich look: rounded 20, with a small "tail" corner on the sender's side. */
+export const bubbleShape = StyleSheet.create({
+  base: { borderRadius: radius.richBubble, borderCurve: "continuous", paddingVertical: 9, paddingHorizontal: 14 },
+  incoming: { borderBottomLeftRadius: 6 },
+  outgoing: { borderBottomRightRadius: 6 },
+  shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+});
+
+/** The incoming bubble's fill and shadow: a white card in light mode (on the grey thread), a grey one in dark. */
+export function useIncomingBubble() {
+  const colors = useColors();
+  const dark = useScheme() === "dark";
+  return [{ backgroundColor: dark ? colors.chatIncoming : colors.surface }, dark ? null : bubbleShape.shadow];
+}
+
+/** A chat bubble: incoming white on the left, outgoing in the tint on the right; up to 75% wide. */
 export function Bubble({ direction, text, status }: BubbleProps) {
   const colors = useColors();
+  const incoming = useIncomingBubble();
   const outgoing = direction === "outgoing";
   return (
     <View style={[styles.bubbleWrap, outgoing ? styles.end : styles.start]}>
-      <View style={[styles.bubble, { backgroundColor: outgoing ? colors.tint : colors.chatIncoming }]}>
+      <View style={[bubbleShape.base, outgoing ? [bubbleShape.outgoing, { backgroundColor: colors.tint }] : [bubbleShape.incoming, incoming]]}>
         <Text variant="body" style={{ color: outgoing ? colors.onTint : colors.label }}>{text}</Text>
       </View>
       {status ? <Text variant="caption2" color="secondaryLabel" style={styles.status}>{status}</Text> : null}
@@ -80,23 +97,19 @@ export interface ChipProps {
   flex?: number;
 }
 
-/** A suggested reply in Chat: 40 tall, outlined, tint text. */
+/** A suggested reply in Chat: a 40 pt mint pill with a sparkle and tint text. */
 export function SuggestedReplyChip({ label, onPress, flex }: ChipProps) {
   const colors = useColors();
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.replyChip,
-        { borderColor: colors.separator, backgroundColor: colors.surface },
-        flex ? { flex } : null,
-        pressed ? styles.pressed : null,
-      ]}
+      style={[styles.replyChip, { backgroundColor: colors.circleFill }, flex ? { flex } : null]}
     >
-      <Text variant="subhead" weight="500" color="tint" numberOfLines={1}>{label}</Text>
-    </Pressable>
+      <Glyph name="sparkles" size={14} color={colors.tint} />
+      <Text variant="subhead" weight="600" color="tint" numberOfLines={1} style={styles.shrink}>{label}</Text>
+    </PressScale>
   );
 }
 
@@ -190,21 +203,25 @@ export function Composer({ value, onChangeText, placeholder, accessibilityLabel,
     );
   }
 
+  // Chat in the rich look: a round mint "+", a grey pill for the text, and one round green button
+  // that is the mic until there is something to send.
   return (
     <View style={styles.chatRow}>
       {onAttach ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Attach" onPress={onAttach} hitSlop={4} style={({ pressed }) => [styles.attach, { backgroundColor: colors.chatIncoming }, pressed ? styles.pressed : null]}>
-          <Glyph name="plus" size={18} color={colors.secondaryLabel} weight="semibold" />
-        </Pressable>
+        <PressScale accessibilityRole="button" accessibilityLabel="Attach" onPress={onAttach} hitSlop={4} style={[styles.round, { backgroundColor: colors.circleFill }]}>
+          <Glyph name="plus" size={19} color={colors.tint} weight="semibold" />
+        </PressScale>
       ) : null}
-      <View style={[styles.chatField, { borderColor: colors.separator }]}>
-        {input}
-        {canSend ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Send" onPress={onSend} hitSlop={8} style={({ pressed }) => [styles.sendSmall, { backgroundColor: colors.tint }, pressed ? styles.pressed : null]}>
-            <Glyph name="arrowUp" size={15} color={colors.onTint} weight="bold" />
-          </Pressable>
-        ) : mic}
-      </View>
+      <View style={[styles.chatField, { backgroundColor: colors.groupedBackground }]}>{input}</View>
+      {canSend ? (
+        <PressScale accessibilityRole="button" accessibilityLabel="Send" onPress={onSend} hitSlop={4} style={[styles.round, { backgroundColor: colors.tint }]}>
+          <Glyph name="arrowUp" size={18} color={colors.onTint} weight="bold" />
+        </PressScale>
+      ) : onMic ? (
+        <PressScale accessibilityRole="button" accessibilityLabel="Dictate" onPress={onMic} hitSlop={4} style={[styles.round, { backgroundColor: colors.tint }, sending ? styles.dim : null]}>
+          <Glyph name="mic" size={18} color={colors.onTint} />
+        </PressScale>
+      ) : null}
     </View>
   );
 }
@@ -213,21 +230,20 @@ const styles = StyleSheet.create({
   bubbleWrap: { maxWidth: "75%", gap: 2 },
   start: { alignSelf: "flex-start" },
   end: { alignSelf: "flex-end", alignItems: "flex-end" },
-  bubble: { borderRadius: radius.bubble, borderCurve: "continuous", paddingVertical: 8, paddingHorizontal: 12 },
   status: { marginRight: 4 },
   card: { alignSelf: "flex-end", width: 230, borderRadius: radius.bubble, borderCurve: "continuous", overflow: "hidden", borderWidth: hairline },
   cardText: { paddingTop: 8, paddingHorizontal: 12, paddingBottom: 10 },
   repliesLabel: { flexDirection: "row", alignItems: "center", gap: 5, paddingLeft: 4 },
-  replyChip: { height: 40, borderRadius: 20, borderWidth: hairline, paddingHorizontal: 10, alignItems: "center", justifyContent: "center" },
+  replyChip: { height: 40, borderRadius: 20, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  shrink: { flexShrink: 1 },
   suggestion: { height: 34, borderRadius: 17, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   input: { flex: 1, minWidth: 0, paddingTop: 7, paddingBottom: 7, maxHeight: 120, lineHeight: undefined },
   iconButton: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   aiBox: { flexDirection: "row", alignItems: "flex-end", gap: 8, borderRadius: 22, borderWidth: hairline, paddingVertical: 4, paddingRight: 4, paddingLeft: 16 },
   send: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   chatRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
-  attach: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
-  chatField: { flex: 1, minHeight: 36, flexDirection: "row", alignItems: "flex-end", borderWidth: hairline, borderRadius: 18, paddingLeft: 12, paddingRight: 0 },
-  sendSmall: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", margin: 4 },
+  round: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  chatField: { flex: 1, minHeight: 40, flexDirection: "row", alignItems: "center", borderRadius: 20, borderCurve: "continuous", paddingHorizontal: 14 },
   pressed: { opacity: PRESSED_OPACITY },
   dim: { opacity: 0.4 },
 });

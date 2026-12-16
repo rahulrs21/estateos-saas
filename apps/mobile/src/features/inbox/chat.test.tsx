@@ -21,6 +21,7 @@ jest.mock("@/design/toast", () => ({ useToast: () => jest.fn() }));
 jest.mock("expo-router", () => ({
   router: { push: (...args: unknown[]) => mockPush(...args), back: () => mockBack() },
   useLocalSearchParams: () => ({ conversationId }),
+  useFocusEffect: () => undefined,
 }));
 jest.mock("expo-blur", () => ({ BlurView: () => null }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "AGENT" } }) }));

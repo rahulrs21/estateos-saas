@@ -1,4 +1,4 @@
-import { MAX_CAPTION_CHARS } from "@estateos/shared/inbox";
+import { CHANNEL_LABELS, MAX_CAPTION_CHARS } from "@estateos/shared/inbox";
 import { sendNowMessage, type MobileConversation, type MobileMessage, type SendNowOutcome } from "@estateos/shared/mobile";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
@@ -26,12 +26,15 @@ import { chatInitials, formatSize, systemLine, threadRows, type ThreadRow } from
 import { blockedReason } from "@/features/inbox/reply-rules";
 import { callUrl } from "@/lib/contact";
 import { kindLabel, openReceivedFile, pickAttachment, type PickedFile } from "@/lib/files";
-import { useColors } from "@/theme";
-import { hairline, space } from "@/theme/tokens";
+import { useColors, useScheme } from "@/theme";
+import { radius, space } from "@/theme/tokens";
 
 const reason = (error: unknown, fallback: string) => (error instanceof ApiError ? error.message : fallback);
 
-/** 06 Chat (DESIGN_SPEC.md, section 4): one conversation, as in Messages. */
+/**
+ * 06 Chat in the rich look: the green header with the person, the thread on a rounded sheet over
+ * it (white incoming bubbles, green outgoing), and a white message bar at the bottom.
+ */
 export default function ChatScreen() {
   const colors = useColors();
   const { conversationId = "" } = useLocalSearchParams<{ conversationId: string }>();
@@ -41,9 +44,9 @@ export default function ChatScreen() {
 
   if (unavailable || !conversation.data) {
     return (
-      <View style={[styles.fill, { backgroundColor: colors.surface }]}>
-        <ChatHeader title="Conversation" initials={null} unread={0} onBack={() => router.back()} onOpenPerson={() => undefined} personHint="" onCall={null} />
-        <View style={styles.state}>
+      <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
+        <ChatHeader title="Conversation" subtitle={null} initials={null} unread={0} onBack={() => router.back()} onOpenPerson={() => undefined} personHint="" onCall={null} />
+        <View style={[styles.sheet, styles.state, { backgroundColor: colors.groupedBackground }]}>
           {unavailable ? (
             <GroupedSection footer="It may have been removed, or it is no longer shared with you.">
               <ListRow title="This conversation is unavailable" titleColor="secondaryLabel" />
@@ -110,12 +113,17 @@ function Thread({ data }: { data: MobileConversation }) {
 
   const renderItem = useCallback(({ item }: { item: ThreadRow }) => (item.kind === "message"
     ? <ChatMessage message={item.message} status={item.status} conversationId={conversation.id} onOpenFile={openFile} onOpenPhoto={openPhoto} />
-    : <Text variant="caption2" color="secondaryLabel" weight="600" accessibilityRole="header" style={styles.day}>{item.label}</Text>), [conversation.id, openFile, openPhoto]);
+    : (
+      <View style={[styles.dayPill, { backgroundColor: colors.circleFill }]}>
+        <Text variant="caption" color="tint" weight="600" accessibilityRole="header">{item.label}</Text>
+      </View>
+    )), [colors.circleFill, conversation.id, openFile, openPhoto]);
 
   return (
-    <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.surface }]} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.groupedBackground }]} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ChatHeader
         title={conversation.title}
+        subtitle={CHANNEL_LABELS[conversation.channel]}
         initials={chatInitials(conversation.title)}
         unread={unread}
         onBack={() => router.back()}
@@ -123,57 +131,59 @@ function Thread({ data }: { data: MobileConversation }) {
         personHint={conversation.lead ? "Opens the lead" : "Shows the conversation's details"}
         onCall={call ? () => { void Linking.openURL(call); } : null}
       />
-      {messages.isPending ? (
-        <View style={styles.state}><ActivityIndicator color={colors.secondaryLabel} accessibilityLabel="Loading messages" /></View>
-      ) : messages.isError && !rows.length ? (
-        <View style={styles.state}>
-          <GroupedSection footer={reason(messages.error, "The messages did not load.")}>
-            <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void messages.refetch(); }} />
-          </GroupedSection>
-        </View>
-      ) : (
-        <FlatList
-          inverted
-          data={rows}
-          keyExtractor={row => row.key}
-          renderItem={renderItem}
-          onEndReachedThreshold={0.4}
-          onEndReached={() => {
-            if (messages.hasNextPage && !messages.isFetchingNextPage) void messages.fetchNextPage();
-          }}
-          // The top of the thread (the list is inverted): how the customer wrote, and WhatsApp's reply window.
-          ListFooterComponent={messages.isFetchingNextPage ? <ActivityIndicator style={styles.spinner} color={colors.secondaryLabel} /> : messages.hasNextPage ? undefined : (
-            <View style={styles.systemLine} accessible accessibilityLabel={[line.channel, line.when, line.window].filter(Boolean).join(", ")}>
-              <Text variant="caption2" color="secondaryLabel" weight="400" style={styles.center}>
-                <Text variant="caption2" color="secondaryLabel" weight="600">{line.channel}</Text>{` · ${line.when}`}
-              </Text>
-              {line.window ? <Text variant="caption2" color="secondaryLabel" weight="400" style={styles.center}>{line.window}</Text> : null}
-            </View>
-          )}
-          ListEmptyComponent={<Text variant="footnote" color="secondaryLabel" style={styles.day}>No messages yet.</Text>}
-          contentContainerStyle={styles.thread}
-          keyboardDismissMode="interactive"
-          keyboardShouldPersistTaps="handled"
+      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+        {messages.isPending ? (
+          <View style={styles.state}><ActivityIndicator color={colors.secondaryLabel} accessibilityLabel="Loading messages" /></View>
+        ) : messages.isError && !rows.length ? (
+          <View style={styles.state}>
+            <GroupedSection footer={reason(messages.error, "The messages did not load.")}>
+              <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void messages.refetch(); }} />
+            </GroupedSection>
+          </View>
+        ) : (
+          <FlatList
+            inverted
+            data={rows}
+            keyExtractor={row => row.key}
+            renderItem={renderItem}
+            onEndReachedThreshold={0.4}
+            onEndReached={() => {
+              if (messages.hasNextPage && !messages.isFetchingNextPage) void messages.fetchNextPage();
+            }}
+            // The top of the thread (the list is inverted): how the customer wrote, and WhatsApp's reply window.
+            ListFooterComponent={messages.isFetchingNextPage ? <ActivityIndicator style={styles.spinner} color={colors.secondaryLabel} /> : messages.hasNextPage ? undefined : (
+              <View style={[styles.systemLine, { backgroundColor: colors.circleFill }]} accessible accessibilityLabel={[line.channel, line.when, line.window].filter(Boolean).join(", ")}>
+                <Text variant="caption2" color="secondaryLabel" weight="400" style={styles.center}>
+                  <Text variant="caption2" color="secondaryLabel" weight="600">{line.channel}</Text>{` · ${line.when}`}
+                </Text>
+                {line.window ? <Text variant="caption2" color="secondaryLabel" weight="400" style={styles.center}>{line.window}</Text> : null}
+              </View>
+            )}
+            ListEmptyComponent={<Text variant="footnote" color="secondaryLabel" style={styles.empty}>No messages yet.</Text>}
+            contentContainerStyle={styles.thread}
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
+          />
+        )}
+        {opening ? (
+          <View style={[styles.opening, { backgroundColor: colors.tabBarBg }]} accessibilityLiveRegion="polite">
+            <ActivityIndicator color={colors.secondaryLabel} size="small" />
+            <Text variant="footnote" weight="600" numberOfLines={1}>Opening {opening}…</Text>
+          </View>
+        ) : null}
+        <ChatComposer
+          data={data}
+          onMore={extra => show({
+            actions: [
+              ...extra,
+              ...(permissions.takeForSelf && !permissions.assignOthers && conversation.assignee?.id !== permissions.me
+                ? [{ label: "Assign to Me", onPress: () => assign.mutate({ data, change: permissions.me }) }]
+                : []),
+              { label: "Conversation Details", onPress: details },
+            ],
+          })}
         />
-      )}
-      {opening ? (
-        <View style={[styles.opening, { backgroundColor: colors.tabBarBg }]} accessibilityLiveRegion="polite">
-          <ActivityIndicator color={colors.secondaryLabel} size="small" />
-          <Text variant="footnote" weight="600" numberOfLines={1}>Opening {opening}…</Text>
-        </View>
-      ) : null}
-      <ChatComposer
-        data={data}
-        onMore={extra => show({
-          actions: [
-            ...extra,
-            ...(permissions.takeForSelf && !permissions.assignOthers && conversation.assignee?.id !== permissions.me
-              ? [{ label: "Assign to Me", onPress: () => assign.mutate({ data, change: permissions.me }) }]
-              : []),
-            { label: "Conversation Details", onPress: details },
-          ],
-        })}
-      />
+      </View>
       {sheet}
     </KeyboardAvoidingView>
   );
@@ -182,6 +192,7 @@ function Thread({ data }: { data: MobileConversation }) {
 /** The bottom of Chat: suggested replies, then "+" and the message box (or why it is closed). */
 function ChatComposer({ data, onMore }: { data: MobileConversation; onMore: (actions: SheetAction[]) => void }) {
   const colors = useColors();
+  const dark = useScheme() === "dark";
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const send = useSendReply(data.companyId, data.conversation.id);
@@ -249,9 +260,9 @@ function ChatComposer({ data, onMore }: { data: MobileConversation; onMore: (act
   ].filter(Boolean).join(" ");
 
   return (
-    <View style={[styles.composer, { paddingBottom: insets.bottom + 8, borderTopColor: colors.separator }]}>
+    <View style={[styles.composer, { paddingBottom: insets.bottom + 10, backgroundColor: colors.surface }, dark ? null : styles.composerShadow]}>
       {blocked ? (
-        <View style={styles.blocked}>
+        <View style={[styles.blocked, { backgroundColor: colors.circleFill }]}>
           <Text variant="footnote" color="secondaryLabel">{blocked.text}</Text>
           <View style={styles.blockedButtons}>
             {blocked.template ? <TintedButton title="Choose a Template" size="inline" grow onPress={openTemplates} /> : null}
@@ -309,18 +320,21 @@ function ChatComposer({ data, onMore }: { data: MobileConversation; onMore: (act
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   state: { flex: 1, padding: space.screen, paddingTop: 24 },
-  thread: { paddingHorizontal: 12, paddingVertical: 10 },
-  day: { textAlign: "center", paddingVertical: 10 },
-  systemLine: { alignSelf: "center", paddingBottom: 6, paddingTop: 4 },
+  sheet: { flex: 1, marginTop: -24, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },
+  thread: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 18 },
+  dayPill: { alignSelf: "center", marginVertical: 10, paddingHorizontal: 12, paddingVertical: 4, borderRadius: radius.pill },
+  empty: { textAlign: "center", paddingVertical: 10 },
+  systemLine: { alignSelf: "center", maxWidth: "90%", marginTop: 8, marginBottom: 8, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, borderCurve: "continuous", gap: 2 },
   center: { textAlign: "center" },
   spinner: { margin: 16 },
-  opening: { position: "absolute", top: 120, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999 },
-  composer: { paddingTop: 6, paddingHorizontal: 12, gap: 8, borderTopWidth: hairline },
+  opening: { position: "absolute", top: 16, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999 },
+  composer: { paddingTop: 12, paddingHorizontal: 14, gap: 10, borderTopLeftRadius: radius.richCard, borderTopRightRadius: radius.richCard, borderCurve: "continuous" },
+  composerShadow: { shadowColor: "#102A34", shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 8 },
   suggestions: { gap: 6 },
   row: { flexDirection: "row", gap: 6 },
   drafting: { flex: 1, height: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   note: { paddingHorizontal: 4 },
   picked: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 14 },
-  blocked: { gap: 10, paddingVertical: 4 },
+  blocked: { gap: 10, padding: 14, borderRadius: 18, borderCurve: "continuous" },
   blockedButtons: { flexDirection: "row", gap: 8 },
 });

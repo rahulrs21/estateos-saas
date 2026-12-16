@@ -214,6 +214,8 @@ export const radius = {
   segmentTrack: 9,
   segment: 7,
   bubble: 18,
+  /** Chat bubbles in the rich look (with a 6 pt tail corner). */
+  richBubble: 20,
   /** The rich look's large cards (hero, overview, quick access) and photo cards. */
   richCard: 24,
   photoCard: 20,

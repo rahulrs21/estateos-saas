@@ -268,6 +268,10 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
     - **Sheet:** All / Mine / Unassigned pills, Mine and Unassigned with their counts; a Filter choice shows "Showing: Unread" under them.
     - **Cards:** each conversation is a soft card (`ConversationCard`) with a mint avatar and a green dot when unread, the time, a two-line preview, the channel as a tinted pill, "Unassigned", and the unread count.
     - **Filter:** an action sheet on both platforms; the Android-only filter screen and the old Mail-style row were removed.
+  - **Chat, done in the rich look:**
+    - **Header:** the green header with a round back button carrying the unread count, the person's white avatar, name and channel (opens the lead or details), and a round call button.
+    - **Thread:** on a rounded sheet over the header; incoming bubbles are white cards (grey in dark mode), outgoing ones in the tint, both rounded 20 with a 6 pt tail corner (`bubbleShape`). Day labels and the reply-window line are mint pills.
+    - **Message bar:** white with rounded top corners; a round mint "+", a grey text pill, and one round green button that is the mic until there is something to send. "Draft a Reply" is a mint pill with a sparkle; a closed box explains why on a mint card.
   - **Next:** the other screens in the rich look.
 - **Fixed (2026-12-16):** Today, tasks and lead insights were refused as "company changed on another device". `/api/me` sends company IDs with dashes, while the database (and some mobile responses) has them without. Every mobile response now uses the dashed form, and the app compares both forms (`sameCompany`). Also fixed: the Inbox tab showed a "0" badge on Android.
   - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.

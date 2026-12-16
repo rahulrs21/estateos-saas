@@ -14,6 +14,7 @@ jest.mock("expo-router", () => ({
   useIsFocused: () => true,
   router: { push: (...args: unknown[]) => mockPush(...args), back: jest.fn(), navigate: jest.fn() },
   useLocalSearchParams: () => ({ conversationId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" }),
+  useFocusEffect: () => undefined,
 }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "ProPixel", role: "OWNER" } }) }));
 jest.mock("@/api/inbox", () => ({
