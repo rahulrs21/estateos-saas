@@ -282,12 +282,17 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
     - **Top:** the sheet draws its own green top (`SheetHero`) with "New Lead", a line, and a round close button (the native bar is hidden; leaving with unsaved input still asks first).
     - **Form:** three white cards (`FormCard`): Contact, Requirements, and Assignment and follow-up. Fields are labelled grey boxes (`FieldBox`, `ChoiceBox`) with a red outline when refused; Buy / Rent are pills; the reminder's date and time are mint chips.
     - **Add:** a pinned green "Add Lead" button with a white arrow, dimmed until there is a first name.
-    - The old `TextFieldRow` and `InlineFieldRow` were removed; `PickerPill` stays for Book Viewing.
+    - The old `TextFieldRow` and `InlineFieldRow` were removed (and `PickerPill` with Book Viewing's restyle).
   - **Inventory, done in the rich look:**
     - **Header:** the green header with "30 properties · 22 listings", a round status filter (white while not "Available") opening an action sheet on both platforms, and the search pill. The native search bar and menu are gone.
     - **Sheet:** Properties / Listings pills with counts, and "Showing: Available" under them.
     - **First result:** a 230 pt photo card rounded 24, the eyebrow and status as pills over the photo, the price and specs in white on a dark fade, and a round white arrow.
     - **The rest:** soft cards with a 76 pt rounded photo, price, "project · beds", a tinted status pill and a round mint arrow.
+  - **Property detail, done in the rich look:**
+    - **Top:** the photos run to the top (380 pt) under a dark fade, with frosted round back, share and more buttons and the photo counter.
+    - **Sheet:** a rounded sheet over the photos with the status as a tinted pill, the price, the title and the place; the facts as four mint tiles; a Details card and a Location card with the map.
+    - **Bottom panel:** white with rounded top corners; a round mint Share and a green "Book Viewing" (`GradientButton`, shared with New Lead and Book Viewing).
+  - **Book Viewing, done in the rich look:** the sheet's green top with the property's title and a close button; a When card with mint date and time chips; a Lead card with a search box and leads as soft rows with a check circle; a pinned green "Book Viewing" button. `field-row.tsx` was removed.
   - **Next:** the other screens in the rich look.
 - **Fixed (2026-12-16):** Today, tasks and lead insights were refused as "company changed on another device". `/api/me` sends company IDs with dashes, while the database (and some mobile responses) has them without. Every mobile response now uses the dashed form, and the app compares both forms (`sameCompany`). Also fixed: the Inbox tab showed a "0" badge on Android.
   - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.

@@ -90,7 +90,8 @@ function Workspace() {
             <Stack.Screen name="property/[propertyId]" options={{ ...pushOptions(colors), title: "Property", headerShown: false }} />
             <Stack.Screen
               name="book-viewing"
-              options={{ ...formSheetOptions(colors, "Book Viewing"), headerLeft: () => <HeaderButton title="Cancel" onPress={() => router.back()} /> }}
+              // The rich look draws the sheet's own green top with a close button, so the native bar is hidden.
+              options={{ ...formSheetOptions(colors, "Book Viewing"), headerShown: false }}
             />
             {/* Temporary: the component gallery, development builds only (gallery.tsx). */}
             <Stack.Screen name="gallery" options={largeTitleOptions(colors, "Components")} />

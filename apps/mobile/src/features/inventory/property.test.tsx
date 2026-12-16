@@ -19,7 +19,6 @@ jest.mock("@/auth/session", () => ({}));
 jest.mock("@/design/toast", () => ({ useToast: () => jest.fn() }));
 jest.mock("expo-router", () => ({
   router: { push: (...args: unknown[]) => mockPush(...args), back: () => mockBack() },
-  Stack: { Screen: ({ options }: { options: { headerRight?: () => unknown } }) => (options.headerRight ? options.headerRight() : null) },
   useLocalSearchParams: () => ({ propertyId, title: "3-bed townhouse, Marisol Yas Gardens" }),
 }));
 jest.mock("expo-blur", () => ({ BlurView: () => null }));
@@ -98,7 +97,7 @@ describe("Property detail screen", () => {
     expect(screen.queryByTestId("pin")).toBeNull();
     mockDetail = { data: { ...demoPropertyDetail, property, location: null }, isError: false, error: null, refetch: jest.fn() };
     await rerender(<SafeAreaProvider initialMetrics={metrics}><PropertyDetailScreen /></SafeAreaProvider>);
-    expect(screen.queryByText("LOCATION")).toBeNull();
+    expect(screen.queryByText("Location")).toBeNull();
   });
 });
 
@@ -111,9 +110,11 @@ describe("Book Viewing", () => {
 
   it("books the chosen lead for tomorrow at 10 AM in Dubai, with the member attending", async () => {
     await render(<SafeAreaProvider initialMetrics={metrics}><BookViewingSheet /></SafeAreaProvider>);
-    expect(screen.getByRole("button", { name: "Book" })).toBeDisabled();
+    expect(screen.getByText("3-bed townhouse, Marisol Yas Gardens")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Book Viewing" })).toBeDisabled();
     await fireEvent.press(screen.getByRole("button", { name: "Huda Al Kaabi" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Book" }));
+    expect(screen.getByRole("button", { name: "Huda Al Kaabi, selected" })).toBeSelected();
+    await fireEvent.press(screen.getByRole("button", { name: "Book Viewing" }));
     expect(mockBook.mock.calls[0]?.[0]).toEqual({
       leadId: "33333333-3333-4333-8333-333333333333", propertyId, scheduledAt: "2026-12-16T06:00:00.000Z",
       assignedMembershipId: "44444444-4444-4444-8444-444444444444", notes: null,

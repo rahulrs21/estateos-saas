@@ -1,5 +1,4 @@
 import { leadFormRequest, type MobileLeadForm } from "@estateos/shared/mobile";
-import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams, usePreventRemove } from "expo-router";
 import { useMemo, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -9,9 +8,9 @@ import { ApiError } from "@/api/client";
 import { useLeadForm, useSaveLead } from "@/api/leads";
 import { useActionSheet } from "@/components/ui/action-sheet";
 import { Glyph } from "@/components/ui/glyph";
+import { GradientButton } from "@/components/ui/gradient-button";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
-import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { useToast } from "@/design/toast";
 import { useActiveCompany } from "@/features/company/active-company";
@@ -113,7 +112,6 @@ function NewLeadForm({ form }: { form: MobileLeadForm }) {
   const assignee = form.assignees.find(member => member.id === state.assignee);
   const days = reminderDays(now);
 
-  const canAdd = Boolean(state.first.trim()) && !save.isPending;
   const pick = (title: string, actions: { label: string; onPress: () => void }[]) => show({ title, actions });
 
   return (
@@ -236,22 +234,7 @@ function NewLeadForm({ form }: { form: MobileLeadForm }) {
         </ScrollView>
 
         <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12), backgroundColor: colors.groupedBackground }]}>
-          <PressScale
-            scaleTo={0.98}
-            accessibilityRole="button"
-            accessibilityLabel="Add Lead"
-            accessibilityState={{ disabled: !canAdd, busy: save.isPending }}
-            disabled={!canAdd}
-            onPress={add}
-            style={!canAdd && !save.isPending ? styles.dim : null}
-          >
-            <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.addButton}>
-              {save.isPending
-                ? <ActivityIndicator color="#FFFFFF" accessibilityLabel="Adding" />
-                : <Text variant="headline" style={{ color: colors.onHero }}>Add Lead</Text>}
-              <View style={styles.addArrow}><Glyph name="arrowRight" size={14} color={colors.heroEnd} weight="bold" /></View>
-            </LinearGradient>
-          </PressScale>
+          <GradientButton title="Add Lead" busyLabel="Adding" disabled={!state.first.trim()} busy={save.isPending} onPress={add} />
         </View>
       </View>
       {sheet}
@@ -271,7 +254,4 @@ const styles = StyleSheet.create({
   static: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   remind: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 },
   bar: { paddingHorizontal: space.screen, paddingTop: 10 },
-  addButton: { height: 56, borderRadius: 28, borderCurve: "continuous", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
-  addArrow: { position: "absolute", right: 8, width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
-  dim: { opacity: 0.5 },
 });

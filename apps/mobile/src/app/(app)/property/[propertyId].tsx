@@ -1,4 +1,4 @@
-import { BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, Share, StyleSheet, useWindowDimensions, View } from "react-native";
@@ -7,23 +7,29 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError } from "@/api/client";
 import { isPropertyId, useProperty } from "@/api/inventory";
 import { useActionSheet } from "@/components/ui/action-sheet";
-import { PrimaryButton, TintedButton } from "@/components/ui/buttons";
+import { Glyph } from "@/components/ui/glyph";
+import { GradientButton } from "@/components/ui/gradient-button";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
+import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
 import { InventoryPhoto } from "@/features/inventory/inventory-parts";
 import { detailRows, placeLine, shareMessage, statusLine } from "@/features/inventory/property-model";
-import { FrostedButton, InfoStrip, LocationMap } from "@/features/inventory/property-parts";
+import { FrostedButton, InfoCard, InfoRow, InfoStrip, LocationMap } from "@/features/inventory/property-parts";
 import { useColors, useScheme } from "@/theme";
-import { hairline, space } from "@/theme/tokens";
+import { radius, space } from "@/theme/tokens";
 
-const PHOTO_HEIGHT = 360;
+const PHOTO_HEIGHT = 380;
 
-/** 10 Property detail (DESIGN_SPEC.md, section 4): read-only, from the company's inventory. */
+/**
+ * 10 Property detail in the rich look: the photos run to the top with frosted buttons, a rounded
+ * sheet slides over them with the status, price and place, mint fact tiles, and Details and
+ * Location cards; a white bottom panel holds Share and Book Viewing. Read-only.
+ */
 export default function PropertyDetailScreen() {
   const colors = useColors();
-  const scheme = useScheme();
+  const dark = useScheme() === "dark";
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { propertyId = "" } = useLocalSearchParams<{ propertyId: string }>();
@@ -69,7 +75,7 @@ export default function PropertyDetailScreen() {
     return (
       <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
         <View style={[styles.photoArea, { backgroundColor: colors.imagePlaceholder }]} />
-        <View style={styles.padded}>
+        <View style={[styles.sheet, styles.padded, { backgroundColor: colors.groupedBackground }]}>
           {missing ? (
             <GroupedSection footer="It may have been removed, or it is not available to you.">
               <ListRow title="This property is unavailable" titleColor="secondaryLabel" />
@@ -92,7 +98,7 @@ export default function PropertyDetailScreen() {
   return (
     <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 50 + 24 + insets.bottom + 40 }}
+        contentContainerStyle={{ paddingBottom: 56 + 24 + insets.bottom + 32 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
       >
         <View style={styles.photoArea}>
@@ -107,6 +113,7 @@ export default function PropertyDetailScreen() {
               <InventoryPhoto key={id ?? `none-${index}`} mediaId={id} width={width} height={PHOTO_HEIGHT} placeholder="Property photo" />
             ))}
           </ScrollView>
+          <LinearGradient colors={["rgba(0,0,0,0.35)", "rgba(0,0,0,0)"]} style={[styles.topShade, { height: insets.top + 70 }]} pointerEvents="none" />
           {property.photoIds.length > 1 ? (
             <View style={styles.counter} pointerEvents="none">
               <Text variant="caption" weight="600" style={styles.counterText}>{`${photo + 1} / ${property.photoIds.length}`}</Text>
@@ -114,35 +121,43 @@ export default function PropertyDetailScreen() {
           ) : null}
         </View>
 
-        <View style={styles.body}>
+        <View style={[styles.sheet, styles.body, { backgroundColor: colors.groupedBackground }]}>
           <View style={styles.heading}>
-            <Text variant="footnote" weight="600" color={status.color} style={styles.status}>{status.text}</Text>
-            <Text variant="title1" accessibilityRole="header" style={styles.price}>{property.price ?? "Price on request"}</Text>
-            <Text variant="body" style={styles.line}>{property.title}</Text>
-            {place ? <Text variant="subhead" color="secondaryLabel" style={styles.line}>{place}</Text> : null}
+            <View style={[styles.statusPill, { backgroundColor: tinted(colors[status.color], dark) }]}>
+              <Text variant="caption" weight="700" color={status.color} style={styles.status}>{status.text}</Text>
+            </View>
+            <Text variant="title1" weight="700" accessibilityRole="header" style={styles.price}>{property.price ?? "Price on request"}</Text>
+            <Text variant="headline" style={styles.line}>{property.title}</Text>
+            {place ? (
+              <View style={styles.placeRow}>
+                <Glyph name="map" size={14} color={colors.tint} />
+                <Text variant="subhead" color="secondaryLabel" style={styles.shrink}>{place}</Text>
+              </View>
+            ) : null}
           </View>
 
           <InfoStrip property={property} />
 
-          <GroupedSection header="DETAILS">
-            {detailRows(property).map(row => <ListRow key={row.label} title={row.label} value={row.value} />)}
-          </GroupedSection>
+          <InfoCard symbol="doc" title="Details">
+            <View>
+              {detailRows(property).map((row, index) => <InfoRow key={row.label} label={row.label} value={row.value} first={index === 0} />)}
+            </View>
+          </InfoCard>
 
           {location ? (
-            <View style={styles.section}>
-              <Text variant="sectionHeader" color="secondaryLabel" accessibilityRole="header" style={styles.sectionHeader}>LOCATION</Text>
+            <InfoCard symbol="map" title="Location">
               <LocationMap location={location} place={place} />
-              {location.precision === "APPROXIMATE" ? <Text variant="footnote" color="secondaryLabel" style={styles.sectionHeader}>Approximate area; the exact location is not shared.</Text> : null}
-            </View>
+              {location.precision === "APPROXIMATE" ? <Text variant="footnote" color="secondaryLabel">Approximate area; the exact location is not shared.</Text> : null}
+            </InfoCard>
           ) : null}
         </View>
       </ScrollView>
 
-      <View style={[styles.bar, { paddingBottom: insets.bottom + 12, borderTopColor: colors.separator }]}>
-        <BlurView intensity={40} tint={scheme === "dark" ? "dark" : "light"} style={StyleSheet.absoluteFill} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.tabBarBg }]} />
-        <TintedButton title="Share" grow onPress={share} />
-        <PrimaryButton title="Book Viewing" onPress={book} style={styles.book} />
+      <View style={[styles.bar, { paddingBottom: insets.bottom + 12, backgroundColor: colors.surface }, dark ? null : styles.barShadow]}>
+        <PressScale accessibilityRole="button" accessibilityLabel="Share" onPress={share} style={[styles.shareButton, { backgroundColor: colors.circleFill }]}>
+          <Glyph name="share" size={20} color={colors.tint} weight="semibold" />
+        </PressScale>
+        <GradientButton title="Book Viewing" onPress={book} style={styles.book} />
       </View>
       {buttons}
       {sheet}
@@ -152,19 +167,29 @@ export default function PropertyDetailScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  padded: { padding: space.screen },
+  padded: { padding: space.screen, paddingTop: 24 },
+  sheet: { marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderCurve: "continuous" },
+  topShade: { position: "absolute", top: 0, left: 0, right: 0 },
+  shrink: { flexShrink: 1 },
   photoArea: { height: PHOTO_HEIGHT },
-  counter: { position: "absolute", right: 12, bottom: 12, backgroundColor: "rgba(0,0,0,0.45)", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  counter: { position: "absolute", right: 14, bottom: 40, backgroundColor: "rgba(0,0,0,0.45)", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
   counterText: { color: "#FFFFFF" },
   buttons: { position: "absolute", left: 16, right: 16, flexDirection: "row", justifyContent: "space-between" },
   right: { flexDirection: "row", gap: 10 },
-  body: { paddingTop: 18, paddingHorizontal: space.screen, gap: 20 },
-  heading: { paddingHorizontal: 4 },
+  body: { paddingTop: 22, paddingHorizontal: space.screen, gap: 14 },
+  heading: { paddingHorizontal: 4, alignItems: "flex-start", marginBottom: 4 },
+  statusPill: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
   status: { letterSpacing: 0.52 },
-  price: { marginTop: 4, letterSpacing: -0.28 },
+  price: { marginTop: 8, letterSpacing: -0.28 },
   line: { marginTop: 2 },
-  section: { gap: 6 },
-  sectionHeader: { marginHorizontal: 16 },
-  bar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", gap: 10, paddingTop: 12, paddingHorizontal: 16, borderTopWidth: hairline, overflow: "hidden" },
-  book: { flex: 1.6 },
+  placeRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
+  bar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 14, paddingHorizontal: 16, borderTopLeftRadius: radius.richCard, borderTopRightRadius: radius.richCard, borderCurve: "continuous" },
+  barShadow: { shadowColor: "#102A34", shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 8 },
+  shareButton: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
+  book: { flex: 1 },
 });
+
+/** A status colour at low opacity, for its pill's fill. */
+function tinted(hex: string, dark: boolean) {
+  return hex.startsWith("#") ? `${hex}${dark ? "33" : "1A"}` : "transparent";
+}
