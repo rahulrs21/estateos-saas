@@ -278,6 +278,11 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
     - **Answers:** white cards rounded 24 with a mint sparkle badge, mint tool pills, and records with a soft avatar or photo and a round green arrow. Questions are tint bubbles with a tail corner.
     - **Box:** one floating white pill with the mic and a round green send (Stop while streaming).
     - **Still in the old style:** voice mode's full-screen view and the History sheet.
+  - **New Lead, done in the rich look:**
+    - **Top:** the sheet draws its own green top (`SheetHero`) with "New Lead", a line, and a round close button (the native bar is hidden; leaving with unsaved input still asks first).
+    - **Form:** three white cards (`FormCard`): Contact, Requirements, and Assignment and follow-up. Fields are labelled grey boxes (`FieldBox`, `ChoiceBox`) with a red outline when refused; Buy / Rent are pills; the reminder's date and time are mint chips.
+    - **Add:** a pinned green "Add Lead" button with a white arrow, dimmed until there is a first name.
+    - The old `TextFieldRow` and `InlineFieldRow` were removed; `PickerPill` stays for Book Viewing.
   - **Next:** the other screens in the rich look.
 - **Fixed (2026-12-16):** Today, tasks and lead insights were refused as "company changed on another device". `/api/me` sends company IDs with dashes, while the database (and some mobile responses) has them without. Every mobile response now uses the dashed form, and the app compares both forms (`sameCompany`). Also fixed: the Inbox tab showed a "0" badge on Android.
   - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.

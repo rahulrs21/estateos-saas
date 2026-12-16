@@ -17,7 +17,6 @@ jest.mock("@/auth/session", () => ({}));
 jest.mock("@/design/toast", () => ({ useToast: () => jest.fn() }));
 jest.mock("expo-router", () => ({
   router: { back: () => mockBack(), push: (...args: unknown[]) => mockPush(...args) },
-  Stack: { Screen: ({ options }: { options: { headerRight?: () => unknown } }) => (options.headerRight ? options.headerRight() : null) },
   useLocalSearchParams: () => mockParams,
   usePreventRemove: () => () => undefined,
 }));
@@ -89,11 +88,11 @@ describe("New Lead sheet", () => {
 
   it("adds the lead and opens it", async () => {
     await renderSheet();
-    expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add Lead" })).toBeDisabled();
     await fireEvent.changeText(screen.getByLabelText("First name"), "Huda");
     await fireEvent.changeText(screen.getByLabelText("Last name"), "Al Kaabi");
     await fireEvent.changeText(screen.getByLabelText("Mobile number"), "050 123 4567");
-    await fireEvent.press(screen.getByRole("button", { name: "Add" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Add Lead" }));
     expect(mockSave.mock.calls[0]?.[0].body).toMatchObject({ fullName: "Huda Al Kaabi", phone: "+971 50 123 4567", initialFollowUpAt: "2026-12-16T06:00:00.000Z" });
     await act(async () => { mockSave.mock.calls[0]?.[1].onSuccess({ leadId: "44444444-4444-4444-8444-444444444444", notice: null, linkedConversation: false }); });
     expect(mockBack).toHaveBeenCalled();
@@ -104,7 +103,7 @@ describe("New Lead sheet", () => {
     await renderSheet();
     await fireEvent.changeText(screen.getByLabelText("First name"), "H");
     await fireEvent.changeText(screen.getByLabelText("Email"), "not-an-email");
-    await fireEvent.press(screen.getByRole("button", { name: "Add" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Add Lead" }));
     expect(mockSave).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent(/Enter a valid email address\./);
   });
@@ -119,6 +118,19 @@ describe("New Lead sheet", () => {
     expect(screen.getByLabelText("Reminder date, 16 Dec 2026")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("switch", { name: "Schedule follow-up" }));
     expect(screen.queryByLabelText("Reminder date, 16 Dec 2026")).toBeNull();
+  });
+
+  it("switches between buying and renting, clearing a budget chosen for the other", async () => {
+    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
+    await renderSheet();
+    expect(screen.getByRole("tab", { name: "Buy" })).toBeSelected();
+    await fireEvent.press(screen.getByRole("button", { name: "Budget, Any" }));
+    await act(async () => { sheet.mock.calls[0]?.[1](3); });
+    await fireEvent.press(screen.getByRole("tab", { name: "Rent" }));
+    expect(screen.getByRole("tab", { name: "Rent" })).toBeSelected();
+    expect(screen.getByRole("button", { name: "Budget, Any" })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
+    expect(mockBack).toHaveBeenCalled();
   });
 
   it("starts from the conversation's customer when created from the inbox", async () => {

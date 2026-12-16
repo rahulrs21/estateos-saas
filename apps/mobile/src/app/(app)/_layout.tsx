@@ -100,7 +100,8 @@ function Workspace() {
             />
             <Stack.Screen
               name="new-lead"
-              options={{ ...formSheetOptions(colors, "New Lead"), headerLeft: () => <HeaderButton title="Cancel" onPress={() => router.back()} /> }}
+              // The rich look draws the sheet's own green top with a close button, so the native bar is hidden.
+              options={{ ...formSheetOptions(colors, "New Lead"), headerShown: false }}
             />
             <Stack.Screen
               name="switch-company"

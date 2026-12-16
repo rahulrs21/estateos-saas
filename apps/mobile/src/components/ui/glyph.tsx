@@ -43,6 +43,7 @@ export const SYMBOLS = {
   flag: { ios: "flag.fill", android: "flag" },
   search: { ios: "magnifyingglass", android: "search" },
   clear: { ios: "xmark.circle.fill", android: "cancel" },
+  close: { ios: "xmark", android: "close" },
   arrowUp: { ios: "arrow.up", android: "arrow_upward" },
   person: { ios: "person.fill", android: "person" },
   personAdd: { ios: "person.fill.badge.plus", android: "person_add" },
