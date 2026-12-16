@@ -1,6 +1,7 @@
 import type { MobileLeadDetail, MobileLeadInsights } from "@estateos/shared/mobile";
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { Alert, Linking } from "react-native";
+import { ActionSheetIOS, Linking } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import LeadDetailScreen from "@/app/(app)/lead/[leadId]";
 
@@ -19,6 +20,7 @@ jest.mock("expo-router", () => ({
   router: { push: (...args: unknown[]) => mockPush(...args) },
   Stack: { Screen: () => null },
   useLocalSearchParams: () => ({ leadId }),
+  useFocusEffect: () => undefined,
 }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "OWNER" } }) }));
 jest.mock("@/api/inbox", () => ({ useLeadConversation: () => ({ data: mockConversation }) }));
@@ -92,6 +94,9 @@ describe("Lead detail model", () => {
   });
 });
 
+const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
+const Screen = () => <SafeAreaProvider initialMetrics={metrics}><LeadDetailScreen /></SafeAreaProvider>;
+
 describe("Lead detail screen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -101,35 +106,35 @@ describe("Lead detail screen", () => {
   });
 
   it("shows the lead as the design lays it out", async () => {
-    await render(<LeadDetailScreen />);
+    await render(<Screen />);
     expect(screen.getByRole("header", { name: "Huda Al Kaabi" })).toBeOnTheScreen();
-    expect(screen.getByText(" · Urgent")).toBeOnTheScreen();
+    expect(screen.getByText("Urgent")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "mobile, +44 7700 900047" })).toBeOnTheScreen();
     expect(screen.getByLabelText("nationality, Emirati, language, Arabic")).toBeOnTheScreen();
-    expect(screen.getByText("Score 70/100")).toBeOnTheScreen();
+    expect(screen.getAllByText("Score 70/100")).toHaveLength(2);
     expect(screen.getByText("BEST MATCH · 1 OF 22 AVAILABLE")).toBeOnTheScreen();
     expect(screen.getByText("Lead created 17 Nov 2026 · Added by hand")).toBeOnTheScreen();
   });
 
-  it("moves the lead one stage on, and asks before marking it lost", async () => {
-    const alert = jest.spyOn(Alert, "alert");
-    await render(<LeadDetailScreen />);
+  it("moves the lead one stage on, and marks it lost from More", async () => {
+    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
+    await render(<Screen />);
     await fireEvent.press(screen.getByRole("button", { name: "Move to Negotiation" }));
     expect(mockMove.mock.calls[0]?.[0].option.name).toBe("Negotiation");
-    await fireEvent.press(screen.getByRole("button", { name: "Mark as Lost" }));
+    await fireEvent.press(screen.getByRole("button", { name: "More actions" }));
+    expect(sheet.mock.calls[0]?.[0]).toMatchObject({ options: ["Mark as Lost", "Cancel"], destructiveButtonIndex: [0] });
     expect(mockMove).toHaveBeenCalledTimes(1);
-    const buttons = alert.mock.calls[0]?.[2];
-    buttons?.find(button => button.text === "Mark as Lost")?.onPress?.();
+    sheet.mock.calls[0]?.[1](0);
     expect(mockMove.mock.calls[1]?.[0].option.status).toBe("LOST");
   });
 
   it("messages in the app when there is a conversation, else on WhatsApp", async () => {
     const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
-    const { rerender } = await render(<LeadDetailScreen />);
+    const { rerender } = await render(<Screen />);
     await fireEvent.press(screen.getByRole("button", { name: "Message Huda Al Kaabi" }));
     expect(openURL).toHaveBeenCalledWith("https://wa.me/447700900047");
     mockConversation = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
-    await rerender(<LeadDetailScreen />);
+    await rerender(<Screen />);
     await fireEvent.press(screen.getByRole("button", { name: "Message Huda Al Kaabi" }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/chat/[conversationId]", params: { conversationId: mockConversation } });
     await fireEvent.press(screen.getByRole("button", { name: "Draft Message" }));
@@ -137,7 +142,7 @@ describe("Lead detail screen", () => {
   });
 
   it("adds a note, and opens the best match, the agent and the viewing sheet", async () => {
-    await render(<LeadDetailScreen />);
+    await render(<Screen />);
     await fireEvent.changeText(screen.getByLabelText("Add a note"), "Prefers mornings");
     await fireEvent.press(screen.getByRole("button", { name: "Save note" }));
     expect(mockNote.mock.calls[0]?.[0]).toBe("Prefers mornings");
@@ -145,22 +150,24 @@ describe("Lead detail screen", () => {
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/property/[propertyId]", params: { propertyId: "22222222-2222-4222-8222-222222222222" } });
     await fireEvent.press(screen.getByRole("button", { name: "Agent, Unassigned" }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/lead-assign", params: { leadId } });
+    await fireEvent.press(screen.getByRole("button", { name: "Schedule Follow-up" }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/lead-follow-up", params: { leadId } });
     await fireEvent.press(screen.getByRole("button", { name: "Schedule a viewing with Huda Al Kaabi" }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/lead-follow-up", params: { leadId, title: "Viewing with Huda Al Kaabi" } });
   });
 
   it("hides the AI card on Not Now, and keeps the screen useful without insights", async () => {
-    await render(<LeadDetailScreen />);
+    await render(<Screen />);
     await fireEvent.press(screen.getByRole("button", { name: "Not Now" }));
     expect(screen.queryByText("Suggested next step")).toBeNull();
     mockInsights = { data: undefined, refetch: jest.fn() };
-    await render(<LeadDetailScreen />);
+    await render(<Screen />);
     expect(screen.queryByText(/BEST MATCH/)).toBeNull();
   });
 
   it("offers a retry when the lead does not load", async () => {
     mockDetail = { data: undefined, isError: true, error: new Error("offline"), refetch: jest.fn() };
-    await render(<LeadDetailScreen />);
+    await render(<Screen />);
     expect(screen.getByText("This lead did not load.")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Try Again" }));
     expect(mockDetail.refetch).toHaveBeenCalled();

@@ -19,12 +19,8 @@ import { Text } from "./text";
  */
 export function HeroHeader({ title, subtitle, actions, children }: { title: string; subtitle?: string; actions?: ReactNode; children?: ReactNode }) {
   const colors = useColors();
-  const scheme = useScheme();
   const insets = useSafeAreaInsets();
-  useFocusEffect(useCallback(() => {
-    setStatusBarStyle("light");
-    return () => setStatusBarStyle(scheme === "dark" ? "light" : "dark");
-  }, [scheme]));
+  useLightStatusBar();
   return (
     <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 8 }]}>
       <View style={styles.titleRow}>
@@ -37,6 +33,15 @@ export function HeroHeader({ title, subtitle, actions, children }: { title: stri
       {children}
     </LinearGradient>
   );
+}
+
+/** Light status bar text over a green hero while the screen is focused; the usual style after. */
+export function useLightStatusBar() {
+  const scheme = useScheme();
+  useFocusEffect(useCallback(() => {
+    setStatusBarStyle("light");
+    return () => setStatusBarStyle(scheme === "dark" ? "light" : "dark");
+  }, [scheme]));
 }
 
 /** A round glassy button on the hero ("+", filter); `active` fills it white. */

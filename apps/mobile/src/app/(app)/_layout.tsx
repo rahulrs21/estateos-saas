@@ -81,7 +81,8 @@ function Workspace() {
             <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Today" }} />
             {/* Pushed over the tabs, so the tab bar hides (DESIGN_SPEC.md, section 2). */}
             <Stack.Screen name="agenda" options={{ ...pushOptions(colors), title: "Agenda", headerTitle: "" }} />
-            <Stack.Screen name="lead/[leadId]" options={{ ...pushOptions(colors), title: "" }} />
+            {/* Lead detail draws its own green header (rich look), so the native bar is hidden; swipe back still works. */}
+            <Stack.Screen name="lead/[leadId]" options={{ ...pushOptions(colors), title: "Lead", headerShown: false }} />
             {/* Chat draws its own taller bar (avatar and name), as Messages does; swipe back still works. */}
             <Stack.Screen name="chat/[conversationId]" options={{ ...pushOptions(colors, colors.surface), title: "Chat", headerShown: false }} />
             {/* Property detail runs its photo to the top edge with frosted buttons over it, so it draws its own top. */}
