@@ -283,6 +283,11 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
     - **Form:** three white cards (`FormCard`): Contact, Requirements, and Assignment and follow-up. Fields are labelled grey boxes (`FieldBox`, `ChoiceBox`) with a red outline when refused; Buy / Rent are pills; the reminder's date and time are mint chips.
     - **Add:** a pinned green "Add Lead" button with a white arrow, dimmed until there is a first name.
     - The old `TextFieldRow` and `InlineFieldRow` were removed; `PickerPill` stays for Book Viewing.
+  - **Inventory, done in the rich look:**
+    - **Header:** the green header with "30 properties · 22 listings", a round status filter (white while not "Available") opening an action sheet on both platforms, and the search pill. The native search bar and menu are gone.
+    - **Sheet:** Properties / Listings pills with counts, and "Showing: Available" under them.
+    - **First result:** a 230 pt photo card rounded 24, the eyebrow and status as pills over the photo, the price and specs in white on a dark fade, and a round white arrow.
+    - **The rest:** soft cards with a 76 pt rounded photo, price, "project · beds", a tinted status pill and a round mint arrow.
   - **Next:** the other screens in the rich look.
 - **Fixed (2026-12-16):** Today, tasks and lead insights were refused as "company changed on another device". `/api/me` sends company IDs with dashes, while the database (and some mobile responses) has them without. Every mobile response now uses the dashed form, and the app compares both forms (`sameCompany`). Also fixed: the Inbox tab showed a "0" badge on Android.
   - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.

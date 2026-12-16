@@ -1,4 +1,4 @@
-import type { MobileInventoryItem, MobileInventoryList } from "@estateos/shared/mobile";
+import type { MobileInventoryItem } from "@estateos/shared/mobile";
 
 import type { InventoryFilters } from "@/api/inventory";
 import type { ColorToken } from "@/theme/tokens";
@@ -25,12 +25,6 @@ export function inventoryFilters(view: InventoryFilters["view"], status: StatusC
 }
 
 /** "Properties 30", "Listings 22"; just the names until the counts arrive. */
-export function segmentLabels(counts: MobileInventoryList["counts"] | undefined) {
-  return counts
-    ? [`Properties ${counts.properties.toLocaleString("en-GB")}`, `Listings ${counts.listings.toLocaleString("en-GB")}`]
-    : ["Properties", "Listings"];
-}
-
 const STATUS_LABELS: Record<string, { label: string; color: ColorToken }> = {
   AVAILABLE: { label: "Available", color: "successText" },
   ACTIVE: { label: "Active", color: "successText" },
@@ -81,14 +75,14 @@ export function rowLines(item: MobileInventoryItem) {
 
 export type InventoryListItem =
   | { type: "hero"; key: string; item: MobileInventoryItem }
-  | { type: "row"; key: string; item: MobileInventoryItem; first: boolean; last: boolean };
+  | { type: "row"; key: string; item: MobileInventoryItem };
 
-/** The first result as the hero card; the rest as one inset group. */
+/** The first result as the large photo card; the rest as soft cards. */
 export function inventoryListItems(items: readonly MobileInventoryItem[]): InventoryListItem[] {
   const [hero, ...rest] = items;
   if (!hero) return [];
   return [
     { type: "hero", key: `hero:${hero.kind}:${hero.id}`, item: hero },
-    ...rest.map((item, index) => ({ type: "row" as const, key: `${item.kind}:${item.id}`, item, first: index === 0, last: index === rest.length - 1 })),
+    ...rest.map(item => ({ type: "row" as const, key: `${item.kind}:${item.id}`, item })),
   ];
 }

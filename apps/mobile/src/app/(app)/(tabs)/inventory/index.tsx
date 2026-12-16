@@ -1,29 +1,30 @@
 import { FlashList } from "@shopify/flash-list";
-import { router, Stack, type NativeStackHeaderItem } from "expo-router";
+import { router } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
 import { ApiError } from "@/api/client";
 import { useInventory } from "@/api/inventory";
 import { useActionSheet } from "@/components/ui/action-sheet";
-import { Glyph } from "@/components/ui/glyph";
 import { GroupedSection } from "@/components/ui/grouped-section";
-import { LargeTitleHeader } from "@/components/ui/large-title-screen";
+import { HeroButton, HeroHeader, HeroSearch } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
-import { SearchField } from "@/components/ui/search-field";
-import { SegmentedControl } from "@/components/ui/segmented-control";
+import { FilterPill } from "@/components/ui/pill";
 import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
-import { inventoryFilters, inventoryListItems, segmentLabels, STATUS_CHOICES, type InventoryListItem, type StatusChoice } from "@/features/inventory/inventory-model";
+import { inventoryFilters, inventoryListItems, STATUS_CHOICES, type InventoryListItem, type StatusChoice } from "@/features/inventory/inventory-model";
 import { InventoryHero, InventoryRow } from "@/features/inventory/inventory-parts";
 import { useDebounced } from "@/lib/use-debounced";
 import { useColors } from "@/theme";
-import { PRESSED_OPACITY, size, space } from "@/theme/tokens";
+import { radius, space } from "@/theme/tokens";
 
-const IOS = Platform.OS === "ios";
-const VIEWS = ["properties", "listings"] as const;
+const VIEWS = [{ view: "properties", label: "Properties" }, { view: "listings", label: "Listings" }] as const;
 
-/** 09 Inventory (DESIGN_SPEC.md, section 4): properties and listings, read-only, with their photos. */
+/**
+ * 09 Inventory in the rich look: the green header with the counts, a status filter and search; a
+ * rounded sheet with the Properties / Listings pills, the first result as a large photo card and
+ * the rest as soft cards. Read-only.
+ */
 export default function InventoryScreen() {
   const colors = useColors();
   const { company } = useActiveCompany();
@@ -34,9 +35,9 @@ export default function InventoryScreen() {
   const search = useDebounced(searchText.trim());
   const [refreshing, setRefreshing] = useState(false);
 
-  const filters = useMemo(() => inventoryFilters(VIEWS[segment] ?? "properties", status, search), [segment, status, search]);
+  const filters = useMemo(() => inventoryFilters(VIEWS[segment]?.view ?? "properties", status, search), [segment, status, search]);
   const list = useInventory(company.id, filters);
-  const firstPage = list.data?.pages[0];
+  const counts = list.data?.pages[0]?.counts;
   const items = useMemo(() => {
     const seen = new Set<string>();
     return inventoryListItems((list.data?.pages.flatMap(page => page.items) ?? []).filter(item => !seen.has(`${item.kind}:${item.id}`) && Boolean(seen.add(`${item.kind}:${item.id}`))));
@@ -44,6 +45,7 @@ export default function InventoryScreen() {
 
   const openProperty = useCallback((propertyId: string) => router.push({ pathname: "/property/[propertyId]", params: { propertyId } }), []);
   const statusLabel = STATUS_CHOICES.find(option => option.key === status)?.label ?? "Available";
+  const pickStatus = () => show({ title: "Show", actions: STATUS_CHOICES.map(option => ({ label: option.label, onPress: () => setStatus(option.key) })) });
 
   const refresh = async () => {
     setRefreshing(true);
@@ -52,104 +54,77 @@ export default function InventoryScreen() {
 
   const renderItem = useCallback(({ item }: { item: InventoryListItem }) => (item.type === "hero"
     ? <View style={styles.heroWrap}><InventoryHero item={item.item} onPress={openProperty} /></View>
-    : <InventoryRow item={item.item} first={item.first} last={item.last} onPress={openProperty} />), [openProperty]);
+    : <View style={styles.cardGap}><InventoryRow item={item.item} onPress={openProperty} /></View>), [openProperty]);
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
-      <Stack.Screen
-        options={IOS ? {
-          headerSearchBarOptions: {
-            placeholder: "Search ref, project or area",
-            hideWhenScrolling: false,
-            onChangeText: event => setSearchText(event.nativeEvent.text),
-            onCancelButtonPress: () => setSearchText(""),
-          },
-          unstable_headerLeftItems: () => statusMenu(status, statusLabel, setStatus),
-        } : {
-          headerLeft: () => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Status, ${statusLabel}`}
-              onPress={() => show({ title: "Show", actions: STATUS_CHOICES.map(option => ({ label: option.label, onPress: () => setStatus(option.key) })) })}
-              style={({ pressed }) => [styles.statusButton, pressed ? styles.pressed : null]}
-            >
-              <Text variant="body" color="tint">{statusLabel}</Text>
-              <Glyph name="chevronDown" size={12} color={colors.tint} weight="bold" />
-            </Pressable>
-          ),
-        }}
-      />
-      <FlashList
-        data={list.isPending || (list.isError && !items.length) ? [] : items}
-        keyExtractor={item => item.key}
-        getItemType={item => item.type}
-        renderItem={renderItem}
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.content}
-        onEndReachedThreshold={0.6}
-        onEndReached={() => {
-          if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
-        }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
-        ListHeaderComponent={(
-          <View style={styles.header}>
-            {IOS ? null : <LargeTitleHeader title="Inventory" />}
-            {IOS ? null : <SearchField value={searchText} onChangeText={setSearchText} placeholder="Search ref, project or area" accessibilityLabel="Search inventory" />}
-            <SegmentedControl values={segmentLabels(firstPage?.counts)} selectedIndex={segment} onChange={setSegment} accessibilityLabel="View" />
-          </View>
-        )}
-        ListEmptyComponent={list.isPending ? (
-          <View style={styles.state} accessible accessibilityLabel="Loading inventory"><ActivityIndicator color={colors.secondaryLabel} /></View>
-        ) : list.isError ? (
-          <View style={styles.errorGroup}>
-            <GroupedSection footer={list.error instanceof ApiError ? list.error.message : "The inventory did not load."}>
-              <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void list.refetch(); }} />
-            </GroupedSection>
-          </View>
-        ) : (
-          <View style={styles.state}>
-            <Text variant="title3" color="secondaryLabel">{search || status !== "available" ? "No Results" : segment === 0 ? "No Properties" : "No Listings"}</Text>
-            <Text variant="subhead" color="secondaryLabel" style={styles.center}>
-              {search ? "Try another reference, project or area." : "Properties and listings are added on the EstateOS web app."}
-            </Text>
-          </View>
-        )}
-        ListFooterComponent={list.isFetchingNextPage ? <View style={styles.footer}><ActivityIndicator color={colors.secondaryLabel} /></View> : null}
-      />
+      <HeroHeader
+        title="Inventory"
+        subtitle={counts ? `${counts.properties.toLocaleString("en-GB")} properties · ${counts.listings.toLocaleString("en-GB")} listings` : " "}
+        actions={<HeroButton symbol="filter" label={`Status, ${statusLabel}`} active={status !== "available"} onPress={pickStatus} />}
+      >
+        <HeroSearch value={searchText} onChangeText={setSearchText} placeholder="Search ref, project or area" accessibilityLabel="Search inventory" />
+      </HeroHeader>
+
+      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+        <FlashList
+          data={list.isPending || (list.isError && !items.length) ? [] : items}
+          keyExtractor={item => item.key}
+          getItemType={item => item.type}
+          renderItem={renderItem}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.content}
+          onEndReachedThreshold={0.6}
+          onEndReached={() => {
+            if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
+          }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+          ListHeaderComponent={(
+            <View style={styles.header}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills} accessibilityRole="tablist" accessibilityLabel="View">
+                {VIEWS.map((option, index) => (
+                  <FilterPill key={option.view} label={option.label} count={counts?.[option.view]} selected={segment === index} onPress={() => setSegment(index)} />
+                ))}
+              </ScrollView>
+              <Text variant="footnote" color="secondaryLabel" style={styles.note}>{`Showing: ${statusLabel}`}</Text>
+            </View>
+          )}
+          ListEmptyComponent={list.isPending ? (
+            <View style={styles.state} accessible accessibilityLabel="Loading inventory"><ActivityIndicator color={colors.secondaryLabel} /></View>
+          ) : list.isError ? (
+            <View style={styles.errorGroup}>
+              <GroupedSection footer={list.error instanceof ApiError ? list.error.message : "The inventory did not load."}>
+                <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void list.refetch(); }} />
+              </GroupedSection>
+            </View>
+          ) : (
+            <View style={styles.state}>
+              <Text variant="title3" color="secondaryLabel">{search || status !== "available" ? "No Results" : segment === 0 ? "No Properties" : "No Listings"}</Text>
+              <Text variant="subhead" color="secondaryLabel" style={styles.center}>
+                {search ? "Try another reference, project or area." : "Properties and listings are added on the EstateOS web app."}
+              </Text>
+            </View>
+          )}
+          ListFooterComponent={list.isFetchingNextPage ? <View style={styles.footer}><ActivityIndicator color={colors.secondaryLabel} /></View> : null}
+        />
+      </View>
       {sheet}
     </View>
   );
 }
 
-/** iPhone: "Available ⌄" on the left, a native menu that ticks the current status. */
-function statusMenu(status: StatusChoice, label: string, setStatus: (value: StatusChoice) => void): NativeStackHeaderItem[] {
-  return [{
-    type: "menu",
-    label,
-    icon: { type: "sfSymbol", name: "chevron.down" },
-    menu: {
-      title: "Show",
-      items: STATUS_CHOICES.map(option => ({
-        type: "action" as const,
-        label: option.label,
-        state: option.key === status ? ("on" as const) : ("off" as const),
-        onPress: () => setStatus(option.key),
-      })),
-    },
-  }];
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { paddingHorizontal: space.screen, paddingBottom: 32 },
-  header: { gap: 10, paddingTop: IOS ? 8 : 0 },
+  sheet: { flex: 1, marginTop: -24, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },
+  content: { paddingHorizontal: space.screen, paddingTop: 18, paddingBottom: 32 },
+  header: { gap: 8 },
+  pills: { gap: 8, paddingRight: space.screen },
+  note: { marginHorizontal: 4 },
   heroWrap: { marginTop: 14, marginBottom: 12 },
-  statusButton: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: size.touch },
+  cardGap: { marginBottom: 10 },
   state: { alignItems: "center", gap: 6, paddingVertical: 48, paddingHorizontal: 24 },
   errorGroup: { paddingTop: 18 },
   center: { textAlign: "center" },
   footer: { paddingVertical: 20 },
-  pressed: { opacity: PRESSED_OPACITY },
 });

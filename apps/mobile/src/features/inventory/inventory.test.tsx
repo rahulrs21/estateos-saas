@@ -1,19 +1,20 @@
 import type { MobileInventoryList } from "@estateos/shared/mobile";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { ActionSheetIOS } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import type { InventoryFilters } from "@/api/inventory";
 import InventoryScreen from "@/app/(app)/(tabs)/inventory/index";
 import { demoInventoryItems } from "@/mocks";
 
-import { heroLines, inventoryFilters, inventoryListItems, priceOf, rowLines, segmentLabels, statusOf } from "./inventory-model";
+import { heroLines, inventoryFilters, inventoryListItems, priceOf, rowLines, statusOf } from "./inventory-model";
 
 const mockPush = jest.fn();
 let mockFilters: InventoryFilters[] = [];
 let mockList: Record<string, unknown> & { data?: { pages: MobileInventoryList[] }; isPending: boolean; isError: boolean; error: unknown; refetch: jest.Mock };
 
 jest.mock("@/auth/session", () => ({}));
-jest.mock("expo-router", () => ({ router: { push: (...args: unknown[]) => mockPush(...args) }, Stack: { Screen: () => null } }));
+jest.mock("expo-router", () => ({ router: { push: (...args: unknown[]) => mockPush(...args) }, Stack: { Screen: () => null }, useFocusEffect: () => undefined }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "AGENT" } }) }));
 jest.mock("@/api/inventory", () => ({
   ...jest.requireActual("@/api/inventory"),
@@ -33,7 +34,6 @@ describe("Inventory model", () => {
     expect(statusOf(majaz)).toEqual({ label: "Reserved", color: "warningText" });
     expect(priceOf({ price: "AED 120,000", rentalPeriod: "YEARLY" })).toBe("AED 120,000 / year");
     expect(priceOf({ price: null, rentalPeriod: null })).toBe("Price on request");
-    expect(segmentLabels({ properties: 30, listings: 22 })).toEqual(["Properties 30", "Listings 22"]);
   });
 
   it("filters both segments from the status menu", () => {
@@ -41,8 +41,8 @@ describe("Inventory model", () => {
     expect(inventoryFilters("listings", "all", "")).toEqual({ view: "listings", search: "", propertyStatus: null, listingStatus: null });
   });
 
-  it("makes the first result the hero and groups the rest", () => {
-    expect(inventoryListItems(demoInventoryItems).map(item => (item.type === "hero" ? "hero" : `${item.first ? "first" : ""}${item.last ? "last" : ""}`))).toEqual(["hero", "first", "last"]);
+  it("makes the first result the hero and the rest cards", () => {
+    expect(inventoryListItems(demoInventoryItems).map(item => item.type)).toEqual(["hero", "row", "row"]);
     expect(inventoryListItems([])).toEqual([]);
   });
 });
@@ -58,18 +58,31 @@ describe("Inventory screen", () => {
     mockList = { ...base, data: { pages: [page()] } };
   });
 
-  it("shows the hero and the list, and opens a property", async () => {
+  it("shows the counts, the hero and the cards, and opens a property", async () => {
     await renderInventory();
+    expect(screen.getByText("30 properties · 22 listings")).toBeOnTheScreen();
     expect(screen.getByText("OFF PLAN · YAS ISLAND")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "AED 1,335,000, Qasr Majaz Lakeside · 2 bd, Reserved" }));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/property/[propertyId]", params: { propertyId: "demo-p-009" } });
   });
 
-  it("switches to listings from the segments", async () => {
+  it("switches to listings from the pills", async () => {
     await renderInventory();
     expect(mockFilters.at(-1)?.view).toBe("properties");
-    await fireEvent(screen.getByLabelText("View"), "change", { nativeEvent: { selectedSegmentIndex: 1 } });
+    expect(screen.getByRole("tab", { name: "Properties, 30" })).toBeSelected();
+    await fireEvent.press(screen.getByRole("tab", { name: "Listings, 22" }));
     expect(mockFilters.at(-1)?.view).toBe("listings");
+  });
+
+  it("filters by status from the filter button's sheet", async () => {
+    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
+    await renderInventory();
+    expect(screen.getByText("Showing: Available")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Status, Available" }));
+    expect(sheet.mock.calls[0]?.[0].options).toEqual(["Available", "Reserved", "Sold", "Rented", "All", "Cancel"]);
+    await act(async () => { sheet.mock.calls[0]?.[1](1); });
+    expect(mockFilters.at(-1)).toMatchObject({ propertyStatus: "RESERVED", listingStatus: "UNDER_OFFER" });
+    expect(screen.getByText("Showing: Reserved")).toBeOnTheScreen();
   });
 
   it("explains an empty inventory, and the server's reason when it is refused", async () => {
