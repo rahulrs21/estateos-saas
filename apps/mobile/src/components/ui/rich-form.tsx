@@ -2,14 +2,18 @@ import { LinearGradient } from "expo-linear-gradient";
 import type { ComponentProps, ReactNode } from "react";
 import { Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
 
-import { Glyph, type SymbolName } from "@/components/ui/glyph";
-import { HeroButton } from "@/components/ui/hero-header";
-import { PressScale } from "@/components/ui/press-scale";
-import { Text } from "@/components/ui/text";
+import { Glyph, type SymbolName } from "./glyph";
+import { HeroButton } from "./hero-header";
+import { PressScale } from "./press-scale";
+import { Text } from "./text";
 import { useColors, useScheme } from "@/theme";
-import { radius, type } from "@/theme/tokens";
+import { PRESSED_OPACITY, radius, type } from "@/theme/tokens";
 
-/** The top of the New Lead sheet in the rich look: the green gradient with close, the title and a line. */
+/**
+ * Rich-look building blocks for forms and settings (New Lead, Book Viewing, Account).
+ */
+
+/** The top of a sheet in the rich look: the green gradient with close, the title and a line. */
 export function SheetHero({ title, subtitle, onClose }: { title: string; subtitle: string; onClose: () => void }) {
   const colors = useColors();
   return (
@@ -105,19 +109,24 @@ export function ChoicePills<T extends string>({ label, options, value, onChange 
 }
 
 /** A switch row; the whole row toggles it, and screen readers hear one switch. */
-export function SwitchRow({ title, value, onValueChange }: { title: string; value: boolean; onValueChange: (value: boolean) => void }) {
+export function SwitchRow({ title, symbol, value, onValueChange, disabled = false }: {
+  title: string; symbol?: SymbolName; value: boolean; onValueChange: (value: boolean) => void; disabled?: boolean;
+}) {
   const colors = useColors();
   return (
     <Pressable
       accessibilityRole="switch"
       accessibilityLabel={title}
-      accessibilityState={{ checked: value }}
+      accessibilityState={{ checked: value, disabled }}
+      disabled={disabled}
       onPress={() => onValueChange(!value)}
-      style={styles.switchRow}
+      style={[styles.switchRow, disabled ? styles.disabled : null]}
     >
-      <Text variant="body" style={styles.shrink}>{title}</Text>
+      {symbol ? <View style={[styles.rowIcon, { backgroundColor: colors.circleFill }]}><Glyph name={symbol} size={15} color={colors.tint} /></View> : null}
+      <Text variant="body" style={styles.grow}>{title}</Text>
       <Switch
         value={value}
+        disabled={disabled}
         onValueChange={onValueChange}
         trackColor={{ true: colors.switchOn, false: colors.switchOff }}
         thumbColor="#FFFFFF"
@@ -125,6 +134,43 @@ export function SwitchRow({ title, value, onValueChange }: { title: string; valu
         accessibilityElementsHidden
         importantForAccessibility="no"
       />
+    </Pressable>
+  );
+}
+
+/**
+ * A row inside a card: an optional mint icon circle, the title, a value on the right, and a chevron
+ * when it opens something. Without `onPress` it is plain text for screen readers.
+ */
+export function CardRow({ title, symbol, value, onPress, accessibilityHint, tone = "label" }: {
+  title: string;
+  symbol?: SymbolName;
+  value?: string | null;
+  onPress?: () => void;
+  accessibilityHint?: string;
+  /** "tint" for an action ("Turn On"). */
+  tone?: "label" | "tint";
+}) {
+  const colors = useColors();
+  const content = (
+    <>
+      {symbol ? <View style={[styles.rowIcon, { backgroundColor: colors.circleFill }]}><Glyph name={symbol} size={15} color={colors.tint} /></View> : null}
+      <Text variant="body" color={tone} numberOfLines={1} style={styles.grow}>{title}</Text>
+      {value ? <Text variant="body" color="secondaryLabel" numberOfLines={1} style={styles.value}>{value}</Text> : null}
+      {onPress ? <Glyph name="chevronRight" size={12} color={colors.chevron} weight="semibold" /> : null}
+    </>
+  );
+  const label = [title, value].filter(Boolean).join(", ");
+  if (!onPress) return <View style={styles.cardRow} accessible accessibilityLabel={label}>{content}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={accessibilityHint}
+      onPress={onPress}
+      style={({ pressed }) => [styles.cardRow, pressed ? styles.pressed : null]}
+    >
+      {content}
     </Pressable>
   );
 }
@@ -153,6 +199,12 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   pills: { flexDirection: "row", borderRadius: 16, padding: 4, gap: 4 },
   pill: { flex: 1, minHeight: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  switchRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  switchRow: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },
+  cardRow: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },
+  rowIcon: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
+  grow: { flex: 1, minWidth: 0 },
+  value: { flexShrink: 1, maxWidth: "55%", textAlign: "right" },
+  disabled: { opacity: 0.45 },
+  pressed: { opacity: PRESSED_OPACITY },
   chip: { borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
 });

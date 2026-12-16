@@ -1,5 +1,5 @@
 import { spacing } from "@estateos/shared/tokens";
-import { router, Stack } from "expo-router";
+import { Stack } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -15,7 +15,6 @@ import { useTheme } from "@/design/theme";
 import { ActiveCompanyProvider } from "@/features/company/active-company";
 import { CompanyPicker } from "@/features/company/company-picker";
 import { AppLockProvider } from "@/features/lock/app-lock";
-import { HeaderButton } from "@/components/ui/buttons";
 import { formSheetOptions, largeTitleOptions, modalOptions, pushOptions } from "@/navigation/options";
 import { useColors } from "@/theme";
 
@@ -97,7 +96,8 @@ function Workspace() {
             <Stack.Screen name="gallery" options={largeTitleOptions(colors, "Components")} />
             <Stack.Screen
               name="account"
-              options={{ ...modalOptions(colors, "Account"), headerRight: () => <HeaderButton title="Done" bold onPress={() => router.back()} /> }}
+              // The rich look draws its own green top with a round Done button, so the native bar is hidden.
+              options={{ ...modalOptions(colors, "Account"), headerShown: false }}
             />
             <Stack.Screen
               name="new-lead"

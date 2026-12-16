@@ -293,7 +293,13 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
     - **Sheet:** a rounded sheet over the photos with the status as a tinted pill, the price, the title and the place; the facts as four mint tiles; a Details card and a Location card with the map.
     - **Bottom panel:** white with rounded top corners; a round mint Share and a green "Book Viewing" (`GradientButton`, shared with New Lead and Book Viewing).
   - **Book Viewing, done in the rich look:** the sheet's green top with the property's title and a close button; a When card with mint date and time chips; a Lead card with a search box and leads as soft rows with a check circle; a pinned green "Book Viewing" button. `field-row.tsx` was removed.
-  - **Next:** the other screens in the rich look.
+  - **Account, built in the rich look (it was still a placeholder):**
+    - **Top:** the green top with the large title, a round Done button, and the member's white avatar, name, email and "Owner · Demo Realty".
+    - **Cards:** Company (opens the company switcher when there is more than one); Shortcuts (Tasks and agenda with the open count, Notifications); Preferences (Appearance as System / Light / Dark pills, phone notifications that asks or opens the phone's Settings, and the app lock switch); This app (environment, server, version; Voice check and the component gallery in development builds).
+    - **Sign Out:** a red-outlined button that asks first and removes the phone from push before ending the session.
+    - **Left out on purpose:** the design's Contacts, Agents, Projects & Developers, Calls, Reports and Approvals rows. The phone app has none of those screens yet, so the footer points to the web.
+    - The rich form pieces moved to `components/ui/rich-form.tsx` (with a new `CardRow`); `navigation/placeholder.tsx` was removed.
+  - **Next:** the smaller screens still in the older style: History, voice mode, edit lead, stage, follow-up, assign, note, notifications, switch company and the conversation sheets.
 - **Fixed (2026-12-16):** Today, tasks and lead insights were refused as "company changed on another device". `/api/me` sends company IDs with dashes, while the database (and some mobile responses) has them without. Every mobile response now uses the dashed form, and the app compares both forms (`sameCompany`). Also fixed: the Inbox tab showed a "0" badge on Android.
   - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.
 - **Next, in order:** the remaining screens one at a time, on the server's data, then the final check against the screenshots. Remove the gallery and `src/design` when the screens are done.

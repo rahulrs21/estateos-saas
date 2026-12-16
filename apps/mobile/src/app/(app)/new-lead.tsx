@@ -17,7 +17,7 @@ import { useActiveCompany } from "@/features/company/active-company";
 import {
   budgetRanges, COUNTRY_CODES, defaultReminder, hourLabel, newLeadValues, PROPERTY_TYPES, REMINDER_HOURS, reminderDateLabel, reminderDays, splitName, type NewLeadState,
 } from "@/features/leads/new-lead-model";
-import { ChipButton, ChoiceBox, ChoicePills, FieldBox, FormCard, SheetHero, SwitchRow } from "@/features/leads/new-lead-rich";
+import { ChipButton, ChoiceBox, ChoicePills, FieldBox, FormCard, SheetHero, SwitchRow } from "@/components/ui/rich-form";
 import { useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 

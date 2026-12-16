@@ -1,16 +1,174 @@
-import { useSession } from "@/auth/session";
-import { Placeholder } from "@/navigation/placeholder";
+import { companyRoleLabels } from "@estateos/shared/mobile";
+import Constants from "expo-constants";
+import { LinearGradient } from "expo-linear-gradient";
+import { router } from "expo-router";
+import { useState } from "react";
+import { Alert, Linking, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useTaskCount } from "@/api/queries";
+import { useSession } from "@/auth/session";
+import { HeroButton, useLightStatusBar } from "@/components/ui/hero-header";
+import { PressScale } from "@/components/ui/press-scale";
+import { CardRow, ChoicePills, FormCard, SwitchRow } from "@/components/ui/rich-form";
+import { Text } from "@/components/ui/text";
+import { readAppearance, saveAppearance, type AppearanceMode } from "@/features/appearance/appearance";
+import { useActiveCompany } from "@/features/company/active-company";
+import { leadRowInitials } from "@/features/leads/leads-model";
+import { useAppLock } from "@/features/lock/app-lock";
+import { usePush } from "@/features/push/push-provider";
+import { appConfig, variantLabels } from "@/lib/app-config";
+import { useColors, useScheme } from "@/theme";
+import { radius, space } from "@/theme/tokens";
+
+// On iPhone Account is a page sheet below the status bar; on Android it covers the screen.
+const IOS = Platform.OS === "ios";
+const APPEARANCE = [{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }] as const;
+
+/**
+ * 11 Account in the rich look: the green top with the member's avatar, name, email and role; then
+ * cards for the company, shortcuts, preferences (appearance, app lock, notifications), this app,
+ * and Sign Out. Only what the phone can do is listed; the rest stays on the web.
+ */
 export default function AccountScreen() {
+  const colors = useColors();
+  const dark = useScheme() === "dark";
+  const insets = useSafeAreaInsets();
+  useLightStatusBar();
   const { signOut } = useSession();
+  const { company, me } = useActiveCompany();
+  const lock = useAppLock();
+  const push = usePush();
+  const tasks = useTaskCount(company.id).data;
+  const [appearance, setAppearance] = useState<AppearanceMode>(readAppearance);
+  const [changingLock, setChangingLock] = useState(false);
+  const config = appConfig();
+  const name = me.user.displayName?.trim() || me.user.email;
+  const canSwitch = me.companies.length > 1;
+
+  const confirmSignOut = () => {
+    Alert.alert("Sign out of EstateOS?", "You will need your email and password to sign in again on this phone.", [
+      { text: "Cancel", style: "cancel" },
+      // The phone stops receiving this member's notifications before the session ends.
+      { text: "Sign Out", style: "destructive", onPress: () => { void push.unregister().finally(() => signOut()); } },
+    ]);
+  };
+
+  const changeLock = async (next: boolean) => {
+    setChangingLock(true);
+    const message = await lock.setEnabled(next);
+    setChangingLock(false);
+    if (message) Alert.alert("App lock", message);
+  };
+
+  // Notifications: ask when not decided; when refused, only the phone's Settings can change it.
+  const pushRow = push.permission === "granted"
+    ? { value: "On", onPress: undefined }
+    : push.permission === "unavailable"
+      ? { value: "Not available", onPress: undefined }
+      : push.permission === "denied"
+        ? { value: "Off", onPress: () => { void Linking.openSettings(); }, hint: "Opens this app's settings on the phone" }
+        : { value: "Off", onPress: () => { void push.enable(); }, hint: "Asks to allow notifications" };
+
   return (
-    <Placeholder
-      name="Account"
-      links={[
-        { label: "Switch company", href: "/switch-company" },
-        { label: "Notifications", href: "/notifications" },
-        { label: "Sign Out", destructive: true, onPress: () => { void signOut(); } },
-      ]}
-    />
+    <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
+        <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: IOS ? 20 : insets.top + 12 }]}>
+          <View style={styles.heroBar}>
+            <Text variant="largeTitle" accessibilityRole="header" style={{ color: colors.onHero }}>Account</Text>
+            <HeroButton symbol="close" label="Done" onPress={() => router.back()} />
+          </View>
+          <View style={styles.profile} accessible accessibilityLabel={`${name}, ${me.user.email}, ${companyRoleLabels[company.role]} at ${company.name}`}>
+            <View style={styles.avatar}>
+              <Text allowFontScaling={false} style={[styles.initials, { color: colors.heroEnd }]}>{leadRowInitials(name) || "?"}</Text>
+            </View>
+            <View style={styles.profileText}>
+              <Text variant="title2" weight="700" numberOfLines={1} style={{ color: colors.onHero }}>{name}</Text>
+              {name !== me.user.email ? <Text variant="subhead" numberOfLines={1} style={{ color: colors.onHeroMuted }}>{me.user.email}</Text> : null}
+              <View style={styles.roleChip}><Text variant="footnote" weight="600" style={{ color: colors.onHero }}>{`${companyRoleLabels[company.role]} · ${company.name}`}</Text></View>
+            </View>
+          </View>
+        </LinearGradient>
+
+        <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+          <FormCard symbol="building" title="Company" footer={canSwitch ? undefined : "You belong to one company."}>
+            <CardRow
+              title={company.name}
+              value={companyRoleLabels[company.role]}
+              onPress={canSwitch ? () => router.push("/switch-company") : undefined}
+              accessibilityHint={canSwitch ? "Opens the list of your companies" : undefined}
+            />
+          </FormCard>
+
+          <FormCard symbol="sparkles" title="Shortcuts">
+            <CardRow symbol="calendar" title="Tasks and agenda" value={tasks == null ? null : tasks ? `${tasks} open` : "None open"} onPress={() => router.push("/agenda")} />
+            <CardRow symbol="bell" title="Notifications" onPress={() => router.push("/notifications")} />
+          </FormCard>
+
+          <FormCard
+            symbol="shield"
+            title="Preferences"
+            footer={lock.method
+              ? `App lock asks for ${lock.method} when EstateOS opens and after a minute away, and hides its screen in the app switcher.`
+              : "Set a screen lock on this phone to use the app lock."}
+          >
+            <ChoicePills
+              label="Appearance"
+              options={APPEARANCE}
+              value={appearance}
+              onChange={mode => { setAppearance(mode); void saveAppearance(mode); }}
+            />
+            <CardRow symbol="bellOutline" title="Phone notifications" value={pushRow.value} onPress={pushRow.onPress} accessibilityHint={pushRow.hint} />
+            <SwitchRow
+              symbol="shield"
+              title="App lock"
+              value={lock.enabled}
+              disabled={changingLock || (!lock.method && !lock.enabled)}
+              onValueChange={next => { void changeLock(next); }}
+            />
+          </FormCard>
+
+          <FormCard symbol="doc" title="This app">
+            <CardRow title="Environment" value={variantLabels[config.variant]} />
+            <CardRow title="Server" value={new URL(config.apiUrl).host} />
+            <CardRow title="Version" value={Constants.expoConfig?.version ?? "Unknown"} />
+            {config.variant === "development" ? (
+              <>
+                <CardRow symbol="mic" title="Voice check" onPress={() => router.push("/voice-check")} />
+                <CardRow symbol="sparkles" title="Component gallery" onPress={() => router.push("/gallery")} />
+              </>
+            ) : null}
+          </FormCard>
+
+          <PressScale
+            scaleTo={0.98}
+            accessibilityRole="button"
+            accessibilityLabel="Sign Out"
+            onPress={confirmSignOut}
+            style={[styles.signOut, { backgroundColor: colors.surface, borderColor: colors.destructive }, dark ? null : styles.shadow]}
+          >
+            <Text variant="headline" color="destructive">Sign Out</Text>
+          </PressScale>
+          <Text variant="footnote" color="secondaryLabel" style={styles.footer}>
+            Websites, landing pages, automations and finance are on the EstateOS web app.
+          </Text>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  hero: { paddingHorizontal: 20, paddingBottom: 48, gap: 18 },
+  heroBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  profile: { flexDirection: "row", alignItems: "center", gap: 16 },
+  avatar: { width: 76, height: 76, borderRadius: 38, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  initials: { fontSize: 28, lineHeight: 34, fontWeight: "700" },
+  profileText: { flex: 1, minWidth: 0, gap: 2, alignItems: "flex-start" },
+  roleChip: { marginTop: 6, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: "rgba(255,255,255,0.18)" },
+  sheet: { marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderCurve: "continuous", paddingHorizontal: space.screen, paddingTop: 22, gap: 14 },
+  signOut: { minHeight: 52, borderRadius: radius.photoCard, borderCurve: "continuous", borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  footer: { marginHorizontal: 8, textAlign: "center" },
+});

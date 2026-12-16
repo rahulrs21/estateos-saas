@@ -18,7 +18,7 @@ import { useToast } from "@/design/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { leadRowInitials, leadSubtitle } from "@/features/leads/leads-model";
 import { defaultReminder, hourLabel, REMINDER_HOURS, reminderDateLabel, reminderDays, reminderIso } from "@/features/leads/new-lead-model";
-import { ChipButton, FieldBox, FormCard, SheetHero } from "@/features/leads/new-lead-rich";
+import { ChipButton, FieldBox, FormCard, SheetHero } from "@/components/ui/rich-form";
 import { useDebounced } from "@/lib/use-debounced";
 import { useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";

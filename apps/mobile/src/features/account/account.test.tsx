@@ -1,0 +1,99 @@
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { Alert } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+
+import AccountScreen from "@/app/(app)/account";
+
+const mockBack = jest.fn();
+const mockPush = jest.fn();
+const mockSignOut = jest.fn(() => Promise.resolve());
+const mockUnregister = jest.fn(() => Promise.resolve());
+const mockEnablePush = jest.fn(() => Promise.resolve(true));
+const mockSetLock = jest.fn((_next: boolean) => Promise.resolve(null));
+const mockSaveAppearance = jest.fn();
+let mockPermission = "undetermined";
+let mockCompanies = 1;
+
+jest.mock("expo-router", () => ({
+  router: { back: () => mockBack(), push: (...args: unknown[]) => mockPush(...args) },
+  useFocusEffect: () => undefined,
+}));
+jest.mock("@/auth/session", () => ({ useSession: () => ({ signOut: mockSignOut }) }));
+jest.mock("@/features/company/active-company", () => ({
+  useActiveCompany: () => ({
+    company: { id: "c1", name: "Demo Realty", role: "OWNER" },
+    me: {
+      user: { uid: "u1", email: "rahul@example.com", displayName: "Rahul DXB" },
+      companies: Array.from({ length: mockCompanies }, (_, index) => ({ id: `c${index + 1}`, name: `Company ${index + 1}`, role: "OWNER" })),
+      activeCompany: { id: "c1", name: "Demo Realty", role: "OWNER" },
+      hasPendingInvitations: false,
+    },
+  }),
+}));
+jest.mock("@/api/queries", () => ({ useTaskCount: () => ({ data: 3 }) }));
+jest.mock("@/features/lock/app-lock", () => ({ useAppLock: () => ({ enabled: false, method: "Face ID", setEnabled: mockSetLock }) }));
+jest.mock("@/features/push/push-provider", () => ({ usePush: () => ({ permission: mockPermission, enable: mockEnablePush, unregister: mockUnregister }) }));
+jest.mock("@/features/appearance/appearance", () => ({ readAppearance: () => "system", saveAppearance: (mode: string) => mockSaveAppearance(mode) }));
+jest.mock("@/lib/app-config", () => ({
+  appConfig: () => ({ variant: "staging", apiUrl: "https://staging.example.com" }),
+  variantLabels: { development: "Development", staging: "Staging", production: "Production" },
+}));
+
+const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
+const renderAccount = () => render(<SafeAreaProvider initialMetrics={metrics}><AccountScreen /></SafeAreaProvider>);
+
+describe("Account", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockPermission = "undetermined";
+    mockCompanies = 1;
+  });
+
+  it("shows who is signed in, and opens tasks and notifications", async () => {
+    await renderAccount();
+    expect(screen.getByLabelText("Rahul DXB, rahul@example.com, Owner at Demo Realty")).toBeOnTheScreen();
+    expect(screen.getByText("You belong to one company.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Tasks and agenda, 3 open" }));
+    expect(mockPush).toHaveBeenCalledWith("/agenda");
+    await fireEvent.press(screen.getByRole("button", { name: "Notifications" }));
+    expect(mockPush).toHaveBeenCalledWith("/notifications");
+    await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+    expect(mockBack).toHaveBeenCalled();
+  });
+
+  it("switches company only when there is another one", async () => {
+    mockCompanies = 2;
+    await renderAccount();
+    await fireEvent.press(screen.getByRole("button", { name: "Demo Realty, Owner" }));
+    expect(mockPush).toHaveBeenCalledWith("/switch-company");
+  });
+
+  it("changes the appearance, the app lock and notifications", async () => {
+    await renderAccount();
+    await fireEvent.press(screen.getByRole("tab", { name: "Dark" }));
+    expect(mockSaveAppearance).toHaveBeenCalledWith("dark");
+    expect(screen.getByRole("tab", { name: "Dark" })).toBeSelected();
+    await fireEvent.press(screen.getByRole("switch", { name: "App lock" }));
+    expect(mockSetLock).toHaveBeenCalledWith(true);
+    await fireEvent.press(screen.getByRole("button", { name: "Phone notifications, Off" }));
+    expect(mockEnablePush).toHaveBeenCalled();
+  });
+
+  it("does not offer turning on notifications when the phone cannot have them", async () => {
+    mockPermission = "unavailable";
+    await renderAccount();
+    expect(screen.queryByRole("button", { name: /Phone notifications/ })).toBeNull();
+    expect(screen.getByLabelText("Phone notifications, Not available")).toBeOnTheScreen();
+  });
+
+  it("asks before signing out, and removes this phone from push first", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    await renderAccount();
+    await fireEvent.press(screen.getByRole("button", { name: "Sign Out" }));
+    const buttons = alert.mock.calls[0]?.[2] ?? [];
+    expect(buttons.map(button => button.text)).toEqual(["Cancel", "Sign Out"]);
+    await act(async () => { buttons[1]?.onPress?.(); });
+    expect(mockUnregister).toHaveBeenCalled();
+    expect(mockSignOut).toHaveBeenCalled();
+  });
+});
