@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import WelcomeScreen, { WELCOME_CARDS, websiteUrl } from "@/app/welcome";
+import WelcomeScreen, { CHANNELS, websiteUrl } from "@/app/welcome";
+import { dayPart, seededRandom } from "@/lib/day-night";
 
 const mockPush = jest.fn();
 const mockOpen = jest.fn(async (_url: string) => ({ type: "opened" }));
@@ -22,13 +23,10 @@ describe("Welcome screen", () => {
     mockNotice = null;
   });
 
-  it("shows the website's headline and its four messages, each read as one card", async () => {
+  it("shows the website's headline, and reads the drifting channels as one line", async () => {
     await render(screenTree());
     expect(screen.getByRole("header", { name: "Your agency, connected." })).toBeOnTheScreen();
-    expect(WELCOME_CARDS).toHaveLength(4);
-    for (const [index, card] of WELCOME_CARDS.entries()) {
-      expect(screen.getByLabelText(`${card.title}. ${card.text} ${index + 1} of 4.`)).toBeOnTheScreen();
-    }
+    expect(screen.getByLabelText(`Works with ${CHANNELS.join(", ")}`)).toBeOnTheScreen();
   });
 
   it("goes to sign-in, and offers no sign-up", async () => {
@@ -49,5 +47,26 @@ describe("Welcome screen", () => {
     mockNotice = "Your session ended. Sign in again.";
     await render(screenTree());
     expect(screen.getByRole("alert")).toHaveTextContent("Your session ended. Sign in again.");
+  });
+});
+
+describe("day and night", () => {
+  const at = (hour: number, minute = 0) => new Date(2026, 11, 16, hour, minute);
+
+  it("is day from 06:00 to 17:59 on the phone's clock, night otherwise", () => {
+    expect(dayPart(at(5, 59))).toBe("night");
+    expect(dayPart(at(6, 0))).toBe("day");
+    expect(dayPart(at(12, 30))).toBe("day");
+    expect(dayPart(at(17, 59))).toBe("day");
+    expect(dayPart(at(18, 0))).toBe("night");
+    expect(dayPart(at(0, 0))).toBe("night");
+  });
+
+  it("draws the same decorative layout every time (seeded)", () => {
+    const first = seededRandom(7);
+    const second = seededRandom(7);
+    const values = Array.from({ length: 5 }, () => first());
+    expect(Array.from({ length: 5 }, () => second())).toEqual(values);
+    expect(values.every(value => value >= 0 && value < 1)).toBe(true);
   });
 });
