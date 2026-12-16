@@ -258,6 +258,11 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
     - **Header:** the green header with back and Edit, a white avatar, the name, and stage, urgency and score chips.
     - **Sheet:** a rounded sheet with round actions (message, call, mail, viewing), then cards: the AI suggestion on mint, Contact with icon circles, Pipeline with progress and "Move to …", Requirements as tiles, Best Match, and Activity as a timeline.
     - **Bottom bar:** a pinned green "Schedule Follow-up" bar, with More holding Mark as Lost (the action sheet is the confirmation).
+  - **Agenda, done in the rich look:**
+    - **Header:** the green header with a back button, the month and "Dubai time".
+    - **Week strip:** on the green, with the chosen day in a white pill and a dot under today; it still swipes ahead eleven weeks.
+    - **Sheet:** headings with count badges (Overdue in red), and each task as a card with the circle to complete it, a time pill (red when overdue) and an arrow to its lead.
+    - **Empty day:** a mint "No Events" card.
   - **Next:** the other screens in the rich look.
 - **Fixed (2026-12-16):** Today, tasks and lead insights were refused as "company changed on another device". `/api/me` sends company IDs with dashes, while the database (and some mobile responses) has them without. Every mobile response now uses the dashed form, and the app compares both forms (`sameCompany`). Also fixed: the Inbox tab showed a "0" badge on Android.
   - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.

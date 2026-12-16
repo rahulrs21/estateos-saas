@@ -17,12 +17,17 @@ import { Text } from "./text";
  * line under it, round buttons on the right, and anything below (a search pill). The status bar
  * turns light while the screen is focused.
  */
-export function HeroHeader({ title, subtitle, actions, children }: { title: string; subtitle?: string; actions?: ReactNode; children?: ReactNode }) {
+export function HeroHeader({ title, subtitle, actions, onBack, children }: {
+  title: string; subtitle?: string; actions?: ReactNode; children?: ReactNode;
+  /** A round back button above the title, for screens pushed over the tabs (Agenda). */
+  onBack?: () => void;
+}) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   useLightStatusBar();
   return (
     <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 8 }]}>
+      {onBack ? <View style={styles.backRow}><HeroButton symbol="back" label="Back" onPress={onBack} /></View> : null}
       <View style={styles.titleRow}>
         <View style={styles.titleText}>
           <Text variant="largeTitle" accessibilityRole="header" style={{ color: colors.onHero }} numberOfLines={1}>{title}</Text>
@@ -83,6 +88,7 @@ export function HeroSearch({ value, onChangeText, placeholder, accessibilityLabe
 
 const styles = StyleSheet.create({
   hero: { paddingHorizontal: 16, paddingBottom: 40, gap: 14 },
+  backRow: { flexDirection: "row", marginBottom: -4 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4 },
   titleText: { flex: 1, minWidth: 0 },
   actions: { flexDirection: "row", gap: 10 },

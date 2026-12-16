@@ -11,7 +11,7 @@ const mockComplete = jest.fn();
 let mockTasks: { data?: { tasks: MobileTask[] }; isPending: boolean; isError: boolean; error: unknown; refetch: jest.Mock };
 
 jest.mock("@/auth/session", () => ({}));
-jest.mock("expo-router", () => ({ router: { push: (...args: unknown[]) => mockPush(...args) } }));
+jest.mock("expo-router", () => ({ router: { push: (...args: unknown[]) => mockPush(...args), back: jest.fn() }, useFocusEffect: () => undefined }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "AGENT" } }) }));
 jest.mock("@/api/tasks", () => ({ useTasks: () => mockTasks, useCompleteTask: () => ({ mutate: mockComplete }) }));
 

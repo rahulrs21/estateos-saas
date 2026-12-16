@@ -1,23 +1,24 @@
 import type { MobileTask } from "@estateos/shared/mobile";
+import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, RefreshControl, StyleSheet, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
 import { useCompleteTask, useTasks } from "@/api/tasks";
 import { GroupedSection } from "@/components/ui/grouped-section";
-import { LargeTitleScreen } from "@/components/ui/large-title-screen";
+import { HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
 import { agendaRow, agendaSections, completedSubtitle, dayTitle, monthHeading, sameWeekdayIn, todayNumber } from "@/features/agenda/agenda-model";
-import { AgendaSection, NoEvents, TaskRow, WeekStrip } from "@/features/agenda/agenda-parts";
+import { AgendaHeading, EmptyDay, HeroWeekStrip, TaskCard } from "@/features/agenda/agenda-rich";
 import { useActiveCompany } from "@/features/company/active-company";
 import { useColors } from "@/theme";
+import { radius, space } from "@/theme/tokens";
 
-/** Where a task's row starts its text: after the 26 pt circle and the 12 pt gap. */
-const ROW_INSET = 16 + 26 + 12;
-
-/** 04 Agenda (DESIGN_SPEC.md, section 4): overdue tasks, the chosen day, and what was done here. */
+/** 04 Agenda in the rich look: the week on the green header, then overdue tasks, the chosen day and what was done here. */
 export default function AgendaScreen() {
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   const { company } = useActiveCompany();
   const tasks = useTasks(company.id);
   const complete = useCompleteTask(company.id);
@@ -45,62 +46,57 @@ export default function AgendaScreen() {
   };
 
   return (
-    <LargeTitleScreen
-      header="plain"
-      title={heading.title}
-      subtitle={heading.subtitle}
-      subtitleVariant="subhead"
-      gap={14}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
-    >
-      <WeekStrip
-        now={now}
-        selected={selected}
-        onSelect={setSelected}
-        onWeekChange={week => setSelected(current => sameWeekdayIn(week, current, now))}
-      />
+    <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+      >
+        <HeroHeader title={heading.title} subtitle={heading.subtitle} onBack={() => router.back()}>
+          <HeroWeekStrip now={now} selected={selected} onSelect={setSelected} onWeekChange={week => setSelected(current => sameWeekdayIn(week, current, now))} />
+        </HeroHeader>
 
-      {tasks.isPending ? (
-        <View style={styles.loading} accessible accessibilityLabel="Loading tasks"><ActivityIndicator color={colors.secondaryLabel} /></View>
-      ) : tasks.isError && !tasks.data ? (
-        <GroupedSection footer={tasks.error instanceof ApiError ? tasks.error.message : "Your tasks did not load."}>
-          <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void tasks.refetch(); }} />
-        </GroupedSection>
-      ) : (
-        <>
-          {sections.overdue.length ? (
-            <AgendaSection title="Overdue" color="destructive">
-              <GroupedSection separatorInset={ROW_INSET}>
-                {sections.overdue.map(row => <TaskRow key={row.key} row={row} onComplete={() => done(row.task)} />)}
-              </GroupedSection>
-            </AgendaSection>
-          ) : null}
+        <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+          {tasks.isPending ? (
+            <ActivityIndicator style={styles.loading} color={colors.secondaryLabel} accessibilityLabel="Loading tasks" />
+          ) : tasks.isError && !tasks.data ? (
+            <GroupedSection footer={tasks.error instanceof ApiError ? tasks.error.message : "Your tasks did not load."}>
+              <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void tasks.refetch(); }} />
+            </GroupedSection>
+          ) : (
+            <>
+              {sections.overdue.length ? (
+                <View style={styles.section}>
+                  <AgendaHeading title="Overdue" count={sections.overdue.length} color="destructive" />
+                  {sections.overdue.map(row => <TaskCard key={row.key} row={row} onComplete={() => done(row.task)} />)}
+                </View>
+              ) : null}
 
-          <AgendaSection title={dayTitle(selected, now)}>
-            {sections.day.length ? (
-              <GroupedSection separatorInset={ROW_INSET}>
-                {sections.day.map(row => <TaskRow key={row.key} row={row} onComplete={() => done(row.task)} />)}
-              </GroupedSection>
-            ) : (
-              <NoEvents message={isToday ? "Nothing else is due today." : `Nothing is due on ${dayTitle(selected, now)}.`} />
-            )}
-          </AgendaSection>
+              <View style={styles.section}>
+                <AgendaHeading title={dayTitle(selected, now)} count={sections.day.length} />
+                {sections.day.length
+                  ? sections.day.map(row => <TaskCard key={row.key} row={row} onComplete={() => done(row.task)} />)
+                  : <EmptyDay message={isToday ? "Nothing else is due today." : `Nothing is due on ${dayTitle(selected, now)}.`} />}
+              </View>
 
-          {completed.length ? (
-            <AgendaSection title="Completed">
-              <GroupedSection separatorInset={ROW_INSET}>
-                {completed.map(entry => (
-                  <TaskRow key={`${entry.task.kind}:${entry.task.id}`} row={agendaRow(entry.task, now)} done doneSubtitle={completedSubtitle(entry.task, entry.doneAt)} />
-                ))}
-              </GroupedSection>
-            </AgendaSection>
-          ) : null}
-        </>
-      )}
-    </LargeTitleScreen>
+              {completed.length ? (
+                <View style={styles.section}>
+                  <AgendaHeading title="Completed" count={completed.length} />
+                  {completed.map(entry => (
+                    <TaskCard key={`${entry.task.kind}:${entry.task.id}`} row={agendaRow(entry.task, now)} done doneSubtitle={completedSubtitle(entry.task, entry.doneAt)} />
+                  ))}
+                </View>
+              ) : null}
+            </>
+          )}
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  loading: { paddingVertical: 48, alignItems: "center" },
+  fill: { flex: 1 },
+  sheet: { marginTop: -24, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: space.screen, paddingTop: 20, gap: 22 },
+  section: { gap: 10 },
+  loading: { marginTop: 32 },
 });
