@@ -14,7 +14,7 @@ let mockDashboard: { data?: MobileDashboard; isError: boolean; error: unknown; r
 let mockTasks: { data?: { tasks: MobileTask[] }; isPending: boolean; isError: boolean; error: unknown; refetch: jest.Mock };
 
 jest.mock("@/auth/session", () => ({}));
-jest.mock("expo-router", () => ({ router: { push: (...args: unknown[]) => mockPush(...args), navigate: (...args: unknown[]) => mockNavigate(...args) } }));
+jest.mock("expo-router", () => ({ useFocusEffect: () => undefined, router: { push: (...args: unknown[]) => mockPush(...args), navigate: (...args: unknown[]) => mockNavigate(...args) } }));
 jest.mock("@/lib/app-config", () => ({ appConfig: () => ({ variant: "staging", apiUrl: "https://example.test", androidMaps: false }) }));
 jest.mock("@/features/company/active-company", () => ({
   useActiveCompany: () => ({

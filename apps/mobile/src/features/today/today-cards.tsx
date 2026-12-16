@@ -14,6 +14,7 @@ import { barHeights } from "@/components/ui/stat-widget";
 import { useColors, useScheme } from "@/theme";
 import { radius, size, type ColorToken } from "@/theme/tokens";
 
+import { CountUp } from "./count-up";
 import { newLeadsWidget, outcomeCaptions } from "./today-model";
 
 const DASH = "–";
@@ -26,21 +27,20 @@ function useCardShadow() {
   } as const;
 }
 
-/** Avatar, "Good morning," and the name, then the bell and "+" as round buttons. */
+/** Avatar, "Good morning," and the name, then the bell and "+" as round buttons; white on the aurora band. */
 export function TodayHeader({ greeting, name, initials, onAccount }: { greeting: string; name: string; initials: string | null; onAccount: () => void }) {
   const colors = useColors();
-  const shadow = useCardShadow();
   return (
     <View style={styles.header}>
       <PressScale accessibilityRole="button" accessibilityLabel={`Account, ${name}`} onPress={onAccount}>
         <Monogram initials={initials} size={48} tone="brand" />
       </PressScale>
       <View style={styles.headerText}>
-        <Text variant="subhead" color="secondaryLabel">{`${greeting},`}</Text>
-        <Text variant="title2" numberOfLines={1} accessibilityRole="header">{name}</Text>
+        <Text variant="subhead" style={styles.onAuroraMuted}>{`${greeting},`}</Text>
+        <Text variant="title2" numberOfLines={1} accessibilityRole="header" style={styles.onAurora}>{name}</Text>
       </View>
-      <PressScale accessibilityRole="button" accessibilityLabel="Notifications" onPress={() => router.push("/notifications")} style={[styles.roundButton, { backgroundColor: colors.surface }, shadow]}>
-        <Glyph name="bellOutline" size={20} color={colors.label} />
+      <PressScale accessibilityRole="button" accessibilityLabel="Notifications" onPress={() => router.push("/notifications")} style={[styles.roundButton, styles.glassButton]}>
+        <Glyph name="bellOutline" size={20} color="#FFFFFF" />
       </PressScale>
       <PressScale accessibilityRole="button" accessibilityLabel="New lead" onPress={() => router.push("/new-lead")} style={[styles.roundButton, { backgroundColor: colors.tint }]}>
         <Glyph name="plus" size={20} color={colors.onTint} weight="semibold" />
@@ -49,7 +49,10 @@ export function TodayHeader({ greeting, name, initials, onAccount }: { greeting:
   );
 }
 
-/** The deep green hero: new leads in the period, the daily average, and a bar per day in white. */
+/**
+ * New leads in the period on a glass panel over the aurora: the total counts up, the daily average,
+ * and a bar per day that grows in from left to right when the figures arrive.
+ */
 export function HeroCard({ dashboard }: { dashboard: MobileDashboard | undefined }) {
   const colors = useColors();
   const leads = dashboard?.leads.status === "ok" ? dashboard.leads.data : null;
@@ -65,14 +68,17 @@ export function HeroCard({ dashboard }: { dashboard: MobileDashboard | undefined
       accessibilityLabel={["New leads", label, widget ? String(widget.total) : "loading", widget?.perDay].filter(Boolean).join(", ")}
       onPress={() => router.navigate("/leads")}
     >
-      <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-        <View style={styles.heroMark} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Glyph name="houseBig" size={120} color="rgba(255,255,255,0.10)" />
+      <LinearGradient colors={["rgba(255,255,255,0.13)", "rgba(255,255,255,0.04)"]} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={[styles.hero, styles.glassCard]}>
+        <View style={styles.heroHead}>
+          <Text variant="footnote" weight="600" style={styles.onAuroraMuted}>{`New leads · ${label}`}</Text>
+          <View style={styles.livePill}>
+            <View style={[styles.liveDot, { backgroundColor: colors.successText }]} />
+            <Text variant="caption2" weight="700" style={styles.onAurora}>LIVE</Text>
+          </View>
         </View>
-        <Text variant="footnote" weight="600" style={{ color: colors.onHeroMuted }}>{`New leads · ${label}`}</Text>
         <View style={styles.heroValue}>
-          <Text style={[styles.heroNumber, { color: colors.onHero }]}>{widget ? widget.total.toLocaleString("en-GB") : DASH}</Text>
-          {widget ? <Text variant="subhead" style={{ color: colors.onHeroMuted }}>{widget.perDay}</Text> : null}
+          {widget ? <CountUp value={widget.total} style={[styles.heroNumber, styles.onAurora]} /> : <Text style={[styles.heroNumber, styles.onAurora]}>{DASH}</Text>}
+          {widget ? <Text variant="subhead" style={styles.onAuroraMuted}>{widget.perDay}</Text> : null}
         </View>
         <View style={styles.bars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {values.map((value, index) => (
@@ -80,15 +86,16 @@ export function HeroCard({ dashboard }: { dashboard: MobileDashboard | undefined
               key={index}
               style={[
                 styles.bar,
-                BAR_TRANSITION,
-                { height: heights[index], backgroundColor: value <= 0 ? "rgba(255,255,255,0.18)" : value === max ? "#FFFFFF" : "rgba(255,255,255,0.55)" },
+                // Each bar starts a little after the one before, so the chart draws in from the left.
+                { ...BAR_TRANSITION, transitionDelay: index * 14 },
+                { height: heights[index], backgroundColor: value <= 0 ? "rgba(255,255,255,0.16)" : value === max ? MINT : "rgba(185,247,223,0.55)" },
               ]}
             />
           ))}
         </View>
         {widget ? (
           <View style={styles.heroLabels} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {widget.labels.map((text, index) => <Text key={index} variant="caption" style={{ color: colors.onHeroMuted }}>{text}</Text>)}
+            {widget.labels.map((text, index) => <Text key={index} variant="caption" style={styles.onAuroraMuted}>{text}</Text>)}
           </View>
         ) : null}
       </LinearGradient>
@@ -96,8 +103,9 @@ export function HeroCard({ dashboard }: { dashboard: MobileDashboard | undefined
   );
 }
 
-/** Bars settle into new figures in 200 ms (childless, out of anyone else's layout). */
-const BAR_TRANSITION = { transitionProperty: "height", transitionDuration: 200, transitionTimingFunction: "ease-out" } as const;
+/** Bars grow into their figures (childless, out of anyone else's layout). */
+const BAR_TRANSITION = { transitionProperty: "height", transitionDuration: 520, transitionTimingFunction: "ease-out" } as const;
+const MINT = "#B9F7DF";
 
 interface Metric { label: string; value: string; caption: string | null; symbol: SymbolName; color: ColorToken }
 
@@ -131,7 +139,9 @@ export function OverviewCard({ dashboard, onPickRange }: { dashboard: MobileDash
             style={[styles.metric, index > 0 ? [styles.metricDivider, { borderLeftColor: colors.separator }] : null]}
           >
             <Text variant="footnote" color="secondaryLabel" numberOfLines={1}>{metric.label}</Text>
-            <Text variant="statSmall" style={styles.metricValue}>{metric.value}</Text>
+            {/^\d+$/.test(metric.value)
+              ? <CountUp value={Number(metric.value)} durationMs={800} style={[styles.metricValue, styles.metricBold, { color: colors.label }]} />
+              : <Text variant="statSmall" style={styles.metricValue}>{metric.value}</Text>}
             <View style={styles.metricFoot}>
               <Text variant="caption" color="secondaryLabel" numberOfLines={1} style={styles.shrink}>{metric.caption ?? " "}</Text>
               <Glyph name={metric.symbol} size={14} color={colors[metric.color]} />
@@ -246,7 +256,14 @@ const styles = StyleSheet.create({
   headerText: { flex: 1, minWidth: 0 },
   roundButton: { width: size.touch, height: size.touch, borderRadius: size.touch / 2, alignItems: "center", justifyContent: "center" },
   hero: { borderRadius: radius.richCard, borderCurve: "continuous", padding: 20, gap: 10, overflow: "hidden" },
-  heroMark: { position: "absolute", right: -16, top: -10 },
+  // A glass panel on the aurora: a faint white sheet and a bright hairline rim.
+  glassCard: { borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.22)" },
+  glassButton: { backgroundColor: "rgba(255,255,255,0.12)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.22)" },
+  onAurora: { color: "#FFFFFF" },
+  onAuroraMuted: { color: "rgba(255,255,255,0.76)" },
+  heroHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  livePill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.10)" },
+  liveDot: { width: 6, height: 6, borderRadius: 3 },
   heroValue: { flexDirection: "row", alignItems: "baseline", gap: 10 },
   heroNumber: { fontSize: 48, lineHeight: 54, fontWeight: "700", letterSpacing: -1.4 },
   bars: { flexDirection: "row", alignItems: "flex-end", gap: 4, height: 56 },
@@ -259,6 +276,7 @@ const styles = StyleSheet.create({
   metric: { flex: 1, minWidth: 0, paddingHorizontal: 10, gap: 2 },
   metricDivider: { borderLeftWidth: StyleSheet.hairlineWidth },
   metricValue: { fontSize: 28, lineHeight: 34 },
+  metricBold: { fontWeight: "700" },
   metricFoot: { flexDirection: "row", alignItems: "center", gap: 6 },
   card: { borderRadius: radius.richCard, borderCurve: "continuous", padding: 18, gap: 16 },
   quickRow: { flexDirection: "row", justifyContent: "space-between" },
