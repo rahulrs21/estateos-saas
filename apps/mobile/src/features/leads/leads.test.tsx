@@ -1,10 +1,12 @@
 import type { MobileLeadList, MobileLeadSummary } from "@estateos/shared/mobile";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { ActionSheetIOS } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import type { LeadListFilters } from "@/api/leads";
 import LeadsScreen from "@/app/(app)/(tabs)/leads/index";
 
+import { leadCardNote } from "./lead-card";
 import { leadFilters, leadListItems, leadSubtitle, monthTitle, quickFilterFrom, segmentLabels } from "./leads-model";
 
 const mockPush = jest.fn();
@@ -18,6 +20,7 @@ jest.mock("expo-router", () => ({
   router: { push: (...args: unknown[]) => mockPush(...args), setParams: (...args: unknown[]) => mockSetParams(...args) },
   Stack: { Screen: () => null },
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: () => undefined,
 }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "OWNER" } }) }));
 jest.mock("@/api/leads", () => ({
@@ -73,6 +76,15 @@ describe("Leads model", () => {
   });
 });
 
+describe("Lead card", () => {
+  it("names a follow-up that needs attention, else who has the lead", () => {
+    expect(leadCardNote(lead({ followUpAt: "2026-12-14T06:00:00.000Z" }), now)).toEqual({ text: "Follow-up overdue", tone: "overdue" });
+    expect(leadCardNote(lead({ followUpAt: "2026-12-15T12:00:00.000Z" }), now)).toEqual({ text: "Follow-up today", tone: "today" });
+    expect(leadCardNote(lead({ assignee: { id: "m1", name: "Aisha Rahman" } }), now)).toEqual({ text: "Aisha Rahman", tone: "plain" });
+    expect(leadCardNote(lead({ followUpAt: "2026-12-14T06:00:00.000Z", archived: true }), now).tone).toBe("plain");
+  });
+});
+
 describe("Leads screen", () => {
   const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
   const renderLeads = () => render(<SafeAreaProvider initialMetrics={metrics}><LeadsScreen /></SafeAreaProvider>);
@@ -89,16 +101,26 @@ describe("Leads screen", () => {
     await renderLeads();
     expect(screen.getByRole("header", { name: "DECEMBER" })).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: "NOVEMBER" })).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole("button", { name: "Huda Al Kaabi, urgent, AED 2.25M – 3.23M · Yas Island, Viewed" }));
+    expect(screen.getByText("67 leads · 30 new")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Huda Al Kaabi, urgent, AED 2.25M – 3.23M · Yas Island, Viewed, Unassigned" }));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/lead/[leadId]", params: { leadId: "l1" } });
   });
 
-  it("filters by stage from the segments", async () => {
+  it("filters by stage from the pills, with their counts", async () => {
     await renderLeads();
     expect(mockFilters.at(-1)?.status).toBe("");
-    // iPhone's control is UISegmentedControl: it reports the chosen index in a change event.
-    await fireEvent(screen.getByLabelText("Stage"), "change", { nativeEvent: { selectedSegmentIndex: 3 } });
+    expect(screen.getByRole("tab", { name: "All, 67" })).toBeSelected();
+    await fireEvent.press(screen.getByRole("tab", { name: "Won, 2" }));
     expect(mockFilters.at(-1)?.status).toBe("WON");
+  });
+
+  it("picks a quick filter from the filter button's sheet", async () => {
+    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
+    await renderLeads();
+    await fireEvent.press(screen.getByRole("button", { name: "Filter" }));
+    expect(sheet.mock.calls[0]?.[0].options).toEqual(["All Leads", "Assigned to Me", "Follow-up Overdue", "Created Today", "Cancel"]);
+    await act(async () => { sheet.mock.calls[0]?.[1](2); });
+    expect(mockSetParams).toHaveBeenCalledWith({ filter: "overdue" });
   });
 
   it("applies a link's filter, waiting for the member's ID before showing only theirs", async () => {
@@ -109,7 +131,7 @@ describe("Leads screen", () => {
     mockList = { ...base, data: { pages: [page([rahul])] } };
     await rerender(<SafeAreaProvider initialMetrics={metrics}><LeadsScreen /></SafeAreaProvider>);
     expect(mockFilters.at(-1)?.assignedTo).toBe("m1");
-    expect(screen.getByText("Assigned to Me")).toBeOnTheScreen();
+    expect(screen.getByText("Showing: Assigned to Me")).toBeOnTheScreen();
   });
 
   it("says when nothing matches, and offers a retry when the list fails", async () => {

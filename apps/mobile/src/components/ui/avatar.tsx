@@ -21,15 +21,15 @@ export interface MonogramProps {
   initials: string | null;
   /** 40 in lists, 46 in Chat, 48 in Inbox, 60 in Account, 96 on Lead detail, 36 for the Today avatar button. */
   size?: number;
-  /** list: grey on grey (40 pt rows). large: white on grey (46 pt and up). brand: white on the tint (the signed-in member). */
-  tone?: "list" | "large" | "brand";
+  /** list: grey on grey (40 pt rows). large: white on grey (46 pt and up). brand: white on the tint (the signed-in member). soft: the tint on mint (the rich look's cards). */
+  tone?: "list" | "large" | "brand" | "soft";
 }
 
 /** A round avatar with initials. Decorative: the row or button it sits in names the person. */
 export function Monogram({ initials, size = 40, tone = size >= 46 ? "large" : "list" }: MonogramProps) {
   const colors = useColors();
-  const background = tone === "list" ? colors.monogramBg : tone === "brand" ? colors.tint : colors.avatarLargeBg;
-  const foreground = tone === "list" ? colors.monogramText : tone === "brand" ? colors.onTint : colors.avatarLargeText;
+  const background = tone === "list" ? colors.monogramBg : tone === "brand" ? colors.tint : tone === "soft" ? colors.circleFill : colors.avatarLargeBg;
+  const foreground = tone === "list" ? colors.monogramText : tone === "brand" ? colors.onTint : tone === "soft" ? colors.tint : colors.avatarLargeText;
   return (
     <View
       accessibilityElementsHidden

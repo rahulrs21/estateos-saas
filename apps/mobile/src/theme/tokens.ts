@@ -217,6 +217,8 @@ export const radius = {
   /** The rich look's large cards (hero, overview, quick access) and photo cards. */
   richCard: 24,
   photoCard: 20,
+  /** The rounded sheet that slides over a hero header (Leads). */
+  sheet: 28,
   pill: 999,
 } as const;
 

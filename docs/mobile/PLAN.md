@@ -249,6 +249,11 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
     - **Available listings:** a snapping photo carousel.
     - **Ask AI:** the banner.
     - **Motion:** press feedback only; bars settle in 200 ms (animate-expo).
+  - **Leads, done in the rich look:**
+    - **Header:** the deep green hero header (`HeroHeader`) with "67 leads · 30 new", round filter and "+" buttons, and a white search pill.
+    - **Sheet:** a rounded sheet over it holding the stage pills with counts (`FilterPill`).
+    - **Cards:** each lead is a soft card (`LeadCard`) with a mint avatar, budget and place, a tinted stage pill, and "Follow-up overdue", "Follow-up today" or the assignee.
+    - **Filter:** an action sheet on both platforms; the Android-only filter screen was removed.
   - **Next:** the other screens in the rich look.
 - **Fixed (2026-12-16):** Today, tasks and lead insights were refused as "company changed on another device". `/api/me` sends company IDs with dashes, while the database (and some mobile responses) has them without. Every mobile response now uses the dashed form, and the app compares both forms (`sameCompany`). Also fixed: the Inbox tab showed a "0" badge on Android.
   - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.
