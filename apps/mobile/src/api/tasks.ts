@@ -6,7 +6,7 @@ import { useIdentity, useSession } from "@/auth/session";
 import { useToast } from "@/design/toast";
 
 import { ApiError } from "./client";
-import { isLeadId } from "./leads";
+import { isLeadId, sameCompany } from "./leads";
 
 /** [companyId, "tasks", ...]: the list, and the counts derived from it (Home, the tab badge). */
 export const taskKeys = {
@@ -22,7 +22,7 @@ export function useTasks<T = MobileTasks>(companyId: string, select?: (data: Mob
     queryKey: taskKeys.list(companyId),
     queryFn: async ({ signal }) => {
       const view = await api.request("/api/mobile/tasks", { schema: mobileTasksSchema, signal });
-      if (view.companyId !== companyId) {
+      if (!sameCompany(view.companyId, companyId)) {
         void queryClient.invalidateQueries({ queryKey: ["me", uid] });
         throw new ApiError(409, "COMPANY_CHANGED", "Your active company changed on another device. Reloading your workspace.");
       }

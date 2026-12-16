@@ -184,7 +184,7 @@ function summary(row: ConversationRow): MobileConversationSummary {
 
 export function toMobileInboxList(companyId: string, data: { conversations: ConversationRow[]; nextCursor: string | null; view: string; role: string }): MobileInboxList {
   return {
-    companyId,
+    companyId: canonical(companyId),
     view: data.view as MobileInboxList["view"],
     role: data.role as MobileInboxList["role"],
     conversations: data.conversations.map(summary),
@@ -216,7 +216,7 @@ const OPEN_REPLY_STAGES = ["DRAFT", "VALIDATED", "PENDING_APPROVAL", "APPROVED",
 
 export function toMobileConversation(companyId: string, conversation: ConversationDetailRow, replies: RepliesRow): MobileConversation {
   return {
-    companyId,
+    companyId: canonical(companyId),
     conversation: {
       ...summary({ ...conversation, lead: conversation.lead ?? null }),
       revision: conversation.revision,

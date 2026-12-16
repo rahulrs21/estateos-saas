@@ -23,7 +23,7 @@ import type { PickedFile } from "@/lib/files";
 import { appConfig } from "@/lib/app-config";
 
 import { ApiError } from "./client";
-import { isLeadId, queryString } from "./leads";
+import { isLeadId, queryString, sameCompany } from "./leads";
 
 /*
  * The inbox in the active company. Keys start with the company ID (see queries.ts):
@@ -53,7 +53,7 @@ export const inboxKeys = {
 export const isConversationId = isLeadId;
 
 function inCompany<T extends { companyId: string }>(view: T, companyId: string, queryClient: QueryClient, uid: string): T {
-  if (view.companyId !== companyId) {
+  if (!sameCompany(view.companyId, companyId)) {
     void queryClient.invalidateQueries({ queryKey: ["me", uid] });
     throw new ApiError(409, "COMPANY_CHANGED", "Your active company changed on another device. Reloading your workspace.");
   }

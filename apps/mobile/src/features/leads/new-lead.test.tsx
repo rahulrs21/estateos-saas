@@ -36,6 +36,10 @@ const state = (overrides: Partial<NewLeadState> = {}): NewLeadState => ({
 });
 
 describe("New Lead model", () => {
+  // The web's schema checks the reminder is in the future, so the clock is fixed to the test's "now".
+  beforeEach(() => { jest.useFakeTimers({ now }); });
+  afterEach(() => { jest.useRealTimers(); });
+
   it("defaults the reminder to tomorrow at 10 AM in Dubai, as in the design", () => {
     const remind = defaultReminder(now);
     expect(reminderDateLabel(remind.day)).toBe("16 Dec 2026");

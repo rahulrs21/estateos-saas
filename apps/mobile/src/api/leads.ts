@@ -78,8 +78,14 @@ export const isLeadId = (value: unknown): value is string => typeof value === "s
  * The server answers for the company that is active on the server. When that changed elsewhere
  * (on the web, or on another phone), reload who the person is instead of showing it here.
  */
+/**
+ * Whether two company IDs are the same company. The server's database writes UUIDs without dashes
+ * and /api/me with them, so they are compared in one form.
+ */
+export const sameCompany = (a: string, b: string) => canonicalUuid(a) === canonicalUuid(b);
+
 export function inCompany<T extends { companyId: string }>(view: T, companyId: string, queryClient: QueryClient, uid: string): T {
-  if (view.companyId !== companyId) {
+  if (!sameCompany(view.companyId, companyId)) {
     void queryClient.invalidateQueries({ queryKey: ["me", uid] });
     throw new ApiError(409, "COMPANY_CHANGED", "Your active company changed on another device. Reloading your workspace.");
   }

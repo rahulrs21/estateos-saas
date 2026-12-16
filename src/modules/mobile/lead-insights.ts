@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { canonicalUuid } from "../organizations/server/identifiers";
 import { formatMinorPrice } from "./inventory";
 
 /**
@@ -63,7 +64,7 @@ export function toMobileLeadInsights(source: LeadInsightsSource): MobileLeadInsi
   const best = source.property?.matches[0];
   const budget = source.lead.budgetMin != null || source.lead.budgetMax != null;
   return {
-    companyId: source.companyId,
+    companyId: canonicalUuid(source.companyId),
     score: source.score == null ? null : Math.max(0, Math.min(100, Math.round(source.score))),
     nextStep: top ? {
       title: top.title,

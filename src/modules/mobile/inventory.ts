@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { emirateLabels, type DisplayLocation } from "../maps/geo";
+import { canonicalUuid } from "../organizations/server/identifiers";
 
 /**
  * The inventory shapes the mobile app reads (GET /api/mobile/inventory and
@@ -265,7 +266,7 @@ export function toMobileInventoryList(input: {
 }): MobileInventoryList {
   const current = input.view === "properties" ? input.properties : input.listings;
   return {
-    companyId: input.companyId,
+    companyId: canonicalUuid(input.companyId),
     view: input.view,
     items: input.view === "properties" ? input.properties.rows.map(toMobilePropertyItem) : input.listings.rows.map(toMobileListingItem),
     total: current.total,
@@ -301,7 +302,7 @@ export function toMobilePropertyDetail(data: InventoryPropertyDetail): MobilePro
   const { display } = data.location;
   const shown = display.precision !== "NONE" && display.latitude != null && display.longitude != null;
   return {
-    companyId: data.company.id,
+    companyId: canonicalUuid(data.company.id),
     property: {
       id: property.id,
       reference: property.propertyReference,

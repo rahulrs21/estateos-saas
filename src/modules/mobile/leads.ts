@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { canonicalUuid } from "../organizations/server/identifiers";
+
 import { LEAD_CHANNELS } from "../lead-capture/attribution";
 import { leadActivityActor, leadActivityDescription, leadActivityLabel } from "../leads/activity";
 import { leadBudget, leadBudgetCompact } from "../leads/presentation";
@@ -169,7 +171,7 @@ function stageFilters(pipelines: readonly LeadPipeline[]) {
 
 export function toMobileLeadList(data: LeadListData): MobileLeadList {
   return {
-    companyId: data.organization.id,
+    companyId: canonicalUuid(data.organization.id),
     membershipId: data.membership.id,
     role: data.membership.role,
     leads: data.leads.map(summary),
@@ -186,7 +188,7 @@ export function toMobileLeadDetail(data: LeadDetailData): MobileLeadDetail {
   const { lead } = data;
   const hasBudget = lead.budgetMin != null || lead.budgetMax != null;
   return {
-    companyId: data.organization.id,
+    companyId: canonicalUuid(data.organization.id),
     membershipId: data.membership.id,
     role: data.membership.role,
     lead: {

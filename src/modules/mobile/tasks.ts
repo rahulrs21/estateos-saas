@@ -62,7 +62,7 @@ export function toMobileTasks(companyId: string, data: TasksRow): MobileTasks {
     })),
   ].sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt) || a.id.localeCompare(b.id));
   return {
-    companyId,
+    companyId: canonical(companyId),
     role: data.role as MobileTasks["role"],
     tasks,
     truncated: data.followUps.length >= PAGE || data.workTasks.length >= PAGE,

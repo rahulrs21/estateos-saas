@@ -56,7 +56,8 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="inbox">
         <NativeTabs.Trigger.Label>{TABS.inbox}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "bubble.left", selected: "bubble.left.fill" }} md="chat_bubble" />
-        <NativeTabs.Trigger.Badge hidden={unread === 0}>{unread > 99 ? "99+" : String(unread)}</NativeTabs.Trigger.Badge>
+        {/* Android shows a hidden badge's "0", so there is no badge at all when nothing is unread. */}
+        {unread > 0 ? <NativeTabs.Trigger.Badge>{unread > 99 ? "99+" : String(unread)}</NativeTabs.Trigger.Badge> : null}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="inventory">
         <NativeTabs.Trigger.Label>{TABS.inventory}</NativeTabs.Trigger.Label>

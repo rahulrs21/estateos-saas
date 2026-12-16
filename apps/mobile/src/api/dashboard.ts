@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useIdentity, useSession } from "@/auth/session";
 
 import { ApiError } from "./client";
+import { sameCompany } from "./leads";
 
 export const dashboardKeys = {
   all: (companyId: string) => [companyId, "dashboard"] as const,
@@ -19,7 +20,7 @@ export function useDashboard(companyId: string, range: MobileDashboardRange) {
     queryKey: dashboardKeys.range(companyId, range),
     queryFn: async ({ signal }): Promise<MobileDashboard> => {
       const view = await api.request(`/api/mobile/dashboard?range=${range}`, { schema: mobileDashboardSchema, signal });
-      if (view.companyId !== companyId) {
+      if (!sameCompany(view.companyId, companyId)) {
         void queryClient.invalidateQueries({ queryKey: ["me", uid] });
         throw new ApiError(409, "COMPANY_CHANGED", "Your active company changed on another device. Reloading your workspace.");
       }

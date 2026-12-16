@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { canonicalUuid } from "../organizations/server/identifiers";
+
 /**
  * The mobile dashboard (GET /api/mobile/dashboard?range=30d): the web dashboard's own figures
  * (src/modules/dashboard/server/dashboard-data.ts, loadDashboard), with the same role rules: lead
@@ -89,7 +91,7 @@ export function toMobileDashboard(
   period: { label: string; versus: string },
 ): MobileDashboard {
   return {
-    companyId, range, from: data.from, to: data.to, bucket: data.bucket, label: period.label, versus: period.versus, scope,
+    companyId: canonicalUuid(companyId), range, from: data.from, to: data.to, bucket: data.bucket, label: period.label, versus: period.versus, scope,
     leads: data.leads.status === "ok" ? { status: "ok", data: {
       total: data.leads.data.summary.totalLeads,
       won: data.leads.data.summary.wonLeads,

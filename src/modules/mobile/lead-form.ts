@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { canonicalUuid } from "../organizations/server/identifiers";
+
 import type { LeadFormData } from "../leads/types";
 import { leadStatuses } from "../leads/types";
 import { createLeadSchema, updateLeadSchema } from "../leads/validation";
@@ -61,7 +63,7 @@ const memberName = (member: { email: string; userProfile?: { displayName: string
 export function toMobileLeadForm(data: LeadFormData): MobileLeadForm {
   const { lead } = data;
   return {
-    companyId: data.organization.id,
+    companyId: canonicalUuid(data.organization.id),
     membershipId: data.membership.id,
     role: data.membership.role,
     canManageAssignments: data.canManageAssignments,
