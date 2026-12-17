@@ -68,7 +68,8 @@ export function HeroCard({ dashboard }: { dashboard: MobileDashboard | undefined
       accessibilityLabel={["New leads", label, widget ? String(widget.total) : "loading", widget?.perDay].filter(Boolean).join(", ")}
       onPress={() => router.navigate("/leads")}
     >
-      <LinearGradient colors={["rgba(255,255,255,0.13)", "rgba(255,255,255,0.04)"]} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={[styles.hero, styles.glassCard]}>
+      {/* Smoked glass: a dark base under the white sheen, so the figures stay crisp over the aurora. */}
+      <LinearGradient colors={["rgba(255,255,255,0.10)", "rgba(255,255,255,0.03)"]} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={[styles.hero, styles.glassCard]}>
         <View style={styles.heroHead}>
           <Text variant="footnote" weight="600" style={styles.onAuroraMuted}>{`New leads · ${label}`}</Text>
           <View style={styles.livePill}>
@@ -257,10 +258,10 @@ const styles = StyleSheet.create({
   roundButton: { width: size.touch, height: size.touch, borderRadius: size.touch / 2, alignItems: "center", justifyContent: "center" },
   hero: { borderRadius: radius.richCard, borderCurve: "continuous", padding: 20, gap: 10, overflow: "hidden" },
   // A glass panel on the aurora: a faint white sheet and a bright hairline rim.
-  glassCard: { borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.22)" },
+  glassCard: { borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.22)", backgroundColor: "rgba(3,18,15,0.55)" },
   glassButton: { backgroundColor: "rgba(255,255,255,0.12)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.22)" },
   onAurora: { color: "#FFFFFF" },
-  onAuroraMuted: { color: "rgba(255,255,255,0.76)" },
+  onAuroraMuted: { color: "rgba(255,255,255,0.86)" },
   heroHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   livePill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.10)" },
   liveDot: { width: 6, height: 6, borderRadius: 3 },

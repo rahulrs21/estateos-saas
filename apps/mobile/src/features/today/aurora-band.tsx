@@ -17,7 +17,12 @@ export function AuroraBand({ height }: { height: number }) {
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.band, { top: -OVERSCROLL, height: height + OVERSCROLL }]}>
       <LinearGradient colors={["#020C0A", "#04211B", "#073329"]} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />
-      <AuroraBackground reach={0.62} colors={["#6ED4BA", "#2DD4BF", "#38BDF8"]} tipColor="#8B5CF6" />
+      {/* The aurora stays a backdrop: dimmed, and without stars, so it never competes with the text on it. */}
+      <View style={[StyleSheet.absoluteFill, styles.aurora]}>
+        <AuroraBackground reach={0.62} colors={["#6ED4BA", "#2DD4BF", "#38BDF8"]} tipColor="#8B5CF6" stars={false} />
+      </View>
+      {/* A soft dark scrim under the greeting and figures, keeping white text well above contrast minimums. */}
+      <LinearGradient colors={["rgba(2,12,10,0.45)", "rgba(2,12,10,0.25)", "rgba(2,12,10,0.1)"]} locations={[0, 0.6, 1]} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={[`${colors.groupedBackground}00`, colors.groupedBackground]} style={styles.fade} />
     </View>
   );
@@ -25,5 +30,6 @@ export function AuroraBand({ height }: { height: number }) {
 
 const styles = StyleSheet.create({
   band: { position: "absolute", left: 0, right: 0, overflow: "hidden" },
+  aurora: { opacity: 0.4 },
   fade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 90 },
 });
