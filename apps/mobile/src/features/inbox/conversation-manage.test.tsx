@@ -1,5 +1,6 @@
 import type { MobileConversation } from "@estateos/shared/mobile";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import ConversationManageScreen from "@/app/(app)/conversation-manage";
 
@@ -41,20 +42,22 @@ const base = (permissions: Partial<MobileConversation["permissions"]>): MobileCo
 
 beforeEach(() => { [mockState, mockAssign, mockLink, mockNote, mockPush].forEach(mock => mock.mockClear()); });
 
+const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
+
 describe("Conversation details", () => {
   it("offers only the statuses the current one allows, and keeps the priority when the status changes", async () => {
     mockData = base({});
-    await render(<ConversationManageScreen />);
-    expect(screen.queryByRole("togglebutton", { name: "Open" })).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole("togglebutton", { name: "Resolved" }));
+    await render(<SafeAreaProvider initialMetrics={metrics}><ConversationManageScreen /></SafeAreaProvider>);
+    expect(screen.queryByRole("radio", { name: "Open" })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("radio", { name: "Resolved" }));
     expect(mockState).toHaveBeenCalledWith({ data: mockData, change: { status: "RESOLVED", priority: "NORMAL" } });
-    await fireEvent.press(screen.getByRole("togglebutton", { name: "Urgent" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Urgent" }));
     expect(mockState).toHaveBeenLastCalledWith({ data: mockData, change: { status: "OPEN", priority: "URGENT" } });
   });
 
   it("lets managers assign anyone or unassign", async () => {
     mockData = base({ assignOthers: true });
-    await render(<ConversationManageScreen />);
+    await render(<SafeAreaProvider initialMetrics={metrics}><ConversationManageScreen /></SafeAreaProvider>);
     await fireEvent.press(screen.getByRole("radio", { name: "Sam Lee (you)" }));
     expect(mockAssign).toHaveBeenCalledWith({ data: mockData, change: "me" });
     await fireEvent.press(screen.getByRole("radio", { name: "Unassigned" }));
@@ -63,24 +66,24 @@ describe("Conversation details", () => {
 
   it("lets agents only take a conversation for themselves", async () => {
     mockData = base({ takeForSelf: true });
-    await render(<ConversationManageScreen />);
-    expect(screen.queryByRole("radio")).toBeNull();
+    await render(<SafeAreaProvider initialMetrics={metrics}><ConversationManageScreen /></SafeAreaProvider>);
+    expect(screen.queryByRole("radio", { name: "Unassigned" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Assign to me" }));
     expect(mockAssign).toHaveBeenCalledWith({ data: mockData, change: "me" });
   });
 
   it("explains when the member cannot reassign", async () => {
     mockData = base({});
-    await render(<ConversationManageScreen />);
+    await render(<SafeAreaProvider initialMetrics={metrics}><ConversationManageScreen /></SafeAreaProvider>);
     expect(screen.getByText("An owner, administrator or manager can reassign this conversation.")).toBeOnTheScreen();
   });
 
   it("offers to link a lead or create one from an unlinked WhatsApp conversation", async () => {
     mockData = base({});
-    await render(<ConversationManageScreen />);
-    await fireEvent.press(screen.getByRole("button", { name: "Link to a lead" }));
+    await render(<SafeAreaProvider initialMetrics={metrics}><ConversationManageScreen /></SafeAreaProvider>);
+    await fireEvent.press(screen.getByRole("button", { name: "Link to a Lead" }));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/conversation-link", params: { conversationId: mockData.conversation.id } });
-    await fireEvent.press(screen.getByRole("button", { name: "Create a lead from this conversation" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Create a Lead" }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/new-lead", params: { fromConversationId: mockData.conversation.id } });
     expect(screen.queryByRole("button", { name: "Unlink" })).toBeNull();
   });
@@ -88,16 +91,16 @@ describe("Conversation details", () => {
   it("shows the linked lead and lets the member unlink it", async () => {
     mockData = base({});
     mockData = { ...mockData, conversation: { ...mockData.conversation, lead: { id: "l1", name: "Omar Haddad", status: "NEW" }, contact: { id: "c9", name: "Omar Haddad" } } };
-    await render(<ConversationManageScreen />);
+    await render(<SafeAreaProvider initialMetrics={metrics}><ConversationManageScreen /></SafeAreaProvider>);
     expect(screen.getByRole("button", { name: /Omar Haddad.*Linked lead/ })).toBeOnTheScreen();
-    expect(screen.queryByRole("button", { name: "Create a lead from this conversation" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create a Lead" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Unlink" }));
     expect(mockLink).toHaveBeenCalledWith({ data: mockData, leadId: null });
   });
 
   it("adds internal notes and lists them, newest first", async () => {
     mockData = base({});
-    await render(<ConversationManageScreen />);
+    await render(<SafeAreaProvider initialMetrics={metrics}><ConversationManageScreen /></SafeAreaProvider>);
     expect(screen.getByText("Prefers calls after 6 PM")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Add note" })).toBeDisabled();
     await fireEvent.changeText(screen.getByLabelText("Add a note for the team"), "  Wants a 3 bed  ");

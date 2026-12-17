@@ -1,19 +1,23 @@
 import type { MobileConversation, MobileLeadSummary } from "@estateos/shared/mobile";
-import { minTouchTarget, radius, spacing, typography } from "@estateos/shared/tokens";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { ApiError } from "@/api/client";
 import { useConversation, useLinkConversation } from "@/api/inbox";
 import { NO_LEAD_FILTERS, useLeadList } from "@/api/leads";
-import { Avatar } from "@/design/avatar";
-import { Icon } from "@/design/icon";
-import { EmptyState, ErrorState } from "@/design/states";
-import { Text } from "@/design/text";
-import { useTheme } from "@/design/theme";
+import { Monogram } from "@/components/ui/avatar";
+import { Glyph } from "@/components/ui/glyph";
+import { PressScale } from "@/components/ui/press-scale";
+import { ChipButton, FieldBox, FormCard } from "@/components/ui/rich-form";
+import { RichSheet } from "@/components/ui/rich-sheet";
+import { StageLabel } from "@/components/ui/stage-label";
+import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
-import { StagePill } from "@/features/leads/lead-badges";
+import { leadRowInitials } from "@/features/leads/leads-model";
+import { useColors } from "@/theme";
+
+const close = () => router.back();
 
 /**
  * Links a conversation to a lead the member can access, found by name, phone or email (the
@@ -22,13 +26,24 @@ import { StagePill } from "@/features/leads/lead-badges";
 export default function ConversationLinkScreen() {
   const { conversationId = "" } = useLocalSearchParams<{ conversationId: string }>();
   const { company } = useActiveCompany();
+  const colors = useColors();
   const conversation = useConversation(company.id, conversationId);
-  if (!conversation.data) return <EmptyState icon="inbox" title="This conversation is unavailable" />;
+  if (!conversation.data) {
+    return (
+      <RichSheet title="Link to a Lead" subtitle="Find the customer" onClose={close}>
+        <View style={styles.state}>
+          {conversation.isPending
+            ? <ActivityIndicator color={colors.secondaryLabel} accessibilityLabel="Loading the conversation" />
+            : <Text variant="subhead" color="secondaryLabel">This conversation is unavailable</Text>}
+        </View>
+      </RichSheet>
+    );
+  }
   return <LinkSearch data={conversation.data} />;
 }
 
 function LinkSearch({ data }: { data: MobileConversation }) {
-  const { colors } = useTheme();
+  const colors = useColors();
   const { conversation } = data;
   const [text, setText] = useState(conversation.customerIdentity);
   const [search, setSearch] = useState(text);
@@ -43,74 +58,78 @@ function LinkSearch({ data }: { data: MobileConversation }) {
 
   function choose(lead: MobileLeadSummary) {
     if (link.isPending) return;
-    link.mutate({ data, leadId: lead.id }, { onSuccess: () => router.back() });
+    link.mutate({ data, leadId: lead.id }, { onSuccess: close });
   }
 
   return (
-    <View style={styles.fill}>
-      <View style={styles.header}>
-        <Text variant="footnote" tone="muted">Choose the lead this sender is, and check the number or email ({conversation.customerIdentity}).</Text>
-        <View style={[styles.search, { backgroundColor: colors.muted }]}>
-          <Icon name="search" size={18} color={colors.mutedForeground} />
-          <TextInput
-            value={text}
-            onChangeText={setText}
-            placeholder="Name, phone or email"
-            placeholderTextColor={colors.mutedForeground}
-            accessibilityLabel="Search leads"
-            autoCorrect={false}
-            autoCapitalize="none"
-            maxLength={120}
-            style={[styles.input, { color: colors.foreground }]}
-          />
-          {text ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => setText("")}>
-              <Icon name="clear" size={18} color={colors.mutedForeground} />
-            </Pressable>
-          ) : null}
-        </View>
-      </View>
-      {leads.isPending ? <ActivityIndicator color={colors.primary} style={styles.spinner} /> : leads.isError ? (
-        <ErrorState message={leads.error instanceof ApiError ? leads.error.message : "Leads could not be searched."} onRetry={() => leads.refetch()} retrying={leads.isRefetching} />
-      ) : (
-        <FlatList
-          data={rows}
-          keyExtractor={lead => lead.id}
-          keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={<EmptyState icon="search" title="No leads you can access" message="Try a name, another number or an email, or create a lead from this conversation." />}
-          renderItem={({ item }) => {
+    <RichSheet title="Link to a Lead" subtitle={`Who is ${conversation.customerIdentity}?`} onClose={close}>
+      <FormCard symbol="search" title="Find the lead" footer="Check the number or email matches before you link; EstateOS never links by name alone.">
+        <FieldBox
+          label="Search"
+          accessibilityLabel="Search leads"
+          value={text}
+          onChangeText={setText}
+          placeholder="Name, phone or email"
+          autoCorrect={false}
+          autoCapitalize="none"
+          maxLength={120}
+          returnKeyType="search"
+          leading={<Glyph name="search" size={16} color={colors.secondaryLabel} />}
+        />
+      </FormCard>
+
+      {leads.isPending ? (
+        <ActivityIndicator color={colors.secondaryLabel} style={styles.spinner} accessibilityLabel="Searching leads" />
+      ) : leads.isError ? (
+        <FormCard symbol="warning" title="Leads could not be searched">
+          <Text variant="subhead" color="secondaryLabel">{leads.error instanceof ApiError ? leads.error.message : "Check your connection and try again."}</Text>
+          <View style={styles.row}><ChipButton label="Try Again" accessibilityLabel="Try again" onPress={() => { void leads.refetch(); }} /></View>
+        </FormCard>
+      ) : rows.length ? (
+        <View style={styles.list}>
+          {rows.map(item => {
             const current = item.id === conversation.lead?.id;
+            const linking = link.isPending && link.variables?.leadId === item.id;
             return (
-              <Pressable
+              <PressScale
+                key={item.id}
+                scaleTo={0.98}
                 accessibilityRole="button"
                 accessibilityLabel={`Link to ${item.name}, ${[item.phone, item.email].filter(Boolean).join(", ") || "no phone or email"}${current ? ", already linked" : ""}`}
-                accessibilityState={{ disabled: current || link.isPending, busy: link.isPending && link.variables?.leadId === item.id }}
+                accessibilityState={{ disabled: current || link.isPending, busy: linking }}
                 disabled={current || link.isPending}
                 onPress={() => choose(item)}
-                style={({ pressed }) => [styles.row, { borderBottomColor: colors.border }, pressed ? { backgroundColor: colors.muted } : null]}
+                style={[styles.lead, { backgroundColor: colors.surface, borderColor: current ? colors.tint : "transparent" }]}
               >
-                <Avatar name={item.name} size={36} />
+                <Monogram initials={leadRowInitials(item.name)} size={40} tone="soft" />
                 <View style={styles.text}>
-                  <Text weight="600" numberOfLines={1}>{item.name}</Text>
-                  <Text variant="footnote" tone="muted" numberOfLines={1}>{[item.phone, item.email].filter(Boolean).join(" · ") || "No phone or email"}</Text>
+                  <Text variant="headline" numberOfLines={1}>{item.name}</Text>
+                  <Text variant="footnote" color="secondaryLabel" numberOfLines={1}>{[item.phone, item.email].filter(Boolean).join(" · ") || "No phone or email"}</Text>
                 </View>
-                {link.isPending && link.variables?.leadId === item.id ? <ActivityIndicator color={colors.primary} />
-                  : current ? <Text variant="caption" tone="muted">Linked</Text> : <StagePill status={item.status} name={item.stage} />}
-              </Pressable>
+                {linking ? <ActivityIndicator color={colors.tint} />
+                  : current ? <Text variant="footnote" weight="600" color="tint">Linked</Text>
+                  : <StageLabel status={item.status} name={item.stage} />}
+              </PressScale>
             );
-          }}
-        />
+          })}
+        </View>
+      ) : (
+        <View style={styles.empty}>
+          <Text variant="headline" color="secondaryLabel">No leads you can access</Text>
+          <Text variant="subhead" color="secondaryLabel" style={styles.center}>Try a name, another number or an email, or create a lead from this conversation.</Text>
+        </View>
       )}
-    </View>
+    </RichSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  header: { padding: spacing[4], gap: spacing[3] },
-  search: { flexDirection: "row", alignItems: "center", gap: spacing[2], paddingHorizontal: spacing[3], borderRadius: radius.lg, minHeight: 44 },
-  input: { fontSize: typography.body.fontSize, flex: 1, paddingVertical: spacing[2] },
-  spinner: { margin: spacing[6] },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing[3], minHeight: minTouchTarget + 16, paddingHorizontal: spacing[4], borderBottomWidth: StyleSheet.hairlineWidth },
-  text: { flex: 1, minWidth: 0 },
+  state: { minHeight: 200, alignItems: "center", justifyContent: "center" },
+  spinner: { marginTop: 24 },
+  row: { flexDirection: "row" },
+  list: { gap: 10 },
+  lead: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 20, borderCurve: "continuous", borderWidth: 1.5 },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  empty: { alignItems: "center", gap: 6, paddingVertical: 32, paddingHorizontal: 16 },
+  center: { textAlign: "center" },
 });

@@ -142,28 +142,8 @@ function Workspace() {
             <Stack.Screen name="lead-form" options={richSheetOptions(colors, "Lead")} />
             <Stack.Screen name="lead-follow-up" options={richSheetOptions(colors, "Schedule Follow-up")} />
             <Stack.Screen name="lead-assign" options={richSheetOptions(colors, "Assign Lead")} />
-            <Stack.Screen
-              name="conversation-manage"
-              options={{
-                presentation: "modal",
-                title: "Conversation details",
-                headerShadowVisible: false,
-                headerTintColor: theme.colors.primary,
-                headerStyle: { backgroundColor: theme.colors.background },
-                headerTitleStyle: { color: theme.colors.foreground },
-              }}
-            />
-            <Stack.Screen
-              name="conversation-template"
-              options={{
-                presentation: "modal",
-                title: "WhatsApp template",
-                headerShadowVisible: false,
-                headerTintColor: theme.colors.primary,
-                headerStyle: { backgroundColor: theme.colors.background },
-                headerTitleStyle: { color: theme.colors.foreground },
-              }}
-            />
+            <Stack.Screen name="conversation-manage" options={richSheetOptions(colors, "Conversation")} />
+            <Stack.Screen name="conversation-template" options={richSheetOptions(colors, "WhatsApp Template")} />
             <Stack.Screen
               name="copilot-history"
               options={{
@@ -209,17 +189,7 @@ function Workspace() {
                 contentStyle: { backgroundColor: "#000000" },
               }}
             />
-            <Stack.Screen
-              name="conversation-link"
-              options={{
-                presentation: "modal",
-                title: "Link to a lead",
-                headerShadowVisible: false,
-                headerTintColor: theme.colors.primary,
-                headerStyle: { backgroundColor: theme.colors.background },
-                headerTitleStyle: { color: theme.colors.foreground },
-              }}
-            />
+            <Stack.Screen name="conversation-link" options={richSheetOptions(colors, "Link to a Lead")} />
             <Stack.Screen name="lead-note" options={richSheetOptions(colors, "Add Note")} />
           </Stack>
         </PushProvider>

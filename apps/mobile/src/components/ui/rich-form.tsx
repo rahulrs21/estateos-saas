@@ -187,8 +187,8 @@ export function CardRow({ title, symbol, value, onPress, accessibilityHint, tone
   value?: string | null;
   onPress?: () => void;
   accessibilityHint?: string;
-  /** "tint" for an action ("Turn On"). */
-  tone?: "label" | "tint";
+  /** "tint" for an action ("Turn On"); "destructive" for one that removes something ("Unlink"). */
+  tone?: "label" | "tint" | "destructive";
 }) {
   const colors = useColors();
   const content = (
@@ -215,10 +215,17 @@ export function CardRow({ title, symbol, value, onPress, accessibilityHint, tone
 }
 
 /** A mint chip that opens a date or time choice ("16 Dec 2026", "10:00 AM"). */
-export function ChipButton({ label, accessibilityLabel, onPress }: { label: string; accessibilityLabel: string; onPress: () => void }) {
+export function ChipButton({ label, accessibilityLabel, onPress, disabled = false }: { label: string; accessibilityLabel: string; onPress: () => void; disabled?: boolean }) {
   const colors = useColors();
   return (
-    <PressScale accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={[styles.chip, { backgroundColor: colors.circleFill }]}>
+    <PressScale
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.chip, { backgroundColor: colors.circleFill }, disabled ? styles.disabled : null]}
+    >
       <Text variant="subhead" weight="600" color="tint">{label}</Text>
     </PressScale>
   );

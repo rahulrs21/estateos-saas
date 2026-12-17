@@ -53,14 +53,14 @@ describe("WhatsApp template", () => {
     await show();
     await fireEvent.press(screen.getByRole("button", { name: "Viewing reminder, en_US" }));
     // Each blank has its own quick fills, in the blanks' order.
-    await fireEvent.press(screen.getAllByRole("togglebutton", { name: "First name" })[0]!);
-    await fireEvent.press(screen.getAllByRole("togglebutton", { name: "Your name" })[1]!);
-    await fireEvent.press(screen.getByRole("button", { name: "Send for approval" }));
+    await fireEvent.press(screen.getAllByRole("radio", { name: "First name" })[0]!);
+    await fireEvent.press(screen.getAllByRole("radio", { name: "Your name" })[1]!);
+    await fireEvent.press(screen.getByRole("button", { name: "Send for Approval" }));
     expect(mockSend).not.toHaveBeenCalled();
     expect(screen.getByText("Fill this in.")).toBeOnTheScreen();
-    await fireEvent.press(screen.getAllByRole("togglebutton", { name: "Company" })[2]!);
+    await fireEvent.press(screen.getAllByRole("radio", { name: "Company" })[2]!);
     expect(screen.getByText("Hi Omar, this is Aisha Rahman from ProPixel.")).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole("button", { name: "Send for approval" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Send for Approval" }));
     expect(mockSend).toHaveBeenCalledWith(
       { template: { name: "viewing_reminder", language: "en_US", values: { "BODY:1": "Omar", "BODY:2": "Aisha Rahman", "BODY:3": "ProPixel" } } },
       expect.anything(),
