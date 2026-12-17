@@ -1,13 +1,12 @@
-import { spacing } from "@estateos/shared/tokens";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { ApiError } from "@/api/client";
 import { NOTE_MAX_LENGTH, useAddLeadNote, useLead } from "@/api/leads";
-import { Button } from "@/design/button";
-import { Text } from "@/design/text";
-import { TextField } from "@/design/text-field";
+import { FieldBox, FormCard } from "@/components/ui/rich-form";
+import { RichSheet } from "@/components/ui/rich-sheet";
+import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
 
 /** Adds a note to a lead's timeline, visible to members who can access the lead (as on the web). */
@@ -27,10 +26,15 @@ export default function LeadNoteScreen() {
   const error = addNote.error ? (addNote.error instanceof ApiError ? addNote.error.message : "The note could not be saved. Try again.") : null;
 
   return (
-    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {lead ? <Text tone="muted">For {lead.name}</Text> : null}
-        <TextField
+    <RichSheet
+      title="Add Note"
+      subtitle={lead ? `For ${lead.name}` : "On this lead's timeline"}
+      onClose={() => router.back()}
+      message={error}
+      action={{ title: "Add Note", busyLabel: "Saving", disabled: !trimmed, busy: addNote.isPending, onPress: save }}
+    >
+      <FormCard symbol="doc" title="Note" footer="Visible to members who can access this lead.">
+        <FieldBox
           label="Note"
           value={note}
           onChangeText={setNote}
@@ -38,24 +42,17 @@ export default function LeadNoteScreen() {
           multiline
           autoFocus
           maxLength={NOTE_MAX_LENGTH}
-          textAlignVertical="top"
-          style={styles.input}
-          error={error}
+          invalid={Boolean(error)}
           editable={!addNote.isPending}
         />
-        <View style={styles.meta}>
-          <Text variant="caption" tone="muted">Visible to members who can access this lead.</Text>
-          <Text variant="caption" tone="muted">{note.length}/{NOTE_MAX_LENGTH}</Text>
+        <View style={styles.count}>
+          <Text variant="caption" color="secondaryLabel">{`${note.length}/${NOTE_MAX_LENGTH}`}</Text>
         </View>
-        <Button title="Add note" loading={addNote.isPending} disabled={!trimmed} onPress={save} />
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormCard>
+    </RichSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  content: { padding: spacing[4], gap: spacing[3] },
-  input: { minHeight: 160 },
-  meta: { flexDirection: "row", justifyContent: "space-between", gap: spacing[3] },
+  count: { alignItems: "flex-end", marginTop: -6 },
 });

@@ -15,7 +15,7 @@ import { useTheme } from "@/design/theme";
 import { ActiveCompanyProvider } from "@/features/company/active-company";
 import { CompanyPicker } from "@/features/company/company-picker";
 import { AppLockProvider } from "@/features/lock/app-lock";
-import { formSheetOptions, largeTitleOptions, modalOptions, pushOptions } from "@/navigation/options";
+import { formSheetOptions, largeTitleOptions, modalOptions, pushOptions, richSheetOptions } from "@/navigation/options";
 import { useColors } from "@/theme";
 
 /**
@@ -129,49 +129,19 @@ function Workspace() {
             />
             <Stack.Screen
               name="lead-stage"
+              // The sheet draws its own title in the rich look.
               options={{
                 presentation: "formSheet",
                 sheetAllowedDetents: "fitToContents",
                 sheetGrabberVisible: true,
-                title: "Change stage",
-                headerShadowVisible: false,
-                headerStyle: { backgroundColor: theme.colors.background },
-                headerTitleStyle: { color: theme.colors.foreground },
+                title: "Change Stage",
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.groupedBackground },
               }}
             />
-            <Stack.Screen
-              name="lead-form"
-              options={{
-                presentation: "modal",
-                title: "Lead",
-                headerShadowVisible: false,
-                headerTintColor: theme.colors.primary,
-                headerStyle: { backgroundColor: theme.colors.background },
-                headerTitleStyle: { color: theme.colors.foreground },
-              }}
-            />
-            <Stack.Screen
-              name="lead-follow-up"
-              options={{
-                presentation: "modal",
-                title: "Schedule follow-up",
-                headerShadowVisible: false,
-                headerTintColor: theme.colors.primary,
-                headerStyle: { backgroundColor: theme.colors.background },
-                headerTitleStyle: { color: theme.colors.foreground },
-              }}
-            />
-            <Stack.Screen
-              name="lead-assign"
-              options={{
-                presentation: "modal",
-                title: "Assign lead",
-                headerShadowVisible: false,
-                headerTintColor: theme.colors.primary,
-                headerStyle: { backgroundColor: theme.colors.background },
-                headerTitleStyle: { color: theme.colors.foreground },
-              }}
-            />
+            <Stack.Screen name="lead-form" options={richSheetOptions(colors, "Lead")} />
+            <Stack.Screen name="lead-follow-up" options={richSheetOptions(colors, "Schedule Follow-up")} />
+            <Stack.Screen name="lead-assign" options={richSheetOptions(colors, "Assign Lead")} />
             <Stack.Screen
               name="conversation-manage"
               options={{
@@ -250,17 +220,7 @@ function Workspace() {
                 headerTitleStyle: { color: theme.colors.foreground },
               }}
             />
-            <Stack.Screen
-              name="lead-note"
-              options={{
-                presentation: "modal",
-                title: "Add note",
-                headerShadowVisible: false,
-                headerTintColor: theme.colors.primary,
-                headerStyle: { backgroundColor: theme.colors.background },
-                headerTitleStyle: { color: theme.colors.foreground },
-              }}
-            />
+            <Stack.Screen name="lead-note" options={richSheetOptions(colors, "Add Note")} />
           </Stack>
         </PushProvider>
       </ToastProvider>

@@ -34,16 +34,16 @@ describe("Assign lead", () => {
   it("reassigns with the default reason, as the web does", async () => {
     await show();
     expect(screen.getByRole("radio", { name: "Aisha Rahman, current" })).toHaveProp("accessibilityState", expect.objectContaining({ checked: true }));
-    expect(screen.getByRole("button", { name: "Save assignment" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save Assignment" })).toBeDisabled();
     await fireEvent.press(screen.getByRole("radio", { name: "Sam Lee" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Save assignment" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Save Assignment" }));
     expect(mockMutate).toHaveBeenCalledWith({ assignedMembershipId: "22222222-2222-4222-8222-222222222222", reason: "Manual assignment", overrideClosed: false }, expect.anything());
   });
 
   it("can move a lead to the unassigned queue", async () => {
     await show();
     await fireEvent.press(screen.getByRole("radio", { name: "Unassigned" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Save assignment" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Save Assignment" }));
     expect(mockMutate).toHaveBeenCalledWith(expect.objectContaining({ assignedMembershipId: null }), expect.anything());
   });
 
@@ -62,6 +62,6 @@ describe("Assign lead", () => {
     mockDetail = { ...mockDetail, role: "AGENT", canManageAssignments: false };
     await show();
     expect(screen.getByText("You cannot reassign this lead")).toBeOnTheScreen();
-    expect(screen.queryByRole("button", { name: "Save assignment" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save Assignment" })).toBeNull();
   });
 });

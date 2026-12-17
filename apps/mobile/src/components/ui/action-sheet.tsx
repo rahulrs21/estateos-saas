@@ -1,5 +1,5 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { ActionSheetIOS, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { ActionSheetIOS, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/theme";
@@ -23,6 +23,7 @@ interface Request {
  * Android. Render `sheet` once in the screen and call `show` with the choices; Cancel is added.
  */
 export function useActionSheet(): { show: (request: Request) => void; sheet: ReactNode } {
+  const { height } = useWindowDimensions();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [request, setRequest] = useState<Request | null>(null);
@@ -51,6 +52,8 @@ export function useActionSheet(): { show: (request: Request) => void; sheet: Rea
       <View style={[styles.panel, { paddingBottom: insets.bottom + 8 }]}>
         <View style={[styles.group, { backgroundColor: colors.surface }]}>
           {request?.title ? <Text variant="footnote" color="secondaryLabel" style={styles.title}>{request.title}</Text> : null}
+          {/* A long list (a company's agents or lead sources) scrolls instead of running off the screen. */}
+          <ScrollView style={{ maxHeight: height * 0.6 }} bounces={false}>
           {request?.actions.map((action, index) => (
             <Pressable
               key={action.label}
@@ -61,6 +64,7 @@ export function useActionSheet(): { show: (request: Request) => void; sheet: Rea
               <Text variant="body" color={action.destructive ? "destructive" : "tint"}>{action.label}</Text>
             </Pressable>
           ))}
+          </ScrollView>
         </View>
         <Pressable accessibilityRole="button" onPress={() => choose(null)} style={({ pressed }) => [styles.group, styles.option, { backgroundColor: pressed ? colors.rowPressed : colors.surface }]}>
           <Text variant="headline" color="tint">Cancel</Text>

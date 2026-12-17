@@ -1,20 +1,18 @@
 import { createFollowUpSchema, formatLeadDate } from "@estateos/shared/leads";
-import { radius, spacing } from "@estateos/shared/tokens";
 import { router, Stack, useLocalSearchParams, usePreventRemove } from "expo-router";
 import { useMemo, useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Alert, ScrollView, StyleSheet, View } from "react-native";
 
 import { ApiError } from "@/api/client";
 import { useLead, useScheduleFollowUp } from "@/api/leads";
-import { Button } from "@/design/button";
-import { FilterChip } from "@/design/chip";
-import { Icon } from "@/design/icon";
-import { Text } from "@/design/text";
-import { TextField } from "@/design/text-field";
-import { useTheme } from "@/design/theme";
+import { Glyph } from "@/components/ui/glyph";
+import { FilterPill } from "@/components/ui/pill";
+import { FieldBox, FormCard } from "@/components/ui/rich-form";
+import { RichSheet } from "@/components/ui/rich-sheet";
+import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
 import { dubaiDateTime, FOLLOW_UP_TIMES, followUpDays, followUpPresets } from "@/lib/follow-up-presets";
+import { useColors } from "@/theme";
 
 type When = { kind: "preset"; at: string } | { kind: "custom"; day: number; minutes: number | null };
 
@@ -23,8 +21,7 @@ export default function LeadFollowUpScreen() {
   // `title` prefills the follow-up (Lead detail's "viewing" tile).
   const { leadId = "", title: suggested = "" } = useLocalSearchParams<{ leadId: string; title?: string }>();
   const { company } = useActiveCompany();
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const colors = useColors();
   const lead = useLead(company.id, leadId).data?.lead;
   const schedule = useScheduleFollowUp(company.id, leadId);
   // One clock for the whole visit, so the choices do not shift while someone picks.
@@ -66,12 +63,18 @@ export default function LeadFollowUpScreen() {
   const pastTimeToday = (minutes: number) => when?.kind === "custom" && when.day === 0 && pastTimeTodayFor(minutes, now);
 
   return (
-    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <RichSheet
+      title="Schedule Follow-up"
+      subtitle={lead ? `For ${lead.name}` : "In Dubai time"}
+      onClose={() => router.back()}
+      message={error}
+      action={{ title: "Schedule Follow-up", busyLabel: "Scheduling", disabled: !title.trim() || !dueAt, busy: schedule.isPending, onPress: save }}
+    >
       {/* Unsaved work cannot be swiped away: the discard question asks first. */}
       <Stack.Screen options={{ gestureEnabled: !(dirty && !schedule.isSuccess) }} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {lead ? <Text tone="muted">For {lead.name}</Text> : null}
-        <TextField
+
+      <FormCard symbol="checkCircle" title="What to do">
+        <FieldBox
           label="What to do"
           value={title}
           onChangeText={value => { setTitle(value); setError(null); }}
@@ -80,71 +83,65 @@ export default function LeadFollowUpScreen() {
           autoFocus
           returnKeyType="done"
           editable={!schedule.isPending}
+          invalid={Boolean(error) && !title.trim()}
         />
+      </FormCard>
 
-        <View style={styles.group}>
-          <Text variant="footnote" weight="600" tone="muted">When</Text>
-          <View style={styles.wrap}>
-            {presets.map(preset => (
-              <FilterChip
-                key={preset.key}
-                label={preset.label}
-                selected={when?.kind === "preset" && when.at === preset.at}
-                onPress={() => { setWhen({ kind: "preset", at: preset.at }); setError(null); }}
-              />
-            ))}
-            <FilterChip
-              label="Pick a time"
-              icon="calendar"
-              selected={when?.kind === "custom"}
-              onPress={() => { setWhen({ kind: "custom", day: 1, minutes: 10 * 60 }); setError(null); }}
+      <FormCard symbol="calendar" title="When" footer="Dubai time.">
+        <View style={styles.wrap} accessibilityRole="radiogroup">
+          {presets.map(preset => (
+            <FilterPill
+              key={preset.key}
+              choice
+              label={preset.label}
+              selected={when?.kind === "preset" && when.at === preset.at}
+              onPress={() => { setWhen({ kind: "preset", at: preset.at }); setError(null); }}
             />
-          </View>
+          ))}
+          <FilterPill
+            choice
+            label="Pick a time"
+            selected={when?.kind === "custom"}
+            onPress={() => { setWhen({ kind: "custom", day: 1, minutes: 10 * 60 }); setError(null); }}
+          />
         </View>
 
         {when?.kind === "custom" ? (
           <>
-            <View style={styles.group}>
-              <Text variant="footnote" weight="600" tone="muted">Day</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-                {days.map(day => (
-                  <FilterChip
-                    key={day.offset}
-                    label={day.label}
-                    selected={when.day === day.offset}
-                    onPress={() => setWhen({ kind: "custom", day: day.offset, minutes: day.offset === 0 && when.minutes !== null && pastTimeTodayFor(when.minutes, now) ? null : when.minutes })}
-                  />
-                ))}
-              </ScrollView>
-            </View>
-            <View style={styles.group}>
-              <Text variant="footnote" weight="600" tone="muted">Time (Dubai)</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-                {FOLLOW_UP_TIMES.map(time => (
-                  <FilterChip
-                    key={time.minutes}
-                    label={time.label}
-                    selected={when.minutes === time.minutes}
-                    disabled={pastTimeToday(time.minutes)}
-                    onPress={() => setWhen({ ...when, minutes: time.minutes })}
-                  />
-                ))}
-              </ScrollView>
-            </View>
+            <Text variant="footnote" weight="600" color="secondaryLabel">Day</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip} accessibilityRole="radiogroup">
+              {days.map(day => (
+                <FilterPill
+                  key={day.offset}
+                  choice
+                  label={day.label}
+                  selected={when.day === day.offset}
+                  onPress={() => setWhen({ kind: "custom", day: day.offset, minutes: day.offset === 0 && when.minutes !== null && pastTimeTodayFor(when.minutes, now) ? null : when.minutes })}
+                />
+              ))}
+            </ScrollView>
+            <Text variant="footnote" weight="600" color="secondaryLabel">Time</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip} accessibilityRole="radiogroup">
+              {FOLLOW_UP_TIMES.map(time => (
+                <FilterPill
+                  key={time.minutes}
+                  choice
+                  label={time.label}
+                  selected={when.minutes === time.minutes}
+                  disabled={Boolean(pastTimeToday(time.minutes))}
+                  onPress={() => setWhen({ ...when, minutes: time.minutes })}
+                />
+              ))}
+            </ScrollView>
           </>
         ) : null}
 
-        <View style={[styles.summary, { backgroundColor: colors.card, borderColor: colors.border }]} accessibilityLiveRegion="polite">
-          <Icon name="calendar" size={18} color={colors.primary} />
-          <Text weight="600" style={styles.summaryText}>{dueAt ? `${formatLeadDate(dueAt, true)} (Dubai time)` : "Choose a time"}</Text>
+        <View style={[styles.summary, { backgroundColor: colors.circleFill }]} accessibilityLiveRegion="polite">
+          <Glyph name="calendar" size={16} color={colors.tint} />
+          <Text variant="subhead" weight="600" style={styles.summaryText}>{dueAt ? `${formatLeadDate(dueAt, true)} (Dubai time)` : "Choose a time"}</Text>
         </View>
-
-        {error ? <Text variant="footnote" tone="destructive" accessibilityRole="alert">{error}</Text> : null}
-      </ScrollView>
-      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing[3], borderTopColor: colors.border }]}>
-        <Button title="Schedule follow-up" loading={schedule.isPending} disabled={!title.trim() || !dueAt} onPress={save} />
-      </View>
-    </KeyboardAvoidingView>
+      </FormCard>
+    </RichSheet>
   );
 }
 
@@ -154,12 +151,8 @@ function pastTimeTodayFor(minutes: number, now: Date) {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  content: { padding: spacing[4], gap: spacing[5] },
-  group: { gap: spacing[2] },
-  wrap: { flexDirection: "row", flexWrap: "wrap", gap: spacing[2] },
-  strip: { gap: spacing[2], paddingEnd: spacing[4] },
-  summary: { flexDirection: "row", alignItems: "center", gap: spacing[3], padding: spacing[4], borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
+  wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  strip: { gap: 8, paddingEnd: 8 },
+  summary: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 14, borderCurve: "continuous" },
   summaryText: { flex: 1 },
-  footer: { paddingHorizontal: spacing[4], paddingTop: spacing[3], borderTopWidth: StyleSheet.hairlineWidth },
 });

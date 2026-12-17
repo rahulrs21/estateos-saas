@@ -48,22 +48,58 @@ export function FormCard({ symbol, title, footer, children }: { symbol: SymbolNa
 
 type InputProps = Omit<ComponentProps<typeof TextInput>, "style" | "placeholderTextColor">;
 
-/** A labelled grey box to type in; red outline when the server's rules refuse it. `leading` sits before the text ("+971 ⌄"). */
-export function FieldBox({ label, invalid = false, leading, ...props }: InputProps & { label: string; invalid?: boolean; leading?: ReactNode }) {
+/**
+ * A labelled grey box to type in; red outline when the server's rules refuse it, with `error` (the
+ * rule in words) under it. `leading` sits before the text ("+971 ⌄").
+ */
+export function FieldBox({ label, invalid = false, error, leading, ...props }: InputProps & { label: string; invalid?: boolean; error?: string | null; leading?: ReactNode }) {
   const colors = useColors();
   return (
     <View style={styles.field}>
       <Text variant="footnote" weight="600" color="secondaryLabel" importantForAccessibility="no" accessibilityElementsHidden>{label}</Text>
-      <View style={[styles.box, { backgroundColor: colors.groupedBackground, borderColor: invalid ? colors.destructive : "transparent" }]}>
+      <View style={[styles.box, props.multiline ? styles.multiBox : null, { backgroundColor: colors.groupedBackground, borderColor: invalid || error ? colors.destructive : "transparent" }]}>
         {leading}
         <TextInput
           {...props}
           accessibilityLabel={props.accessibilityLabel ?? label}
           placeholderTextColor={colors.placeholder}
-          style={[inputText, styles.input, { color: colors.label }]}
+          textAlignVertical={props.multiline ? "top" : props.textAlignVertical}
+          accessibilityHint={error ?? props.accessibilityHint}
+          style={[inputText, styles.input, props.multiline ? styles.multiInput : null, { color: colors.label }]}
         />
       </View>
+      {error ? <Text variant="footnote" color="destructive">{error}</Text> : null}
     </View>
+  );
+}
+
+/**
+ * One choice in a pick-one list (who to assign, which lead): a soft row with what leads it, a title
+ * and line, and a round check; selected rows take the tint. Read out as a radio button.
+ */
+export function SelectRow({ title, subtitle, leading, selected, disabled = false, onPress, accessibilityLabel }: {
+  title: string; subtitle?: string | null; leading?: ReactNode; selected: boolean; disabled?: boolean; onPress: () => void; accessibilityLabel?: string;
+}) {
+  const colors = useColors();
+  return (
+    <PressScale
+      scaleTo={0.98}
+      accessibilityRole="radio"
+      accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityState={{ checked: selected, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.select, { backgroundColor: selected ? colors.circleFill : colors.groupedBackground, borderColor: selected ? colors.tint : "transparent" }, disabled && !selected ? styles.disabled : null]}
+    >
+      {leading}
+      <View style={styles.grow}>
+        <Text variant="subhead" weight="600" numberOfLines={1}>{title}</Text>
+        {subtitle ? <Text variant="footnote" color="secondaryLabel" numberOfLines={1}>{subtitle}</Text> : null}
+      </View>
+      <View style={[styles.check, selected ? { backgroundColor: colors.tint, borderColor: colors.tint } : { borderColor: colors.separator }]}>
+        {selected ? <Glyph name="checkmark" size={12} color={colors.onTint} weight="bold" /> : null}
+      </View>
+    </PressScale>
   );
 }
 
@@ -199,6 +235,8 @@ const styles = StyleSheet.create({
   box: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 14, borderCurve: "continuous", borderWidth: 1.5, paddingHorizontal: 14 },
   choice: { justifyContent: "space-between" },
   input: { flex: 1, minWidth: 0, paddingVertical: 12 },
+  multiBox: { alignItems: "flex-start" },
+  multiInput: { minHeight: 140 },
   shrink: { flexShrink: 1 },
   pills: { flexDirection: "row", borderRadius: 16, padding: 4, gap: 4 },
   pill: { flex: 1, minHeight: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
@@ -210,4 +248,6 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.45 },
   pressed: { opacity: PRESSED_OPACITY },
   chip: { borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  select: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, minHeight: 56, borderRadius: 16, borderCurve: "continuous", borderWidth: 1.5 },
+  check: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
 });

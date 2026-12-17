@@ -59,3 +59,11 @@ export function formSheetOptions(colors: Colors, title: string): NativeStackNavi
     contentStyle: { backgroundColor: colors.groupedBackground },
   };
 }
+
+/**
+ * A task sheet drawn in the rich look (components/ui/rich-sheet): a modal whose own green top
+ * replaces the native header. Android shows it full screen; the sheet makes room for the status bar.
+ */
+export function richSheetOptions(colors: Colors, title: string): NativeStackNavigationOptions {
+  return { presentation: "modal", title, headerShown: false, contentStyle: { backgroundColor: colors.groupedBackground } };
+}
