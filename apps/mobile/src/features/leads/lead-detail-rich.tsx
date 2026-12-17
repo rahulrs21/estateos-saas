@@ -93,7 +93,7 @@ export function LeadActions({ actions }: { actions: { symbol: SymbolName; label:
 }
 
 /** One contact line: an icon circle, a small label, the value (in the tint when it calls or writes). */
-function ContactLine({ symbol, label, value, onPress, hint }: { symbol: SymbolName; label: string; value: string; onPress: (() => void) | null; hint?: string }) {
+export function ContactLine({ symbol, label, value, onPress, hint }: { symbol: SymbolName; label: string; value: string; onPress: (() => void) | null; hint?: string }) {
   const colors = useColors();
   return (
     <Pressable
@@ -132,7 +132,7 @@ export function ContactCard({ lead, onCall, onEmail }: { lead: Lead; onCall: (()
 }
 
 /** A small grey tile: label above, value below (requirements, nationality). */
-function Tile({ label, value }: { label: string; value: string }) {
+export function Tile({ label, value }: { label: string; value: string }) {
   const colors = useColors();
   return (
     <View style={[styles.tile, { backgroundColor: colors.groupedBackground }]}>

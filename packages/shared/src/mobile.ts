@@ -9,4 +9,5 @@ export * from "../../../src/modules/mobile/notifications";
 export * from "../../../src/modules/mobile/copilot";
 export * from "../../../src/modules/mobile/dashboard";
 export * from "../../../src/modules/mobile/inventory";
+export * from "../../../src/modules/mobile/contacts";
 export * from "../../../src/modules/mobile/lead-insights";

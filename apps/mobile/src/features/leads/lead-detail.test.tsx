@@ -42,7 +42,7 @@ const detail = (overrides: Partial<MobileLeadDetail["lead"]> = {}): MobileLeadDe
   lead: {
     id: leadId, name: "Huda Al Kaabi", phone: "+44 7700 900047", email: "huda.alkaabi.demo@example.net", status: "VIEWING_COMPLETED", stage: "Viewing Completed",
     priority: "URGENT", assignee: null, interest: "Townhouse · Yas Island", budget: "AED 2,250,000 – 3,230,000", location: "Yas Island", channel: "MANUAL", campaign: null,
-    followUpAt: null, createdAt: "2026-11-17T07:00:00.000Z", archived: false, leadNumber: null, pipelineId: "p1", pipelineStageId: stageId(4), archivedAt: null,
+    followUpAt: null, createdAt: "2026-11-17T07:00:00.000Z", archived: false, contactId: null, leadNumber: null, pipelineId: "p1", pipelineStageId: stageId(4), archivedAt: null,
     alternatePhone: null, nationality: "Emirati", preferredLanguage: "ar", source: null, branch: null, transactionType: "BUY", propertyType: "Townhouse",
     preferredLocation: "Yas Island", propertyInterest: null, bedrooms: "3", budgetShort: "AED 2.25M – 3.23M", followUpNote: null, updatedAt: "2026-12-07T06:44:00.000Z",
     ...overrides,

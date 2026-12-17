@@ -36,7 +36,7 @@ const now = new Date("2026-12-15T06:00:00.000Z");
 const lead = (overrides: Partial<MobileLeadSummary>): MobileLeadSummary => ({
   id: "l1", name: "Huda Al Kaabi", phone: "+447700900047", email: null, status: "VIEWING_COMPLETED", stage: "Viewed", priority: "URGENT",
   assignee: null, interest: "Townhouse · Yas Island", budget: "AED 2.25M – 3.23M", location: "Yas Island", channel: null, campaign: null,
-  followUpAt: null, createdAt: "2026-11-17T08:00:00.000Z", archived: false, ...overrides,
+  followUpAt: null, createdAt: "2026-11-17T08:00:00.000Z", archived: false, contactId: null, ...overrides,
 });
 const rahul = lead({ id: "l0", name: "Rahul", status: "NEW", stage: "New", priority: "NORMAL", budget: "Up to AED 5M", location: null, channel: "META_LEAD_AD", createdAt: "2026-12-09T08:00:00.000Z" });
 const faisal = lead({ id: "l2", name: "Faisal Al Otaibi", status: "CONTACTED", stage: "Contacted", priority: "NORMAL", budget: "AED 1.45M – 2.09M", location: null, createdAt: "2026-11-10T08:00:00.000Z" });

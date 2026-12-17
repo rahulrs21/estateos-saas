@@ -46,6 +46,8 @@ export const mobileLeadSummarySchema = z.object({
   followUpAt: text,
   createdAt: z.string(),
   archived: z.boolean(),
+  /** The lead's contact (dashed form), so a contact's screen can list its leads. Added 2026-12-17. */
+  contactId: text.optional().default(null),
 });
 export type MobileLeadSummary = z.infer<typeof mobileLeadSummarySchema>;
 
@@ -154,6 +156,7 @@ function summary(lead: LeadRecord): MobileLeadSummary {
     followUpAt: lead.followUpAt ?? null,
     createdAt: lead.createdAt,
     archived: Boolean(lead.archivedAt),
+    contactId: lead.contactId ? canonicalUuid(lead.contactId) : null,
   };
 }
 

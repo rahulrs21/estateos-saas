@@ -87,6 +87,9 @@ function Workspace() {
             <Stack.Screen name="chat/[conversationId]" options={{ ...pushOptions(colors, colors.surface), title: "Chat", headerShown: false }} />
             {/* Property detail runs its photo to the top edge with frosted buttons over it, so it draws its own top. */}
             <Stack.Screen name="property/[propertyId]" options={{ ...pushOptions(colors), title: "Property", headerShown: false }} />
+            {/* Contacts and a contact draw their own green header (rich look), like Lead detail. */}
+            <Stack.Screen name="contacts" options={{ ...pushOptions(colors), title: "Contacts", headerShown: false }} />
+            <Stack.Screen name="contact/[contactId]" options={{ ...pushOptions(colors), title: "Contact", headerShown: false }} />
             <Stack.Screen
               name="book-viewing"
               // The rich look draws the sheet's own green top with a close button, so the native bar is hidden.

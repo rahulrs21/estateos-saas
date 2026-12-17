@@ -1,0 +1,127 @@
+import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { ApiError } from "@/api/client";
+import { useContact, useContactLeads } from "@/api/contacts";
+import { GroupedSection } from "@/components/ui/grouped-section";
+import { HeroHeader } from "@/components/ui/hero-header";
+import { ListRow } from "@/components/ui/list-row";
+import { Text } from "@/components/ui/text";
+import { useActiveCompany } from "@/features/company/active-company";
+import { LeadCard } from "@/features/leads/lead-card";
+import { languageName } from "@/features/leads/lead-detail-model";
+import { ContactLine, LeadActions, LeadHero, RichCard, Tile } from "@/features/leads/lead-detail-rich";
+import { callUrl, emailUrl, whatsAppUrl } from "@/lib/contact";
+import { useColors } from "@/theme";
+import { radius, space } from "@/theme/tokens";
+
+const open = (url: string | null) => (url ? () => { void Linking.openURL(url); } : null);
+
+/**
+ * One contact, as on the web's contact page, plus what a phone needs: call, WhatsApp and email in
+ * one tap, the details, notes, and the contact's leads (the ones this member may see). Read-only.
+ */
+export default function ContactScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const { contactId = "" } = useLocalSearchParams<{ contactId?: string }>();
+  const { company } = useActiveCompany();
+  const detail = useContact(company.id, contactId);
+  const contact = detail.data?.contact;
+  const leads = useContactLeads(company.id, contact);
+  const [refreshing, setRefreshing] = useState(false);
+  const [now] = useState(() => new Date());
+
+  const refresh = async () => {
+    setRefreshing(true);
+    try { await Promise.all([detail.refetch(), leads.refetch()]); } finally { setRefreshing(false); }
+  };
+
+  if (!contact) {
+    return (
+      <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
+        <HeroHeader title="Contact" onBack={() => router.back()} />
+        <View style={styles.state}>
+          {detail.isError ? (
+            <GroupedSection footer={detail.error instanceof ApiError ? detail.error.message : "This contact did not load."}>
+              <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void detail.refetch(); }} />
+            </GroupedSection>
+          ) : <ActivityIndicator color={colors.secondaryLabel} accessibilityLabel="Loading the contact" />}
+        </View>
+      </View>
+    );
+  }
+
+  const language = languageName(contact.language);
+  const call = open(callUrl(contact.phone));
+  const whatsApp = open(whatsAppUrl(contact.phone));
+  const email = open(emailUrl(contact.email));
+  const list = leads.data ?? [];
+
+  return (
+    <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: 32 + insets.bottom }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FFFFFF" progressBackgroundColor={colors.surface} />}
+      >
+        <LeadHero name={contact.name} stage={contact.nationality ?? "Contact"} urgent={false} score={null} onEdit={null} />
+        <View style={[styles.sheet, styles.sheetPadding, { backgroundColor: colors.groupedBackground }]}>
+          <LeadActions actions={[
+            { symbol: "phone", label: "call", accessibilityLabel: `Call ${contact.name}`, onPress: call },
+            { symbol: "message", label: "WhatsApp", accessibilityLabel: `WhatsApp ${contact.name}`, onPress: whatsApp },
+            { symbol: "envelope", label: "mail", accessibilityLabel: `Email ${contact.name}`, onPress: email },
+          ]} />
+
+          <RichCard title="Details" symbol="person">
+            {contact.phone ? <ContactLine symbol="phone" label="mobile" value={contact.phone} onPress={call} hint="Calls this number" /> : null}
+            {contact.alternatePhone ? <ContactLine symbol="phone" label="other phone" value={contact.alternatePhone} onPress={open(callUrl(contact.alternatePhone))} hint="Calls this number" /> : null}
+            {contact.email ? <ContactLine symbol="envelope" label="email" value={contact.email} onPress={email} hint="Writes an email" /> : null}
+            {contact.nationality || language ? (
+              <View style={styles.tiles}>
+                {contact.nationality ? <Tile label="nationality" value={contact.nationality} /> : null}
+                {language ? <Tile label="language" value={language} /> : null}
+              </View>
+            ) : null}
+            {!contact.phone && !contact.email && !contact.alternatePhone ? <Text variant="subhead" color="secondaryLabel">No phone or email</Text> : null}
+          </RichCard>
+
+          {contact.notes ? (
+            <RichCard title="Notes" symbol="doc">
+              <Text variant="body">{contact.notes}</Text>
+            </RichCard>
+          ) : null}
+
+          <RichCard title="Leads" symbol="people" accessory={list.length ? <Text variant="footnote" color="secondaryLabel">{String(list.length)}</Text> : null}>
+            {leads.isPending ? (
+              <ActivityIndicator color={colors.secondaryLabel} accessibilityLabel="Loading this contact's leads" />
+            ) : leads.isError ? (
+              <ListRow title="Try Again" subtitle="The leads did not load." subtitleVariant="footnote" titleColor="tint" accessory="none" onPress={() => { void leads.refetch(); }} />
+            ) : list.length ? (
+              <View style={styles.leads}>
+                {list.map(lead => (
+                  <LeadCard key={lead.id} lead={lead} now={now} onPress={leadId => router.push({ pathname: "/lead/[leadId]", params: { leadId } })} />
+                ))}
+              </View>
+            ) : (
+              <Text variant="subhead" color="secondaryLabel">No leads you can see for this contact.</Text>
+            )}
+          </RichCard>
+
+          <Text variant="footnote" color="secondaryLabel" style={styles.footnote}>Contacts are edited on the EstateOS web app.</Text>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  sheet: { marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
+  sheetPadding: { paddingHorizontal: space.screen, paddingTop: 20, gap: 14 },
+  tiles: { flexDirection: "row", gap: 10 },
+  leads: { gap: 10 },
+  state: { flex: 1, justifyContent: "center", paddingHorizontal: space.screen },
+  footnote: { textAlign: "center", marginTop: 4 },
+});

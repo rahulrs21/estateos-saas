@@ -26,6 +26,7 @@ const lead: LeadRecord = {
   pipelineStage: { id: pipeline.stages[2]!.id, name: "Contacted", position: 2, stageType: "OPEN", status: "CONTACTED" },
   propertyType: "Apartment", preferredLocation: "Dubai Marina", budgetMin: 1200000, budgetMax: 1500000, currency: "AED",
   priority: "HIGH", followUpAt: "2026-12-12T08:00:00.000Z", followUpNote: "Send floor plans",
+  contactId: "77777777777747778777777777777777",
   contact: { id: "77777777-7777-4777-8777-777777777777", fullName: "Omar Haddad", preferredLanguage: "en", alternatePhone: null, nationality: "Jordan", notes: "private contact note" },
   origin: { channel: "META_LEAD_AD", platform: "facebook", campaignKey: "winter", campaign: "Winter launch" },
 };
@@ -49,6 +50,8 @@ test("GET /api/mobile/leads carries one page, the filters, and matches the app's
     id: leadId, name: "Omar Haddad", phone: "+971 50 000 0000", email: "omar@example.test", status: "CONTACTED", stage: "Contacted",
     priority: "HIGH", assignee: { id: member, name: "Aisha Rahman" }, interest: "Apartment · Dubai Marina", budget: "AED 1.2M – 1.5M", location: "Dubai Marina", channel: "META_LEAD_AD",
     campaign: "Winter launch", followUpAt: "2026-12-12T08:00:00.000Z", createdAt: "2026-12-01T06:00:00.000Z", archived: false,
+    // The database form (no dashes) comes out dashed, as every mobile id does.
+    contactId: "77777777-7777-4777-8777-777777777777",
   });
   assert.ok(!JSON.stringify(view).includes("private contact note"), "contact notes stay on the server");
 });

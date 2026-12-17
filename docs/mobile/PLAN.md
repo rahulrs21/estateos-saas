@@ -302,6 +302,10 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
   - **Next:** the smaller screens still in the older style: History, voice mode, edit lead, stage, follow-up, assign, note, notifications, switch company and the conversation sheets.
 - **Fixed (2026-12-16):** Today, tasks and lead insights were refused as "company changed on another device". `/api/me` sends company IDs with dashes, while the database (and some mobile responses) has them without. Every mobile response now uses the dashed form, and the app compares both forms (`sameCompany`). Also fixed: the Inbox tab showed a "0" badge on Android.
   - **Not yet:** the design's "Assign 62 new leads" row needs an "unassigned" filter on the leads read, which is a SQL Connect change that needs approval to deploy.
+- **Contacts (2026-12-17), the first module to match the website:**
+  - **Server:** `GET /api/mobile/contacts` (search, page) and `/api/mobile/contacts/[contactId]`, built on the web's own contact views (`src/modules/mobile/contacts.ts`), so who sees which contact is the database's rule: owners and admins see all; other members see the contacts of their own leads, and contacts they added that have no lead. Lead list items now carry `contactId`. No SQL Connect change.
+  - **App:** Contacts (from Account, Shortcuts) and a contact screen with call, WhatsApp and email, the details, notes and the contact's leads. The lead list has no contact filter, so the contact's leads are found by searching its email, phone or name and keeping exact `contactId` matches. Read-only: contacts are edited on the web.
+  - **Next modules, in order:** Deals and pipeline, Projects and Developers, Calls and Meetings, Approvals, Reports and Marketing (read-only), Team.
 - **Next, in order:** the remaining screens one at a time, on the server's data, then the final check against the screenshots. Remove the gallery and `src/design` when the screens are done.
 
 **Next:** the owner decisions marked **(check)** in STORE_LISTING.md; screenshots once the demo company exists.
