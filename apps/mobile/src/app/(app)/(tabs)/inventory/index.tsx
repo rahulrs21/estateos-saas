@@ -66,7 +66,7 @@ export default function InventoryScreen() {
       <HeroHeader
         title="Inventory"
         subtitle={counts ? `${countOf(counts.properties, "property", "properties")} · ${countOf(counts.listings, "listing")}` : " "}
-        actions={<HeroButton symbol="filter" label={`Status, ${statusLabel}`} active={status !== "available"} onPress={pickStatus} />}
+        actions={<><HeroButton symbol="building" label="Projects and developers" onPress={() => router.push("/projects")} /><HeroButton symbol="filter" label={`Status, ${statusLabel}`} active={status !== "available"} onPress={pickStatus} /></>}
       >
         <HeroSearch value={searchText} onChangeText={setSearchText} placeholder="Search ref, project or area" accessibilityLabel="Search inventory" />
       </HeroHeader>
