@@ -3,7 +3,6 @@
 // workspace of the repo, so it has its own node_modules.
 const path = require("path");
 const { getDefaultConfig } = require("expo/metro-config");
-const { withNativeWind } = require("nativewind/metro");
 
 const projectRoot = __dirname;
 const repoRoot = path.resolve(projectRoot, "../..");
@@ -41,5 +40,4 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   return context.resolveRequest(context, moduleName, platform);
 };
 
-// NativeWind (for gluestack-ui) turns globals.css and className into styles.
-module.exports = withNativeWind(config, { input: "./globals.css", inlineRem: 16 });
+module.exports = config;

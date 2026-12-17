@@ -1,8 +1,7 @@
 // babel-preset-expo with its defaults (React Compiler, the Reanimated worklets plugin).
-// NativeWind's JSX transform (jsxImportSource "nativewind" and "nativewind/babel") is left out on
-// purpose: no screen uses className (AGENTS.md: style with the tokens, no NativeWind), and on
-// Android it dropped Pressable styles given as a function ({ pressed }) => …, so rows such as
-// ListRow lost their row layout and padding (2026-12-16).
+// Screens are styled with StyleSheet and the tokens in src/theme (AGENTS.md); there is no class-name
+// styling. NativeWind's JSX transform, once here, dropped Pressable styles given as a function on
+// Android, so rows lost their layout (2026-12-16); NativeWind was removed on 2026-12-17.
 module.exports = function (api) {
   api.cache(true);
   return {

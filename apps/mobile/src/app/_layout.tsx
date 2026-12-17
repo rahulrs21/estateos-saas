@@ -1,15 +1,12 @@
-import "../../globals.css";
-
 import { updateRequirement } from "@estateos/shared/mobile";
 import { QueryClientProvider } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { Stack, ThemeProvider, type ErrorBoundaryProps } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { TamaguiProvider } from "tamagui";
 
 import { useVersionPolicy } from "@/api/queries";
 import { connectQueryLifecycle, createQueryClient } from "@/api/query-client";
@@ -20,9 +17,6 @@ import { navigationTheme, useTheme } from "@/design/theme";
 import { appConfig } from "@/lib/app-config";
 import { reportError, tagCrashReports } from "@/lib/crash-reporting";
 import { applyAppearance, readAppearance } from "@/features/appearance/appearance";
-import { GluestackUIProvider } from "@/components/gluestack/gluestack-ui-provider";
-import { useScheme } from "@/theme";
-import { tamaguiConfig } from "@/theme/tamagui.config";
 
 SplashScreen.preventAutoHideAsync();
 // Light, dark or the phone's setting, as chosen in Account.
@@ -54,27 +48,13 @@ export default function RootLayout() {
     <GestureHandlerRootView style={StyleSheet.absoluteFill}>
       <QueryClientProvider client={queryClient}>
         <SessionProvider>
-          <UiKits>
-            <RootNavigator />
-          </UiKits>
+          <RootNavigator />
         </SessionProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>
   );
 }
 
-/**
- * The UI kits the owner chose (2026-12-16): gluestack-ui (NativeWind classes, its overlays and toasts)
- * and Tamagui. Both follow the phone's light or dark setting, which Account's Appearance controls.
- */
-function UiKits({ children }: { children: ReactNode }) {
-  const scheme = useScheme();
-  return (
-    <TamaguiProvider config={tamaguiConfig} defaultTheme={scheme}>
-      <GluestackUIProvider mode="system">{children}</GluestackUIProvider>
-    </TamaguiProvider>
-  );
-}
 
 function RootNavigator() {
   const theme = useTheme();
