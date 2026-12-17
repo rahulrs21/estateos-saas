@@ -1,6 +1,6 @@
 import { spacing } from "@estateos/shared/tokens";
 import { Stack } from "expo-router";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
@@ -109,7 +109,10 @@ function Workspace() {
             <Stack.Screen
               name="new-lead"
               // The rich look draws the sheet's own green top with a close button, so the native bar is hidden.
-              options={{ ...formSheetOptions(colors, "New Lead"), headerShown: false }}
+              // On Android a form sheet can always be dragged away (react-native-screens does not let it
+              // be stopped), which closed the form before "Discard this lead?" could ask and left
+              // "Keep Editing" with no screen. A modal there only closes through the question.
+              options={{ ...formSheetOptions(colors, "New Lead"), ...(Platform.OS === "android" ? { presentation: "modal" as const } : null), headerShown: false }}
             />
             <Stack.Screen
               name="switch-company"

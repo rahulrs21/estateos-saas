@@ -13,11 +13,14 @@ import { PRESSED_OPACITY, radius, inputText } from "@/theme/tokens";
  * Rich-look building blocks for forms and settings (New Lead, Book Viewing, Account).
  */
 
-/** The top of a sheet in the rich look: the green gradient with close, the title and a line. */
-export function SheetHero({ title, subtitle, onClose }: { title: string; subtitle: string; onClose: () => void }) {
+/**
+ * The top of a sheet in the rich look: the green gradient with close, the title and a line.
+ * `topInset` is the status bar height when it is shown full screen (a modal) rather than as a sheet.
+ */
+export function SheetHero({ title, subtitle, onClose, topInset = 0 }: { title: string; subtitle: string; onClose: () => void; topInset?: number }) {
   const colors = useColors();
   return (
-    <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+    <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, topInset ? { paddingTop: styles.hero.paddingTop + topInset } : null]}>
       <View style={styles.heroText}>
         <Text variant="title1" weight="700" accessibilityRole="header" style={{ color: colors.onHero }}>{title}</Text>
         <Text variant="subhead" numberOfLines={2} style={{ color: colors.onHeroMuted }}>{subtitle}</Text>

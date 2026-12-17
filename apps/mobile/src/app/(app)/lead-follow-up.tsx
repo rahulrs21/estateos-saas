@@ -1,6 +1,6 @@
 import { createFollowUpSchema, formatLeadDate } from "@estateos/shared/leads";
 import { radius, spacing } from "@estateos/shared/tokens";
-import { router, useLocalSearchParams, usePreventRemove } from "expo-router";
+import { router, Stack, useLocalSearchParams, usePreventRemove } from "expo-router";
 import { useMemo, useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -67,6 +67,8 @@ export default function LeadFollowUpScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      {/* Unsaved work cannot be swiped away: the discard question asks first. */}
+      <Stack.Screen options={{ gestureEnabled: !(dirty && !schedule.isSuccess) }} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {lead ? <Text tone="muted">For {lead.name}</Text> : null}
         <TextField

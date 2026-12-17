@@ -135,7 +135,8 @@ function LeadEditor({ form, title }: { form: MobileLeadForm; title: string }) {
 
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 56 : 0}>
-      <Stack.Screen options={{ title }} />
+      {/* Unsaved work cannot be swiped away: the discard question asks first. */}
+      <Stack.Screen options={{ title, gestureEnabled: !(dirty && !save.isSuccess) }} />
       <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
         {message ? (
           <View style={[styles.banner, { backgroundColor: colors.muted }]} accessibilityRole="alert" accessibilityLiveRegion="assertive">

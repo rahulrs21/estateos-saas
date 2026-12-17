@@ -15,10 +15,12 @@ let mockParams: { fromConversationId?: string } = {};
 
 jest.mock("@/auth/session", () => ({}));
 jest.mock("@/design/toast", () => ({ useToast: () => jest.fn() }));
+let mockScreenOptions: { gestureEnabled?: boolean }[] = [];
 jest.mock("expo-router", () => ({
   router: { back: () => mockBack(), push: (...args: unknown[]) => mockPush(...args) },
   useLocalSearchParams: () => mockParams,
   usePreventRemove: () => () => undefined,
+  Stack: { Screen: (props: { options?: { gestureEnabled?: boolean } }) => { mockScreenOptions.push(props.options ?? {}); return null; } },
 }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "OWNER" } }) }));
 jest.mock("@/api/leads", () => ({ useLeadForm: () => mockForm, useSaveLead: () => ({ mutate: mockSave, isPending: false, isSuccess: false }) }));
@@ -85,6 +87,14 @@ describe("New Lead sheet", () => {
     mockForm = { data: form, isError: false, error: null, refetch: jest.fn() };
   });
   afterEach(() => { jest.useRealTimers(); });
+
+  it("cannot be dragged away once something is typed, so the discard question always asks first", async () => {
+    mockScreenOptions = [];
+    await renderSheet();
+    expect(mockScreenOptions.at(-1)?.gestureEnabled).toBe(true);
+    await fireEvent.changeText(screen.getByLabelText("First name"), "Huda");
+    expect(mockScreenOptions.at(-1)?.gestureEnabled).toBe(false);
+  });
 
   it("adds the lead and opens it", async () => {
     await renderSheet();

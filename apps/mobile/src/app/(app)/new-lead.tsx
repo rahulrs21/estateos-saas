@@ -1,5 +1,5 @@
 import { leadFormRequest, type MobileLeadForm } from "@estateos/shared/mobile";
-import { router, useLocalSearchParams, usePreventRemove } from "expo-router";
+import { router, Stack, useLocalSearchParams, usePreventRemove } from "expo-router";
 import { useMemo, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,6 +24,12 @@ import { radius, space } from "@/theme/tokens";
 const TRANSACTIONS = [{ value: "BUY", label: "Buy" }, { value: "RENT", label: "Rent" }] as const;
 const HERO_LINE = "Add a buyer or tenant by hand. It lands in Leads as New.";
 
+/** On Android New Lead is a full-screen modal (see app/(app)/_layout.tsx), so its top clears the status bar. */
+function useHeroInset() {
+  const insets = useSafeAreaInsets();
+  return Platform.OS === "android" ? insets.top : 0;
+}
+
 /**
  * 08 New Lead in the rich look: a form sheet with a green top, the form as white cards and a pinned
  * green "Add Lead" button. It creates the lead through the web's own endpoint and rules
@@ -35,11 +41,12 @@ export default function NewLeadScreen() {
   const { company } = useActiveCompany();
   const { fromConversationId } = useLocalSearchParams<{ fromConversationId?: string }>();
   const form = useLeadForm(company.id, undefined, fromConversationId || undefined);
+  const heroInset = useHeroInset();
 
   if (!form.data) {
     return (
       <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
-        <SheetHero title="New Lead" subtitle={HERO_LINE} onClose={() => router.back()} />
+        <SheetHero title="New Lead" subtitle={HERO_LINE} onClose={() => router.back()} topInset={heroInset} />
         <View style={[styles.sheet, styles.padded, { backgroundColor: colors.groupedBackground }]}>
           {form.isError ? (
             <GroupedSection footer={form.error instanceof ApiError ? form.error.message : "The form did not load."}>
@@ -56,6 +63,7 @@ export default function NewLeadScreen() {
 function NewLeadForm({ form }: { form: MobileLeadForm }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const heroInset = useHeroInset();
   const toast = useToast();
   const save = useSaveLead(form.companyId);
   const { show, sheet } = useActionSheet();
@@ -116,10 +124,14 @@ function NewLeadForm({ form }: { form: MobileLeadForm }) {
 
   return (
     <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.groupedBackground }]} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      {/* While there is unsaved work the sheet cannot be dragged away: a drag closes the native
+      sheet before the discard question can stop it, and "Keep Editing" then has no screen. */}
+      <Stack.Screen options={{ gestureEnabled: !(dirty && !save.isSuccess) }} />
       <SheetHero
         title="New Lead"
         subtitle={form.fromConversation ? "From an inbox conversation. The new lead is linked to it." : HERO_LINE}
         onClose={() => router.back()}
+        topInset={heroInset}
       />
       <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
         <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
