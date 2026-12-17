@@ -65,7 +65,14 @@ async function providerJson(url: string, init: RequestInit, provider: string): P
   }
   // The body of a failed call is never logged or returned: only the status.
   if (!response.ok) {
-    console.warn(JSON.stringify({event: "ai.voice.token_failed", provider, status: response.status}));
+    // 401/403 mean the provider refused our key (wrong key, or one without the rights to issue tokens):
+    // a server set-up problem, so say so in the log. The member still gets the general message.
+    const hint = response.status === 401 || response.status === 403
+      ? provider === "deepgram"
+        ? "Deepgram refused DEEPGRAM_API_KEY: check the key, and that its role can create temporary tokens (Member or higher)."
+        : "ElevenLabs refused ELEVENLABS_API_KEY: check the key and its permissions."
+      : undefined;
+    console.warn(JSON.stringify({event: "ai.voice.token_failed", provider, status: response.status, ...(hint ? {hint} : {})}));
     throw new WorkspaceError("VOICE_PROVIDER_UNAVAILABLE", 503, "Voice mode could not connect. Try again in a moment.");
   }
   return await response.json().catch(() => ({})) as Record<string, unknown>;
