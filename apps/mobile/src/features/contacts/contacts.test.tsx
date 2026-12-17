@@ -39,7 +39,7 @@ const omar: MobileContact = {
 };
 const lead = (id: string, contact: string | null): MobileLeadSummary => ({
   id, name: "Omar Haddad", phone: null, email: null, status: "QUALIFIED", stage: "Qualified", priority: "NORMAL", assignee: null, interest: null,
-  budget: null, location: null, channel: null, campaign: null, followUpAt: null, createdAt: "2026-12-01T06:00:00.000Z", archived: false, contactId: contact,
+  budget: null, location: null, channel: null, campaign: null, followUpAt: null, createdAt: "2026-12-01T06:00:00.000Z", archived: false, contactId: contact, topBudget: null,
 });
 const page = (contacts: MobileContact[], total = contacts.length): MobileContactList => ({ companyId: "c1", role: "AGENT", contacts, total, page: 1, hasNext: false });
 

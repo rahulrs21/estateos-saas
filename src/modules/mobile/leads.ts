@@ -48,8 +48,23 @@ export const mobileLeadSummarySchema = z.object({
   archived: z.boolean(),
   /** The lead's contact (dashed form), so a contact's screen can list its leads. Added 2026-12-17. */
   contactId: text.optional().default(null),
+  /** The top of the budget (max, else min) with its currency, for pipeline column values. Added 2026-12-17. */
+  topBudget: z.object({ amount: z.number().nonnegative(), currency: z.string() }).nullable().optional().default(null),
 });
 export type MobileLeadSummary = z.infer<typeof mobileLeadSummarySchema>;
+
+const compactNumber = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+
+/**
+ * A pipeline column's value, as the web's kanban works it out: the sum of each lead's top budget,
+ * shown only when the column's budgets share one currency ("AED 12.4M"). Null when no lead has a
+ * budget or the currencies differ.
+ */
+export function pipelineColumnValue(leads: readonly Pick<MobileLeadSummary, "topBudget">[]): string | null {
+  const values = leads.flatMap(lead => (lead.topBudget ? [lead.topBudget] : []));
+  if (!values.length || new Set(values.map(value => value.currency)).size > 1) return null;
+  return `${values[0]!.currency} ${compactNumber.format(values.reduce((sum, value) => sum + value.amount, 0))}`;
+}
 
 /** GET /api/mobile/leads: one page of leads, with what the filters offer. */
 export const mobileLeadListSchema = z.object({
@@ -157,6 +172,7 @@ function summary(lead: LeadRecord): MobileLeadSummary {
     createdAt: lead.createdAt,
     archived: Boolean(lead.archivedAt),
     contactId: lead.contactId ? canonicalUuid(lead.contactId) : null,
+    topBudget: (lead.budgetMax ?? lead.budgetMin) != null ? { amount: (lead.budgetMax ?? lead.budgetMin)!, currency: lead.currency || "AED" } : null,
   };
 }
 

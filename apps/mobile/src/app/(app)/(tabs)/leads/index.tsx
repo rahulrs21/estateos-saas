@@ -84,6 +84,7 @@ export default function LeadsScreen() {
         subtitle={metrics ? `${countOf(metrics.total, "lead")} · ${metrics.new.toLocaleString("en-GB")} new` : " "}
         actions={(
           <>
+            <HeroButton symbol="chart" label="Pipeline" onPress={() => router.push("/pipeline")} />
             <HeroButton symbol="filter" label={quickLabel ? `Filter, ${quickLabel}` : "Filter"} active={Boolean(quick)} onPress={pickFilter} />
             <HeroButton symbol="plus" label="New lead" onPress={() => router.push("/new-lead")} />
           </>

@@ -136,7 +136,7 @@ export function OverviewCard({ dashboard, onPickRange }: { dashboard: MobileDash
             key={metric.label}
             accessibilityRole="button"
             accessibilityLabel={[metric.label, metric.value, metric.caption].filter(Boolean).join(", ")}
-            onPress={() => router.navigate("/leads")}
+            onPress={() => router.push("/pipeline")}
             style={[styles.metric, index > 0 ? [styles.metricDivider, { borderLeftColor: colors.separator }] : null]}
           >
             <Text variant="footnote" color="secondaryLabel" numberOfLines={1}>{metric.label}</Text>

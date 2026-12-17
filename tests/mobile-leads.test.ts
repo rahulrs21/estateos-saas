@@ -52,6 +52,7 @@ test("GET /api/mobile/leads carries one page, the filters, and matches the app's
     campaign: "Winter launch", followUpAt: "2026-12-12T08:00:00.000Z", createdAt: "2026-12-01T06:00:00.000Z", archived: false,
     // The database form (no dashes) comes out dashed, as every mobile id does.
     contactId: "77777777-7777-4777-8777-777777777777",
+    topBudget: { amount: 1500000, currency: "AED" },
   });
   assert.ok(!JSON.stringify(view).includes("private contact note"), "contact notes stay on the server");
 });
@@ -163,4 +164,12 @@ test("an app on this version still reads a server without the list budget (field
   const parsed = mobileLeadListSchema.parse({ companyId: company, membershipId: member, role: "AGENT", leads: [older], total: 1, page: 1, hasNext: false, metrics: { total: 1, new: 0, qualified: 0, won: 0 }, stages: [], assignees: [] });
   assert.equal(parsed.leads[0]?.budget, null);
   assert.equal(parsed.leads[0]?.location, null);
+});
+
+test("a pipeline column's value sums the top budgets, only when they share one currency", async () => {
+  const { pipelineColumnValue } = await import("../src/modules/mobile/leads");
+  assert.equal(pipelineColumnValue([{ topBudget: { amount: 1500000, currency: "AED" } }, { topBudget: { amount: 2250000, currency: "AED" } }, { topBudget: null }]), "AED 3.8M");
+  assert.equal(pipelineColumnValue([{ topBudget: { amount: 1500000, currency: "AED" } }, { topBudget: { amount: 400000, currency: "USD" } }]), null);
+  assert.equal(pipelineColumnValue([{ topBudget: null }]), null);
+  assert.equal(pipelineColumnValue([]), null);
 });

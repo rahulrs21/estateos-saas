@@ -38,7 +38,7 @@ const leadPage: MobileLeadList = {
   companyId: "c1", membershipId: "44444444-4444-4444-8444-444444444444", role: "AGENT", total: 1, page: 1, hasNext: false,
   metrics: { total: 1, new: 0, qualified: 0, won: 0 }, stages: [], assignees: [],
   leads: [{ id: "33333333-3333-4333-8333-333333333333", name: "Huda Al Kaabi", phone: null, email: null, status: "VIEWING_COMPLETED", stage: "Viewed", priority: "NORMAL",
-    assignee: null, interest: null, budget: "AED 2.25M – 3.23M", location: "Yas Island", channel: null, campaign: null, followUpAt: null, createdAt: "2026-11-17T08:00:00.000Z", archived: false, contactId: null }],
+    assignee: null, interest: null, budget: "AED 2.25M – 3.23M", location: "Yas Island", channel: null, campaign: null, followUpAt: null, createdAt: "2026-11-17T08:00:00.000Z", archived: false, contactId: null, topBudget: null }],
 };
 jest.mock("@/api/leads", () => ({
   ...jest.requireActual("@/api/leads"),
