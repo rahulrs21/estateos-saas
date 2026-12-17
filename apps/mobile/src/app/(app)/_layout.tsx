@@ -91,6 +91,7 @@ function Workspace() {
             <Stack.Screen name="contacts" options={{ ...pushOptions(colors), title: "Contacts", headerShown: false }} />
             <Stack.Screen name="contact/[contactId]" options={{ ...pushOptions(colors), title: "Contact", headerShown: false }} />
             <Stack.Screen name="projects" options={{ ...pushOptions(colors), title: "Projects", headerShown: false }} />
+            <Stack.Screen name="email/[conversationId]/[messageId]" options={{ ...pushOptions(colors), title: "Email", headerShown: false }} />
             <Stack.Screen name="project/[projectId]" options={{ ...pushOptions(colors), title: "Project", headerShown: false }} />
             <Stack.Screen name="developer/[developerId]" options={{ ...pushOptions(colors), title: "Developer", headerShown: false }} />
             <Stack.Screen name="pipeline" options={{ ...pushOptions(colors), title: "Pipeline", headerShown: false }} />

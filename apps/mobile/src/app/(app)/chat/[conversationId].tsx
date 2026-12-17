@@ -112,12 +112,12 @@ function Thread({ data }: { data: MobileConversation }) {
     : details;
 
   const renderItem = useCallback(({ item }: { item: ThreadRow }) => (item.kind === "message"
-    ? <ChatMessage message={item.message} status={item.status} conversationId={conversation.id} onOpenFile={openFile} onOpenPhoto={openPhoto} />
+    ? <ChatMessage message={item.message} status={item.status} conversationId={conversation.id} email={conversation.channel === "EMAIL"} onOpenFile={openFile} onOpenPhoto={openPhoto} />
     : (
       <View style={[styles.dayPill, { backgroundColor: colors.circleFill }]}>
         <Text variant="caption" color="tint" weight="600" accessibilityRole="header">{item.label}</Text>
       </View>
-    )), [colors.circleFill, conversation.id, openFile, openPhoto]);
+    )), [colors.circleFill, conversation.channel, conversation.id, openFile, openPhoto]);
 
   return (
     <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.groupedBackground }]} behavior={Platform.OS === "ios" ? "padding" : undefined}>

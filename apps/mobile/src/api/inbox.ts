@@ -48,6 +48,7 @@ export const inboxKeys = {
   list: (companyId: string, filters: InboxFilters) => [companyId, "inbox", "list", filters] as const,
   conversation: (companyId: string, id: string) => [companyId, "inbox", "conversation", id] as const,
   messages: (companyId: string, id: string) => [companyId, "inbox", "messages", id] as const,
+  emailHtml: (companyId: string, id: string, messageId: string) => [companyId, "inbox", "email-html", id, messageId] as const,
 };
 
 export const isConversationId = isLeadId;
@@ -346,3 +347,18 @@ export function useFileSource(path: string | null) {
 
 /** The web's limit for a reply (MAX_OUTBOUND_CHARS). */
 export const MAX_REPLY_LENGTH = 4000;
+
+/** An email's formatted version, cleaned on the server (the web's own read; null when it has none). */
+export const emailHtmlSchema = z.object({ html: z.string().nullable(), removed: z.boolean() });
+
+export function useEmailHtml(companyId: string, conversationId: string, messageId: string) {
+  const { api } = useSession();
+  return useQuery({
+    queryKey: inboxKeys.emailHtml(companyId, conversationId, messageId),
+    enabled: isConversationId(conversationId) && isConversationId(messageId),
+    // An email's content does not change once received.
+    staleTime: Infinity,
+    queryFn: ({ signal }) =>
+      api.request(`/api/inbox/conversations/${conversationId}/messages/${messageId}/html`, { schema: emailHtmlSchema, signal, organizationId: companyId }),
+  });
+}

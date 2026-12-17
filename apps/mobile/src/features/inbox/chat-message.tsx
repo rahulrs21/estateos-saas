@@ -1,5 +1,6 @@
 import { formatDubaiTime } from "@estateos/shared/leads";
 import type { MobileMessage } from "@estateos/shared/mobile";
+import { router } from "expo-router";
 import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -11,6 +12,7 @@ import { PRESSED_OPACITY } from "@/theme/tokens";
 
 import { AttachmentImage, isPhoto } from "./attachment-image";
 import { formatSize, messageBody } from "./chat-model";
+import { canShowFormattedEmail } from "./email-web-view";
 
 type Attachment = MobileMessage["attachments"][number];
 
@@ -19,8 +21,10 @@ type Attachment = MobileMessage["attachments"][number];
  * on the right, up to 75% wide, rounded 20 with a tail corner. Photos show inline; other files open
  * in the phone's viewer.
  */
-export const ChatMessage = memo(function ChatMessage({ message, status, conversationId, onOpenFile, onOpenPhoto }: {
+export const ChatMessage = memo(function ChatMessage({ message, status, conversationId, email = false, onOpenFile, onOpenPhoto }: {
   message: MobileMessage;
+  /** The conversation is email: an incoming message can be opened as it was laid out. */
+  email?: boolean;
   /** Under the bubble: "Delivered", "Read", "Not Delivered". */
   status: string | null;
   conversationId: string;
@@ -41,6 +45,8 @@ export const ChatMessage = memo(function ChatMessage({ message, status, conversa
   }
 
   const body = messageBody(message);
+  // Emails received before the layout was kept are fetched from the mailbox the first time they open.
+  const formatted = canShowFormattedEmail() && !message.redacted && (message.hasHtml || (email && !outgoing));
   const ink = outgoing ? colors.onTint : colors.label;
   const fill = outgoing ? [bubbleShape.outgoing, { backgroundColor: colors.tint }] : [bubbleShape.incoming, incoming];
   const label = [outgoing ? `You${message.author ? ` (${message.author})` : ""}` : "Customer", body, ...message.attachments.map(file => `attachment ${file.fileName}`), time, status].filter(Boolean).join(", ");
@@ -74,7 +80,19 @@ export const ChatMessage = memo(function ChatMessage({ message, status, conversa
       {body ? (
         <View style={[bubbleShape.base, fill]}>
           <Text variant="body" selectable style={[{ color: ink }, message.redacted ? styles.redacted : null]}>{body}</Text>
-          {message.hasHtml ? <Text variant="caption" style={{ color: ink, opacity: 0.8 }}>Formatted email; the full version is on the web.</Text> : null}
+          {formatted ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="View email"
+              accessibilityHint="Opens the email as it was sent, with its layout"
+              hitSlop={8}
+              onPress={() => router.push({ pathname: "/email/[conversationId]/[messageId]", params: { conversationId, messageId: message.id } })}
+              style={({ pressed }) => [styles.viewEmail, { borderColor: outgoing ? "rgba(255,255,255,0.4)" : colors.separator }, pressed ? styles.pressed : null]}
+            >
+              <Glyph name="envelope" size={15} color={outgoing ? ink : colors.tint} />
+              <Text variant="footnote" weight="600" style={{ color: outgoing ? ink : colors.tint }}>View email</Text>
+            </Pressable>
+          ) : message.hasHtml ? <Text variant="caption" style={{ color: ink, opacity: 0.8 }}>Formatted email; update the app to see it here.</Text> : null}
         </View>
       ) : null}
       {status ? <Text variant="caption2" color={status === "Not Delivered" ? "destructive" : "secondaryLabel"} style={styles.status}>{status}</Text> : null}
@@ -93,4 +111,5 @@ const styles = StyleSheet.create({
   system: { alignSelf: "center", maxWidth: "85%", marginVertical: 6, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 14, borderCurve: "continuous" },
   center: { textAlign: "center" },
   pressed: { opacity: PRESSED_OPACITY },
+  viewEmail: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", marginTop: 8, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
 });

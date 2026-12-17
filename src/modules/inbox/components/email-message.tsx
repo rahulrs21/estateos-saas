@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { communicationsGet } from "@/modules/communications/client";
 import { formatLeadDate } from "@/modules/leads/components/lead-ui";
+import { emailFrameDocument, hasRemoteEmailContent } from "../email-frame";
 import { DELIVERY_LABELS, type DeliveryStatus } from "../model";
 import type { ConversationView, MessageListView } from "../server/conversations";
 import { ContactAvatar, listTime } from "./inbox-ui";
@@ -24,15 +25,8 @@ import { ContactAvatar, listTime } from "./inbox-ui";
 
 type Message = MessageListView["messages"][number];
 
-const REMOTE = /\s(src|background)\s*=\s*"https?:|url\(\s*['"]?https?:/i;
-
-function frameDocument(html: string, showImages: boolean) {
-  const images = showImages ? "data: cid: https: http:" : "data: cid:";
-  const policy = `default-src 'none'; style-src 'unsafe-inline'; img-src ${images}; font-src data:${showImages ? " https:" : ""}; base-uri 'none'; form-action 'none'`;
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer"><base target="_blank">
-<style>html,body{margin:0;padding:0;background:#ffffff;color:#202124}body{padding:12px 14px;font:14px/1.55 Arial,Helvetica,sans-serif;overflow-wrap:anywhere;word-break:break-word}img{max-width:100%;height:auto}table{max-width:100%}a{color:#1a73e8}pre{white-space:pre-wrap}</style>
-</head><body>${html}</body></html>`;
-}
+// The document and its content policy are shared with the mobile app (../email-frame).
+const frameDocument = (html: string, showImages: boolean) => emailFrameDocument(html, showImages);
 
 /** Smallest scale for a wide email: below this the text is too small to read, and the frame scrolls sideways instead. */
 const MIN_FIT = 0.4;
@@ -94,7 +88,7 @@ type Body = {html: string | null; ready: boolean; showImages: boolean; showText:
 /** The email's content: the cleaned formatted version in its safe frame, or the plain text. */
 function EmailBody({message, fromName, body, conversationId}: {message: Message; fromName: string; body: Body; conversationId: string}) {
   const {html, ready, showImages, showText, setShowImages, setShowText} = body;
-  const remote = Boolean(html && REMOTE.test(html));
+  const remote = hasRemoteEmailContent(html);
   return <>
     {message.contentRedactedAt ? <p className="text-sm italic text-muted-foreground">Removed under the company&apos;s retention period.</p>
       : !ready ? <div className="space-y-2" role="status" aria-label="Loading the email"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-4 w-1/2" /><Skeleton className="h-24 w-full" /></div>
