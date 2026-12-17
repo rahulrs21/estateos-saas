@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import GalleryScreen from "@/app/(app)/gallery";
@@ -8,8 +9,11 @@ import { ActionTile } from "./action-tile";
 import { Monogram } from "./avatar";
 import { Bubble, Composer, SuggestedReplyChip } from "./chat";
 import { GroupedSection } from "./grouped-section";
+import { HeroSearch } from "./hero-header";
 import { ListRow } from "./list-row";
 import { PressScale, splitPressStyle } from "./press-scale";
+import { FieldBox } from "./rich-form";
+import { SearchField } from "./search-field";
 import { Text } from "./text";
 import { DrawnSegmentedControl, SegmentedControl } from "./segmented-control";
 import { StageLabel } from "./stage-label";
@@ -198,5 +202,28 @@ describe("Component gallery", () => {
     await render(<GalleryScreen />);
     expect(mockRedirect).toHaveBeenCalledWith({ href: "/" });
     expect(screen.queryByText("Components")).toBeNull();
+  });
+});
+
+describe("Text fields", () => {
+  // A line height on an Android TextInput (or `lineHeight: undefined` laid over one) stops typed
+  // text from drawing while the placeholder still shows, so no field may carry one.
+  it("never give their text a line height", async () => {
+    await render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <HeroSearch value="Karim" onChangeText={() => undefined} placeholder="Search" accessibilityLabel="Search leads" />
+        <SearchField value="Karim" onChangeText={() => undefined} accessibilityLabel="Search" />
+        <FieldBox label="First name" value="Karim" onChangeText={() => undefined} />
+        <Composer value="Hello" placeholder="Message" accessibilityLabel="Message" onChangeText={() => undefined} onSend={() => undefined} />
+      </SafeAreaProvider>,
+    );
+    const inputs = [...screen.getAllByDisplayValue("Karim"), screen.getByDisplayValue("Hello")];
+    expect(inputs).toHaveLength(4);
+    for (const input of inputs) {
+      const style = StyleSheet.flatten(input.props.style) ?? {};
+      expect("lineHeight" in style).toBe(false);
+      expect(style.fontSize).toBe(17);
+      expect(style.color).toEqual(expect.any(String));
+    }
   });
 });

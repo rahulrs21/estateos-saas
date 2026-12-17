@@ -54,5 +54,5 @@ export function SearchField({ value, onChangeText, placeholder, label, maxLength
 const styles = StyleSheet.create({
   search: { flexDirection: "row", alignItems: "center", gap: spacing[2], paddingHorizontal: spacing[3] + 2, minHeight: 46, overflow: "hidden" },
   onBrand: { minHeight: 50, borderRadius: 18, borderCurve: "continuous", backgroundColor: "#ffffff", shadowColor: "#000000", shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 5, overflow: "visible" },
-  input: { ...typography.body, flex: 1, paddingVertical: spacing[2] },
+  input: { fontSize: typography.body.fontSize, flex: 1, paddingVertical: spacing[2] },
 });

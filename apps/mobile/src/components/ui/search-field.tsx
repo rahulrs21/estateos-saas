@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { useColors } from "@/theme";
-import { radius, size, type } from "@/theme/tokens";
+import { radius, size, inputText } from "@/theme/tokens";
 
 import { Glyph } from "./glyph";
 
@@ -34,7 +34,7 @@ export function SearchField({ value, onChangeText, placeholder = "Search", acces
         onSubmitEditing={onSubmit}
         autoCorrect={false}
         clearButtonMode="never"
-        style={[type.body, styles.input, { color: colors.label }]}
+        style={[inputText, styles.input, { color: colors.label }]}
       />
       {value ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => onChangeText("")}>
@@ -48,5 +48,5 @@ export function SearchField({ value, onChangeText, placeholder = "Search", acces
 const styles = StyleSheet.create({
   field: { height: size.search, borderRadius: radius.search, borderCurve: "continuous", flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8 },
   // Text inputs ignore lineHeight well only without it; the field's height sets the line.
-  input: { flex: 1, minWidth: 0, paddingVertical: 0, lineHeight: undefined },
+  input: { flex: 1, minWidth: 0, paddingVertical: 0 },
 });

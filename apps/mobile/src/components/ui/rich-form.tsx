@@ -7,7 +7,7 @@ import { HeroButton } from "./hero-header";
 import { PressScale } from "./press-scale";
 import { Text } from "./text";
 import { useColors, useScheme } from "@/theme";
-import { PRESSED_OPACITY, radius, type } from "@/theme/tokens";
+import { PRESSED_OPACITY, radius, inputText } from "@/theme/tokens";
 
 /**
  * Rich-look building blocks for forms and settings (New Lead, Book Viewing, Account).
@@ -57,7 +57,7 @@ export function FieldBox({ label, invalid = false, leading, ...props }: InputPro
           {...props}
           accessibilityLabel={props.accessibilityLabel ?? label}
           placeholderTextColor={colors.placeholder}
-          style={[type.body, styles.input, { color: colors.label }]}
+          style={[inputText, styles.input, { color: colors.label }]}
         />
       </View>
     </View>
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   field: { gap: 6 },
   box: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 14, borderCurve: "continuous", borderWidth: 1.5, paddingHorizontal: 14 },
   choice: { justifyContent: "space-between" },
-  input: { flex: 1, minWidth: 0, paddingVertical: 12, lineHeight: undefined },
+  input: { flex: 1, minWidth: 0, paddingVertical: 12 },
   shrink: { flexShrink: 1 },
   pills: { flexDirection: "row", borderRadius: 16, padding: 4, gap: 4 },
   pill: { flex: 1, minHeight: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },

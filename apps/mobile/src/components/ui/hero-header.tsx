@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors, useScheme } from "@/theme";
-import { size, type } from "@/theme/tokens";
+import { inputText, size } from "@/theme/tokens";
 
 import { Glyph, type SymbolName } from "./glyph";
 import { PressScale } from "./press-scale";
@@ -75,7 +75,7 @@ export function HeroSearch({ value, onChangeText, placeholder, accessibilityLabe
         accessibilityLabel={accessibilityLabel}
         returnKeyType="search"
         autoCorrect={false}
-        style={[type.body, styles.input, { color: ink }]}
+        style={[inputText, styles.input, { color: ink }]}
       />
       {value ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => onChangeText("")}>
@@ -94,5 +94,5 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", gap: 10 },
   button: { width: size.touch, height: size.touch, borderRadius: size.touch / 2, alignItems: "center", justifyContent: "center" },
   search: { height: 46, borderRadius: 23, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16 },
-  input: { flex: 1, minWidth: 0, paddingVertical: 0, lineHeight: undefined },
+  input: { flex: 1, minWidth: 0, paddingVertical: 0 },
 });

@@ -12,7 +12,7 @@ import { Photo } from "@/components/ui/photo";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { useColors, useScheme } from "@/theme";
-import { radius, size, type } from "@/theme/tokens";
+import { radius, size, inputText } from "@/theme/tokens";
 
 import { leadRowInitials } from "./leads-model";
 import { activityRows, createdFooter, languageName, type PipelineView } from "./lead-detail-model";
@@ -274,7 +274,7 @@ export function ActivityCard({ lead, timeline, onAddNote, saving, canNote }: {
             onSubmitEditing={submit}
             editable={!saving}
             maxLength={4000}
-            style={[type.body, styles.noteInput, { color: colors.label }]}
+            style={[inputText, styles.noteInput, { color: colors.label }]}
           />
           {note.trim() ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Save note" onPress={submit} disabled={saving} hitSlop={8} style={[styles.noteSend, { backgroundColor: colors.tint }]}>
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
   match: { flexDirection: "row", alignItems: "center", gap: 12 },
   arrow: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   noteBox: { flexDirection: "row", alignItems: "center", borderRadius: 22, paddingLeft: 16, paddingRight: 4, minHeight: 44 },
-  noteInput: { flex: 1, minWidth: 0, paddingVertical: 10, lineHeight: undefined },
+  noteInput: { flex: 1, minWidth: 0, paddingVertical: 10 },
   noteSend: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", margin: 5 },
   noteMic: { width: size.touch, height: size.touch, alignItems: "center", justifyContent: "center" },
   event: { flexDirection: "row", gap: 12 },

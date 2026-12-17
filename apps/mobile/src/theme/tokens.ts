@@ -192,6 +192,13 @@ export const type = {
 } as const satisfies Record<string, TextStyle>;
 export type TypeStyle = keyof typeof type;
 
+/**
+ * Text typed into a field: the body size with no line height. A line height (or `lineHeight:
+ * undefined` laid over one) on an Android TextInput can stop typed text from drawing while the
+ * placeholder still shows, so fields take this instead of `type.body`.
+ */
+export const inputText = { fontSize: type.body.fontSize, fontWeight: type.body.fontWeight } as const satisfies TextStyle;
+
 export const space = {
   /** Screen side padding. */
   screen: 16,

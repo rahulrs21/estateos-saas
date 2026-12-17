@@ -65,6 +65,6 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldPro
 const styles = StyleSheet.create({
   wrapper: { gap: spacing[1] + 2 },
   field: { minHeight: minTouchTarget + 4, borderWidth: 1, borderRadius: radius.lg, flexDirection: "row", alignItems: "center" },
-  input: { ...typography.bodyLarge, flex: 1, paddingHorizontal: spacing[4], paddingVertical: spacing[3] },
+  input: { fontSize: typography.bodyLarge.fontSize, flex: 1, paddingHorizontal: spacing[4], paddingVertical: spacing[3] },
   reveal: { paddingHorizontal: spacing[3], minHeight: minTouchTarget, justifyContent: "center" },
 });

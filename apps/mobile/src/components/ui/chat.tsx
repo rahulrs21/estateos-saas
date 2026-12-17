@@ -3,7 +3,7 @@ import type { ComponentRef, Ref } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { useColors, useScheme } from "@/theme";
-import { PRESSED_OPACITY, hairline, radius, type } from "@/theme/tokens";
+import { PRESSED_OPACITY, hairline, radius, inputText } from "@/theme/tokens";
 
 import { Glyph } from "./glyph";
 import { Photo } from "./photo";
@@ -164,7 +164,7 @@ export function Composer({ value, onChangeText, placeholder, accessibilityLabel,
       placeholderTextColor={colors.placeholder}
       accessibilityLabel={accessibilityLabel}
       multiline
-      style={[type.body, styles.input, { color: colors.label }]}
+      style={[inputText, styles.input, { color: colors.label }]}
     />
   );
   const mic = onMic ? (
@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
   replyChip: { height: 40, borderRadius: 20, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   shrink: { flexShrink: 1 },
   suggestion: { height: 36, borderRadius: 18, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", flexShrink: 0 },
-  input: { flex: 1, minWidth: 0, paddingTop: 7, paddingBottom: 7, maxHeight: 120, lineHeight: undefined },
+  input: { flex: 1, minWidth: 0, paddingTop: 7, paddingBottom: 7, maxHeight: 120 },
   iconButton: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   aiBox: { flexDirection: "row", alignItems: "flex-end", gap: 6, borderRadius: 26, borderCurve: "continuous", paddingVertical: 6, paddingRight: 6, paddingLeft: 18 },
   chatRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },

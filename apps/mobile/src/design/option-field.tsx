@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   sheet: { flex: 1 },
   sheetHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing[4], paddingVertical: spacing[4], borderBottomWidth: StyleSheet.hairlineWidth },
   search: { flexDirection: "row", alignItems: "center", gap: spacing[2], margin: spacing[4], marginBottom: spacing[2], paddingHorizontal: spacing[3], borderRadius: radius.lg, minHeight: 40 },
-  searchInput: { ...typography.body, flex: 1, paddingVertical: spacing[2] },
+  searchInput: { fontSize: typography.body.fontSize, flex: 1, paddingVertical: spacing[2] },
   option: { flexDirection: "row", alignItems: "center", gap: spacing[3], minHeight: minTouchTarget + 8, paddingHorizontal: spacing[4], borderBottomWidth: StyleSheet.hairlineWidth },
   empty: { padding: spacing[4] },
 });

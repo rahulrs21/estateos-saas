@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   header: { padding: spacing[4], gap: spacing[3] },
   search: { flexDirection: "row", alignItems: "center", gap: spacing[2], paddingHorizontal: spacing[3], borderRadius: radius.lg, minHeight: 44 },
-  input: { ...typography.body, flex: 1, paddingVertical: spacing[2] },
+  input: { fontSize: typography.body.fontSize, flex: 1, paddingVertical: spacing[2] },
   spinner: { margin: spacing[6] },
   row: { flexDirection: "row", alignItems: "center", gap: spacing[3], minHeight: minTouchTarget + 16, paddingHorizontal: spacing[4], borderBottomWidth: StyleSheet.hairlineWidth },
   text: { flex: 1, minWidth: 0 },
