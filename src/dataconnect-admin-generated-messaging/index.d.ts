@@ -4604,6 +4604,18 @@ export interface MetaLeadForm_Key {
   __typename?: 'MetaLeadForm_Key';
 }
 
+export interface NotifyAiCallTestResultData {
+  notification: InAppNotification_Key;
+}
+
+export interface NotifyAiCallTestResultVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  notificationId: UUIDString;
+  title: string;
+  body: string;
+}
+
 export interface OpenInboxAttachmentData {
   file?: {
     conversation?: {
@@ -5869,6 +5881,11 @@ export function aiCallTestForProviderCall(vars: AiCallTestForProviderCallVariabl
 export function completeAiCallTestCall(dc: DataConnect, vars: CompleteAiCallTestCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CompleteAiCallTestCallData>>;
 /** Generated Node Admin SDK operation action function for the 'CompleteAiCallTestCall' Mutation. Allow users to pass in custom DataConnect instances. */
 export function completeAiCallTestCall(vars: CompleteAiCallTestCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CompleteAiCallTestCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'NotifyAiCallTestResult' Mutation. Allow users to execute without passing in DataConnect. */
+export function notifyAiCallTestResult(dc: DataConnect, vars: NotifyAiCallTestResultVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<NotifyAiCallTestResultData>>;
+/** Generated Node Admin SDK operation action function for the 'NotifyAiCallTestResult' Mutation. Allow users to pass in custom DataConnect instances. */
+export function notifyAiCallTestResult(vars: NotifyAiCallTestResultVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<NotifyAiCallTestResultData>>;
 
 /** Generated Node Admin SDK operation action function for the 'ExpediteAiCallJob' Mutation. Allow users to execute without passing in DataConnect. */
 export function expediteAiCallJob(dc: DataConnect, vars: ExpediteAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ExpediteAiCallJobData>>;

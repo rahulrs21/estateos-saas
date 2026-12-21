@@ -317,6 +317,20 @@ mutation CompleteAiCallTestCall($organizationId: UUID!, $id: UUID!, $resultJson:
   aiCallTestCall_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: "PLACED"}}}, data: {status: "DONE", resultJson: $resultJson, completedAt_expr: "request.time"})
 }
 
+# Tells the member who placed a "Test call to my phone" what the AI captured (server only, after
+# CompleteAiCallTestCall). The ID is derived from the test, so a repeated delivery changes nothing.
+mutation NotifyAiCallTestResult($organizationId: UUID!, $id: UUID!, $notificationId: UUID!, $title: String!, $body: String!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    test: aiCallTestCall(key: {organizationId: $organizationId, id: $id}) @check(expr: "this != null", message: "AI_CALL_TEST_NOT_FOUND") {createdByUid}
+  }
+  member: query @redact {
+    membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "response.before.test.createdByUid"}, status: {eq: ACTIVE}}})
+      @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id}
+  }
+  notification: inAppNotification_upsert(data: {organizationId: $organizationId, id: $notificationId, audience: MEMBER, recipientMembershipId_expr: "response.member.membership.id",
+    type: AI_CALL, title: $title, body: $body, actorUid_expr: "response.before.test.createdByUid"})
+}
+
 # Development only (the server checks devToolsEnabled): bring a scheduled AI call forward to now, so the
 # simulator can be tried outside calling hours. Real calls never use it.
 mutation ExpediteAiCallJob($organizationId: UUID!, $id: UUID!) @auth(level: NO_ACCESS) @transaction {

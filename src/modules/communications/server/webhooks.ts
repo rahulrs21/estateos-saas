@@ -169,9 +169,18 @@ async function applyAiCallAnalysis(organizationId: string, connectionId: string,
     // An administrator's "Test call to my phone": no call record, only the result for the settings page.
     const test = (await sdk.aiCallTestForProviderCall(dc, {organizationId, providerConnectionId: connectionId, providerCallId: event.providerCallId})).data.tests[0];
     if (!test) return ["UNMATCHED", null];
-    const {testResultJson} = await import("@/modules/ai-calls/server/test-result");
+    const {testNotification, testResultJson} = await import("@/modules/ai-calls/server/test-result");
     await sdk.completeAiCallTestCall(dc, {organizationId, id: test.id, resultJson: testResultJson(event.analysis ?? {})});
-    return [test.status === "PLACED" ? "APPLIED" : "NO_CHANGE", null];
+    if (test.status !== "PLACED") return ["NO_CHANGE", null];
+    // Tell the member who placed the test what the AI captured. The result is already stored, so a failure here is only logged.
+    try {
+      const {stableUuid} = await import("@/modules/automations/ids");
+      const notification = testNotification(event.analysis ?? {});
+      await sdk.notifyAiCallTestResult(dc, {organizationId, id: test.id, notificationId: stableUuid("ai-call-test-notification", organizationId, test.id), ...notification});
+    } catch (error) {
+      log("ai_test_notification_failed", {organizationId, testId: test.id, message: error instanceof Error ? error.message.slice(0, 200) : "unknown"});
+    }
+    return ["APPLIED", null];
   }
   if (call.source !== "AI_AGENT") return ["NOT_ELIGIBLE", call.id];
   const job = (await sdk.aiCallJobForCall(dc, {organizationId, callRecordId: call.id})).data.jobs[0];

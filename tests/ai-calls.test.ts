@@ -4,10 +4,10 @@ import { DEFAULT_RULES, type CommunicationRules } from "../src/modules/communica
 import { analysisFromProvider } from "../src/modules/ai-calls/analysis";
 import { aiCallBlocker, decideAiCall, type AiCallFacts } from "../src/modules/ai-calls/eligibility";
 import { AI_CALL_LIVE_ATTESTATION, aiCallSetupSteps, DEFAULT_AI_CALL_SETTINGS, isLiveAttested, settingsFrom, type AiCallSetupFacts } from "../src/modules/ai-calls/model";
-import { RETELL_AGENT_PROMPT, RETELL_AGENT_SETTINGS, RETELL_POST_CALL_FIELDS } from "../src/modules/ai-calls/retell-prompt";
+import { RETELL_AGENT_PROMPT, RETELL_AGENT_SETTINGS, RETELL_END_CALL_DESCRIPTION, RETELL_POST_CALL_FIELDS } from "../src/modules/ai-calls/retell-prompt";
 import { planOutcome } from "../src/modules/ai-calls/outcomes";
 import {
-  normalizeBedrooms, normalizePropertyType, normalizeTransactionType, parseBudget, planRequirementWrites, requirementsFromAnalysis, suggestionValue,
+  describeRequirements, normalizeBedrooms, normalizePropertyType, normalizeTransactionType, parseBudget, planRequirementWrites, requirementsFromAnalysis, suggestionValue,
   type LeadRequirementValues,
 } from "../src/modules/ai-calls/requirements";
 import { aiCallWindow, checkCallbackTime, firstAttemptDue, isWithinAiCallHours, nextAiCallTime } from "../src/modules/ai-calls/schedule";
@@ -309,4 +309,57 @@ test("the Retell agent prompt keeps the call short and keeps every safety rule",
   const analysis = analysisFromProvider({call_status: "ended", disconnection_reason: "agent_hangup", duration_ms: 150_000, custom_analysis_data: answers});
   assert.equal(analysis.outcome, "REQUIREMENTS_CAPTURED");
   assert.deepEqual(analysis.requirements, {transactionType: "BUY", preferredLocation: "Dubai Marina", bedroomPreference: "2", budgetMin: 2_000_000, budgetMax: 3_000_000});
+});
+
+test("a misheard \"2 BHK\" (\"two PSK\") is bedrooms, never a project", () => {
+  // The 2026-12-21 UAE test call: Retell wrote "2 BHK" as "two PSK" and put "PSK" in project_mentioned.
+  assert.deepEqual(requirementsFromAnalysis({transaction_type: "buy", preferred_location: "Dubai Marina", project_mentioned: "two PSK"}),
+    {transactionType: "BUY", preferredLocation: "Dubai Marina", bedroomPreference: "2"});
+  assert.deepEqual(requirementsFromAnalysis({project_mentioned: "PSK"}), {}, "a lone mishearing is dropped");
+  for (const heard of ["2 BHK", "2 bhk", "2 B H K", "2 BSK", "2 PHK"]) assert.equal(requirementsFromAnalysis({project_mentioned: heard}).bedroomPreference, "2", heard);
+  assert.equal(requirementsFromAnalysis({bedrooms: "3", project_mentioned: "2 BHK"}).bedroomPreference, "3", "the bedrooms field wins");
+  assert.equal(normalizeBedrooms("two PSK"), "2");
+  assert.deepEqual(requirementsFromAnalysis({project_mentioned: "Marina Gate"}), {projectMentioned: "Marina Gate"}, "a real project name is kept");
+});
+
+test("what the client said is summed up in one line", () => {
+  assert.equal(describeRequirements({transactionType: "BUY", preferredLocation: "Dubai Marina", bedroomPreference: "2", propertyType: "APARTMENT", budgetMin: 2_000_000, budgetMax: 2_500_000}),
+    "Buy · Dubai Marina · 2 bedrooms · Apartment · AED 2M-2.5M");
+  assert.equal(describeRequirements({transactionType: "RENT", bedroomPreference: "1", budgetMax: 90_000}), "Rent · 1 bedroom · Up to AED 90K");
+  assert.equal(describeRequirements({bedroomPreference: "Studio", budgetMin: 800_000, budgetMax: 800_000, financing: "CASH"}), "Studio · AED 800K · Cash");
+  assert.equal(describeRequirements({}), "");
+});
+
+test("the agent's notification says what the client told the AI", () => {
+  const captured = planOutcome({now, attempt: 1, settings, rules, lead: emptyLead,
+    analysis: analysis({outcome: "REQUIREMENTS_CAPTURED", requirements: {transactionType: "BUY", preferredLocation: "Dubai Marina", bedroomPreference: "2"}})});
+  assert.equal(captured.notification.body, "The client said: Buy · Dubai Marina · 2 bedrooms.");
+  const differs = planOutcome({now, attempt: 1, settings, rules, lead: {...emptyLead, preferredLocation: "JVC"},
+    analysis: analysis({outcome: "REQUIREMENTS_CAPTURED", requirements: {preferredLocation: "Dubai Marina"}})});
+  assert.match(differs.notification.body, /The client said: Dubai Marina\. Some answers differ from the lead/);
+  const confused = planOutcome({now, attempt: 1, settings, rules, lead: emptyLead, analysis: analysis({outcome: "WANTS_PERSON"})});
+  assert.equal(confused.urgent, true);
+  assert.match(confused.notification.body, /Call the lead now/);
+  const callback = planOutcome({now, attempt: 1, settings, rules, lead: emptyLead,
+    analysis: analysis({outcome: "CALLBACK_REQUESTED", callbackText: "tomorrow", requirements: {preferredLocation: "JVC"}})});
+  assert.match(callback.notification.body, /The client said: JVC\./);
+  assert.ok(captured.notification.body.length <= 500);
+});
+
+test("the member who placed a test call is told what the AI captured", async () => {
+  const { testNotification } = await import("../src/modules/ai-calls/server/test-result");
+  assert.deepEqual(testNotification({call_status: "ended", disconnection_reason: "agent_hangup", duration_ms: 35_000,
+    custom_analysis_data: {outcome: "requirements_captured", transaction_type: "buy", preferred_location: "Dubai Marina", project_mentioned: "two PSK"}}),
+    {title: "AI test call: requirements captured", body: "The client said: Buy · Dubai Marina · 2 bedrooms."});
+  assert.equal(testNotification({call_status: "not_connected", disconnection_reason: "invalid_destination"}).title, "AI test call: call failed");
+});
+
+test("the prompt handles mishearings and hands over to the agent instead of hanging up", () => {
+  for (const text of ["BHK", "PSK", "two-bedroom", "will call you in a moment", "Never end the call because an answer was unexpected", "ask them to confirm"]) {
+    assert.ok(RETELL_AGENT_PROMPT.includes(text), text);
+  }
+  assert.match(RETELL_END_CALL_DESCRIPTION, /Never use it while a question is waiting/);
+  assert.match(RETELL_AGENT_SETTINGS.find(item => item.name === "Boosted keywords")?.value ?? "", /BHK/);
+  assert.match(RETELL_POST_CALL_FIELDS.find(field => field.name === "project_mentioned")?.type ?? "", /Never bedroom words/);
+  assert.match(RETELL_POST_CALL_FIELDS.find(field => field.name === "outcome")?.type ?? "", /could not follow the caller/);
 });

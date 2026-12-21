@@ -271,6 +271,19 @@ export function registerAiCallCases({ sdk, run, forbidden, dc }) {
       const shown = tests.find(item => uuid(item.id) === uuid(id));
       assert.equal(shown.status, "DONE");
       assert.ok(shown.resultJson.includes("callback_requested"), "a repeated delivery never replaces the first result");
+
+      // The member who placed the test (admin-a) is told what the AI captured; nobody else is, and a repeat adds nothing.
+      const notify = {organizationId: f.orgA, id, notificationId: randomUUID(), title: "AI test call: requirements captured", body: "The client said: Buy · Dubai Marina · 2 bedrooms."};
+      await forbidden(sdk.notifyAiCallTestResult, "admin-a", notify);
+      await server(sdk.notifyAiCallTestResult, notify);
+      await server(sdk.notifyAiCallTestResult, notify);
+      const inbox = async uid => (await run(sdk.listInAppNotifications, uid, {organizationId: f.orgA, limit: 50, offset: 0})).notifications.filter(item => uuid(item.id) === uuid(notify.notificationId));
+      const mine = await inbox("admin-a");
+      assert.equal(mine.length, 1);
+      assert.equal(mine[0].type, "AI_CALL");
+      assert.equal(mine[0].body, notify.body);
+      assert.equal((await inbox("owner-a")).length, 0, "only the member who placed the test");
+      await rejectsWith(server(sdk.notifyAiCallTestResult, {...notify, organizationId: f.orgB, notificationId: randomUUID()}), "AI_CALL_TEST_NOT_FOUND");
     });
 
     it("suggestions are decided by people who may edit the lead, once, without breaking the budget order", async () => {
