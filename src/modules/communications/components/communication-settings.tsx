@@ -26,6 +26,8 @@ type Send = (path: string, method: "POST" | "PUT", body: unknown, success: strin
 
 const STATUS_LABELS: Record<string, string> = {NOT_CONFIGURED: "Not configured", CONFIGURED: "Not verified", VERIFIED: "Verified", DISABLED: "Disabled", ERROR: "Verification failed"};
 const LINE_STATUS: Record<string, string> = {PENDING: "Pending", ACTIVE: "Active", DISABLED: "Disabled"};
+/** Where a do-not-call entry came from; anything else was added by an owner or administrator. */
+const SOURCE_LABELS: Record<string, string> = {CALL_OUTCOME: "From a call outcome", AI_CALL: "From an AI call", DNCR_CHECK: "Registry check"};
 const PURPOSES: Record<string, string> = {SALES: "Sales calls", SUPPORT: "Customer service", MARKETING: "Marketing calls", VOICE_ASSISTANT: "Voice assistant / AI calling agent"};
 
 /** A dialog with a form whose values are sent as JSON. */
@@ -276,7 +278,7 @@ function SuppressionsSection({view, send}: {view: SuppressionsView; send: Send})
           <td className="py-2.5 pr-3 pl-5 font-medium tabular-nums whitespace-nowrap">{displayNumber(item.normalizedNumber)}</td>
           <td className="py-2.5 pr-3"><Badge variant={item.scope === "ALL" ? "destructive" : "secondary"}>{item.scope === "ALL" ? "No calls" : "No marketing calls"}</Badge></td>
           <td className="py-2.5 pr-3 text-muted-foreground">{SUPPRESSION_REASON_LABELS[item.reason as keyof typeof SUPPRESSION_REASON_LABELS] ?? item.reason}
-            <span className="block text-xs">{item.source === "CALL_OUTCOME" ? "From a call outcome" : item.source === "DNCR_CHECK" ? "Registry check" : "Added by an administrator"}</span></td>
+            <span className="block text-xs">{SOURCE_LABELS[item.source] ?? "Added by an administrator"}</span></td>
           <td className="py-2.5 pr-3 text-muted-foreground whitespace-nowrap">{formatLeadDate(item.createdAt, true)}{item.createdBy && <span className="block text-xs">{item.createdBy.displayName}</span>}</td>
           <td className="py-2.5 pr-5 text-right">
             <FormDialog trigger="Withdraw" title="Withdraw from the list" description="The number can be called again. The entry is kept with your reason." submitLabel="Withdraw"
