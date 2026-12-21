@@ -295,7 +295,7 @@ test("the AI calling checklist ticks each step and is ready only when all are do
 test("the Retell agent prompt keeps the call short and keeps every safety rule", () => {
   for (const rule of ["you are an AI assistant", "Never quote prices", "not to be called", "speak to a person", "not the person you asked for"]) assert.ok(RETELL_AGENT_PROMPT.includes(rule), rule);
   assert.match(RETELL_AGENT_PROMPT, /under three minutes/);
-  for (const variable of ["{{agency_name}}", "{{first_name}}", "{{agent_name}}", "{{current_time_local}}", "{{calling_hours}}", "{{known_location}}", "{{known_bedrooms}}", "{{known_budget}}"]) {
+  for (const variable of ["{{agency_name}}", "{{first_name}}", "{{agent_reference}}", "{{current_time_local}}", "{{calling_hours}}", "{{known_location}}", "{{known_bedrooms}}", "{{known_budget}}"]) {
     assert.ok(RETELL_AGENT_PROMPT.includes(variable), variable);
   }
   assert.equal(RETELL_AGENT_SETTINGS.find(item => item.name === "Maximum call duration")?.value, "3 minutes");
@@ -355,11 +355,59 @@ test("the member who placed a test call is told what the AI captured", async () 
 });
 
 test("the prompt handles mishearings and hands over to the agent instead of hanging up", () => {
-  for (const text of ["BHK", "PSK", "two-bedroom", "will call you in a moment", "Never end the call because an answer was unexpected", "ask them to confirm"]) {
+  for (const text of ["BHK", "PSK", "two-bedroom", "will contact you shortly", "Never end the call because an answer was unexpected", "ask them to confirm"]) {
     assert.ok(RETELL_AGENT_PROMPT.includes(text), text);
   }
   assert.match(RETELL_END_CALL_DESCRIPTION, /Never use it while a question is waiting/);
   assert.match(RETELL_AGENT_SETTINGS.find(item => item.name === "Boosted keywords")?.value ?? "", /BHK/);
   assert.match(RETELL_POST_CALL_FIELDS.find(field => field.name === "project_mentioned")?.type ?? "", /Never bedroom words/);
   assert.match(RETELL_POST_CALL_FIELDS.find(field => field.name === "outcome")?.type ?? "", /could not follow the caller/);
+});
+
+test("a connected call where the client never spoke is no answer, so it is retried, never \"not interested\"", async () => {
+  const { retellAdapter } = await import("../src/modules/communications/providers/retell");
+  // The 2026-12-21 1:41 PM call: answered silently, ended on inactivity, and Retell's model labelled it not_interested.
+  const silent = (extra: Record<string, unknown> = {}) => JSON.stringify({event: "call_analyzed", call: {
+    call_id: "call_silent1", call_type: "phone_call", agent_id: "agent_xyz789", direction: "outbound", call_status: "ended", disconnection_reason: "inactivity",
+    start_timestamp: 1_764_590_000_000, end_timestamp: 1_764_590_040_000, duration_ms: 40_000,
+    transcript_object: [{role: "agent", content: "Hi, this is the virtual assistant."}, {role: "agent", content: "Faza, is now a good time?"}],
+    call_analysis: {call_summary: "The user did not respond.", custom_analysis_data: {outcome: "not_interested", summary: "The user did not respond."}}, ...extra,
+  }});
+  const parse = (body: string) => retellAdapter.parseWebhook({rawBody: body, contentType: "application/json", signature: null, url: "https://app.example.test/x"})[0];
+  const event = parse(silent());
+  assert.equal(event.analysis?.caller_spoke, false);
+  assert.equal(JSON.stringify(event.analysis).includes("good time"), false, "only the yes/no is kept, never the words");
+  assert.equal(analysisFromProvider(event.analysis ?? {}).outcome, "NO_ANSWER");
+  const plan = planOutcome({now, attempt: 1, settings, rules, lead: emptyLead, analysis: analysisFromProvider(event.analysis ?? {})});
+  assert.ok(plan.retryAt, "the AI tries again");
+  assert.equal(plan.suppression, null, "the number is not put on any do-not-call list");
+
+  // A caller who did speak keeps the AI's outcome.
+  const spoke = parse(silent({transcript_object: [{role: "agent", content: "Hi"}, {role: "user", content: "Not interested, thanks."}], disconnection_reason: "agent_hangup"}));
+  assert.equal(spoke.analysis?.caller_spoke, true);
+  assert.equal(analysisFromProvider(spoke.analysis ?? {}).outcome, "NOT_INTERESTED");
+  // No transcript at all: an inactivity ending with nothing captured is still no answer.
+  assert.equal(analysisFromProvider({call_status: "ended", disconnection_reason: "inactivity", custom_analysis_data: {outcome: "not_interested"}}).outcome, "NO_ANSWER");
+  assert.equal(analysisFromProvider({call_status: "ended", disconnection_reason: "inactivity", caller_spoke: true, custom_analysis_data: {outcome: "not_interested"}}).outcome, "NOT_INTERESTED");
+});
+
+test("the call opens with a greeting, the client's name and the company, and names the agent clearly", async () => {
+  const { agentReference, buildOpeningLine, DEFAULT_OPENING_LINE, LEGACY_OPENING_LINE, namingVariables, spokenAgencyName, timeGreeting } = await import("../src/modules/ai-calls/opening");
+  assert.equal(spokenAgencyName("Demo Realty (Sample Data)"), "Demo Realty", "bracketed notes are not read out");
+  assert.equal(timeGreeting(dubai("2026-12-21T09:30:00"), "Asia/Dubai"), "Good morning");
+  assert.equal(timeGreeting(dubai("2026-12-21T13:41:00"), "Asia/Dubai"), "Good afternoon");
+  assert.equal(timeGreeting(dubai("2026-12-21T18:05:00"), "Asia/Dubai"), "Good evening");
+  assert.equal(agentReference("Sara", "Demo Realty"), "our agent Sara from Demo Realty");
+  assert.equal(agentReference("", "Demo Realty"), "one of our agents from Demo Realty");
+  const values = {greeting: "Good afternoon", firstName: "Rahul", agency: "Demo Realty", agentName: "Sara"};
+  assert.equal(buildOpeningLine(DEFAULT_OPENING_LINE, values), "Good afternoon Rahul, this is the virtual assistant, an AI, calling from Demo Realty about the property enquiry you sent us.");
+  assert.equal(buildOpeningLine(DEFAULT_OPENING_LINE, {...values, firstName: ""}), "Good afternoon, this is the virtual assistant, an AI, calling from Demo Realty about the property enquiry you sent us.", "no stray space before the comma");
+  assert.equal(buildOpeningLine(LEGACY_OPENING_LINE, values), buildOpeningLine(DEFAULT_OPENING_LINE, values), "the first default text gets the new opening");
+  assert.equal(buildOpeningLine("Hello {{first_name}}, I am an AI assistant for {{agency_name}}. {{agent_name}} asked me to call.", values), "Hello Rahul, I am an AI assistant for Demo Realty. Sara asked me to call.");
+  const sent = namingVariables({now: dubai("2026-12-21T13:41:00"), timeZone: "Asia/Dubai", organizationName: "Demo Realty (Sample Data)", clientFirstName: "Faza", agentFirstName: "Sara", openingLine: LEGACY_OPENING_LINE});
+  assert.deepEqual(sent, {greeting: "Good afternoon", agency_name: "Demo Realty", agent_name: "Sara", agent_reference: "our agent Sara from Demo Realty",
+    disclosure: "Good afternoon Faza, this is the virtual assistant, an AI, calling from Demo Realty about the property enquiry you sent us."});
+  assert.equal(settingsFrom({disclosureText: LEGACY_OPENING_LINE}).disclosureText, DEFAULT_OPENING_LINE);
+  assert.ok(/\bAI\b/.test(DEFAULT_OPENING_LINE), "the default still says it is an AI");
+  assert.match(RETELL_AGENT_PROMPT, /Our agent Sara from \{\{agency_name\}\} will contact you shortly/);
 });

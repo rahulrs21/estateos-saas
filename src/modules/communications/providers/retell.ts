@@ -32,10 +32,20 @@ export function retellEndStatus(reason: string | undefined, answered: boolean): 
 }
 
 /** The parts of a call_analyzed payload the AI calling agent reads (never the transcript or recording URLs). */
+/**
+ * Whether the person on the line said anything, from Retell's transcript turns. Only this yes/no is
+ * kept: the transcript itself is never stored. Null when Retell sent no transcript.
+ */
+function callerSpoke(call: Record<string, unknown>): boolean | null {
+  const turns = Array.isArray(call.transcript_object) ? call.transcript_object as Array<Record<string, unknown>> : null;
+  if (!turns) return null;
+  return turns.some(turn => turn?.role === "user" && typeof turn.content === "string" && turn.content.trim().length > 0);
+}
+
 function retellAnalysis(call: Record<string, unknown>): Record<string, unknown> {
   const analysis = call.call_analysis && typeof call.call_analysis === "object" ? call.call_analysis as Record<string, unknown> : {};
   return {
-    call_status: call.call_status ?? null, disconnection_reason: call.disconnection_reason ?? null, duration_ms: call.duration_ms ?? null,
+    call_status: call.call_status ?? null, disconnection_reason: call.disconnection_reason ?? null, duration_ms: call.duration_ms ?? null, caller_spoke: callerSpoke(call),
     call_summary: analysis.call_summary ?? null, in_voicemail: analysis.in_voicemail ?? null,
     custom_analysis_data: analysis.custom_analysis_data && typeof analysis.custom_analysis_data === "object" ? analysis.custom_analysis_data : {},
     metadata: call.metadata && typeof call.metadata === "object" ? call.metadata : {},

@@ -57,7 +57,7 @@ Create an agent with **Retell LLM** (single prompt).
 | --- | --- |
 | Voice | A natural English voice (ElevenLabs or Cartesia). Listen to a few and choose a calm, professional one. |
 | Language | English |
-| Begin message | `{{disclosure}}` (EstateOS sends the company's opening line, which must say it is an AI) |
+| Begin message | `{{disclosure}}` (EstateOS sends the company's opening line, already filled in, for example "Good afternoon Rahul, this is the virtual assistant, an AI, calling from Demo Realty about the property enquiry you sent us." It must say it is an AI.) |
 | Who speaks first | The agent |
 | Backchannel | On (short "mm-hm" sounds make it sound natural) |
 | Interruption sensitivity | 0.6, so background noise does not cut the AI off |
@@ -83,6 +83,7 @@ It covers, besides the short flow and the safety rules:
 - **Confirming:** when the AI is not sure what it heard, it says its best guess and asks the caller to confirm.
 - **Handing over:** if it cannot follow the caller, it says the agent will call them in a moment and ends the call with outcome `wants_person`. EstateOS then gives the agent an urgent follow-up.
 - **Ending:** never because an answer was unclear, and never while waiting for an answer.
+- **Names:** the agency and the agent are said clearly, always as `{{agent_reference}}` ("Our agent Sara from Demo Realty will contact you shortly"). The greeting and the client's name come first, in the opening line.
 
 ### Post-call analysis fields
 
@@ -119,7 +120,7 @@ Add these under **Post-Call Analysis**. The names must match exactly; EstateOS v
 
 `from_number`, `to_number`, the agent ID, and:
 - `metadata`: the company, the job and the call record IDs. It is echoed back on webhooks but never trusted; EstateOS matches calls by its own records.
-- `retell_llm_dynamic_variables`: `first_name`, `agency_name`, `agent_name`, `project_name`, `property_interest`, `disclosure`, `current_time_local`, `calling_hours`, `known_location`, `known_property_type`, `known_bedrooms`, `known_budget`.
+- `retell_llm_dynamic_variables`: `first_name`, `agency_name` (spoken form, without bracketed notes), `agent_name`, `agent_reference` ("our agent Sara from Demo Realty"), `greeting` ("Good afternoon", by the company's local time), `project_name`, `property_interest`, `disclosure` (the company's opening line with `{{greeting}}`, `{{first_name}}`, `{{agency_name}}` and `{{agent_name}}` already filled), `current_time_local`, `calling_hours`, `known_location`, `known_property_type`, `known_bedrooms`, `known_budget`.
 
 No email address, notes or other customer data is sent.
 

@@ -12,6 +12,7 @@ import { readProviderSecret } from "@/modules/communications/server/providers";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { analysisFromProvider } from "../analysis";
 import { decideAiCall, type AiCallFacts } from "../eligibility";
+import { namingVariables } from "../opening";
 import { AI_CALL_LIMITS, isLiveAttested, settingsFrom, type AiCallSettings } from "../model";
 import { firstAttemptDue } from "../schedule";
 import { AiCallDbError, worker } from "./data";
@@ -198,16 +199,15 @@ async function runJob(organizationId: string, jobId: string, state: WorkerState,
 
   try {
     const agentName = lead.assignedMembership?.userProfile?.displayName ?? "";
+    const clientFirstName = (lead.contact?.fullName ?? lead.fullName).split(/\s+/)[0]?.slice(0, 60) ?? "";
     const {providerCallId} = await ADAPTERS.RETELL.placeAiCall!({externalAccountId: connection!.externalAccountId ?? null}, readProviderSecret(connection!.secretRef)!, {
       from: line!.phoneNumber, to: number!,
       metadata: {organizationId, jobId, callRecordId: callId},
       dynamicVariables: {
-        first_name: (lead.contact?.fullName ?? lead.fullName).split(/\s+/)[0]?.slice(0, 60) ?? "",
-        agency_name: state.organization?.name?.slice(0, 120) ?? "",
-        agent_name: agentName.split(/\s+/)[0]?.slice(0, 60) ?? "",
+        first_name: clientFirstName,
+        ...namingVariables({now, timeZone: rules.timeZone, organizationName: state.organization?.name, clientFirstName, agentFirstName: agentName.split(/\s+/)[0]?.slice(0, 60) ?? "", openingLine: settings.disclosureText}),
         project_name: lead.project?.projectName?.slice(0, 120) ?? "",
         property_interest: lead.propertyInterest?.slice(0, 200) ?? "",
-        disclosure: settings.disclosureText,
         current_time_local: localNowLabel(now, rules.timeZone),
         calling_hours: `${rules.callingWindowStart}-${rules.callingWindowEnd}`,
         known_location: lead.preferredLocation ?? "", known_property_type: lead.propertyType ?? "", known_bedrooms: lead.bedroomPreference ?? "",

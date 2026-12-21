@@ -7,7 +7,7 @@ import { describeRequirements } from "../requirements";
  * uses), never the transcript or the recording address. Parsed again when shown.
  */
 
-const KEPT = ["call_status", "disconnection_reason", "duration_ms", "call_summary", "in_voicemail"] as const;
+const KEPT = ["call_status", "disconnection_reason", "duration_ms", "call_summary", "in_voicemail", "caller_spoke"] as const;
 
 export function testResultJson(analysis: Record<string, unknown>): string {
   const kept: Record<string, unknown> = {};

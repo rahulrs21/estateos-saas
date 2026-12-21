@@ -12,6 +12,7 @@ import { SettingsCard, SettingsRow, SwitchField } from "@/modules/communications
 import { displayNumber } from "@/modules/communications/phone";
 import { formatLeadDate, LeadField, LeadFormMessage, selectClassName, textareaClassName } from "@/modules/leads/components/lead-ui";
 import { AI_CALL_LIMITS, AI_CALL_OUTCOME_LABELS, AI_CALL_SKIP_MESSAGES, AI_CALL_STATUS_LABELS, type AiCallJobStatus, type AiCallOutcome, type AiCallSkipReason } from "../model";
+import { buildOpeningLine, OPENING_PLACEHOLDERS } from "../opening";
 import { REQUIREMENT_FIELD_LABELS } from "../requirements";
 import { RETELL_AGENT_PROMPT, RETELL_AGENT_SETTINGS, RETELL_POST_CALL_FIELDS } from "../retell-prompt";
 import type { getAiCallSettingsView } from "../server/settings";
@@ -161,6 +162,16 @@ function jobLabel(job: View["jobs"][number]) {
   return AI_CALL_STATUS_LABELS[job.status as AiCallJobStatus] ?? job.status;
 }
 
+/** The opening line with its placeholders, and how it sounds for a sample client in the afternoon. */
+function OpeningLineField({id, defaultValue}: {id: string; defaultValue: string}) {
+  const [value, setValue] = useState(defaultValue);
+  const preview = buildOpeningLine(value, {greeting: "Good afternoon", firstName: "Sara", agency: "your company", agentName: "Omar"});
+  return <LeadField id={id} label="What the assistant says first" hint={`Placeholders filled on each call: ${OPENING_PLACEHOLDERS.join(", ")}. The greeting follows the time of day.`}>
+    <textarea id={id} name="disclosureText" required minLength={AI_CALL_LIMITS.disclosureText.min} maxLength={AI_CALL_LIMITS.disclosureText.max} value={value} onChange={event => setValue(event.target.value)} className={textareaClassName} />
+    <p className="rounded-md bg-muted/50 px-3 py-2 text-xs leading-5 text-muted-foreground"><span className="font-medium text-foreground">Sounds like:</span> &ldquo;{preview}&rdquo;</p>
+  </LeadField>;
+}
+
 function SectionLink({onClick, children}: {onClick?: () => void; children: ReactNode}) {
   if (!onClick) return <>{children}</>;
   return <button type="button" onClick={onClick} className="font-medium text-foreground underline underline-offset-4 hover:text-primary">{children}</button>;
@@ -301,9 +312,8 @@ export function AiCallSettingsSection({organizationId, onOpenSection}: {organiza
               <UnitInput unit="minutes" id={`${prefix}-minutes`} name="monthlyMinuteCap" type="number" required min={AI_CALL_LIMITS.monthlyMinuteCap.min} max={AI_CALL_LIMITS.monthlyMinuteCap.max} defaultValue={settings.monthlyMinuteCap} /></LeadField>
           </div>
         </SettingsRow>
-        <SettingsRow title="Opening line" description="Spoken first on every call. It must say the caller is an AI or a virtual assistant.">
-          <LeadField id={`${prefix}-disclosure`} label="What the assistant says first">
-            <textarea id={`${prefix}-disclosure`} name="disclosureText" required minLength={AI_CALL_LIMITS.disclosureText.min} maxLength={AI_CALL_LIMITS.disclosureText.max} defaultValue={settings.disclosureText} className={textareaClassName} /></LeadField>
+        <SettingsRow title="Opening line" description="Spoken first on every call: a greeting, the client's name, your company and that the caller is an AI or a virtual assistant.">
+          <OpeningLineField id={`${prefix}-disclosure`} defaultValue={settings.disclosureText} />
         </SettingsRow>
         <SettingsRow title="Provider and line" description={<>Set up under <SectionLink onClick={openProviders}>Providers and lines</SectionLink>.</>}>
           <div className="grid gap-4 sm:grid-cols-2">

@@ -56,6 +56,10 @@ export function analysisFromProvider(payload: Record<string, unknown>): AiCallAn
   if (NO_ANSWER.has(reason)) return {...base, outcome: "NO_ANSWER"};
   if (reason === "dial_busy") return {...base, outcome: "BUSY"};
   if (reason === "voicemail_reached" || payload.in_voicemail === true) return {...base, outcome: "VOICEMAIL"};
+  // Connected, but nobody spoke (a silenced phone, a carrier filter or an empty voicemail): that is no answer, so the
+  // AI tries again, never "not interested" (the 2026-12-21 call that Retell's model labelled not_interested).
+  if (payload.caller_spoke === false) return {...base, outcome: "NO_ANSWER"};
+  if (reason === "inactivity" && payload.caller_spoke !== true && !hasRequirements(requirements) && !callbackAt && !callbackText) return {...base, outcome: "NO_ANSWER"};
 
   const spoken = typeof custom.outcome === "string" ? SPOKEN_OUTCOMES[custom.outcome.trim().toLowerCase()] : undefined;
   if (spoken) return {...base, outcome: spoken};

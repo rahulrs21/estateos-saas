@@ -3,6 +3,8 @@
  * labels. Pure: used by the server, the worker, the settings form and tests.
  */
 
+import { DEFAULT_OPENING_LINE, LEGACY_OPENING_LINE } from "./opening";
+
 export const AI_CALL_JOB_STATUSES = ["SCHEDULED", "CLAIMED", "CALLING", "DONE", "SKIPPED", "CANCELLED", "FAILED"] as const;
 export type AiCallJobStatus = (typeof AI_CALL_JOB_STATUSES)[number];
 
@@ -100,7 +102,7 @@ export const AI_CALL_LIMITS = {
 export const DEFAULT_AI_CALL_SETTINGS: AiCallSettings = {
   revision: 0, enabled: false, delayMinutes: 30, maxAttempts: 2, retryDelayMinutes: 60, leadSourceIds: [], membershipIds: [],
   dailyCallCap: 20, monthlyMinuteCap: 300,
-  disclosureText: "Hi, this is the virtual assistant, an AI, calling on behalf of the agency about your property enquiry.",
+  disclosureText: DEFAULT_OPENING_LINE,
   providerConnectionId: null, phoneLineId: null, liveAttestedAt: null, liveAttestationVersion: null,
 };
 
@@ -125,7 +127,8 @@ export function settingsFrom(row: SettingsRow | null | undefined): AiCallSetting
     retryDelayMinutes: pick("retryDelayMinutes"),
     leadSourceIds: Array.isArray(row.leadSourceIds) ? (row.leadSourceIds as string[]).map(canonicalId) : splitIds(row.leadSourceIds as string | null | undefined),
     membershipIds: Array.isArray(row.membershipIds) ? (row.membershipIds as string[]).map(canonicalId) : splitIds(row.membershipIds as string | null | undefined),
-    dailyCallCap: pick("dailyCallCap"), monthlyMinuteCap: pick("monthlyMinuteCap"), disclosureText: pick("disclosureText"),
+    // A company still on the first default text gets the newer opening (greeting, agency and client names).
+    dailyCallCap: pick("dailyCallCap"), monthlyMinuteCap: pick("monthlyMinuteCap"), disclosureText: pick("disclosureText") === LEGACY_OPENING_LINE ? DEFAULT_OPENING_LINE : pick("disclosureText"),
     providerConnectionId: row.providerConnectionId ? canonicalId(row.providerConnectionId as string) : null, phoneLineId: row.phoneLineId ? canonicalId(row.phoneLineId as string) : null,
     liveAttestedAt: (row.liveAttestedAt as string | null | undefined) ?? null, liveAttestationVersion: (row.liveAttestationVersion as string | null | undefined) ?? null,
   };
