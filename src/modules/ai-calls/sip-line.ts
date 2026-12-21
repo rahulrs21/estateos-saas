@@ -42,6 +42,18 @@ export function normalizeSipServer(value: string): string | null {
   return port === null ? text : `${text}:${port}`;
 }
 
+/**
+ * Twilio cannot carry a UAE caller ID for AI calls: its UAE numbers are inbound-only and it refused a
+ * verified UAE number on its SIP trunk (error 32204, 2026-12-21). Connecting a UAE number through a
+ * Twilio trunk would switch every AI call to a line that fails, so such servers are refused.
+ */
+export function isTwilioSipServer(server: string): boolean {
+  const host = (normalizeSipServer(server) ?? server.trim().toLowerCase()).replace(/:\d+$/, "");
+  return host === "twilio.com" || host.endsWith(".twilio.com");
+}
+
+export const TWILIO_SIP_MESSAGE = "This is a Twilio address. Twilio cannot show a UAE number on AI calls, so every call would fail. Use the SIP server from your du or e& SIP trunk email.";
+
 /** A UAE number in international form, or null. The calling line must be a UAE number registered to the company. */
 export function normalizeUaeLineNumber(value: string): string | null {
   const number = normalizeCallNumber(value);
@@ -52,7 +64,8 @@ export const sipLineSchema = z.strictObject({
   phoneNumber: z.string().trim().min(5).max(32)
     .transform((value, context) => normalizeUaeLineNumber(value) ?? (context.addIssue({code: "custom", message: "Enter the UAE number of the line with +971, for example +971 4 123 4567."}), z.NEVER)),
   sipServer: z.string().trim().min(3).max(260)
-    .transform((value, context) => normalizeSipServer(value) ?? (context.addIssue({code: "custom", message: "Enter the SIP server your carrier gave you, for example sip.example.ae or sip.example.ae:5060."}), z.NEVER)),
+    .transform((value, context) => normalizeSipServer(value) ?? (context.addIssue({code: "custom", message: "Enter the SIP server your carrier gave you, for example sip.example.ae or sip.example.ae:5060."}), z.NEVER))
+    .refine(value => !isTwilioSipServer(value), TWILIO_SIP_MESSAGE),
   username: z.string().trim().min(1, "Enter the SIP username.").max(128).regex(/^\S+$/, "The SIP username has no spaces."),
   // Not trimmed: a password may legitimately start or end with any character.
   password: z.string().min(1, "Enter the SIP password.").max(128),

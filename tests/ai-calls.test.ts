@@ -487,3 +487,12 @@ test("the Retell adapter imports a new line, updates one it already holds, and r
     globalThis.fetch = original;
   }
 });
+
+test("a Twilio SIP address is refused for a UAE line, with the reason", async () => {
+  const { isTwilioSipServer, sipLineSchema, TWILIO_SIP_MESSAGE } = await import("../src/modules/ai-calls/sip-line");
+  for (const server of ["retell-faza-ai-connection.pstn.twilio.com", "sip:example.pstn.twilio.com:5060", "EXAMPLE.SIP.TWILIO.COM"]) assert.equal(isTwilioSipServer(server), true, server);
+  for (const server of ["sip.du.ae", "trunk.etisalat.ae:5060", "twilio.com.example.ae", "185.12.34.56"]) assert.equal(isTwilioSipServer(server), false, server);
+  const result = sipLineSchema.safeParse({phoneNumber: "+971503324868", sipServer: "retell-faza-ai-connection.pstn.twilio.com", username: "u", password: "p", registered: true});
+  assert.equal(result.success, false);
+  assert.ok(!result.success && result.error.issues.some(issue => issue.message === TWILIO_SIP_MESSAGE && issue.path[0] === "sipServer"));
+});

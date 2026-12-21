@@ -11,7 +11,7 @@ import { communicationsSend, errorMessage } from "@/modules/communications/clien
 import { SettingsCard } from "@/modules/communications/components/settings-ui";
 import { displayNumber } from "@/modules/communications/phone";
 import { LeadField, LeadFormMessage, selectClassName } from "@/modules/leads/components/lead-ui";
-import { normalizeSipServer, normalizeUaeLineNumber, SIP_TRANSPORTS } from "../sip-line";
+import { isTwilioSipServer, normalizeSipServer, normalizeUaeLineNumber, SIP_TRANSPORTS, TWILIO_SIP_MESSAGE } from "../sip-line";
 import type { getAiCallSettingsView } from "../server/settings";
 
 type View = Awaited<ReturnType<typeof getAiCallSettingsView>>;
@@ -65,7 +65,8 @@ function SipLineDialog({open, onOpenChange, organizationId, initialNumber, onCon
   const [number, setNumber] = useState(initialNumber);
   const [server, setServer] = useState("");
   const numberProblem = number && !normalizeUaeLineNumber(number) ? "Use the UAE number with +971, for example +971 4 123 4567." : "";
-  const serverProblem = server && !normalizeSipServer(server) ? "Use the server name from your carrier, for example sip.example.ae or sip.example.ae:5060." : "";
+  const serverProblem = !server ? "" : !normalizeSipServer(server) ? "Use the server name from your carrier, for example sip.example.ae or sip.example.ae:5060."
+    : isTwilioSipServer(server) ? TWILIO_SIP_MESSAGE : "";
 
   function close(value: boolean) {
     if (pending) return;
@@ -107,7 +108,7 @@ function SipLineDialog({open, onOpenChange, organizationId, initialNumber, onCon
         : <form onSubmit={submit} className="space-y-4" autoComplete="off"><fieldset disabled={pending} className="space-y-4">
           <LeadField id={`${prefix}-number`} label="UAE phone number" error={numberProblem} hint="The number on the SIP line, registered to your company.">
             <Input id={`${prefix}-number`} required value={number} onChange={event => setNumber(event.target.value)} placeholder="+971 4 123 4567" inputMode="tel" autoComplete="off" aria-invalid={Boolean(numberProblem)} /></LeadField>
-          <LeadField id={`${prefix}-server`} label="SIP server" error={serverProblem} hint="Called SIP server, proxy, registrar or domain in the email.">
+          <LeadField id={`${prefix}-server`} label="SIP server" error={serverProblem} hint="From your du or e& SIP trunk email, where it is called SIP server, proxy, registrar or domain.">
             <Input id={`${prefix}-server`} required value={server} onChange={event => setServer(event.target.value)} placeholder="sip.example.ae" autoComplete="off" spellCheck={false} aria-invalid={Boolean(serverProblem)} /></LeadField>
           <div className="grid gap-4 sm:grid-cols-2">
             <LeadField id={`${prefix}-username`} label="SIP username">
