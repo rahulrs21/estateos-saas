@@ -1,7 +1,8 @@
 import { Retell, verify } from "retell-sdk";
 import type { CallStatus } from "../model";
 import { normalizeCallNumber } from "../phone";
-import { ProviderNotSupportedError, WebhookPayloadError, type AiCallRequest, type ProviderCallEvent, type TelephonyAdapter } from "./types";
+import { retellSipLineRequest } from "../../ai-calls/sip-line";
+import { ProviderNotSupportedError, ProviderRequestError, WebhookPayloadError, type AiCallRequest, type ProviderCallEvent, type SipLineRequest, type TelephonyAdapter } from "./types";
 
 /*
  * Retell AI (docs/TELEPHONY_PROVIDERS.md#retell). A voice agent platform, never
@@ -127,4 +128,47 @@ export const retellAdapter: TelephonyAdapter = {
     if (typeof call.call_id !== "string" || !/^[A-Za-z0-9_-]{6,80}$/.test(call.call_id)) throw new WebhookPayloadError("Retell did not return a call ID.");
     return {providerCallId: call.call_id};
   },
+
+  async connectSipLine(account, apiKey, request: SipLineRequest) {
+    const agentId = account.externalAccountId ?? "";
+    if (!AGENT_ID.test(agentId)) throw new ProviderNotSupportedError("connecting a line without a Retell agent ID");
+    const body = retellSipLineRequest({...request, registered: true}, agentId, request.nickname);
+    const client = new Retell({apiKey});
+    try {
+      await client.phoneNumber.import(body);
+      return {created: true};
+    } catch (error) {
+      const status = retellStatus(error);
+      // Already connected to this account: update the line's server, login and agent instead.
+      if (status !== 409 && !/already exist/i.test(error instanceof Error ? error.message : "")) throw asRequestError(error);
+      try {
+        await client.phoneNumber.update(request.phoneNumber, {
+          termination_uri: body.termination_uri, auth_username: body.sip_trunk_auth_username, auth_password: body.sip_trunk_auth_password,
+          transport: body.transport, nickname: body.nickname, outbound_agents: body.outbound_agents, allowed_outbound_country_list: body.allowed_outbound_country_list,
+        });
+        return {created: false};
+      } catch (updateError) {
+        // Not on this account (for example another Retell workspace holds it): report the first refusal.
+        if (retellStatus(updateError) === 404) throw asRequestError(error);
+        throw asRequestError(updateError);
+      }
+    }
+  },
+
+  async removeNumber(apiKey, phoneNumber) {
+    try { await new Retell({apiKey}).phoneNumber.delete(phoneNumber); }
+    catch (error) { throw asRequestError(error); }
+  },
 };
+
+function retellStatus(error: unknown): number | undefined {
+  const status = (error as {status?: unknown} | null)?.status;
+  return typeof status === "number" ? status : undefined;
+}
+
+/** Retell's error without its request details (which would include the SIP password). */
+function asRequestError(error: unknown): ProviderRequestError {
+  const raw = error instanceof Error ? error.message : "";
+  const message = (/"message"\s*:\s*"([^"]{1,300})"/.exec(raw)?.[1] ?? raw.replace(/^\d{3}\s*/, "")).slice(0, 300);
+  return new ProviderRequestError(retellStatus(error), message);
+}

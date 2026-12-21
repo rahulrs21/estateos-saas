@@ -411,3 +411,79 @@ test("the call opens with a greeting, the client's name and the company, and nam
   assert.ok(/\bAI\b/.test(DEFAULT_OPENING_LINE), "the default still says it is an AI");
   assert.match(RETELL_AGENT_PROMPT, /Our agent Sara from \{\{agency_name\}\} will contact you shortly/);
 });
+
+test("connecting a UAE SIP line: numbers, server addresses and the confirmation are checked", async () => {
+  const { normalizeSipServer, normalizeUaeLineNumber, sipLineSchema } = await import("../src/modules/ai-calls/sip-line");
+  assert.equal(normalizeUaeLineNumber("+971 4 123 4567"), "+97141234567");
+  assert.equal(normalizeUaeLineNumber("+971 50 332 4868"), "+971503324868");
+  assert.equal(normalizeUaeLineNumber("+1 865 464 9083"), null, "the calling line must be a UAE number");
+  for (const [given, expected] of [["sip.du.ae", "sip.du.ae"], ["SIP:Trunk.Example.ae:5060", "trunk.example.ae:5060"], ["sips:user@sip.example.ae;transport=tls", "sip.example.ae"],
+    ["185.12.34.56:5061", "185.12.34.56:5061"]] as const) assert.equal(normalizeSipServer(given), expected, given);
+  for (const bad of ["localhost", "10.0.0.5", "192.168.1.10:5060", "127.0.0.1", "172.20.1.1", "sip.example.ae:70000", "not a host", "1234", "pbx.local", "999.1.1.1"]) {
+    assert.equal(normalizeSipServer(bad), null, bad);
+  }
+  const valid = {phoneNumber: "+971 4 123 4567", sipServer: "sip.example.ae", username: "acme", password: " p@ss word ", registered: true};
+  const parsed = sipLineSchema.parse(valid);
+  assert.deepEqual(parsed, {phoneNumber: "+97141234567", sipServer: "sip.example.ae", username: "acme", password: " p@ss word ", transport: "TCP", registered: true}, "the password is kept exactly as typed");
+  assert.equal(sipLineSchema.safeParse({...valid, registered: false}).success, false, "the company must confirm the number is registered to it");
+  assert.equal(sipLineSchema.safeParse({...valid, phoneNumber: "+18654649083"}).success, false);
+  assert.equal(sipLineSchema.safeParse({...valid, username: "two words"}).success, false);
+  assert.equal(sipLineSchema.safeParse({...valid, transport: "WS"}).success, false);
+  assert.equal(sipLineSchema.safeParse({...valid, extra: 1}).success, false, "unknown fields are refused");
+});
+
+test("the Retell request binds the company agent and UAE-only calls; errors never show the password", async () => {
+  const { retellSipLineRequest, sipLineFailure, sipLineSchema } = await import("../src/modules/ai-calls/sip-line");
+  const input = sipLineSchema.parse({phoneNumber: "+97141234567", sipServer: "sip.example.ae", username: "acme", password: "Secr3t!", transport: "TLS", registered: true});
+  assert.deepEqual(retellSipLineRequest(input, "agent_abc123", "EstateOS · Demo Realty"), {
+    phone_number: "+97141234567", termination_uri: "sip.example.ae", sip_trunk_auth_username: "acme", sip_trunk_auth_password: "Secr3t!", transport: "TLS",
+    nickname: "EstateOS · Demo Realty", outbound_agents: [{agent_id: "agent_abc123", weight: 1}], allowed_outbound_country_list: ["AE"],
+  });
+  assert.equal(sipLineFailure(400, "Phone number already exists.", "x").reason, "ALREADY_ELSEWHERE");
+  assert.equal(sipLineFailure(401, "bad key", "x").reason, "NOT_AUTHORIZED");
+  assert.equal(sipLineFailure(undefined, "socket hang up", "x").reason, "UNAVAILABLE");
+  const rejected = sipLineFailure(422, "Invalid termination_uri for password Secr3t!", "Secr3t!");
+  assert.equal(rejected.reason, "REJECTED");
+  assert.equal(rejected.message.includes("Secr3t!"), false, "a provider message echoing the password is masked");
+});
+
+test("the Retell adapter imports a new line, updates one it already holds, and reports another account's number", async () => {
+  const { retellAdapter } = await import("../src/modules/communications/providers/retell");
+  const { ProviderRequestError } = await import("../src/modules/communications/providers/types");
+  const original = globalThis.fetch;
+  const seen: Array<{method: string; path: string; body: Record<string, unknown> | null}> = [];
+  const respond = (handler: (method: string, path: string) => {status: number; body: unknown}) => {
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+      const method = init?.method ?? "GET";
+      seen.push({method, path: url.pathname, body: init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : null});
+      const {status, body} = handler(method, url.pathname);
+      return new Response(JSON.stringify(body), {status, headers: {"content-type": "application/json"}});
+    }) as typeof fetch;
+  };
+  const request = {phoneNumber: "+97141234567", sipServer: "sip.example.ae", username: "acme", password: "Secr3t!", transport: "TCP" as const, nickname: "EstateOS · Demo Realty"};
+  const account = {externalAccountId: "agent_abc123"};
+  try {
+    respond(() => ({status: 201, body: {phone_number: "+97141234567"}}));
+    assert.deepEqual(await retellAdapter.connectSipLine!(account, "key_test", request), {created: true});
+    assert.equal(seen.at(-1)?.path, "/import-phone-number");
+    assert.equal(seen.at(-1)?.body?.sip_trunk_auth_password, "Secr3t!");
+
+    // Already on this Retell account: the line's server, login and agent are updated instead.
+    seen.length = 0;
+    respond((method, path) => path === "/import-phone-number" ? {status: 400, body: {message: "Phone number already exists."}} : {status: 200, body: {phone_number: "+97141234567"}});
+    assert.deepEqual(await retellAdapter.connectSipLine!(account, "key_test", request), {created: false});
+    const update = seen.find(item => item.method === "PATCH");
+    assert.ok(update && update.path.startsWith("/update-phone-number/"), JSON.stringify(seen.map(item => item.path)));
+    assert.equal(update.body?.auth_password, "Secr3t!");
+    assert.deepEqual(update.body?.outbound_agents, [{agent_id: "agent_abc123", weight: 1}]);
+
+    // Held by another Retell account or workspace: the first refusal is reported, without the password.
+    respond((method, path) => path === "/import-phone-number" ? {status: 400, body: {message: "Phone number already exists."}} : {status: 404, body: {message: "Not found"}});
+    await assert.rejects(retellAdapter.connectSipLine!(account, "key_test", request), (error: unknown) =>
+      error instanceof ProviderRequestError && error.status === 400 && /already exists/.test(error.message) && !error.message.includes("Secr3t!"));
+    await assert.rejects(retellAdapter.connectSipLine!({externalAccountId: null}, "key_test", request), /agent ID/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

@@ -318,6 +318,8 @@ try {
   assert.match(await evaluate("document.body.innerText"), /Retell agent setup/);
   assert.ok(await evaluate("[...document.querySelectorAll('pre')].some(pre => pre.textContent.includes('under three minutes'))"), "the short prompt is on the page");
   assert.match(await evaluate("document.body.innerText"), /No response in 30 minutes/, "the AI section explains when the call happens");
+  assert.match(await evaluate("document.body.innerText"), /Your calling line[\s\S]*AI calling is not set up for your company yet/, "without a verified AI connection the line card says to contact support");
+  assert.equal(await evaluate("[...document.querySelectorAll('button')].some(b => b.textContent.includes('Connect your UAE line'))"), false, "and offers no connect button");
   await screenshot("ai-follow-up-calls");
   await load("/communications/settings?section=ai-calls", "document.body.innerText.includes('No response in 30 minutes')", {width: 390, height: 844, mobile: true});
   assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "the AI calling settings fit a phone screen without sideways scrolling");

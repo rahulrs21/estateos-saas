@@ -107,6 +107,27 @@ export interface TelephonyAdapter {
   readAiCallAnalysis?(account: {externalAccountId: string | null}, secret: string, providerCallId: string): Promise<{callType: string; analysis: Record<string, unknown>} | null>;
   /** Only voice agent platforms: start an AI agent call to a lead. */
   placeAiCall?(account: {externalAccountId: string | null}, secret: string, request: AiCallRequest): Promise<{providerCallId: string}>;
+  /**
+   * Only voice agent platforms: connect a company's own SIP line (number, server, login) to the account's agent,
+   * or update it when it is already connected. The password is passed through and never returned.
+   */
+  connectSipLine?(account: {externalAccountId: string | null}, secret: string, request: SipLineRequest): Promise<{created: boolean}>;
+  /** Only voice agent platforms: remove a number connected with connectSipLine (used to undo a half-finished connect). */
+  removeNumber?(secret: string, phoneNumber: string): Promise<void>;
+}
+
+export interface SipLineRequest {
+  phoneNumber: string;
+  sipServer: string;
+  username: string;
+  password: string;
+  transport: "TCP" | "TLS" | "UDP";
+  nickname: string;
+}
+
+/** A provider's refusal with its HTTP status, so callers can explain it without exposing internals. */
+export class ProviderRequestError extends Error {
+  constructor(readonly status: number | undefined, message: string) { super(message); this.name = "ProviderRequestError"; }
 }
 
 export class ProviderNotSupportedError extends Error {

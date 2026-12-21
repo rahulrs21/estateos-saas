@@ -13,6 +13,7 @@ import { displayNumber } from "@/modules/communications/phone";
 import { formatLeadDate, LeadField, LeadFormMessage, selectClassName, textareaClassName } from "@/modules/leads/components/lead-ui";
 import { AI_CALL_LIMITS, AI_CALL_OUTCOME_LABELS, AI_CALL_SKIP_MESSAGES, AI_CALL_STATUS_LABELS, type AiCallJobStatus, type AiCallOutcome, type AiCallSkipReason } from "../model";
 import { buildOpeningLine, OPENING_PLACEHOLDERS } from "../opening";
+import { SipLineCard } from "./sip-line-card";
 import { REQUIREMENT_FIELD_LABELS } from "../requirements";
 import { RETELL_AGENT_PROMPT, RETELL_AGENT_SETTINGS, RETELL_POST_CALL_FIELDS } from "../retell-prompt";
 import type { getAiCallSettingsView } from "../server/settings";
@@ -278,6 +279,8 @@ export function AiCallSettingsSection({organizationId, onOpenSection}: {organiza
       </div>
     </SettingsCard>
 
+    <SipLineCard view={view} organizationId={organizationId} onConnected={next => setView(next)} testCallAnchor={`${prefix}-test-calls`} />
+
     <form key={settings.revision} onSubmit={submit}><fieldset disabled={pending} className="contents">
       <SettingsCard title="Settings" description="Applies to every new lead from now on. Calling rules and the do-not-call list are checked before each call."
         footer={<><span className="mr-auto text-xs text-muted-foreground">{settings.revision === 0 ? "Defaults shown, not saved yet." : "Changes apply to leads that have not been called yet."}</span>
@@ -352,6 +355,7 @@ export function AiCallSettingsSection({organizationId, onOpenSection}: {organiza
       </div>
     </SettingsCard>
 
+    <div id={`${prefix}-test-calls`} className="scroll-mt-4" />
     <SettingsCard title="Test the assistant" description="Try the real Retell agent before any lead is called. Test calls use your Retell balance.">
       <TestCallSection view={view} organizationId={organizationId} onPlaced={() => void load()} />
       <CheckCallSection organizationId={organizationId} ready={Boolean(view.settings.providerConnectionId)} />
