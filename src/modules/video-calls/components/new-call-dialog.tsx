@@ -98,6 +98,7 @@ function NewCallForm({organizationId, me, subject, initialKind, initialWhen, onD
     <div className="space-y-2"><p className="text-xs font-medium">Colleagues{invitees.length > 0 && ` (${invitees.length})`}</p><ColleaguePicker selected={invitees} onChange={setInvitees} exclude={[me]} max={MAX_INVITEES} />
       <p className="text-xs leading-5 text-muted-foreground">{when === "NOW" ? "Their EstateOS rings when the call starts." : "They get a notification with the time."}</p></div>
     {kind === "CLIENT" && <label className="flex items-center justify-between gap-4 rounded-lg border px-3 py-2.5 text-sm"><span>Guests wait until you let them in</span><Switch aria-label="Guests wait until you let them in" checked={waitingRoom} onCheckedChange={setWaitingRoom} /></label>}
+    {kind === "CLIENT" && !subject && <p className="text-xs leading-5 text-muted-foreground">{when === "NOW" ? "The link for your client appears as soon as the call starts." : "The link for your client is on the call page once it is scheduled."}</p>}
     <LeadFormMessage message={error} />
     <div className="flex justify-end gap-2 border-t pt-4"><Button type="button" size="lg" variant="ghost" onClick={onDone}>Cancel</Button>
       <Button type="submit" size="lg" disabled={busy}>{busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : when === "NOW" ? <Video aria-hidden="true" /> : <CalendarClock aria-hidden="true" />}{when === "NOW" ? "Start call" : "Schedule call"}</Button></div>

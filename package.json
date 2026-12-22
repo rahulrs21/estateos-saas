@@ -6,11 +6,11 @@
     "node": ">=24.12.0"
   },
   "scripts": {
-    "predev": "node scripts/check-node-version.mjs",
+    "predev": "node scripts/check-node-version.mjs && node scripts/copy-video-effects.mjs",
     "dev": "next dev",
     "dev:local": "node scripts/dev-local.mjs",
     "automation:worker": "node scripts/automation-worker.mjs",
-    "prebuild": "node scripts/check-node-version.mjs",
+    "prebuild": "node scripts/check-node-version.mjs && node scripts/copy-video-effects.mjs",
     "build": "next build",
     "prestart": "node scripts/check-node-version.mjs",
     "start": "next start",
@@ -68,6 +68,7 @@
     "@dataconnect/admin-generated": "file:src/dataconnect-admin-generated",
     "@dataconnect/admin-generated-messaging": "file:src/dataconnect-admin-generated-messaging",
     "@googlemaps/markerclusterer": "^2.6.2",
+    "@livekit/track-processors": "^0.9.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.4.0",
     "exodeui": "^7.2.27",

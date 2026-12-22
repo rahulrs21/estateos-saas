@@ -11,11 +11,16 @@ The external Zoom, Google Meet and Teams links under Communications > Meetings a
 - Start now or schedule. Invited colleagues' EstateOS rings for a minute (answer, audio only, decline).
 - Clients join from a link in the browser, with no app or account. A waiting room is on by default.
 - Grid and speaker view, pinning, screen sharing, chat, raised hands, device choice, mute and remove.
+- Backgrounds: blur or an office photo, chosen before joining or in the call's settings, for staff and guests. The
+  picture is worked out on the person's own device, and every file it needs is served by EstateOS. If a background
+  fails to start, the camera stays off instead of showing the real room.
+- Phones: no phone browser lets a website share the screen. On a phone the Share button offers a photo (shown to the
+  others as a shared screen) or the back camera. The back camera never has a background.
 - The call continues in a small floating window while staff work on other pages.
 - Start a call from a lead or contact. A lead's timeline records it, and it counts as the first response.
 - Afterwards: who joined and when, the length, and notes.
 
-Not included: recording, background blur, saved chat (messages exist only during the call), dialling in
+Not included: recording, saved chat (messages exist only during the call), dialling in
 by phone, and sending the link automatically. Staff copy the link or open WhatsApp with the text filled in.
 
 ## Access
@@ -74,6 +79,8 @@ Scheduled; any other call ends.
 ## Testing
 
 - `npm run test:video`: rules, links and configuration. The database permissions run with `npm run test:dataconnect`.
+- `VIDEO_E2E_PART=extras` or `=calls` runs half of the browser suite: client link, backgrounds and phone sharing, or
+  everything else.
 - `npm run test:video:e2e`: three browsers in real calls on a local LiveKit server. Put `livekit-server` from the
   [official releases](https://github.com/livekit/livekit/releases) in `.tmp/livekit`, or set `LIVEKIT_SERVER_BIN`.
   `VIDEO_E2E_UNCONFIGURED=1` checks the "not set up" state instead.

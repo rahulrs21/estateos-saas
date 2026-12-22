@@ -14,12 +14,13 @@ import { fixture as f } from "./fixtures/sql-connect-fixtures.mjs";
 // server on this computer. Run through `npm run test:video:e2e` with livekit-server in .tmp/livekit
 // (docs/VIDEO_CALLS.md#testing) or LIVEKIT_SERVER_BIN. Three browsers with Chrome's test camera and
 // microphone: a host, a colleague and a client without an account. Nothing leaves this computer.
+// VIDEO_E2E_PART=calls or =extras runs one half on its own.
 // VIDEO_E2E_UNCONFIGURED=1 checks only what people see before LiveKit is connected.
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const workspace = process.env.ESTATEOS_E2E_WORKSPACE, executable = process.env.ESTATEOS_TEST_BROWSER, authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
 if (!workspace || !executable || !authHost?.startsWith("127.0.0.1:") || process.env.GCLOUD_PROJECT !== "demo-estateos-test") throw new Error("Run npm run test:video:e2e; this script needs the isolated emulators it starts.");
 if (process.env.DATA_CONNECT_EMULATOR_HOST !== "127.0.0.1:19999") throw new Error("Refusing to reset an unexpected SQL Connect emulator.");
-const unconfigured = process.env.VIDEO_E2E_UNCONFIGURED === "1";
+const unconfigured = process.env.VIDEO_E2E_UNCONFIGURED === "1", part = process.env.VIDEO_E2E_PART ?? "all";
 const livekitBinary = process.env.LIVEKIT_SERVER_BIN ?? join(root, ".tmp", "livekit", process.platform === "win32" ? "livekit-server.exe" : "livekit-server");
 if (!unconfigured && !existsSync(livekitBinary)) throw new Error("Put livekit-server in .tmp/livekit or set LIVEKIT_SERVER_BIN (docs/VIDEO_CALLS.md#testing).");
 writeFileSync(join(workspace, "tests-started"), new Date().toISOString());
@@ -133,7 +134,7 @@ async function person(control, devtools, name) {
     await waitFor("!location.pathname.startsWith('/onboarding')", "the selected workspace", 240);
   };
   await viewport(1440, 900);
-  return {name, evaluate, waitFor, load, screenshot, click, type, api, signIn, viewport, theme: dark => command("Emulation.setEmulatedMedia", {features: [{name: "prefers-color-scheme", value: dark ? "dark" : "light"}]})};
+  return {name, command, evaluate, waitFor, load, screenshot, click, type, api, signIn, viewport, theme: dark => command("Emulation.setEmulatedMedia", {features: [{name: "prefers-color-scheme", value: dark ? "dark" : "light"}]})};
 }
 
 const STAGE = "document.querySelector('[data-testid=call-stage]')";
@@ -165,6 +166,84 @@ try {
     await owner.load(`/leads/${leadId}`, "document.querySelector('#video-calls')?.innerText.includes('not set up')");
     pass("without LiveKit the pages say so, starting is disabled and the server refuses to create a call");
   } else {
+  if (part !== "calls") {
+    // ------------------------------------------------ client call from the search box, backgrounds, phone sharing
+    const visitor = await person(control, devtools, "client");
+    for (const action of ["join", "end"]) await owner.api(`/api/video/calls/${randomUUID()}/${action}`, {});
+    await owner.load(`/video/${randomUUID()}`, "document.body.innerText.includes('was not found')");
+    await owner.load("/video", "document.body.innerText.includes('Upcoming')");
+    await owner.click("Start a call");
+    await owner.waitFor("document.body.innerText.includes('New video call')", "the dialog");
+    await owner.click("Client");
+    await owner.waitFor("Boolean(document.querySelector('input[placeholder=\"Search by name or phone\"]'))", "the client search");
+    await owner.type('input[placeholder="Search by name or phone"]', "Layla");
+    await owner.waitFor("[...document.querySelectorAll('[aria-label=\"Search results\"] button')].some(b=>b.textContent.includes('Layla Haddad'))", "the lead in the results");
+    await owner.click("Layla Haddad");
+    await owner.click("Start call");
+    await owner.waitFor(`${STAGE}?.dataset.status==='connected'`, "the client call from the search box", 90);
+    await owner.waitFor("Boolean(document.querySelector('[data-testid=share-link]'))", "the client link in the call");
+    await owner.waitFor(playing(1), "the host's camera");
+    await owner.screenshot("client-link");
+    const link = await owner.evaluate("document.querySelector('[data-testid=share-link] p.select-all').textContent");
+    assert.match(link, /\/call\/[0-9a-f]{32}[\w-]{43}$/);
+    pass("a client call for a lead picked in the search starts, and shows the link to send at once");
+
+    await visitor.viewport(390, 844, true);
+    await visitor.command("Emulation.setUserAgentOverride", {userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"});
+    await visitor.load(new URL(link).pathname, "Boolean(document.querySelector('#guest-name'))");
+    await visitor.type("#guest-name", "Layla Haddad");
+    await visitor.waitFor("Boolean(document.querySelector('[aria-label=\"Your camera preview\"]'))", "the preview");
+    // The test camera is a green picture with nobody in it, so with a background all of it is replaced.
+    const green = selector => `(()=>{const v=document.querySelector(${JSON.stringify(selector)});if(!v||!v.videoWidth)return null;const c=document.createElement('canvas');c.width=32;c.height=18;const g=c.getContext('2d');g.drawImage(v,0,0,32,18);const d=g.getImageData(0,0,32,18).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i+1]>100&&d[i]<90&&d[i+2]<90)n++;return n/576;})()`;
+    const preview = "[aria-label=\"Your camera preview\"]", remote = who => `[data-person^=${who}][data-source=camera] video`;
+    await visitor.waitFor(`${green(preview)}>0.8`, "the plain camera", 30);
+    await visitor.click("Reception");
+    await visitor.waitFor(`${green(preview)}!==null&&${green(preview)}<0.2`, "the reception background in the preview", 60);
+    await visitor.screenshot("guest-background");
+    await visitor.click("Ask to join");
+    await owner.waitFor("document.body.innerText.includes('Waiting to join')", "the client waiting");
+    await owner.click("Let in");
+    await owner.waitFor(playing(2), "the client's video", 60);
+    await owner.waitFor(`${green(remote("guest"))}!==null&&${green(remote("guest"))}<0.2`, "the background as others see it", 30);
+    pass("a background chosen before joining is in the picture others receive");
+
+    await owner.click("Camera and sound settings");
+    await owner.click("Meeting room");
+    await visitor.waitFor(`${green(remote("member"))}<0.2`, "the host's office background on the client's phone", 60);
+    await owner.screenshot("background-settings");
+    await owner.click("Stop video"); await owner.waitFor("Boolean(document.querySelector('footer [aria-label=\"Start video\"]'))", "the camera off");
+    await owner.click("Office lounge"); await pause(500);
+    await owner.click("Start video");
+    await visitor.waitFor(`${green(remote("member"))}!==null&&${green(remote("member"))}<0.2`, "the background after the camera was off", 60);
+    const chosenAt = Date.now();
+    await owner.waitFor("[...document.querySelectorAll('[aria-labelledby=video-background-label] button')].every(b=>!b.disabled)", "the background buttons to be ready again", 30);
+    console.log(`  background buttons ready after ${Date.now() - chosenAt} ms`);
+    await owner.click("Blur"); await pause(2000);
+    await visitor.waitFor(`${green(remote("member"))}>0.5`, "the blurred camera", 30);
+    await owner.screenshot("background-blur");
+    await owner.click("None");
+    await visitor.waitFor(`${green(remote("member"))}>0.8`, "the plain camera again", 30);
+    pass("the background changes during a call, and survives switching the camera off and on");
+
+    assert.equal(await visitor.evaluate("Boolean(document.querySelector('footer [aria-label=\"Share screen\"]'))"), false);
+    await visitor.click("Share", "document.querySelector('footer')");
+    await visitor.waitFor("document.body.innerText.includes('Share a photo')", "the phone sharing menu");
+    await visitor.screenshot("phone-share");
+    await visitor.evaluate("(async()=>{const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d');g.fillStyle='#c02020';g.fillRect(0,0,800,600);const b=await new Promise(r=>c.toBlob(r,'image/png'));const d=new DataTransfer();d.items.add(new File([b],'plan.png',{type:'image/png'}));const i=document.querySelector('input[type=file]');i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}));})()");
+    await owner.waitFor("(()=>{const v=document.querySelector('[data-person^=guest][data-source=screen] video');if(!v||!v.videoWidth)return false;const c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.drawImage(v,0,0,1,1);const d=g.getImageData(0,0,1,1).data;return d[0]>150&&d[1]<80;})()", "the client's photo", 40);
+    await owner.screenshot("photo-shared");
+    await visitor.evaluate("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))"); await pause(300);
+    await visitor.click("Stop sharing");
+    await owner.waitFor("!document.querySelector('[data-source=screen]')", "the end of sharing");
+    await visitor.click("Share", "document.querySelector('footer')");
+    await visitor.waitFor("document.body.innerText.includes('Show with the back camera')", "the menu again");
+    await visitor.click("Show with the back camera");
+    await owner.waitFor(`${green(remote("guest"))}>0.8`, "the back camera, without the background", 40);
+    pass("a phone shares a photo and the back camera instead of its screen");
+    await owner.api(`/api/video/calls/${(await sql("query { videoCalls(where: {status: {eq: LIVE}}) {id} }", {})).videoCalls[0].id}/end`, {});
+    await owner.waitFor(`!${STAGE}`, "the end");
+  }
+  if (part !== "extras") {
     const agent = await person(control, devtools, "agent"), guest = await person(control, devtools, "guest");
     await agent.signIn("agent-a");
     // Compile the routes first: a ring lasts one minute, and the dev server's first build of a route can take most of it.
@@ -172,7 +251,7 @@ try {
     for (const action of ["join", "end", "moderate"]) await owner.api(`${nowhere}/${action}`, {});
     await owner.api(nowhere); await owner.api("/api/video/calls", {}); await owner.api("/api/communications/meetings/attendees");
     await owner.load(`/video/${randomUUID()}`, "document.body.innerText.includes('was not found')");
-    await owner.load("/video", "document.body.innerText.includes('No calls yet')");
+    await owner.load("/video", "document.body.innerText.includes('Past calls')");
     await owner.screenshot("home-empty");
     await agent.load("/workspace/dashboard", "Boolean(document.querySelector('main h1'))");
 
@@ -326,6 +405,7 @@ try {
     await visitor.click("Leave"); await owner.click("Leave");
     await until(async () => (await statusOf(plannedId)).status === "SCHEDULED", "the planned call to wait for its time again", 100);
     pass("an empty call ends by itself, and a planned one left early waits for its time again");
+  }
   }
   assert.deepEqual(exceptions.filter(message => !/ResizeObserver/.test(message)), [], "no uncaught browser errors");
   console.log(`\n${checks} video call end-to-end checks passed.`);

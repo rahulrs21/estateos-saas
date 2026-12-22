@@ -42,6 +42,14 @@ test("the video server is used only when it is completely and safely configured"
   assert.doesNotMatch(short.problem!, /too-short-value/, "a problem never contains the value");
 });
 
+test("ids from lists and search, which have no dashes, are accepted everywhere a call takes an id", () => {
+  const plain = CALL.replaceAll("-", ""), base = {requestId: CALL, kind: "CLIENT", title: "Viewing"};
+  assert.equal(createCallSchema.parse({...base, leadId: plain}).leadId, CALL);
+  assert.equal(createCallSchema.parse({...base, contactId: plain.toUpperCase()}).contactId, CALL);
+  assert.deepEqual(createCallSchema.parse({...base, inviteeIds: [plain]}).inviteeIds, [CALL]);
+  for (const leadId of ["", plain.slice(1), `${plain}0`, "x".repeat(32)]) assert.equal(createCallSchema.safeParse({...base, leadId}).success, false, leadId);
+});
+
 test("room names and identities round-trip and refuse anything else", () => {
   assert.equal(callIdFromRoom(roomName(CALL)), CALL);
   for (const name of ["", CALL, "estateos-", "estateos-x", `other-${CALL}`, `estateos-${CALL}x`]) assert.equal(callIdFromRoom(name), null, name);

@@ -28,7 +28,24 @@ export function mediaProblem(error: unknown, device: "camera" | "microphone") {
 }
 
 export const canChooseSpeaker = () => typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
-export const canShareScreen = () => typeof navigator !== "undefined" && Boolean(navigator.mediaDevices && "getDisplayMedia" in navigator.mediaDevices);
+/** No phone browser lets a page share the screen. Some Android browsers list the function and then always refuse it. */
+export const canShareScreen = () => typeof navigator !== "undefined" && Boolean(navigator.mediaDevices && "getDisplayMedia" in navigator.mediaDevices) && !/Android/i.test(navigator.userAgent);
+
+/** A still photo as a video track, so a phone can show a floor plan or a property where others see a shared screen. */
+export async function photoTrack(file: Blob): Promise<MediaStreamTrack> {
+  const url = URL.createObjectURL(file), image = new Image();
+  try { image.src = url; await image.decode(); } finally { URL.revokeObjectURL(url); }
+  const scale = Math.min(1, 1920 / Math.max(image.naturalWidth, image.naturalHeight)), even = (value: number) => Math.max(2, Math.round(value * scale / 2) * 2);
+  const canvas = document.createElement("canvas"), paint = canvas.getContext("2d");
+  canvas.width = even(image.naturalWidth); canvas.height = even(image.naturalHeight);
+  const track = paint && canvas.captureStream(5).getVideoTracks()[0];
+  if (!track) throw new Error("photo");
+  // Drawn again and again: a canvas sends a frame only when it changes, and people who join later need one.
+  const draw = () => { if (track.readyState === "ended") clearInterval(timer); else paint.drawImage(image, 0, 0, canvas.width, canvas.height); };
+  const timer = setInterval(draw, 500);
+  draw();
+  return track;
+}
 
 /** A short, quiet two-note tone. Browsers may refuse sound before the first click; that is not an error. */
 export function playTone(notes: readonly number[]) {

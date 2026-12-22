@@ -5,6 +5,8 @@ import { Camera, CameraOff, Loader2, Mic, MicOff, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { LeadField, selectClassName } from "@/modules/leads/components/lead-ui";
+import { BACKGROUND_PROBLEM, createBackground, rememberBackground, savedBackground, type BackgroundId } from "./background";
+import { BackgroundPicker } from "./background-picker";
 import { canChooseSpeaker, mediaProblem, rememberDevices, savedDevices, type MediaChoice } from "./media";
 
 const stop = (stream: MediaStream | null) => stream?.getTracks().forEach(track => track.stop());
@@ -39,6 +41,31 @@ function Preview({stream}: {stream: MediaStream}) {
   return <video ref={video} autoPlay playsInline muted aria-label="Your camera preview" className="absolute inset-0 size-full -scale-x-100 object-cover" />;
 }
 
+/** The camera picture with the chosen background, for the preview only. The call makes its own. */
+function useBackgroundPreview(stream: MediaStream | null, background: BackgroundId) {
+  const [made, setMade] = useState<{from: MediaStream; background: BackgroundId; stream: MediaStream | null} | null>(null);
+  useEffect(() => {
+    const source = stream?.getVideoTracks()[0];
+    if (!stream || !source || background === "none") return;
+    let active = true, undo: (() => void) | undefined;
+    void (async () => {
+      try {
+        const [{LocalVideoTrack}, effect] = await Promise.all([import("livekit-client"), createBackground(background)]);
+        if (!active) return;
+        const track = new LocalVideoTrack(source, undefined, true);
+        undo = () => void track.stopProcessor().catch(() => undefined);
+        await track.setProcessor(effect);
+        if (!active) { undo(); return; }
+        setMade({from: stream, background, stream: effect.processedTrack ? new MediaStream([effect.processedTrack]) : null});
+      } catch { if (active) setMade({from: stream, background, stream: null}); }
+    })();
+    return () => { active = false; undo?.(); };
+  }, [stream, background]);
+  const wanted = Boolean(stream?.getVideoTracks().length) && background !== "none";
+  const current = made && made.from === stream && made.background === background ? made : null;
+  return {stream: wanted ? current?.stream ?? stream : stream, busy: wanted && !current, failed: wanted && current?.stream === null};
+}
+
 /**
  * Camera and microphone before joining. The browser's permission prompt appears
  * only when the person asks for the preview or joins, never just for opening the page.
@@ -49,13 +76,15 @@ export function DeviceSetup({onJoin, busy = false, joinLabel, children, disabled
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [background, setBackground] = useState<BackgroundId>("none");
+  const preview = useBackgroundPreview(stream, background);
   const current = useRef<MediaStream | null>(null);
   const attempt = useRef(0);
 
   const open = useCallback(async (next: MediaChoice) => {
     const mine = ++attempt.current;
     stop(current.current); current.current = null;
-    setChoice(next); setProblem(null);
+    setChoice(next); setProblem(null); setBackground(savedBackground());
     if (!next.audio && !next.video) { setStream(null); return; }
     if (!navigator.mediaDevices?.getUserMedia) { setStream(null); setProblem("This browser cannot use a camera or microphone here."); return; }
     setStarting(true);
@@ -95,7 +124,7 @@ export function DeviceSetup({onJoin, busy = false, joinLabel, children, disabled
 
   return <div className="space-y-4">
     <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-zinc-900">
-      {stream && hasVideo ? <Preview stream={stream} /> : <div className="absolute inset-0 grid place-items-center p-6 pb-20 text-center text-sm text-zinc-300">
+      {stream && hasVideo ? <Preview stream={preview.stream ?? stream} /> : <div className="absolute inset-0 grid place-items-center p-6 pb-20 text-center text-sm text-zinc-300">
         {starting ? <Loader2 className="size-5 animate-spin" aria-label="Starting the camera" />
           : !choice.video ? "Your camera is off"
           : <Button variant="secondary" onClick={() => void open({...choice, ...savedDevices()})}><Video aria-hidden="true" />Check camera and microphone</Button>}
@@ -107,6 +136,8 @@ export function DeviceSetup({onJoin, busy = false, joinLabel, children, disabled
           onClick={() => stream ? void open({...choice, video: !choice.video}) : setChoice({...choice, video: !choice.video})}>{choice.video ? <Camera className="size-5" aria-hidden="true" /> : <CameraOff className="size-5" aria-hidden="true" />}</button>
       </div>
     </div>
+    {stream && hasVideo && <BackgroundPicker value={background} busy={preview.busy} onChange={id => { rememberBackground(id); setBackground(id); }} />}
+    {preview.failed && <p role="alert" className="text-sm text-destructive">{BACKGROUND_PROBLEM} Choose another one, or none.</p>}
     {problem && <p role="alert" className="text-sm text-destructive">{problem} You can still join.</p>}
     {stream && choice.audio && <MicLevel stream={stream} />}
     {stream && <div className="grid gap-3 sm:grid-cols-2">

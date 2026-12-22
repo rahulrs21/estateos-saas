@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { firebaseCliCommand, root } from "./local-db-lib.mjs";
+import "./copy-video-effects.mjs";
 
 /*
  * End-to-end checks for the Phase 6A AI Copilot against the real Next.js app,

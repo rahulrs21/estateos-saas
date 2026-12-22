@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Camera, CameraOff, ChevronDown, Hand, LayoutGrid, Loader2, Maximize2, MessageSquare, Mic, MicOff, Minimize2, MonitorUp, PhoneOff, Settings2, UserRoundCheck, Users, Volume2, X } from "lucide-react";
+import { Camera, CameraOff, ChevronDown, Copy, Hand, ImageIcon, LayoutGrid, Loader2, Maximize2, MessageCircle, MessageSquare, Mic, MicOff, Minimize2, MonitorUp, PhoneOff, Settings2, SwitchCamera, UserRoundCheck, Users, Volume2, X } from "lucide-react";
 import { Brand } from "@/components/shared/brand";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useLiveClock } from "@/components/layout/use-live-clock";
 import { cn } from "@/lib/utils";
 import { LeadField, selectClassName } from "@/modules/leads/components/lead-ui";
+import { BackgroundPicker } from "./background-picker";
 import { ChatPanel, PeoplePanel, WaitingGuests, type StaffTools } from "./call-panels";
+import { copyText } from "./client-link";
 import { canChooseSpeaker, canShareScreen, KNOCK_TONE, playTone, type MediaChoice } from "./media";
 import { useRoom, type LeaveReason, type RoomState } from "./use-room";
 import { RoomAudio, VideoTile, type Tile } from "./video-tile";
@@ -21,9 +23,25 @@ function Elapsed({since}: {since: string | null}) {
   return <span className="tabular-nums" aria-label="Call length">{hours ? `${hours}:` : ""}{two(Math.floor(seconds / 60) % 60)}:{two(seconds % 60)}</span>;
 }
 
+/** Sharing on a phone, where no browser can share the screen: a photo, or the back camera. */
+function PhoneShare({room, sharing}: {room: RoomState; sharing: boolean}) {
+  const file = useRef<HTMLInputElement>(null);
+  const circle = "grid size-10 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white sm:size-11 [&_svg]:size-5";
+  return <>
+    <input ref={file} type="file" accept="image/*" hidden aria-label="Photo to share" onChange={event => { const chosen = event.target.files?.[0]; event.target.value = ""; if (chosen) void room.sharePhoto(chosen); }} />
+    {sharing ? <Control label="Stop sharing" on onClick={() => void room.toggleScreen()}><MonitorUp /></Control>
+      : <DropdownMenu><DropdownMenuTrigger render={<button type="button" aria-label="Share" title="Share" className={cn(circle, "bg-zinc-800 text-white hover:bg-zinc-700")} />}><MonitorUp aria-hidden="true" /></DropdownMenuTrigger>
+        <DropdownMenuContent align="center" side="top" className="dark w-64">
+          <DropdownMenuItem onClick={() => file.current?.click()}><ImageIcon aria-hidden="true" />Share a photo</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => void room.flipCamera()}><SwitchCamera aria-hidden="true" />{room.rearCamera ? "Use the front camera" : "Show with the back camera"}</DropdownMenuItem>
+          <DropdownMenuSeparator /><p className="px-2 py-1.5 text-xs leading-5 text-muted-foreground">Phone browsers cannot share the screen. Join from a computer to do that.</p>
+        </DropdownMenuContent></DropdownMenu>}
+  </>;
+}
+
 function Control({label, on, danger, badge, onClick, children, className, showLabel = true}: {label: string; on?: boolean; danger?: boolean; badge?: number; onClick: () => void; children: ReactNode; className?: string; showLabel?: boolean}) {
   return <button type="button" onClick={onClick} aria-label={label} aria-pressed={on} title={label} className={cn("group relative flex flex-col items-center gap-1 text-[11px] text-zinc-300 outline-none", className)}>
-    <span className={cn("grid size-11 place-items-center rounded-full transition-colors group-focus-visible:ring-2 group-focus-visible:ring-white [&_svg]:size-5", danger ? "bg-red-600 text-white group-hover:bg-red-700" : on ? "bg-white text-zinc-900 group-hover:bg-zinc-200" : "bg-zinc-800 text-white group-hover:bg-zinc-700")}>{children}</span>
+    <span className={cn("grid size-10 place-items-center rounded-full transition-colors sm:size-11 group-focus-visible:ring-2 group-focus-visible:ring-white [&_svg]:size-5", danger ? "bg-red-600 text-white group-hover:bg-red-700" : on ? "bg-white text-zinc-900 group-hover:bg-zinc-200" : "bg-zinc-800 text-white group-hover:bg-zinc-700")}>{children}</span>
     {showLabel && <span className="hidden md:block" aria-hidden="true">{label}</span>}
     {Boolean(badge) && <span className="absolute -top-1 right-0 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground tabular-nums">{badge}</span>}
   </button>;
@@ -45,6 +63,7 @@ function DevicePanel({room}: {room: RoomState}) {
   };
   return <div className="flex-1 space-y-4 overflow-y-auto p-4">
     {picker("audioinput", "Microphone", room.devices.microphoneId)}{picker("videoinput", "Camera", room.devices.cameraId)}{canChooseSpeaker() && picker("audiooutput", "Speaker", room.devices.speakerId)}
+    <BackgroundPicker value={room.background} busy={room.backgroundBusy} onChange={id => void room.chooseBackground(id)} />
     <p className="border-t pt-4 text-xs leading-5 text-muted-foreground">Shortcuts: M microphone, V camera, H raise hand.</p>
   </div>;
 }
@@ -85,8 +104,8 @@ export function CallStage({title, subtitle, startedAt, connection, media, onLeav
   useEffect(() => {
     if (minimised) return;
     const press = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || target.closest("input,textarea,select,[contenteditable=true],[role=menu]")) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || target?.closest("input,textarea,select,[contenteditable=true],[role=menu]")) return;
       const key = event.key.toLowerCase();
       if (key === "m") void toggleMic(); else if (key === "v") void toggleCamera(); else if (key === "h") toggleHand();
     };
@@ -106,6 +125,7 @@ export function CallStage({title, subtitle, startedAt, connection, media, onLeav
   const remote = tiles.filter(tile => !tile.person.local);
   const speaking = remote.find(tile => tile.source === "camera" && tile.person.identity === room.speaker) ?? remote.find(tile => tile.source === "camera");
   const focus = tiles.find(tile => tile.key === pinned) ?? tiles.find(tile => tile.source === "screen" && !tile.person.local) ?? (layout === "speaker" ? speaking : undefined);
+  const link = staff?.call.kind === "CLIENT" ? staff.call.link : null;
   const alone = room.status === "connected" && room.people.length === 1;
   const tile = (item: Tile, compact = false, className?: string) => <VideoTile key={item.key} tile={item} compact={compact} className={className} hand={room.hands.includes(item.person.identity)} pinned={pinned === item.key}
     onPin={tiles.length > 1 ? () => setPinned(pinned === item.key ? null : item.key) : undefined} />;
@@ -147,7 +167,13 @@ export function CallStage({title, subtitle, startedAt, connection, media, onLeav
           {room.status === "reconnecting" && <p role="status" className="flex items-center gap-2 rounded-lg bg-amber-400 px-3 py-2 text-sm font-medium text-zinc-950"><Loader2 className="size-4 animate-spin" aria-hidden="true" />Connection lost. Reconnecting…</p>}
           {room.audioBlocked && <Button onClick={room.unlockAudio}><Volume2 aria-hidden="true" />Turn on sound</Button>}
           {staff && waiting > 0 && panel !== "people" && <div role="alert" data-testid="waiting-card" className="w-full max-w-sm space-y-2.5 rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg"><p className="text-xs font-medium text-muted-foreground">Waiting to join</p><WaitingGuests staff={staff} /></div>}
-          {alone && !waiting && <div className="flex flex-wrap items-center justify-center gap-3 rounded-xl bg-black/60 px-4 py-2.5 text-sm"><span>You are the only one here.</span>{staff && <Button size="sm" variant="secondary" onClick={() => setPanel("people")}>Invite people</Button>}</div>}
+          {alone && !waiting && panel !== "people" && link && staff && <div data-testid="share-link" className="w-full max-w-md space-y-3 rounded-xl border bg-popover p-4 text-popover-foreground shadow-lg">
+            <div><p className="text-sm font-semibold">Send this link to your client</p><p className="text-xs leading-5 text-muted-foreground">They join from their browser, with no app or account.</p></div>
+            <p className="truncate rounded-lg border bg-muted/40 px-3 py-2 text-xs select-all">{link}</p>
+            <div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => void copyText(link, "Link copied.")}><Copy aria-hidden="true" />Copy link</Button>
+              {staff.call.inviteText && <a className={buttonVariants({size: "sm", variant: "outline"})} href={`https://wa.me/?text=${encodeURIComponent(staff.call.inviteText)}`} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" />WhatsApp</a>}
+              <Button size="sm" variant="ghost" onClick={() => setPanel("people")}>Invite a colleague</Button></div></div>}
+          {alone && !waiting && !link && <div className="flex flex-wrap items-center justify-center gap-3 rounded-xl bg-black/60 px-4 py-2.5 text-sm"><span>You are the only one here.</span>{staff && <Button size="sm" variant="secondary" onClick={() => setPanel("people")}>Invite people</Button>}</div>}
         </div>
       </div>
       {panel && <aside aria-label={panel === "chat" ? "Chat" : panel === "people" ? "People" : "Settings"} className="absolute inset-0 z-20 flex flex-col overflow-hidden bg-card text-card-foreground sm:inset-y-0 sm:right-4 sm:left-auto sm:w-80 sm:rounded-xl sm:border lg:static lg:w-88 lg:shrink-0">
@@ -156,10 +182,10 @@ export function CallStage({title, subtitle, startedAt, connection, media, onLeav
       </aside>}
     </div>
 
-    <footer className="flex shrink-0 items-start justify-center gap-2.5 px-2 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:gap-4">
+    <footer className="flex shrink-0 items-start justify-center gap-1.5 px-2 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:gap-4">
       <Control label={micLabel} danger={!me?.micOn} onClick={() => void toggleMic()}>{me?.micOn ? <Mic /> : <MicOff />}</Control>
       <Control label={cameraLabel} danger={!me?.cameraOn} onClick={() => void toggleCamera()}>{me?.cameraOn ? <Camera /> : <CameraOff />}</Control>
-      {canShareScreen() && <Control label={me?.screen ? "Stop sharing" : "Share screen"} on={Boolean(me?.screen)} onClick={() => void room.toggleScreen()} className="hidden sm:flex"><MonitorUp /></Control>}
+      {!canShareScreen() ? <PhoneShare room={room} sharing={Boolean(me?.screen)} /> : <Control label={me?.screen ? "Stop sharing" : "Share screen"} on={Boolean(me?.screen)} onClick={() => void room.toggleScreen()}><MonitorUp /></Control>}
       <Control label={me && room.hands.includes(me.identity) ? "Lower hand" : "Raise hand"} on={Boolean(me && room.hands.includes(me.identity))} onClick={toggleHand}><Hand /></Control>
       <Control label="Chat" on={panel === "chat"} badge={unread} onClick={() => togglePanel("chat")}><MessageSquare /></Control>
       <Control label="People" on={panel === "people"} badge={waiting} onClick={() => togglePanel("people")}><Users /></Control>

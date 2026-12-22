@@ -1,15 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, type Participant } from "livekit-client";
+import { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, type LocalVideoTrack, type Participant } from "livekit-client";
 import { toast } from "sonner";
-import { mediaProblem, rememberDevices, type MediaChoice } from "./media";
+import { BACKGROUND_PROBLEM, BackgroundError, backgroundMode, createBackground, rememberBackground, savedBackground, type BackgroundId } from "./background";
+import { mediaProblem, photoTrack, rememberDevices, type MediaChoice } from "./media";
 
 export type LeaveReason = "left" | "ended" | "removed" | "elsewhere" | "failed" | "lost";
 export type Role = "HOST" | "MEMBER" | "GUEST";
 export interface Person {
   identity: string; name: string; role: Role; local: boolean; speaking: boolean; micOn: boolean; cameraOn: boolean; poor: boolean;
   camera: Track | null; screen: Track | null;
+  /** Your own front camera is shown like a mirror. The back camera is not, or text in the room would read backwards. */
+  mirror: boolean;
 }
 export interface ChatLine { id: string; from: string; name: string; role: Role; text: string; mine: boolean; at: number }
 
@@ -30,6 +33,7 @@ function describe(participant: Participant): Person {
     identity: participant.identity, name: participant.name || "Participant", role: roleOf(participant), local: participant.isLocal, speaking: participant.isSpeaking,
     micOn: participant.isMicrophoneEnabled, cameraOn: participant.isCameraEnabled, poor: participant.connectionQuality === ConnectionQuality.Poor || participant.connectionQuality === ConnectionQuality.Lost,
     camera: camera && !camera.isMuted ? camera.track ?? null : null, screen: screen?.track ?? null,
+    mirror: participant.isLocal && camera?.track?.mediaStreamTrack.getSettings().facingMode !== "environment",
   };
 }
 const everyone = (room: Room) => [room.localParticipant, ...room.remoteParticipants.values()].map(describe);
@@ -50,6 +54,30 @@ function reasonOf(reason: DisconnectReason | undefined): LeaveReason {
   return "lost";
 }
 
+type Picture = {background: BackgroundId; rear: boolean; cameraId: string | undefined; effect: Awaited<ReturnType<typeof createBackground>> | null; queue: Promise<unknown>};
+/** Camera changes run one after another, however fast someone clicks. */
+const inTurn = (picture: Picture, change: () => Promise<void>) => { const next = picture.queue.then(change); picture.queue = next.catch(() => undefined); return next; };
+const cameraProblem = (error: unknown) => error instanceof BackgroundError ? `${BACKGROUND_PROBLEM} Your camera stays off. Choose another background in Settings, or none.` : mediaProblem(error, "camera");
+
+/**
+ * Turns the camera on. A chosen background is part of the picture before it is published, so the real room is
+ * never shown first, and the camera stays off if the background fails. The back camera shows the place, so it has none.
+ */
+async function startCamera(room: Room, picture: Picture) {
+  const me = room.localParticipant;
+  if (me.getTrackPublication(Track.Source.Camera)) { await me.setCameraEnabled(true); return; }
+  const effect = picture.background !== "none" && !picture.rear ? await createBackground(picture.background) : null;
+  try {
+    await me.setCameraEnabled(true, {...(picture.rear ? {facingMode: "environment"} : picture.cameraId ? {deviceId: picture.cameraId} : {}), ...(effect ? {processor: effect} : {})});
+    picture.effect = effect;
+  } catch (error) { throw effect && !(error instanceof DOMException) ? new BackgroundError(error) : error; }
+}
+async function dropCamera(room: Room, picture: Picture) {
+  const track = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track;
+  if (track) await room.localParticipant.unpublishTrack(track, true);
+  picture.effect = null;
+}
+
 /** One person's connection to one room: people, chat, raised hands and devices, as plain React state. */
 export function useRoom({connection, media, onLeave, onRefresh}: {connection: {url: string; token: string}; media: MediaChoice; onLeave: (reason: LeaveReason) => void; onRefresh?: () => void}) {
   const [room, setRoom] = useState<Room | null>(null);
@@ -66,6 +94,10 @@ export function useRoom({connection, media, onLeave, onRefresh}: {connection: {u
   const start = useRef({connection, media});
   const handlers = useRef({onLeave, onRefresh});
   const handUp = useRef(false);
+  const [background, setBackground] = useState<BackgroundId>(savedBackground);
+  const [backgroundBusy, setBackgroundBusy] = useState(false);
+  const [rearCamera, setRearCamera] = useState(false);
+  const picture = useRef<Picture>({background, rear: false, cameraId: media.cameraId, effect: null, queue: Promise.resolve()});
   useEffect(() => { handlers.current = {onLeave, onRefresh}; });
 
   useEffect(() => {
@@ -74,7 +106,6 @@ export function useRoom({connection, media, onLeave, onRefresh}: {connection: {u
     const next = new Room({
       adaptiveStream: true, dynacast: true,
       audioCaptureDefaults: {echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(media.microphoneId ? {deviceId: media.microphoneId} : {})},
-      ...(media.cameraId ? {videoCaptureDefaults: {deviceId: media.cameraId}} : {}),
       ...(media.speakerId ? {audioOutput: {deviceId: media.speakerId}} : {}),
     });
     const leave = (reason: LeaveReason) => { if (!closed) { closed = true; handlers.current.onLeave(reason); } };
@@ -112,7 +143,7 @@ export function useRoom({connection, media, onLeave, onRefresh}: {connection: {u
       setRoom(next); setStatus("connected"); refresh(); setAudioBlocked(!next.canPlaybackAudio);
       // One at a time, so a missing camera never costs the person their microphone.
       if (media.audio) await next.localParticipant.setMicrophoneEnabled(true).catch((error: unknown) => { if (!closed) toast.error(mediaProblem(error, "microphone")); });
-      if (media.video && !closed) await next.localParticipant.setCameraEnabled(true).catch((error: unknown) => { if (!closed) toast.error(mediaProblem(error, "camera")); });
+      if (media.video && !closed) await startCamera(next, picture.current).catch((error: unknown) => { if (!closed) toast.error(cameraProblem(error)); });
       refresh();
     })();
     return () => { closed = true; void next.disconnect(); };
@@ -124,7 +155,45 @@ export function useRoom({connection, media, onLeave, onRefresh}: {connection: {u
   }, [room]);
   const toggleCamera = useCallback(async () => {
     if (!room) return;
-    try { await room.localParticipant.setCameraEnabled(!room.localParticipant.isCameraEnabled); } catch (error) { toast.error(mediaProblem(error, "camera")); }
+    await inTurn(picture.current, async () => {
+      try { if (room.localParticipant.isCameraEnabled) await room.localParticipant.setCameraEnabled(false); else await startCamera(room, picture.current); } catch (error) { toast.error(cameraProblem(error)); }
+    });
+  }, [room]);
+  const chooseBackground = useCallback(async (id: BackgroundId) => {
+    if (!room) return;
+    await inTurn(picture.current, async () => {
+      const now = picture.current, before = now.background, camera = room.localParticipant.getTrackPublication(Track.Source.Camera);
+      setBackground(id); setBackgroundBusy(true);
+      try {
+        now.background = id;
+        // Off: the next start opens a fresh picture with the new background already in it.
+        if (camera?.isMuted) await dropCamera(room, now);
+        else if (camera?.track && !now.rear) {
+          const track = camera.track as LocalVideoTrack;
+          if (id === "none") { await track.stopProcessor(); now.effect = null; }
+          else if (now.effect) await now.effect.switchTo(backgroundMode(id));
+          else { const effect = await createBackground(id); await track.setProcessor(effect); now.effect = effect; }
+        }
+        rememberBackground(id);
+      } catch { now.background = before; setBackground(before); toast.error(BACKGROUND_PROBLEM); } finally { setBackgroundBusy(false); setPeople(everyone(room)); }
+    });
+  }, [room]);
+  /** Front to back camera and back, on phones. A phone opens one camera at a time, so the first is closed before the second. */
+  const flipCamera = useCallback(async () => {
+    if (!room) return;
+    await inTurn(picture.current, async () => {
+      const now = picture.current;
+      try { now.rear = !now.rear; setRearCamera(now.rear); await dropCamera(room, now); await startCamera(room, now); } catch (error) { toast.error(cameraProblem(error)); } finally { setPeople(everyone(room)); }
+    });
+  }, [room]);
+  const sharePhoto = useCallback(async (file: File) => {
+    if (!room) return;
+    let track: MediaStreamTrack | undefined;
+    try {
+      track = await photoTrack(file);
+      if (room.localParticipant.isScreenShareEnabled) await room.localParticipant.setScreenShareEnabled(false);
+      await room.localParticipant.publishTrack(track, {source: Track.Source.ScreenShare, name: "photo", simulcast: false});
+    } catch { track?.stop(); toast.error("That photo could not be shared. Try a JPG or PNG."); }
   }, [room]);
   const toggleScreen = useCallback(async () => {
     if (!room) return;
@@ -150,6 +219,7 @@ export function useRoom({connection, media, onLeave, onRefresh}: {connection: {u
     if (!room) return;
     try {
       await room.switchActiveDevice(kind, deviceId);
+      if (kind === "videoinput") picture.current.cameraId = deviceId;
       const change = kind === "audioinput" ? {microphoneId: deviceId} : kind === "videoinput" ? {cameraId: deviceId} : {speakerId: deviceId};
       rememberDevices(change); setDevices(current => ({...current, ...change}));
     } catch { toast.error("That device could not be used."); }
@@ -157,6 +227,6 @@ export function useRoom({connection, media, onLeave, onRefresh}: {connection: {u
   const unlockAudio = useCallback(() => { void room?.startAudio().catch(() => undefined); }, [room]);
   const leave = useCallback(() => { if (room) void room.disconnect(); else handlers.current.onLeave("left"); }, [room]);
 
-  return {status, people, audio, audioBlocked, speaker, chat, hands, devices, toggleMic, toggleCamera, toggleScreen, toggleHand, sendChat, chooseDevice, unlockAudio, leave};
+  return {status, people, audio, audioBlocked, speaker, chat, hands, devices, background, backgroundBusy, chooseBackground, rearCamera, flipCamera, sharePhoto, toggleMic, toggleCamera, toggleScreen, toggleHand, sendChat, chooseDevice, unlockAudio, leave};
 }
 export type RoomState = ReturnType<typeof useRoom>;

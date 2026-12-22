@@ -39,7 +39,7 @@ export function VideoTile({tile, hand, pinned, onPin, compact = false, className
   const {person, source} = tile, screen = source === "screen", track = screen ? person.screen : person.camera;
   const name = screen ? (person.local ? "Your screen" : `${person.name}'s screen`) : person.local ? `${person.name} (you)` : person.name;
   return <div data-testid="video-tile" data-person={person.identity} data-source={source} className={cn("group/tile relative min-h-0 min-w-0 overflow-hidden rounded-xl bg-zinc-800 ring-1 ring-white/10", person.speaking && !screen && "ring-2 ring-teal-400", className)}>
-    {track ? <VideoTrack track={track} mirror={person.local && !screen} fit={screen ? "contain" : "cover"} label={name} />
+    {track ? <VideoTrack track={track} mirror={person.mirror && !screen} fit={screen ? "contain" : "cover"} label={name} />
       : <div className="absolute inset-0 grid place-items-center"><LeadAvatar name={person.name} className={cn("border-white/10 bg-zinc-700 text-zinc-100", compact ? "size-10 text-sm" : "size-16 text-xl sm:size-20 sm:text-2xl")} /></div>}
     {hand && !screen && <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-amber-400 px-1.5 py-1 text-xs font-medium text-zinc-950"><Hand className="size-3.5" aria-hidden="true" />{!compact && "Hand raised"}<span className={compact ? "sr-only" : "hidden"}>Hand raised</span></span>}
     {onPin && <button type="button" onClick={onPin} aria-label={pinned ? `Unpin ${name}` : `Pin ${name}`} aria-pressed={pinned}

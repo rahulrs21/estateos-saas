@@ -20,6 +20,8 @@ const eslintConfig = defineConfig([
     "src/dataconnect-admin-generated-messaging/**",
     "src/dataconnect-generated/**",
     "next-env.d.ts",
+    // Copied from node_modules by scripts/copy-video-effects.mjs
+    "public/video-effects/**",
   ]),
 ]);
 

@@ -1,3 +1,4 @@
+import { canonicalUuid } from "../organizations/server/identifiers";
 import { z } from "zod";
 
 /*
@@ -67,7 +68,8 @@ export const guestNameSchema = z.string()
   .pipe(z.string().min(2, "Enter your name.").max(60, "Use a shorter name."));
 
 const optionalText = (max: number) => z.string().trim().max(max).transform(value => value || null).nullable().optional();
-const uuid = z.string().max(40).transform(value => value.toLowerCase()).pipe(z.uuid());
+/** SQL Connect returns ids without dashes, so lists and search results hold them that way. Both forms are the same id. */
+const uuid = z.string().max(40).transform(canonicalUuid).pipe(z.uuid());
 const title = z.string().trim().min(1, "Give the call a title.").max(160);
 const duration = z.number().int().min(5).max(480);
 
