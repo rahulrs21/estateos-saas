@@ -1,0 +1,237 @@
+# Generated from scripts/sql-templates/video-calls.gql.template by scripts/build-inbox-connector.mjs. Edit the template.
+# Video calls (docs/VIDEO_CALLS.md). Members act as themselves, so the database re-checks access on every call.
+# Guests have no account: their operations are server-only, after EstateOS checked the signed link and guest token.
+
+query ListVideoCalls($organizationId: UUID!, $staleBefore: Timestamp!, $limit: Int! = 21, $offset: Int! = 0)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.limit >= 1 && vars.limit <= 51 && vars.offset >= 0 && vars.offset <= 10000") {
+  me: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id}
+  live: videoCalls(where: {_and: [{organizationId: {eq: $organizationId}, status: {eq: LIVE}}, {{A}}]}, orderBy: [{startsAt: DESC}, {id: ASC}], limit: 20) {
+    id kind title status scheduled startsAt durationMinutes startedAt endedAt lead {id fullName} contact {id fullName} hostMembershipId hostMembership {userProfile {displayName}}
+    invitees: videoCallInvitees_on_call(limit: 20) {membershipId status membership {userProfile {displayName}}}
+    guests: videoCallGuests_on_call(where: {status: {in: [ADMITTED, REMOVED]}}, limit: 20) {displayName}
+  }
+  upcoming: videoCalls(where: {_and: [{organizationId: {eq: $organizationId}, status: {eq: SCHEDULED}, startsAt: {ge: $staleBefore}}, {{A}}]}, orderBy: [{startsAt: ASC}, {id: ASC}], limit: 50) {
+    id kind title status scheduled startsAt durationMinutes startedAt endedAt lead {id fullName} contact {id fullName} hostMembershipId hostMembership {userProfile {displayName}}
+    invitees: videoCallInvitees_on_call(limit: 20) {membershipId status membership {userProfile {displayName}}}
+    guests: videoCallGuests_on_call(where: {status: {in: [ADMITTED, REMOVED]}}, limit: 20) {displayName}
+  }
+  past: videoCalls(where: {_and: [{organizationId: {eq: $organizationId}}, {_or: [{status: {in: [ENDED, CANCELLED]}}, {status: {eq: SCHEDULED}, startsAt: {lt: $staleBefore}}]}, {{A}}]}, orderBy: [{startsAt: DESC}, {id: ASC}], limit: $limit, offset: $offset) {
+    id kind title status scheduled startsAt durationMinutes startedAt endedAt lead {id fullName} contact {id fullName} hostMembershipId hostMembership {userProfile {displayName}}
+    invitees: videoCallInvitees_on_call(limit: 20) {membershipId status membership {userProfile {displayName}}}
+    guests: videoCallGuests_on_call(where: {status: {in: [ADMITTED, REMOVED]}}, limit: 20) {displayName}
+  }
+}
+
+# The calls on a lead or contact page.
+query ListSubjectVideoCalls($organizationId: UUID!, $leadId: UUID, $contactId: UUID)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && (has(vars.leadId) && vars.leadId != null) != (has(vars.contactId) && vars.contactId != null)") {
+  me: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id}
+  calls: videoCalls(where: {_and: [{organizationId: {eq: $organizationId}, leadId: {eq: $leadId}, contactId: {eq: $contactId}}, {{A}}]}, orderBy: [{startsAt: DESC}, {id: ASC}], limit: 10) {
+    id kind title status scheduled startsAt durationMinutes startedAt endedAt lead {id fullName} contact {id fullName} hostMembershipId hostMembership {userProfile {displayName}}
+    invitees: videoCallInvitees_on_call(limit: 20) {membershipId status membership {userProfile {displayName}}}
+    guests: videoCallGuests_on_call(where: {status: {in: [ADMITTED, REMOVED]}}, limit: 20) {displayName}
+  }
+}
+
+query GetVideoCall($organizationId: UUID!, $id: UUID!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") {
+  me: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role userProfile {displayName}}
+  call: videoCall(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}}, {{A}}]}}) {
+    id kind title status scheduled startsAt durationMinutes agenda notes guestAccess guestLinkVersion waitingRoom startedAt endedAt revision leadId contactId hostMembershipId
+    lead {id fullName} contact {id fullName} hostMembership {userProfile {displayName}}
+    invitees: videoCallInvitees_on_call(orderBy: [{createdAt: ASC}], limit: 50) {membershipId status ringUntil joinedAt leftAt membership {userProfile {displayName}}}
+    guests: videoCallGuests_on_call(orderBy: [{createdAt: ASC}], limit: 60) {id displayName status lastSeenAt joinedAt leftAt createdAt}
+  }
+}
+
+# Calls ringing for the member right now.
+query ListRingingVideoCalls($organizationId: UUID!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") {
+  me: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id}
+  ringing: videoCallInvitees(where: {organizationId: {eq: $organizationId}, membership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}, status: {eq: INVITED}, ringUntil: {gt_expr: "request.time"}, call: {status: {eq: LIVE}}}, orderBy: [{ringUntil: DESC}], limit: 3) {
+    ringUntil call {id title kind lead {fullName} contact {fullName} hostMembership {userProfile {displayName}}}
+  }
+}
+
+mutation CreateVideoCall($organizationId: UUID!, $id: UUID!, $kind: VideoCallKind!, $title: String!, $hasLead: Boolean!, $leadId: UUID, $hasContact: Boolean!, $contactId: UUID, $scheduled: Boolean!,
+  $status: VideoCallStatus!, $startsAt: Timestamp!, $startedAt: Timestamp, $durationMinutes: Int!, $agenda: String, $waitingRoom: Boolean!, $recordStart: Boolean!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && !(vars.hasLead && vars.hasContact) && vars.hasLead == (has(vars.leadId) && vars.leadId != null) && vars.hasContact == (has(vars.contactId) && vars.contactId != null) && (vars.kind == 'CLIENT' || (!vars.hasLead && !vars.hasContact)) && vars.status == (vars.scheduled ? 'SCHEDULED' : 'LIVE') && vars.scheduled == (!has(vars.startedAt) || vars.startedAt == null) && vars.recordStart == (vars.hasLead && !vars.scheduled) && vars.title.size() >= 1 && vars.title.size() <= 160 && vars.durationMinutes >= 5 && vars.durationMinutes <= 480 && (!has(vars.agenda) || vars.agenda == null || vars.agenda.size() <= 2000) && timestamp(vars.startsAt) >= request.time - duration('600s') && timestamp(vars.startsAt) <= request.time + duration('31536000s')") @transaction {
+  authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id}
+  }
+  # Checked on the block: a check on a field skipped by @include is never invoked.
+  target: query @redact @check(expr: "vars.hasLead ? (has(this.lead) && this.lead != null) : (vars.hasContact ? (has(this.contact) && this.contact != null) : true)", message: "VIDEO_CALL_TARGET_NOT_FOUND") {
+    organization(key: {id: $organizationId}) {id}
+    lead: lead(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $leadId}, archivedAt: {isNull: true}}, {_or: [
+      {assignedMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}},
+      {organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}
+    ]}]}}) @include(if: $hasLead) {id contactId}
+    contact: contact(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $contactId}}, {_or: [
+      {organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}},
+      {leads_on_contact: {exist: {assignedMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}}},
+      {createdByUid: {eq_expr: "auth.uid"}, leads_on_contact: {count: {eq: 0}}}
+    ]}]}}) @include(if: $hasContact) {id}
+  }
+  videoCall_insert(data: {organizationId: $organizationId, id: $id, kind: $kind, title: $title, hostMembershipId_expr: "response.before.actor.id", leadId: $leadId,
+    contactId_expr: "vars.hasLead ? dyn(response.target.lead.contactId) : (vars.hasContact ? dyn(vars.contactId) : dyn(null))", status: $status, scheduled: $scheduled, startsAt: $startsAt, startedAt: $startedAt,
+    durationMinutes: $durationMinutes, agenda: $agenda, waitingRoom: $waitingRoom, guestAccess_expr: "vars.kind == 'CLIENT'", createdByUid_expr: "auth.uid"})
+  firstResponse: lead_updateMany(where: {organizationId: {eq: $organizationId}, id: {eq: $leadId}, firstResponseAt: {isNull: true}}, data: {firstResponseAt_expr: "request.time", firstResponseKind: "MEETING"}) @include(if: $hasLead)
+  created: activity_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", kind: VIDEO_CALL_CREATED, leadId: $leadId, targetId: $id, metadata_expr: "{'callId': vars.id, 'scheduled': vars.scheduled}"}) @include(if: $hasLead)
+  started: activity_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", kind: VIDEO_CALL_STARTED, leadId: $leadId, targetId: $id, metadata_expr: "{'callId': vars.id}"}) @include(if: $recordStart)
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: VIDEO_CALL_CREATED, targetType: VIDEO_CALL, targetId: $id, metadata_expr: "{'kind': vars.kind, 'scheduled': vars.scheduled}"})
+}
+
+# Invites a colleague (anyone in the call may). With ringUntil the call rings in their workspace; the notification stays in the bell.
+mutation InviteToVideoCall($organizationId: UUID!, $callId: UUID!, $membershipId: UUID!, $ringUntil: Timestamp, $notificationId: UUID!, $notificationTitle: String!, $notificationBody: String!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && (!has(vars.ringUntil) || vars.ringUntil == null || timestamp(vars.ringUntil) <= request.time + duration('120s')) && vars.notificationTitle.size() <= 160 && vars.notificationBody.size() <= 500") @transaction {
+  authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
+  before: query @redact {
+    call: videoCall(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $callId}, status: {in: [SCHEDULED, LIVE]}}, {{A}}]}}) @check(expr: "this != null", message: "VIDEO_CALL_CHANGED") {id}
+    member: membership(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $membershipId}, status: {eq: ACTIVE}, userProfileUid: {isNull: false}}}) @check(expr: "this != null", message: "VIDEO_CALL_INVITEE_INVALID") {id}
+  }
+  videoCallInvitee_upsert(data: {organizationId: $organizationId, callId: $callId, membershipId: $membershipId, status: INVITED, ringUntil: $ringUntil})
+  inAppNotification_insert(data: {organizationId: $organizationId, id: $notificationId, audience: MEMBER, recipientMembershipId: $membershipId, type: VIDEO_CALL, title: $notificationTitle, body: $notificationBody, actorUid_expr: "auth.uid"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: VIDEO_CALL_UPDATED, targetType: VIDEO_CALL, targetId: $callId, metadata_expr: "{'event': 'INVITED', 'membershipId': vars.membershipId}"})
+}
+
+mutation DeclineVideoCall($organizationId: UUID!, $callId: UUID!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") @transaction {
+  authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
+  videoCallInvitee_updateMany(where: {organizationId: {eq: $organizationId}, callId: {eq: $callId}, membership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}, status: {eq: INVITED}}, data: {status: DECLINED, ringUntil: null})
+}
+
+# A planned call goes live when the first member joins it.
+mutation StartVideoCall($organizationId: UUID!, $id: UUID!, $hasLead: Boolean!, $leadId: UUID)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.hasLead == (has(vars.leadId) && vars.leadId != null)") @transaction {
+  authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
+  # The lead given must be the call's own (or none).
+  before: query @redact @check(expr: "this.call != null && (vars.hasLead ? this.call.leadId == vars.leadId : this.call.leadId == null)", message: "VIDEO_CALL_CHANGED") {
+    call: videoCall(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: SCHEDULED}}, {{A}}]}}) {id leadId}
+  }
+  videoCall_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: SCHEDULED}}}, data: {status: LIVE, startedAt_expr: "request.time", updatedAt_expr: "request.time", revision_update: {inc: 1}})
+    @check(expr: "this != null", message: "VIDEO_CALL_CHANGED")
+  started: activity_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", kind: VIDEO_CALL_STARTED, leadId: $leadId, targetId: $id, metadata_expr: "{'callId': vars.id}"}) @include(if: $hasLead)
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: VIDEO_CALL_STARTED, targetType: VIDEO_CALL, targetId: $id, metadata_expr: "{'event': 'STARTED'}"})
+}
+
+# A member other than the host is about to join (the server issues the room token only after this succeeds).
+mutation JoinVideoCall($organizationId: UUID!, $id: UUID!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") @transaction {
+  authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id}
+    call: videoCall(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: LIVE}}, {{A}}]}}) @check(expr: "this != null", message: "VIDEO_CALL_CHANGED") {id}
+  }
+  videoCallInvitee_upsert(data: {organizationId: $organizationId, callId: $id, membershipId_expr: "response.before.actor.id", status: JOINED, ringUntil: null, joinedAt_expr: "request.time", leftAt: null})
+}
+
+mutation UpdateVideoCall($organizationId: UUID!, $id: UUID!, $expectedRevision: Int!, $title: String!, $startsAt: Timestamp!, $durationMinutes: Int!, $agenda: String, $waitingRoom: Boolean!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.title.size() >= 1 && vars.title.size() <= 160 && vars.durationMinutes >= 5 && vars.durationMinutes <= 480 && (!has(vars.agenda) || vars.agenda == null || vars.agenda.size() <= 2000) && timestamp(vars.startsAt) >= request.time - duration('600s') && timestamp(vars.startsAt) <= request.time + duration('31536000s')") @transaction {
+  authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
+  videoCall_update(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}, status: {eq: SCHEDULED}}, {{H}}]}},
+    data: {title: $title, startsAt: $startsAt, durationMinutes: $durationMinutes, agenda: $agenda, waitingRoom: $waitingRoom, revision_update: {inc: 1}, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "VIDEO_CALL_CHANGED")
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: VIDEO_CALL_UPDATED, targetType: VIDEO_CALL, targetId: $id, metadata_expr: "{'event': 'UPDATED'}"})
+}
+
+mutation SaveVideoCallNotes($organizationId: UUID!, $id: UUID!, $notes: String)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && (!has(vars.notes) || vars.notes == null || vars.notes.size() <= 8000)") @transaction {
+  authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
+  videoCall_update(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}, status: {in: [LIVE, ENDED]}}, {{H}}]}}, data: {notes: $notes, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "VIDEO_CALL_CHANGED")
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: VIDEO_CALL_UPDATED, targetType: VIDEO_CALL, targetId: $id, metadata_expr: "{'event': 'NOTES'}"})
+}
+
+# The client link: turned on or off, or replaced (the version changes, so the old link stops working).
+mutation SetVideoCallGuestLink($organizationId: UUID!, $id: UUID!, $guestAccess: Boolean!, $waitingRoom: Boolean!, $replaceBy: Int!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.replaceBy in [0, 1]") @transaction {
+  authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
+  videoCall_update(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}, status: {in: [SCHEDULED, LIVE]}}, {{H}}]}},
+    data: {guestAccess: $guestAccess, waitingRoom: $waitingRoom, guestLinkVersion_update: {inc: $replaceBy}, revision_update: {inc: 1}, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "VIDEO_CALL_CHANGED")
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: VIDEO_CALL_UPDATED, targetType: VIDEO_CALL, targetId: $id, metadata_expr: "{'event': 'GUEST_LINK', 'guestAccess': vars.guestAccess, 'waitingRoom': vars.waitingRoom, 'replaced': vars.replaceBy == 1}"})
+}
+
+# Anyone in the call can let a waiting guest in or turn them away.
+mutation DecideVideoCallGuest($organizationId: UUID!, $callId: UUID!, $guestId: UUID!, $status: VideoCallGuestStatus!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.status in ['ADMITTED', 'DENIED']") @transaction {
+  authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
+  before: query @redact {
+    call: videoCall(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $callId}, status: {eq: LIVE}}, {{A}}]}}) @check(expr: "this != null", message: "VIDEO_CALL_CHANGED") {id}
+  }
+  videoCallGuest_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $guestId}, callId: {eq: $callId}, status: {eq: WAITING}}}, data: {status: $status, decidedByUid_expr: "auth.uid"}) @check(expr: "this != null", message: "VIDEO_CALL_CHANGED")
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: VIDEO_CALL_GUEST_DECIDED, targetType: VIDEO_CALL, targetId: $callId, metadata_expr: "{'guestId': vars.guestId, 'status': vars.status}"})
+}
+
+# Removes an admitted guest: they cannot come back with the same admission.
+mutation RemoveVideoCallGuest($organizationId: UUID!, $callId: UUID!, $guestId: UUID!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") @transaction {
+  authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
+  before: query @redact {
+    call: videoCall(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $callId}, status: {eq: LIVE}}, {{H}}]}}) @check(expr: "this != null", message: "VIDEO_CALL_CHANGED") {id}
+  }
+  videoCallGuest_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $guestId}, callId: {eq: $callId}, status: {eq: ADMITTED}}}, data: {status: REMOVED, decidedByUid_expr: "auth.uid", leftAt_expr: "request.time"}) @check(expr: "this != null", message: "VIDEO_CALL_CHANGED")
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: VIDEO_CALL_GUEST_DECIDED, targetType: VIDEO_CALL, targetId: $callId, metadata_expr: "{'guestId': vars.guestId, 'status': 'REMOVED'}"})
+}
+
+# Ends a live call for everyone.
+mutation EndVideoCall($organizationId: UUID!, $id: UUID!, $hasLead: Boolean!, $leadId: UUID, $minutes: Int!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.hasLead == (has(vars.leadId) && vars.leadId != null) && vars.minutes >= 0 && vars.minutes <= 100000") @transaction {
+  authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
+  before: query @redact @check(expr: "this.call != null && (vars.hasLead ? this.call.leadId == vars.leadId : this.call.leadId == null)", message: "VIDEO_CALL_CHANGED") {
+    call: videoCall(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: LIVE}}, {{H}}]}}) {id leadId}
+  }
+  videoCall_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: LIVE}}}, data: {status: ENDED, endedAt_expr: "request.time", revision_update: {inc: 1}, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "VIDEO_CALL_CHANGED")
+  ended: activity_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", kind: VIDEO_CALL_ENDED, leadId: $leadId, targetId: $id, metadata_expr: "{'callId': vars.id, 'minutes': vars.minutes}"}) @include(if: $hasLead)
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: VIDEO_CALL_ENDED, targetType: VIDEO_CALL, targetId: $id, metadata_expr: "{'event': 'ENDED', 'minutes': vars.minutes}"})
+}
+
+mutation CancelVideoCall($organizationId: UUID!, $id: UUID!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") @transaction {
+  authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
+  videoCall_update(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: SCHEDULED}}, {{H}}]}}, data: {status: CANCELLED, revision_update: {inc: 1}, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "VIDEO_CALL_CHANGED")
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: VIDEO_CALL_UPDATED, targetType: VIDEO_CALL, targetId: $id, metadata_expr: "{'event': 'CANCELLED'}"})
+}
+
+# --- Server only ------------------------------------------------------------------------------------------------
+
+# The call a client link or a LiveKit webhook names. Call IDs are random UUIDs; the caller checks the link's signature.
+query VideoCallForServer($id: UUID!) @auth(level: NO_ACCESS) {
+  calls: videoCalls(where: {id: {eq: $id}}, limit: 1) {
+    organizationId id title kind status scheduled startsAt durationMinutes startedAt leadId guestAccess guestLinkVersion waitingRoom createdByUid organization {name} hostMembership {status userProfile {displayName}}
+    guestCount: videoCallGuests_on_call {count: _count}
+  }
+}
+
+query VideoCallGuestForServer($organizationId: UUID!, $callId: UUID!, $guestId: UUID!) @auth(level: NO_ACCESS) {
+  guest: videoCallGuest(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $guestId}, callId: {eq: $callId}}}) {id displayName status lastSeenAt}
+}
+
+mutation CreateVideoCallGuest($organizationId: UUID!, $callId: UUID!, $id: UUID!, $displayName: String!, $status: VideoCallGuestStatus!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    call: videoCall(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $callId}, guestAccess: {eq: true}, status: {in: [SCHEDULED, LIVE]}}}) @check(expr: "this != null", message: "VIDEO_CALL_CHANGED") {id}
+  }
+  videoCallGuest_insert(data: {organizationId: $organizationId, id: $id, callId: $callId, displayName: $displayName, status: $status})
+}
+
+mutation TouchVideoCallGuest($organizationId: UUID!, $guestId: UUID!) @auth(level: NO_ACCESS) {
+  videoCallGuest_updateMany(where: {organizationId: {eq: $organizationId}, id: {eq: $guestId}}, data: {lastSeenAt_expr: "request.time"})
+}
+
+# Presence reported by LiveKit's signed webhooks.
+mutation SetVideoCallGuestPresence($organizationId: UUID!, $guestId: UUID!, $joinedAt: Timestamp, $leftAt: Timestamp) @auth(level: NO_ACCESS) {
+  videoCallGuest_updateMany(where: {organizationId: {eq: $organizationId}, id: {eq: $guestId}}, data: {joinedAt: $joinedAt, leftAt: $leftAt})
+}
+
+mutation SetVideoCallMemberLeft($organizationId: UUID!, $callId: UUID!, $membershipId: UUID!) @auth(level: NO_ACCESS) {
+  videoCallInvitee_updateMany(where: {organizationId: {eq: $organizationId}, callId: {eq: $callId}, membershipId: {eq: $membershipId}}, data: {leftAt_expr: "request.time"})
+}
+
+# Everyone left. A planned call whose time is not over goes back to SCHEDULED, so its link keeps working; any other call ends.
+mutation ReopenVideoCall($organizationId: UUID!, $id: UUID!) @auth(level: NO_ACCESS) {
+  videoCall_updateMany(where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: LIVE}, scheduled: {eq: true}}, data: {status: SCHEDULED, startedAt: null, revision_update: {inc: 1}, updatedAt_expr: "request.time"})
+}
+
+mutation FinishVideoCall($organizationId: UUID!, $id: UUID!, $actorUid: String!, $hasLead: Boolean!, $leadId: UUID, $minutes: Int!) @auth(level: NO_ACCESS) @transaction {
+  videoCall_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: LIVE}}}, data: {status: ENDED, endedAt_expr: "request.time", revision_update: {inc: 1}, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "VIDEO_CALL_CHANGED")
+  ended: activity_insert(data: {organizationId: $organizationId, actorUid: $actorUid, kind: VIDEO_CALL_ENDED, leadId: $leadId, targetId: $id, metadata_expr: "{'callId': vars.id, 'minutes': vars.minutes}"}) @include(if: $hasLead)
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: VIDEO_CALL_ENDED, targetType: VIDEO_CALL, targetId: $id, metadata_expr: "{'event': 'EMPTY', 'minutes': vars.minutes}"})
+}

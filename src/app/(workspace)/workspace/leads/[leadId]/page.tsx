@@ -11,6 +11,7 @@ import { LeadPropertySection } from "@/modules/leads/components/lead-property-se
 import { LeadsAccessState } from "@/modules/leads/components/leads-access-state";
 import { getLeadDetailData } from "@/modules/leads/server/views";
 import type { LeadDetailData } from "@/modules/leads/types";
+import { VideoCallPanel } from "@/modules/video-calls/components/video-panel";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 
 export const metadata: Metadata = { title: "Lead details" };
@@ -28,7 +29,7 @@ async function LeadDetailContent({ params, searchParams }: DetailProps) {
     if (error instanceof WorkspaceError) return <LeadsAccessState error={error} scope="detail" />;
     throw error;
   }
-  return <LeadDetail data={data} callSection={<><LeadAiCallCard leadId={data.lead.id} organizationId={data.organization.id} /><CallPanel subject={{kind: "LEAD", id: data.lead.id}} organizationId={data.organization.id} /><MeetingPanel subject={{kind: "LEAD", id: data.lead.id}} organizationId={data.organization.id} /></>} salesSection={<LeadSalesPanel leadId={data.lead.id} organizationId={data.organization.id} />} propertySection={!data.lead.archivedAt && <Suspense fallback={<div role="status" className="animate-pulse rounded-xl border p-6 text-sm text-muted-foreground">Loading properties and viewings...</div>}><LeadPropertySection key={data.lead.updatedAt} leadId={data.lead.id} /></Suspense>} />;
+  return <LeadDetail data={data} callSection={<><LeadAiCallCard leadId={data.lead.id} organizationId={data.organization.id} /><CallPanel subject={{kind: "LEAD", id: data.lead.id}} organizationId={data.organization.id} /><VideoCallPanel subject={{kind: "LEAD", id: data.lead.id, name: data.lead.fullName}} organizationId={data.organization.id} canStart={!data.lead.archivedAt} /><MeetingPanel subject={{kind: "LEAD", id: data.lead.id}} organizationId={data.organization.id} /></>} salesSection={<LeadSalesPanel leadId={data.lead.id} organizationId={data.organization.id} />} propertySection={!data.lead.archivedAt && <Suspense fallback={<div role="status" className="animate-pulse rounded-xl border p-6 text-sm text-muted-foreground">Loading properties and viewings...</div>}><LeadPropertySection key={data.lead.updatedAt} leadId={data.lead.id} /></Suspense>} />;
 }
 
 export default function LeadDetailPage(props: DetailProps) {

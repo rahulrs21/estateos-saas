@@ -146,6 +146,11 @@ export enum ActivityKind {
   AI_CALL_COMPLETED = "AI_CALL_COMPLETED",
   AI_CALL_SKIPPED = "AI_CALL_SKIPPED",
   LEAD_REQUIREMENT_SUGGESTION_DECIDED = "LEAD_REQUIREMENT_SUGGESTION_DECIDED",
+  VIDEO_CALL_CREATED = "VIDEO_CALL_CREATED",
+  VIDEO_CALL_STARTED = "VIDEO_CALL_STARTED",
+  VIDEO_CALL_ENDED = "VIDEO_CALL_ENDED",
+  VIDEO_CALL_UPDATED = "VIDEO_CALL_UPDATED",
+  VIDEO_CALL_GUEST_DECIDED = "VIDEO_CALL_GUEST_DECIDED",
 }
 export enum AdPlatform {
   GOOGLE = "GOOGLE",
@@ -292,6 +297,7 @@ export enum AuditTargetType {
   AD_PLATFORM_ACCOUNT = "AD_PLATFORM_ACCOUNT",
   AI_CALL_SETTINGS = "AI_CALL_SETTINGS",
   AI_CALL_JOB = "AI_CALL_JOB",
+  VIDEO_CALL = "VIDEO_CALL",
 }
 export enum AutomationApprovalStatus {
   PENDING = "PENDING",
@@ -455,6 +461,7 @@ export enum InAppNotificationType {
   INBOX_MESSAGE = "INBOX_MESSAGE",
   INBOX_ASSIGNED = "INBOX_ASSIGNED",
   AI_CALL = "AI_CALL",
+  VIDEO_CALL = "VIDEO_CALL",
 }
 export enum InboxChannel {
   WHATSAPP = "WHATSAPP",
@@ -10879,6 +10886,25 @@ export interface UpsertMyProfileVariables {
 export interface UserProfile_Key {
   uid: string;
   __typename?: 'UserProfile_Key';
+}
+
+export interface VideoCallGuest_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'VideoCallGuest_Key';
+}
+
+export interface VideoCallInvitee_Key {
+  organizationId: UUIDString;
+  callId: UUIDString;
+  membershipId: UUIDString;
+  __typename?: 'VideoCallInvitee_Key';
+}
+
+export interface VideoCall_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'VideoCall_Key';
 }
 
 export interface VoiceAssistantConfig_Key {

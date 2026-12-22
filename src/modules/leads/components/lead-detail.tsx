@@ -25,6 +25,7 @@ const activityLabels: Record<string, string> = {
   LEAD_PROPERTY_INTEREST_CHANGED: "Property shortlist updated", LEAD_PRIMARY_INTEREST_CHANGED: "Interested inventory updated",
   LEAD_PROPERTY_VIEWING_SCHEDULED: "Property viewing scheduled", LEAD_PROPERTY_VIEWING_UPDATED: "Property viewing updated",
   CALL_LOGGED: "Call logged", CALL_UPDATED: "Call updated",
+  VIDEO_CALL_CREATED: "Video call created", VIDEO_CALL_STARTED: "Video call started", VIDEO_CALL_ENDED: "Video call ended",
 };
 
 function activityDescription(activity: LeadActivity, data: LeadDetailData) {
@@ -46,6 +47,7 @@ function activityDescription(activity: LeadActivity, data: LeadDetailData) {
     const form = typeof metadata.formName === "string" && metadata.formName.trim() ? metadata.formName.trim().slice(0, 200) : null;
     if (platform || form) return [platform && `Submitted on ${platform}`, form && `form ${form}`].filter(Boolean).join(", ") + ". The answers are in Lead ad enquiry.";
   }
+  if (activity.kind === "VIDEO_CALL_ENDED" && typeof metadata.minutes === "number") return metadata.minutes < 1 ? "It lasted less than a minute." : `It lasted ${metadata.minutes} ${metadata.minutes === 1 ? "minute" : "minutes"}.`;
   if (activity.kind === "CALL_UPDATED" && typeof metadata.outcome === "string") return `Outcome recorded: ${CALL_OUTCOME_LABELS[metadata.outcome as CallOutcome]?.toLowerCase() ?? "updated"}.`;
   return null;
 }

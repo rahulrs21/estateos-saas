@@ -90,6 +90,7 @@ const AuditTargetType = {
   AD_PLATFORM_ACCOUNT: "AD_PLATFORM_ACCOUNT",
   AI_CALL_SETTINGS: "AI_CALL_SETTINGS",
   AI_CALL_JOB: "AI_CALL_JOB",
+  VIDEO_CALL: "VIDEO_CALL",
 }
 exports.AuditTargetType = AuditTargetType;
 
@@ -401,6 +402,28 @@ const TranscriptSource = {
   PROVIDER: "PROVIDER",
 }
 exports.TranscriptSource = TranscriptSource;
+
+const VideoCallGuestStatus = {
+  WAITING: "WAITING",
+  ADMITTED: "ADMITTED",
+  DENIED: "DENIED",
+  REMOVED: "REMOVED",
+}
+exports.VideoCallGuestStatus = VideoCallGuestStatus;
+
+const VideoCallKind = {
+  TEAM: "TEAM",
+  CLIENT: "CLIENT",
+}
+exports.VideoCallKind = VideoCallKind;
+
+const VideoCallStatus = {
+  SCHEDULED: "SCHEDULED",
+  LIVE: "LIVE",
+  ENDED: "ENDED",
+  CANCELLED: "CANCELLED",
+}
+exports.VideoCallStatus = VideoCallStatus;
 
 const VoiceAssistantStatus = {
   DRAFT: "DRAFT",
@@ -1815,4 +1838,172 @@ function getInboxMessageHtml(dcOrVarsOrOptions, varsOrOptions, options) {
   return dcInstance.executeQuery('GetInboxMessageHtml', inputVars, inputOpts);
 }
 exports.getInboxMessageHtml = getInboxMessageHtml;
+
+function listVideoCalls(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('ListVideoCalls', inputVars, inputOpts);
+}
+exports.listVideoCalls = listVideoCalls;
+
+function listSubjectVideoCalls(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('ListSubjectVideoCalls', inputVars, inputOpts);
+}
+exports.listSubjectVideoCalls = listSubjectVideoCalls;
+
+function getVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('GetVideoCall', inputVars, inputOpts);
+}
+exports.getVideoCall = getVideoCall;
+
+function listRingingVideoCalls(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('ListRingingVideoCalls', inputVars, inputOpts);
+}
+exports.listRingingVideoCalls = listRingingVideoCalls;
+
+function createVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CreateVideoCall', inputVars, inputOpts);
+}
+exports.createVideoCall = createVideoCall;
+
+function inviteToVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('InviteToVideoCall', inputVars, inputOpts);
+}
+exports.inviteToVideoCall = inviteToVideoCall;
+
+function declineVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('DeclineVideoCall', inputVars, inputOpts);
+}
+exports.declineVideoCall = declineVideoCall;
+
+function startVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('StartVideoCall', inputVars, inputOpts);
+}
+exports.startVideoCall = startVideoCall;
+
+function joinVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('JoinVideoCall', inputVars, inputOpts);
+}
+exports.joinVideoCall = joinVideoCall;
+
+function updateVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('UpdateVideoCall', inputVars, inputOpts);
+}
+exports.updateVideoCall = updateVideoCall;
+
+function saveVideoCallNotes(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SaveVideoCallNotes', inputVars, inputOpts);
+}
+exports.saveVideoCallNotes = saveVideoCallNotes;
+
+function setVideoCallGuestLink(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SetVideoCallGuestLink', inputVars, inputOpts);
+}
+exports.setVideoCallGuestLink = setVideoCallGuestLink;
+
+function decideVideoCallGuest(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('DecideVideoCallGuest', inputVars, inputOpts);
+}
+exports.decideVideoCallGuest = decideVideoCallGuest;
+
+function removeVideoCallGuest(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('RemoveVideoCallGuest', inputVars, inputOpts);
+}
+exports.removeVideoCallGuest = removeVideoCallGuest;
+
+function endVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('EndVideoCall', inputVars, inputOpts);
+}
+exports.endVideoCall = endVideoCall;
+
+function cancelVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CancelVideoCall', inputVars, inputOpts);
+}
+exports.cancelVideoCall = cancelVideoCall;
+
+function videoCallForServer(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('VideoCallForServer', inputVars, inputOpts);
+}
+exports.videoCallForServer = videoCallForServer;
+
+function videoCallGuestForServer(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('VideoCallGuestForServer', inputVars, inputOpts);
+}
+exports.videoCallGuestForServer = videoCallGuestForServer;
+
+function createVideoCallGuest(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CreateVideoCallGuest', inputVars, inputOpts);
+}
+exports.createVideoCallGuest = createVideoCallGuest;
+
+function touchVideoCallGuest(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('TouchVideoCallGuest', inputVars, inputOpts);
+}
+exports.touchVideoCallGuest = touchVideoCallGuest;
+
+function setVideoCallGuestPresence(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SetVideoCallGuestPresence', inputVars, inputOpts);
+}
+exports.setVideoCallGuestPresence = setVideoCallGuestPresence;
+
+function setVideoCallMemberLeft(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SetVideoCallMemberLeft', inputVars, inputOpts);
+}
+exports.setVideoCallMemberLeft = setVideoCallMemberLeft;
+
+function reopenVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('ReopenVideoCall', inputVars, inputOpts);
+}
+exports.reopenVideoCall = reopenVideoCall;
+
+function finishVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('FinishVideoCall', inputVars, inputOpts);
+}
+exports.finishVideoCall = finishVideoCall;
 

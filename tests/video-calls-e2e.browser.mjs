@@ -1,0 +1,337 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { deleteApp, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { localDataConnect } from "../scripts/sql-connect-local.mjs";
+import { fixture as f } from "./fixtures/sql-connect-fixtures.mjs";
+
+// Video calls against the real app, real sessions, real SQL Connect authorization and a real LiveKit
+// server on this computer. Run through `npm run test:video:e2e` with livekit-server in .tmp/livekit
+// (docs/VIDEO_CALLS.md#testing) or LIVEKIT_SERVER_BIN. Three browsers with Chrome's test camera and
+// microphone: a host, a colleague and a client without an account. Nothing leaves this computer.
+// VIDEO_E2E_UNCONFIGURED=1 checks only what people see before LiveKit is connected.
+const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const workspace = process.env.ESTATEOS_E2E_WORKSPACE, executable = process.env.ESTATEOS_TEST_BROWSER, authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+if (!workspace || !executable || !authHost?.startsWith("127.0.0.1:") || process.env.GCLOUD_PROJECT !== "demo-estateos-test") throw new Error("Run npm run test:video:e2e; this script needs the isolated emulators it starts.");
+if (process.env.DATA_CONNECT_EMULATOR_HOST !== "127.0.0.1:19999") throw new Error("Refusing to reset an unexpected SQL Connect emulator.");
+const unconfigured = process.env.VIDEO_E2E_UNCONFIGURED === "1";
+const livekitBinary = process.env.LIVEKIT_SERVER_BIN ?? join(root, ".tmp", "livekit", process.platform === "win32" ? "livekit-server.exe" : "livekit-server");
+if (!unconfigured && !existsSync(livekitBinary)) throw new Error("Put livekit-server in .tmp/livekit or set LIVEKIT_SERVER_BIN (docs/VIDEO_CALLS.md#testing).");
+writeFileSync(join(workspace, "tests-started"), new Date().toISOString());
+const screens = join(workspace, "screens");
+mkdirSync(screens, {recursive: true});
+const pause = ms => new Promise(done => setTimeout(done, ms));
+const password = "e2e-only-" + randomUUID();
+let checks = 0;
+const pass = message => { checks++; console.log(`✔ ${message}`); };
+
+const {apps: sqlApps, dc} = localDataConnect();
+const seed = readFileSync(join(root, "dataconnect", "seed_data.gql"), "utf8");
+for (const operationName of ["ResetEstateOSWebsites", "ResetEstateOS", "SeedEstateOS"]) await dc.executeGraphql(seed, {operationName});
+const sql = async (query, variables = {}) => (await dc.executeGraphql(query, {variables})).data;
+const leadId = randomUUID();
+await sql(`mutation ($org: UUID!, $id: UUID!, $owner: UUID!) { lead_insert(data: {organizationId: $org, id: $id, fullName: "Layla Haddad", email: "layla@example.test", status: NEW, assignedMembershipId: $owner, createdByUid: "owner-a", updatedByUid: "owner-a"}) }`, {org: f.orgA, id: leadId, owner: f.memberOwnerA});
+const authApp = initializeApp({projectId: "demo-estateos-test"}, "video-e2e-auth");
+for (const uid of ["owner-a", "agent-a", "manager-a", "owner-b"]) await getAuth(authApp).createUser({uid, email: `${uid}@example.test`, password, emailVerified: true});
+async function idToken(uid) {
+  const response = await fetch(`http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({email: `${uid}@example.test`, password, returnSecureToken: true})});
+  return (await response.json()).idToken;
+}
+
+async function freePort() {
+  const reservation = createServer();
+  await new Promise(done => reservation.listen(0, "127.0.0.1", done));
+  const {port} = reservation.address();
+  await new Promise(done => reservation.close(done));
+  return port;
+}
+const port = await freePort(), origin = `http://127.0.0.1:${port}`;
+const [livePort, liveTcp, liveUdp] = [await freePort(), await freePort(), await freePort()];
+const liveKey = "e2e" + randomBytes(6).toString("hex"), liveSecret = randomBytes(32).toString("hex");
+let serverLog = "", liveLog = "";
+const capture = (child, add) => { child.stdout.on("data", add); child.stderr.on("data", add); return child; };
+let livekit = null;
+if (!unconfigured) {
+  // The key pair is made for this run and passed in the environment, not written to a file.
+  const config = {port: livePort, bind_addresses: ["127.0.0.1"], rtc: {tcp_port: liveTcp, udp_port: liveUdp, use_external_ip: false, node_ip: "127.0.0.1", enable_loopback_candidate: true}, webhook: {api_key: liveKey, urls: [`${origin}/api/video/webhook`]}, logging: {level: "info"}};
+  livekit = capture(spawn(livekitBinary, [], {windowsHide: true, stdio: ["ignore", "pipe", "pipe"], env: {...process.env, LIVEKIT_CONFIG: JSON.stringify(config), LIVEKIT_KEYS: `${liveKey}: ${liveSecret}`}}), data => { liveLog = (liveLog + data).slice(-20000); });
+}
+const server = capture(spawn(process.execPath, [join(root, "node_modules/next/dist/bin/next"), "dev", "--hostname", "127.0.0.1", "--port", String(port)], {cwd: root, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], env: {
+  ...process.env, NEXT_TELEMETRY_DISABLED: "1", NODE_ENV: "test", __NEXT_PROCESSED_ENV: "true", ESTATEOS_NEXT_DIST_DIR: ".tmp/ai-e2e/next", ESTATEOS_TSCONFIG_PATH: ".tmp/ai-e2e/tsconfig.json",
+  APP_ORIGIN: origin, FIREBASE_PROJECT_ID: "demo-estateos-test", NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-estateos-test", NEXT_PUBLIC_FIREBASE_API_KEY: "demo-key", NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "127.0.0.1", NEXT_PUBLIC_FIREBASE_APP_ID: "demo-app",
+  RATE_LIMIT_BACKEND: "sql-connect", LIVEKIT_URL: unconfigured ? "" : `ws://127.0.0.1:${livePort}`, LIVEKIT_API_KEY: unconfigured ? "" : liveKey, LIVEKIT_API_SECRET: unconfigured ? "" : liveSecret,
+}}), data => { serverLog = (serverLog + data).slice(-30000); });
+function stop(child) {
+  if (!child || child.exitCode !== null) return;
+  if (process.platform === "win32") { try { execFileSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], {stdio: "ignore", windowsHide: true}); } catch { /* stopped */ } } else child.kill("SIGKILL");
+}
+
+const profile = join(workspace, "browser-profile");
+mkdirSync(profile, {recursive: true});
+const browser = spawn(executable, ["--headless=new", "--disable-gpu", "--no-proxy-server", "--no-first-run", "--disable-default-apps", "--disable-background-networking", "--disable-component-update", "--allow-loopback-in-peer-connection", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+  "--autoplay-policy=no-user-gesture-required", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank"], {windowsHide: true, stdio: "ignore"});
+const exceptions = [];
+
+function connect(url, onEvent) {
+  const socket = new WebSocket(url), pending = new Map();
+  let sequence = 0;
+  socket.addEventListener("message", event => {
+    const message = JSON.parse(event.data);
+    if (!message.id) { onEvent?.(message); return; }
+    const waiting = pending.get(message.id); pending.delete(message.id);
+    if (message.error) waiting?.reject(new Error(message.error.message)); else waiting?.resolve(message.result);
+  });
+  const command = (method, params = {}, timeout = 60000) => new Promise((done, reject) => {
+    const id = ++sequence, timer = setTimeout(() => { pending.delete(id); reject(new Error("Browser timeout: " + method)); }, timeout);
+    pending.set(id, {resolve: value => { clearTimeout(timer); done(value); }, reject: error => { clearTimeout(timer); reject(error); }});
+    socket.send(JSON.stringify({id, method, params}));
+  });
+  return new Promise((done, reject) => { socket.addEventListener("open", () => done({command, close: () => socket.close()}), {once: true}); socket.addEventListener("error", reject, {once: true}); });
+}
+
+/** One person: their own cookies, page and camera. */
+async function person(control, devtools, name) {
+  const {browserContextId} = await control.command("Target.createBrowserContext");
+  const {targetId} = await control.command("Target.createTarget", {url: "about:blank", browserContextId, width: 1440, height: 900});
+  const {command} = await connect(`ws://127.0.0.1:${devtools}/devtools/page/${targetId}`, message => {
+    if (message.method === "Runtime.exceptionThrown") exceptions.push(`${name}: ${message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text}`);
+    if (message.method === "Runtime.consoleAPICalled" && message.params.type === "error") { const text = message.params.args.map(arg => arg.value ?? arg.description ?? "").join(" "); if (/hydrat|did not match|unique "key"|Maximum update|validateDOMNesting|cannot be a (child|descendant)/i.test(text)) exceptions.push(`${name}: ${text.slice(0, 600)}`); }
+    if (message.method === "Page.javascriptDialogOpening") void command("Page.handleJavaScriptDialog", {accept: true}).catch(() => {});
+  });
+  await command("Page.enable"); await command("Runtime.enable"); await command("Network.enable");
+  const evaluate = async (expression, timeout) => {
+    const result = await command("Runtime.evaluate", {expression, returnByValue: true, awaitPromise: true}, timeout);
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+    return result.result.value;
+  };
+  const waitFor = async (expression, description, seconds = 60) => {
+    const until = Date.now() + seconds * 1000;
+    while (Date.now() < until) { try { if (await evaluate(expression)) return; } catch { /* navigating */ } await pause(150); }
+    const text = await evaluate("document.body?.innerText ?? ''").catch(() => "");
+    await screenshot(`failed-${name}`).catch(() => {});
+    throw new Error(`${name} timed out waiting for ${description}: ${text.slice(0, 1200)}\n--- browser ---\n${exceptions.slice(-5).join("\n").slice(0, 2500)}\n--- server ---\n${serverLog.slice(-2500)}\n--- livekit ---\n${liveLog.slice(-2500)}`);
+  };
+  const viewport = (width, height, mobile = false) => command("Emulation.setDeviceMetricsOverride", {width, height, deviceScaleFactor: 1, mobile});
+  const load = async (path, ready) => { await command("Page.navigate", {url: origin + path}); await waitFor("document.readyState === 'complete'", `navigation to ${path}`, 240); if (ready) await waitFor(ready, `${path} content`, 240); };
+  const screenshot = async label => { await pause(400); const image = await command("Page.captureScreenshot", {format: "png"}); writeFileSync(join(screens, `${label}.png`), Buffer.from(image.data, "base64")); };
+  const click = async (label, scope = "document") => evaluate(`(()=>{const root=${scope};const e=[...root.querySelectorAll('button,a,[role=menuitem]')].find(e=>(e.getAttribute('aria-label')??'').startsWith(${JSON.stringify(label)})||e.textContent.trim().startsWith(${JSON.stringify(label)}));if(!e)throw Error('Missing control: '+${JSON.stringify(label)});if(e.disabled)throw Error('Disabled: '+${JSON.stringify(label)});e.click();})()`);
+  const type = async (selector, value) => { await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)throw Error('Missing field: '+${JSON.stringify(selector)});const p=e instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(p,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`); await pause(100); };
+  const api = (path, body, method = body === undefined ? "GET" : "POST", company = f.orgA) => evaluate(`(async()=>{const init={method:${JSON.stringify(method)}};if(init.method!=='GET'){const c=await (await fetch('/api/auth/csrf')).json();init.headers={'Content-Type':'application/json','X-CSRF-Token':c.csrfToken,'X-EstateOS-Organization':${JSON.stringify(company)}};init.body=${JSON.stringify(JSON.stringify(body ?? {}))};}const r=await fetch(${JSON.stringify(path)},init);return {status:r.status,body:await r.json().catch(()=>null)};})()`, 240000);
+  const signIn = async uid => {
+    await load("/api/auth/session");
+    const token = await idToken(uid);
+    assert.equal(await evaluate(`(async()=>{const c=await (await fetch('/api/auth/csrf')).json();return (await fetch('/api/auth/session',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':c.csrfToken},body:JSON.stringify({idToken:${JSON.stringify(token)}})})).status;})()`, 240000), 200);
+    await load("/onboarding/company?select=1", "[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Open workspace')) || document.body.innerText.includes('Signed in as')");
+    if (!await evaluate("[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Open workspace'))")) return;
+    await evaluate("(()=>{const s=document.querySelector('form select');if(s&&!s.value){const o=[...s.options].find(o=>o.value);Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,o.value);s.dispatchEvent(new Event('change',{bubbles:true}));}})()");
+    await pause(300); await click("Open workspace");
+    await waitFor("!location.pathname.startsWith('/onboarding')", "the selected workspace", 240);
+  };
+  await viewport(1440, 900);
+  return {name, evaluate, waitFor, load, screenshot, click, type, api, signIn, viewport, theme: dark => command("Emulation.setEmulatedMedia", {features: [{name: "prefers-color-scheme", value: dark ? "dark" : "light"}]})};
+}
+
+const STAGE = "document.querySelector('[data-testid=call-stage]')";
+/** Tiles whose video is really playing: frames arrived and time moves. */
+const playing = count => `[...document.querySelectorAll('[data-testid=video-tile] video')].filter(v=>v.videoWidth>0&&v.currentTime>0&&!v.paused).length>=${count}`;
+const statusOf = async id => (await sql("query ($id: UUID!) { videoCalls(where: {id: {eq: $id}}) {status startedAt endedAt} }", {id})).videoCalls[0];
+const until = async (check, description, seconds) => { const end = Date.now() + seconds * 1000; while (Date.now() < end) { if (await check()) return; await pause(500); } throw new Error(`Timed out: ${description}\n${serverLog.slice(-2000)}\n${liveLog.slice(-2000)}`); };
+
+let failure;
+try {
+  for (let attempt = 0; ; attempt++) {
+    if (server.exitCode !== null) throw new Error("Next.js exited: " + serverLog);
+    if (livekit && livekit.exitCode !== null) throw new Error("LiveKit exited: " + liveLog);
+    try { if ((await fetch(origin + "/api/auth/csrf", {signal: AbortSignal.timeout(5000)})).ok) break; } catch { /* compiling */ }
+    if (attempt > 300) throw new Error("Next.js did not start: " + serverLog);
+    await pause(500);
+  }
+  let devtools, browserPath;
+  for (let attempt = 0; attempt < 150 && !devtools; attempt++) { try { [devtools, browserPath] = readFileSync(join(profile, "DevToolsActivePort"), "utf8").trim().split("\n"); } catch { /* starting */ } if (!devtools) await pause(100); }
+  const control = await connect(`ws://127.0.0.1:${devtools}${browserPath}`);
+  const owner = await person(control, devtools, "owner");
+  await owner.signIn("owner-a");
+
+  if (unconfigured) {
+    await owner.load("/video", "document.body.innerText.includes('Video calls are not set up yet')");
+    assert.equal(await owner.evaluate("[...document.querySelectorAll('button')].filter(b=>/^(Start a call|Schedule)$/.test(b.textContent.trim())).every(b=>b.disabled)"), true);
+    assert.equal((await owner.api("/api/video/calls", {requestId: randomUUID(), kind: "TEAM", title: "x"})).status, 503);
+    await owner.screenshot("unconfigured");
+    await owner.load(`/leads/${leadId}`, "document.querySelector('#video-calls')?.innerText.includes('not set up')");
+    pass("without LiveKit the pages say so, starting is disabled and the server refuses to create a call");
+  } else {
+    const agent = await person(control, devtools, "agent"), guest = await person(control, devtools, "guest");
+    await agent.signIn("agent-a");
+    // Compile the routes first: a ring lasts one minute, and the dev server's first build of a route can take most of it.
+    const nowhere = `/api/video/calls/${randomUUID()}`;
+    for (const action of ["join", "end", "moderate"]) await owner.api(`${nowhere}/${action}`, {});
+    await owner.api(nowhere); await owner.api("/api/video/calls", {}); await owner.api("/api/communications/meetings/attendees");
+    await owner.load(`/video/${randomUUID()}`, "document.body.innerText.includes('was not found')");
+    await owner.load("/video", "document.body.innerText.includes('No calls yet')");
+    await owner.screenshot("home-empty");
+    await agent.load("/workspace/dashboard", "Boolean(document.querySelector('main h1'))");
+
+    // ------------------------------------------------ a team call
+    await owner.click("Start a call");
+    await owner.waitFor("Boolean(document.querySelector('[role=dialog] [role=checkbox]'))", "the colleagues");
+    await owner.evaluate("[...document.querySelectorAll('[role=dialog] [role=checkbox]')].find(e=>e.textContent.includes('agent-a')).click()");
+    await owner.screenshot("new-call");
+    await owner.click("Start call");
+    await owner.waitFor(`${STAGE}?.dataset.status==='connected'`, "the owner in the call", 240);
+    const teamId = (await owner.api("/api/video/calls")).body.data.live[0].id;
+    await agent.waitFor("Boolean(document.querySelector('[data-testid=incoming-call]'))", "the ringing call");
+    await agent.screenshot("ringing");
+    await agent.click("Answer");
+    await agent.waitFor(`${STAGE}?.dataset.status==='connected'`, "the agent in the call", 240);
+    await owner.waitFor(playing(2), "both cameras on the owner's screen");
+    await agent.waitFor(playing(2), "both cameras on the agent's screen");
+    assert.equal(await agent.evaluate("[...document.querySelectorAll('audio')].filter(a=>a.srcObject?.getAudioTracks().length===1).length"), 1, "the owner's sound reaches the agent");
+    await owner.screenshot("team-call");
+    pass("a team call rings the invited colleague, and both see and hear each other");
+
+    await agent.click("Mute");
+    await owner.waitFor("Boolean(document.querySelector('[data-testid=video-tile] [aria-label=\"Microphone off\"]'))", "the agent's muted sign");
+    await agent.click("Stop video");
+    await owner.waitFor("document.querySelectorAll('[data-testid=video-tile] video').length===1", "the agent's camera off");
+    await agent.click("Start video");
+    await owner.waitFor(playing(2), "the agent's camera back");
+    await agent.click("Raise hand");
+    await owner.waitFor("document.querySelector('[data-testid=call-stage]').innerText.includes('Hand raised')", "the raised hand");
+    await agent.click("Chat");
+    await agent.waitFor("Boolean(document.querySelector('[aria-label=Message]'))", "the chat");
+    await agent.type("[aria-label=Message]", "<b>Floor plan</b> is ready");
+    await agent.click("Send");
+    await owner.waitFor("[...document.querySelectorAll('footer button')].some(b=>b.getAttribute('aria-label')==='Chat'&&b.textContent.includes('1'))", "the unread count");
+    await owner.click("Chat");
+    await owner.waitFor("document.querySelector('[role=log]')?.innerText.includes('<b>Floor plan</b> is ready')", "the message as plain text");
+    await owner.screenshot("chat");
+    pass("mute, camera, raised hand and chat reach the other person, and chat is shown as plain text");
+
+    await owner.click("Minimise the call");
+    await owner.waitFor("Boolean(document.querySelector('[data-testid=call-mini]'))", "the floating window");
+    await owner.evaluate("[...document.querySelectorAll('a[href=\"/leads\"]')][0].click()");
+    await owner.waitFor("location.pathname==='/leads'&&document.body.innerText.includes('Layla Haddad')", "the leads page", 240);
+    await owner.waitFor(playing(1), "video in the floating window");
+    assert.equal(await agent.evaluate("document.querySelectorAll('[data-testid=video-tile]').length"), 2, "the owner never left");
+    await owner.screenshot("floating");
+    await owner.click("Return to the call");
+    await owner.waitFor(`${STAGE}?.dataset.status==='connected'&&${playing(2)}`, "the full call again");
+    pass("the call continues in a floating window while the person opens other pages");
+
+    for (const [who, uid] of [["a colleague who is not invited", "manager-a"], ["another company", "owner-b"]]) {
+      await guest.signIn(uid);
+      const company = uid === "owner-b" ? f.orgB : f.orgA;
+      assert.equal((await guest.api(`/api/video/calls/${teamId}`)).status, 404, who);
+      for (const action of ["join", "end"]) assert.ok([403, 404].includes((await guest.api(`/api/video/calls/${teamId}/${action}`, {}, "POST", company)).status), `${who}: ${action}`);
+    }
+    assert.equal((await agent.api(`/api/video/calls/${teamId}/end`, {})).status, 403, "a participant cannot end it for everyone");
+    assert.equal((await agent.api(`/api/video/calls/${teamId}/moderate`, {identity: `member:${f.memberOwnerA}`, action: "MUTE"})).status, 403);
+    pass("people outside the call get nothing, and a participant cannot end it or mute others");
+
+    await owner.evaluate("document.querySelector('[aria-label=\"More ways to leave\"]').click()");
+    await owner.waitFor("[...document.querySelectorAll('[role=menuitem]')].some(e=>e.textContent.includes('End call for everyone'))", "the leave menu");
+    await owner.click("End call for everyone");
+    await owner.waitFor("Boolean(document.querySelector('[role=alertdialog]'))", "the confirmation");
+    await owner.click("End call", "document.querySelector('[role=alertdialog]')");
+    await agent.waitFor(`!${STAGE}&&document.body.innerText.includes('The call has ended.')`, "the end of the call");
+    assert.equal((await statusOf(teamId)).status, "ENDED");
+    assert.equal((await agent.api(`/api/video/calls/${teamId}/join`, {})).status, 409, "an ended call cannot be joined");
+    pass("the host ends the call for everyone");
+
+    // ------------------------------------------------ a client call
+    await owner.load(`/leads/${leadId}`, "[...document.querySelectorAll('#video-calls button')].some(b=>b.textContent.trim()==='Video call'&&!b.disabled)");
+    await owner.click("Video call", "document.querySelector('#video-calls')");
+    await owner.waitFor("Boolean(document.querySelector('[role=dialog] [role=switch]'))", "the client call dialog");
+    await owner.click("Start call");
+    await owner.waitFor(`${STAGE}?.dataset.status==='connected'`, "the owner in the client call");
+    const clientId = (await owner.api("/api/video/calls")).body.data.live[0].id;
+    const {link} = (await owner.api(`/api/video/calls/${clientId}`)).body.data, path = new URL(link).pathname, key = path.split("/")[2];
+    const visitor = await person(control, devtools, "visitor");
+    await visitor.load(path, "document.body.innerText.includes('Call with Layla Haddad')");
+    assert.equal(await visitor.evaluate("document.cookie"), "");
+    await visitor.viewport(390, 844, true);
+    await visitor.type("#guest-name", "Layla Haddad");
+    await visitor.waitFor("Boolean(document.querySelector('[aria-label=\"Your camera preview\"]'))||[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Check camera'))", "the camera check");
+    await visitor.screenshot("guest-setup-mobile");
+    await visitor.click("Ask to join");
+    await visitor.waitFor("document.body.innerText.includes('will let you in soon')", "the waiting room", 120);
+    await owner.waitFor("Boolean(document.querySelector('[data-testid=waiting-card]'))", "the waiting guest", 20);
+    await owner.screenshot("guest-waiting");
+    const guestRow = (await sql("query ($id: UUID!) { videoCallGuests(where: {callId: {eq: $id}}) {id status} }", {id: clientId})).videoCallGuests[0];
+    assert.equal(guestRow.status, "WAITING");
+    const state = async (token, k = key) => (await fetch(`${origin}/api/public/video-calls/${k}/guests/${guestRow.id}`, {headers: {Origin: origin, "Sec-Fetch-Site": "same-origin", ...(token ? {"X-Guest-Token": token} : {})}})).status;
+    assert.equal(await state(null), 404); assert.equal(await state("A".repeat(43)), 404);
+    assert.equal((await fetch(`${origin}/api/public/video-calls/${key.slice(0, 32)}${"A".repeat(43)}/guests`, {method: "POST", headers: {Origin: origin, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json"}, body: JSON.stringify({name: "Intruder"})})).status, 404, "a forged link");
+    assert.equal((await fetch(`${origin}/api/video/webhook`, {method: "POST", headers: {"Content-Type": "application/webhook+json", Authorization: "forged"}, body: JSON.stringify({event: "room_finished", room: {name: `estateos-${clientId}`}})})).status, 401, "a forged webhook");
+    assert.equal((await statusOf(clientId)).status, "LIVE");
+    await owner.click("Let in");
+    await visitor.waitFor(`${STAGE}?.dataset.status==='connected'&&${playing(2)}`, "the client in the call", 120);
+    await owner.waitFor(playing(2), "the client on the owner's screen");
+    await visitor.screenshot("guest-call-mobile");
+    assert.equal(await visitor.evaluate("[...document.querySelectorAll('button')].some(b=>/invite people|more ways to leave|minimise/i.test((b.getAttribute('aria-label')??'')+b.textContent))"), false, "a guest has no staff controls");
+    pass("a client joins from the link with no account, waits, is let in, and forged links, tokens and webhooks are refused");
+
+    await owner.click("People");
+    await owner.waitFor("Boolean(document.querySelector('[aria-label=\"Options for Layla Haddad\"]'))", "the client in the people list");
+    await owner.screenshot("people");
+    const options = async label => { await owner.evaluate("document.querySelector('[aria-label=\"Options for Layla Haddad\"]').click()"); await owner.waitFor(`[...document.querySelectorAll('[role=menuitem]')].some(e=>e.textContent.trim()===${JSON.stringify(label)})`, label); await owner.evaluate(`[...document.querySelectorAll('[role=menuitem]')].find(e=>e.textContent.trim()===${JSON.stringify(label)}).click()`); };
+    await options("Mute");
+    await visitor.waitFor("Boolean(document.querySelector('footer [aria-label=Unmute]'))", "the client muted by the host");
+    await until(async () => (await sql("query ($id: UUID!) { videoCallGuests(where: {callId: {eq: $id}}) {joinedAt} }", {id: clientId})).videoCallGuests[0].joinedAt, "the signed webhook records when the client joined", 15);
+    await options("Remove from call");
+    await visitor.waitFor("document.body.innerText.includes('You were removed from the call')", "the removal");
+    assert.equal((await sql("query ($id: UUID!) { videoCallGuests(where: {callId: {eq: $id}}) {status} }", {id: clientId})).videoCallGuests[0].status, "REMOVED");
+    pass("the host mutes and removes a client, and LiveKit's signed webhooks record who joined");
+
+    const replaced = (await owner.api(`/api/video/calls/${clientId}/link`, {guestAccess: true, waitingRoom: true, replace: true})).body.data.link;
+    assert.notEqual(replaced, link);
+    await visitor.load(path, "document.body.innerText.includes('This link is not valid')");
+    await owner.click("Leave");
+    await owner.waitFor(`!${STAGE}`, "leaving");
+    const left = Date.now();
+    pass("a replaced link stops working");
+
+    // ------------------------------------------------ a planned call
+    await owner.load("/video", "document.body.innerText.includes('Happening now')||document.body.innerText.includes('Past calls')");
+    const planned = await owner.api("/api/video/calls", {requestId: randomUUID(), kind: "CLIENT", title: "Marina Heights walkthrough", leadId, startsAt: new Date(Date.now() + 3_600_000).toISOString(), durationMinutes: 30, agenda: "Floor plans\nPayment plan", inviteeIds: [f.memberAgentA], waitingRoom: false});
+    assert.equal(planned.status, 201, JSON.stringify(planned.body));
+    const plannedId = planned.body.data.id, plannedView = (await owner.api(`/api/video/calls/${plannedId}`)).body.data;
+    assert.equal((await agent.api("/api/video/ringing")).body.data.length, 0, "a planned call does not ring");
+    await visitor.load(new URL(plannedView.link).pathname, "document.body.innerText.includes('Marina Heights walkthrough')");
+    await visitor.type("#guest-name", "Layla Haddad");
+    await visitor.click("Join the call");
+    await visitor.waitFor("document.body.innerText.includes('has not started yet')", "the early client");
+    await visitor.screenshot("guest-early-mobile");
+    for (const [label, dark] of [["light", false], ["dark", true]]) { await owner.theme(dark); await owner.load(`/video/${plannedId}`, "document.body.innerText.includes('Payment plan')"); await owner.screenshot(`call-page-${label}`); await owner.load("/video", "document.body.innerText.includes('Marina Heights walkthrough')"); await owner.screenshot(`home-${label}`); }
+    await owner.viewport(390, 844, true);
+    await owner.screenshot("home-mobile");
+    await owner.load(`/video/${plannedId}`, "[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Start the call')");
+    await owner.screenshot("call-page-mobile");
+    assert.equal(await owner.evaluate("[...document.querySelectorAll('main *')].some(e=>e.getBoundingClientRect().right>innerWidth+1&&e.getBoundingClientRect().width>0)"), false, "the call page fits a phone");
+    await owner.click("Start the call");
+    await visitor.waitFor(`${STAGE}?.dataset.status==='connected'&&${playing(2)}`, "the client joining when the host starts", 60);
+    await owner.screenshot("call-mobile");
+    await visitor.click("Leave");
+    await visitor.waitFor("document.body.innerText.includes('You left the call')", "leaving as a client");
+    await visitor.click("Join again");
+    await visitor.waitFor(`${STAGE}?.dataset.status==='connected'&&${playing(2)}`, "joining again", 60);
+    pass("a planned call waits for the host, and a client can leave and come back");
+
+    await until(async () => (await statusOf(clientId)).status === "ENDED", "the empty call to end by itself", 100 - Math.round((Date.now() - left) / 1000) + 20);
+    await visitor.click("Leave"); await owner.click("Leave");
+    await until(async () => (await statusOf(plannedId)).status === "SCHEDULED", "the planned call to wait for its time again", 100);
+    pass("an empty call ends by itself, and a planned one left early waits for its time again");
+  }
+  assert.deepEqual(exceptions.filter(message => !/ResizeObserver/.test(message)), [], "no uncaught browser errors");
+  console.log(`\n${checks} video call end-to-end checks passed.`);
+} catch (error) { failure = error; } finally {
+  stop(browser); stop(server); stop(livekit);
+  await deleteApp(authApp).catch(() => {}); for (const app of sqlApps) await deleteApp(app).catch(() => {});
+}
+if (failure) { console.error(failure); process.exit(1); }
+process.exit(0);

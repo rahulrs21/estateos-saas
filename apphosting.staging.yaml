@@ -194,3 +194,16 @@ env:
   #   secret: RESEND_API_KEY
   # - variable: GOOGLE_MAPS_SERVER_KEY
   #   secret: GOOGLE_MAPS_SERVER_KEY
+  # Video calls (docs/VIDEO_CALLS.md#setup): uncomment together, after both secrets exist.
+  # - variable: LIVEKIT_URL
+  #   value: wss://your-project.livekit.cloud
+  #   availability:
+  #     - RUNTIME
+  # - variable: LIVEKIT_API_KEY
+  #   secret: LIVEKIT_API_KEY
+  #   availability:
+  #     - RUNTIME
+  # - variable: LIVEKIT_API_SECRET
+  #   secret: LIVEKIT_API_SECRET
+  #   availability:
+  #     - RUNTIME

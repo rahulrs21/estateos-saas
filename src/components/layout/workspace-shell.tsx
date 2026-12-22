@@ -8,6 +8,7 @@ import { MobileTabBar } from "@/components/layout/mobile-tab-bar";
 import { WallpaperContext } from "@/components/layout/wallpaper-context";
 import { WorkspaceWallpaper } from "@/components/layout/workspace-wallpaper";
 import { findWallpaper } from "@/modules/preferences/wallpapers";
+import { IncomingVideoCall } from "@/modules/video-calls/components/ringing";
 import type { CompanyWorkspace } from "@/modules/organizations/types";
 
 interface WorkspaceShellProps extends Omit<WorkspaceHeaderProps, "company"> {
@@ -43,6 +44,7 @@ export function WorkspaceShell({ children, user, workspace, wallpaper: saved = n
           <p>EstateOS <span aria-hidden="true">·</span> Built around your agency</p><p className="truncate">{workspace.activeCompany?.name}</p>
         </footer>
         <MobileTabBar />
+        {workspace.activeCompany && <IncomingVideoCall organizationId={workspace.activeCompany.id} />}
       </div>
     </SidebarProvider>
     </WallpaperContext.Provider>

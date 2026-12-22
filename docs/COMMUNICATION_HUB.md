@@ -112,6 +112,8 @@ The contact page lists calls on the contact and on its leads that the member may
 
 ## Meetings
 
+Meetings link to outside providers (Zoom, Google Meet, Teams). Calls inside EstateOS are a separate module: [video calls](VIDEO_CALLS.md).
+
 A meeting is EstateOS's record of a meeting with a lead or contact, and its link. **The video call itself happens in the provider's own app; EstateOS does not host video calls**, and nothing is sent to the customer: the agent shares the link.
 
 | Part | Detail |

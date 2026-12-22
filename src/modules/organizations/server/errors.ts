@@ -259,6 +259,15 @@ export function mapWorkspaceDataError(error: unknown): WorkspaceError {
     if (message.includes("SIMULATION_LEAD_REQUIRED")) {
       return new WorkspaceError("VALIDATION_ERROR", 400, "Simulated calls can only be made on the simulator's own fictional leads.");
     }
+    if (message.includes("VIDEO_CALL_TARGET_NOT_FOUND")) {
+      return new WorkspaceError("NOT_FOUND", 404, "This lead or contact is unavailable or outside your access.");
+    }
+    if (message.includes("VIDEO_CALL_INVITEE_INVALID")) {
+      return new WorkspaceError("VALIDATION_ERROR", 400, "Choose an active member of your company.");
+    }
+    if (message.includes("VIDEO_CALL_CHANGED")) {
+      return new WorkspaceError("CONFLICT", 409, "This video call has changed, has ended, or you cannot change it. Reload it and try again.");
+    }
     if (message.includes("MEETING_TARGET_NOT_FOUND")) {
       return new WorkspaceError("NOT_FOUND", 404, "This lead or contact was not found, or you cannot schedule meetings for it.");
     }
