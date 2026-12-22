@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, type LocalVideoTrack, type Participant } from "livekit-client";
+import { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, type LocalVideoTrack, type Participant, type RemoteAudioTrack } from "livekit-client";
 import { toast } from "sonner";
 import { BACKGROUND_PROBLEM, BackgroundError, backgroundMode, createBackground, rememberBackground, savedBackground, type BackgroundId } from "./background";
 import { mediaProblem, photoTrack, rememberDevices, type MediaChoice } from "./media";
+import { cleanVolume, openMixer, outputFor, rememberVolume, savedVolume, type Output } from "./sound";
 
 export type LeaveReason = "left" | "ended" | "removed" | "elsewhere" | "failed" | "lost";
 export type Role = "HOST" | "MEMBER" | "GUEST";
@@ -98,16 +99,35 @@ export function useRoom({connection, media, onLeave, onRefresh}: {connection: {u
   const [backgroundBusy, setBackgroundBusy] = useState(false);
   const [rearCamera, setRearCamera] = useState(false);
   const picture = useRef<Picture>({background, rear: false, cameraId: media.cameraId, effect: null, queue: Promise.resolve()});
+  const [volume, setVolume] = useState(savedVolume);
+  const sound = useRef<{context: AudioContext | null; volume: number; outputs: Map<Track, Output>}>({context: null, volume, outputs: new Map()});
   useEffect(() => { handlers.current = {onLeave, onRefresh}; });
 
   useEffect(() => {
     const {connection, media} = start.current;
     let closed = false;
+    const mixer = openMixer(media.speakerId), mix = sound.current;
+    mix.context = mixer;
     const next = new Room({
-      adaptiveStream: true, dynacast: true,
+      adaptiveStream: true, dynacast: true, ...(mixer ? {webAudioMix: {audioContext: mixer}} : {}),
       audioCaptureDefaults: {echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(media.microphoneId ? {deviceId: media.microphoneId} : {})},
       ...(media.speakerId ? {audioOutput: {deviceId: media.speakerId}} : {}),
     });
+    const showSound = () => { if (!closed) setAudioBlocked(mixer ? mixer.state !== "running" : !next.canPlaybackAudio); };
+    // Phones pause sound for an incoming phone call or a locked screen. Start it again as soon as the browser allows.
+    const wake = () => { if (mixer && !closed && mixer.state !== "running" && mixer.state !== "closed") void mixer.resume().catch(() => undefined); };
+    mixer?.addEventListener("statechange", showSound);
+    document.addEventListener("visibilitychange", wake);
+    document.addEventListener("pointerdown", wake);
+    if (mixer) {
+      next.on(RoomEvent.TrackSubscribed, (track, publication) => {
+        if (track.kind !== Track.Kind.Audio) return;
+        const output = outputFor(mixer, publication.source === Track.Source.ScreenShareAudio ? "screen" : "voice", mix.volume);
+        mix.outputs.set(track, output);
+        (track as RemoteAudioTrack).setWebAudioPlugins(output.nodes);
+      });
+      next.on(RoomEvent.TrackUnsubscribed, track => { mix.outputs.delete(track); });
+    }
     const leave = (reason: LeaveReason) => { if (!closed) { closed = true; handlers.current.onLeave(reason); } };
     const refresh = () => { if (!closed) { setPeople(everyone(next)); setAudio(audioTracks(next)); } };
     const sendHand = (to?: string[]) => void next.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({up: handUp.current})), {reliable: true, topic: HAND, destinationIdentities: to}).catch(() => undefined);
@@ -119,7 +139,7 @@ export function useRoom({connection, media, onLeave, onRefresh}: {connection: {u
     next.on(RoomEvent.ParticipantConnected, person => { refresh(); if (handUp.current) sendHand([person.identity]); handlers.current.onRefresh?.(); });
     next.on(RoomEvent.ParticipantDisconnected, person => { refresh(); setHands(list => list.filter(identity => identity !== person.identity)); handlers.current.onRefresh?.(); });
     next.on(RoomEvent.ActiveSpeakersChanged, speakers => { refresh(); const other = speakers.find(person => !person.isLocal); if (other) setSpeaker(other.identity); });
-    next.on(RoomEvent.AudioPlaybackStatusChanged, () => setAudioBlocked(!next.canPlaybackAudio));
+    next.on(RoomEvent.AudioPlaybackStatusChanged, showSound);
     next.on(RoomEvent.Reconnecting, () => setStatus("reconnecting"));
     next.on(RoomEvent.SignalReconnecting, () => setStatus("reconnecting"));
     next.on(RoomEvent.Reconnected, () => setStatus("connected"));
@@ -140,13 +160,18 @@ export function useRoom({connection, media, onLeave, onRefresh}: {connection: {u
     void (async () => {
       try { await next.connect(connection.url, connection.token); } catch { leave("failed"); return; }
       if (closed) { void next.disconnect(); return; }
-      setRoom(next); setStatus("connected"); refresh(); setAudioBlocked(!next.canPlaybackAudio);
+      setRoom(next); setStatus("connected"); refresh(); wake(); showSound();
       // One at a time, so a missing camera never costs the person their microphone.
       if (media.audio) await next.localParticipant.setMicrophoneEnabled(true).catch((error: unknown) => { if (!closed) toast.error(mediaProblem(error, "microphone")); });
       if (media.video && !closed) await startCamera(next, picture.current).catch((error: unknown) => { if (!closed) toast.error(cameraProblem(error)); });
       refresh();
     })();
-    return () => { closed = true; void next.disconnect(); };
+    return () => {
+      closed = true;
+      document.removeEventListener("visibilitychange", wake); document.removeEventListener("pointerdown", wake);
+      mix.outputs.clear(); mix.context = null;
+      void next.disconnect().catch(() => undefined).finally(() => { void mixer?.close().catch(() => undefined); });
+    };
   }, []);
 
   const toggleMic = useCallback(async () => {
@@ -224,9 +249,14 @@ export function useRoom({connection, media, onLeave, onRefresh}: {connection: {u
       rememberDevices(change); setDevices(current => ({...current, ...change}));
     } catch { toast.error("That device could not be used."); }
   }, [room]);
-  const unlockAudio = useCallback(() => { void room?.startAudio().catch(() => undefined); }, [room]);
+  const unlockAudio = useCallback(() => { void sound.current.context?.resume().catch(() => undefined); void room?.startAudio().catch(() => undefined); }, [room]);
+  const changeVolume = useCallback((value: number) => {
+    const next = cleanVolume(value);
+    sound.current.volume = next; setVolume(next); rememberVolume(next);
+    for (const output of sound.current.outputs.values()) output.setVolume(next);
+  }, []);
   const leave = useCallback(() => { if (room) void room.disconnect(); else handlers.current.onLeave("left"); }, [room]);
 
-  return {status, people, audio, audioBlocked, speaker, chat, hands, devices, background, backgroundBusy, chooseBackground, rearCamera, flipCamera, sharePhoto, toggleMic, toggleCamera, toggleScreen, toggleHand, sendChat, chooseDevice, unlockAudio, leave};
+  return {status, people, audio, audioBlocked, speaker, chat, hands, devices, background, backgroundBusy, chooseBackground, rearCamera, flipCamera, sharePhoto, toggleMic, toggleCamera, toggleScreen, toggleHand, sendChat, chooseDevice, unlockAudio, volume, changeVolume, leave};
 }
 export type RoomState = ReturnType<typeof useRoom>;

@@ -13,6 +13,7 @@ import { ChatPanel, PeoplePanel, WaitingGuests, type StaffTools } from "./call-p
 import { copyText } from "./client-link";
 import { canChooseSpeaker, canShareScreen, KNOCK_TONE, playTone, type MediaChoice } from "./media";
 import { useRoom, type LeaveReason, type RoomState } from "./use-room";
+import { MAX_VOLUME } from "./sound";
 import { RoomAudio, VideoTile, type Tile } from "./video-tile";
 
 function Elapsed({since}: {since: string | null}) {
@@ -63,6 +64,11 @@ function DevicePanel({room}: {room: RoomState}) {
   };
   return <div className="flex-1 space-y-4 overflow-y-auto p-4">
     {picker("audioinput", "Microphone", room.devices.microphoneId)}{picker("videoinput", "Camera", room.devices.cameraId)}{canChooseSpeaker() && picker("audiooutput", "Speaker", room.devices.speakerId)}
+    <div className="space-y-2">
+      <div className="flex items-center justify-between text-xs font-medium"><label htmlFor="call-volume">Call volume</label><output htmlFor="call-volume" className="text-muted-foreground tabular-nums">{room.volume}%</output></div>
+      <input id="call-volume" type="range" min={0} max={MAX_VOLUME} step={10} value={room.volume} onChange={event => room.changeVolume(Number(event.target.value))} className="w-full accent-primary" />
+      <p className="text-xs leading-5 text-muted-foreground">How loud other people are for you. If it is still quiet, turn up the volume of your device.</p>
+    </div>
     <BackgroundPicker value={room.background} busy={room.backgroundBusy} onChange={id => void room.chooseBackground(id)} />
     <p className="border-t pt-4 text-xs leading-5 text-muted-foreground">Shortcuts: M microphone, V camera, H raise hand.</p>
   </div>;

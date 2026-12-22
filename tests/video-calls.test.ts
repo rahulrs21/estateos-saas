@@ -5,6 +5,7 @@ import {
 } from "../src/modules/video-calls/model";
 import { videoConfig } from "../src/modules/video-calls/server/config";
 import { guestLinkKey, guestLinkValid, guestToken, guestTokenValid, readGuestLinkKey } from "../src/modules/video-calls/server/guest-link";
+import { cleanVolume } from "../src/modules/video-calls/components/sound";
 
 const CALL = "3f2b8c1a-0d4e-4f6a-9b7c-112233445566", OTHER = "3f2b8c1a-0d4e-4f6a-9b7c-112233445567", REQUEST = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const SECRET = "unit-test-secret-that-is-long-enough-000", minutes = (value: number) => new Date(Date.now() + value * 60_000).toISOString();
@@ -104,4 +105,8 @@ test("calls accept one client at most, a future time, and nothing about roles or
 test("the invitation has the company, title, time and link", () => {
   const text = inviteText({company: "Marina Homes", title: "Villa tour", when: "22 Dec 2026, 2:00 PM", link: "https://crm.example/call/abc"});
   assert.equal(text, "Marina Homes invites you to a video call: Villa tour\n22 Dec 2026, 2:00 PM (Dubai time)\nJoin from your browser, no app or account needed:\nhttps://crm.example/call/abc");
+});
+
+test("a saved call volume is always a usable percentage", () => {
+  for (const [value, expected] of [[0, 0], [100, 100], [200, 200], [250, 200], [-5, 0], [99.6, 100], [NaN, 100], [Infinity, 100], ["50", 100], [null, 100]] as const) assert.equal(cleanVolume(value), expected, String(value));
 });

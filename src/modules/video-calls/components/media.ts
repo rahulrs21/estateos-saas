@@ -27,7 +27,8 @@ export function mediaProblem(error: unknown, device: "camera" | "microphone") {
   return `The ${device} could not be started.`;
 }
 
-export const canChooseSpeaker = () => typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
+/** Calls play through the audio mixer (sound.ts), so it is the mixer that has to support choosing a speaker. */
+export const canChooseSpeaker = () => typeof AudioContext !== "undefined" && "setSinkId" in AudioContext.prototype;
 /** No phone browser lets a page share the screen. Some Android browsers list the function and then always refuse it. */
 export const canShareScreen = () => typeof navigator !== "undefined" && Boolean(navigator.mediaDevices && "getDisplayMedia" in navigator.mediaDevices) && !/Android/i.test(navigator.userAgent);
 

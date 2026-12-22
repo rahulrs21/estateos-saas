@@ -14,7 +14,7 @@ import { fixture as f } from "./fixtures/sql-connect-fixtures.mjs";
 // server on this computer. Run through `npm run test:video:e2e` with livekit-server in .tmp/livekit
 // (docs/VIDEO_CALLS.md#testing) or LIVEKIT_SERVER_BIN. Three browsers with Chrome's test camera and
 // microphone: a host, a colleague and a client without an account. Nothing leaves this computer.
-// VIDEO_E2E_PART=calls or =extras runs one half on its own.
+// VIDEO_E2E_PART=calls, =extras or =sound runs one part on its own.
 // VIDEO_E2E_UNCONFIGURED=1 checks only what people see before LiveKit is connected.
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const workspace = process.env.ESTATEOS_E2E_WORKSPACE, executable = process.env.ESTATEOS_TEST_BROWSER, authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -166,7 +166,55 @@ try {
     await owner.load(`/leads/${leadId}`, "document.querySelector('#video-calls')?.innerText.includes('not set up')");
     pass("without LiveKit the pages say so, starting is disabled and the server refuses to create a call");
   } else {
-  if (part !== "calls") {
+  if (part === "all" || part === "sound") {
+    // ------------------------------------------------ how loud a call plays
+    const talker = await person(control, devtools, "talker"), listener = await person(control, devtools, "listener");
+    // The talker's microphone is a tone whose level the test sets.
+    await talker.command("Page.addScriptToEvaluateOnNewDocument", {source: `(()=>{const real=navigator.mediaDevices?.getUserMedia.bind(navigator.mediaDevices);if(!real)return;let tone;navigator.mediaDevices.getUserMedia=async want=>{const stream=await real(want);if(!want?.audio)return stream;stream.getAudioTracks().forEach(t=>{t.stop();stream.removeTrack(t);});if(!tone){const c=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.frequency.value=400;g.gain.value=0.03;o.connect(g);o.start();tone={c,g};window.__level=v=>{g.gain.value=v;};}const out=tone.c.createMediaStreamDestination();tone.g.connect(out);stream.addTrack(out.stream.getAudioTracks()[0]);return stream;};})()`});
+    // On the listener's side, measure the sound as it arrives and as it goes to the speaker.
+    await listener.command("Page.addScriptToEvaluateOnNewDocument", {source: `(()=>{const connect=AudioNode.prototype.connect,taps=new Map();window.__taps=taps;const tap=(node,key)=>{const a=node.context.createAnalyser();a.fftSize=16384;connect.call(node,a);taps.set(node.context,{...taps.get(node.context),[key]:a});};AudioNode.prototype.connect=function(to,...rest){if(to instanceof AudioDestinationNode)tap(this,'out');else if(this instanceof MediaStreamAudioSourceNode&&!(to instanceof AnalyserNode))tap(this,'in');return connect.call(this,to,...rest);};window.__sound=()=>{const pair=[...taps.values()].find(t=>t.in&&t.out);if(!pair)return null;const of=a=>{const d=new Float32Array(a.fftSize);a.getFloatTimeDomainData(d);let sum=0,peak=0;for(const v of d){sum+=v*v;peak=Math.max(peak,Math.abs(v));}return {db:10*Math.log10(sum/d.length+1e-12),peak};};return {in:of(pair.in),out:of(pair.out)};};})()`});
+    await talker.signIn("owner-a"); await listener.signIn("agent-a");
+    for (const action of ["join", "end"]) await owner.api(`/api/video/calls/${randomUUID()}/${action}`, {});
+    await talker.load(`/video/${randomUUID()}`, "document.body.innerText.includes('was not found')");
+    await talker.load("/video", "document.body.innerText.includes('Upcoming')");
+    await talker.click("Start a call");
+    await talker.waitFor("Boolean(document.querySelector('[role=dialog] [role=checkbox]'))", "the colleagues");
+    await talker.evaluate("[...document.querySelectorAll('[role=dialog] [role=checkbox]')].find(e=>e.textContent.includes('agent-a')).click()");
+    await talker.click("Start call");
+    await talker.waitFor(`${STAGE}?.dataset.status==='connected'`, "the talker in the call", 240);
+    await listener.waitFor("Boolean(document.querySelector('[data-testid=incoming-call]'))", "the ringing call");
+    await listener.click("Answer");
+    await listener.waitFor(`${STAGE}?.dataset.status==='connected'`, "the listener in the call", 240);
+    await listener.waitFor("(window.__sound()?.in.db??-99)>-45", "the talker's voice", 40);
+    const measure = async (label, level) => { if (level !== undefined) await talker.evaluate(`window.__level(${level})`); await pause(2500); const sound = await listener.evaluate("window.__sound()"); console.log(`  ${label}: arrives ${sound.in.db.toFixed(1)} dB, plays ${sound.out.db.toFixed(1)} dB, peak ${sound.out.peak.toFixed(2)}`); return sound; };
+    const quiet = await measure("quiet voice", 0.03), loud = await measure("loud voice", 0.9);
+    assert.ok(quiet.out.db - quiet.in.db > 12, "a quiet voice plays much louder than it arrived");
+    assert.ok(loud.out.peak < 0.99, "a loud voice does not distort");
+    assert.ok(loud.out.db - quiet.out.db < (loud.in.db - quiet.in.db) / 2, "quiet and loud people are closer together");
+    assert.equal(await listener.evaluate("[...document.querySelectorAll('audio')].filter(a=>a.srcObject).every(a=>a.muted)"), true, "nothing plays twice");
+    await listener.click("Camera and sound settings");
+    const slide = async value => { await listener.type("#call-volume", String(value)); };
+    await listener.waitFor("Boolean(document.querySelector('#call-volume'))", "the volume control");
+    await talker.evaluate("window.__level(0.03)");
+    await slide(200); const up = await measure("quiet voice at 200%");
+    assert.ok(up.out.db - quiet.out.db > 3, "200% is louder");
+    await listener.screenshot("call-volume");
+    await slide(200); await talker.evaluate("window.__level(0.9)"); assert.ok((await measure("loud voice at 200%")).out.peak < 0.99, "200% does not distort");
+    await slide(0); assert.ok((await measure("0%")).out.db < -80, "0% is silent");
+    await slide(100);
+    assert.equal(await listener.evaluate("localStorage.getItem('estateos.video.volume')"), "100");
+    assert.equal(await listener.evaluate("[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Turn on sound'))"), false);
+    // A phone call or a locked screen suspends the sound; the next touch brings it back.
+    await listener.evaluate("[...window.__taps].find(([,t])=>t.in&&t.out)[0].suspend()");
+    await listener.waitFor("[...document.querySelectorAll('button')].some(b=>b.textContent.includes('Turn on sound'))", "the offer to turn sound on", 10);
+    await listener.click("Turn on sound");
+    await listener.waitFor("![...document.querySelectorAll('button')].some(b=>b.textContent.includes('Turn on sound'))", "the sound back", 10);
+    await pause(1500); assert.ok((await listener.evaluate("window.__sound()")).out.db > -40);
+    pass("a quiet voice plays much louder, a loud one does not distort, and each person sets their own volume");
+    await owner.api(`/api/video/calls/${(await sql("query { videoCalls(where: {status: {eq: LIVE}}) {id} }", {})).videoCalls[0].id}/end`, {});
+    await listener.waitFor(`!${STAGE}`, "the end");
+  }
+  if (part === "all" || part === "extras") {
     // ------------------------------------------------ client call from the search box, backgrounds, phone sharing
     const visitor = await person(control, devtools, "client");
     for (const action of ["join", "end"]) await owner.api(`/api/video/calls/${randomUUID()}/${action}`, {});
@@ -243,7 +291,7 @@ try {
     await owner.api(`/api/video/calls/${(await sql("query { videoCalls(where: {status: {eq: LIVE}}) {id} }", {})).videoCalls[0].id}/end`, {});
     await owner.waitFor(`!${STAGE}`, "the end");
   }
-  if (part !== "extras") {
+  if (part === "all" || part === "calls") {
     const agent = await person(control, devtools, "agent"), guest = await person(control, devtools, "guest");
     await agent.signIn("agent-a");
     // Compile the routes first: a ring lasts one minute, and the dev server's first build of a route can take most of it.

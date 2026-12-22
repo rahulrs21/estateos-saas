@@ -14,6 +14,9 @@ The external Zoom, Google Meet and Teams links under Communications > Meetings a
 - Backgrounds: blur or an office photo, chosen before joining or in the call's settings, for staff and guests. The
   picture is worked out on the person's own device, and every file it needs is served by EstateOS. If a background
   fails to start, the camera stays off instead of showing the real room.
+- Sound: voices are lifted and evened out in the browser's audio mixer, with a limiter against distortion
+  (`components/sound.ts`). "Call volume" in the call's settings goes from 0 to 200% and is remembered on the device.
+  A speaker can be chosen only where the mixer supports it (Chrome and Edge).
 - Phones: no phone browser lets a website share the screen. On a phone the Share button offers a photo (shown to the
   others as a shared screen) or the back camera. The back camera never has a background.
 - The call continues in a small floating window while staff work on other pages.
@@ -79,8 +82,8 @@ Scheduled; any other call ends.
 ## Testing
 
 - `npm run test:video`: rules, links and configuration. The database permissions run with `npm run test:dataconnect`.
-- `VIDEO_E2E_PART=extras` or `=calls` runs half of the browser suite: client link, backgrounds and phone sharing, or
-  everything else.
+- `VIDEO_E2E_PART=extras`, `=sound` or `=calls` runs a part of the browser suite: client link, backgrounds and phone
+  sharing; how loud a call plays; or everything else.
 - `npm run test:video:e2e`: three browsers in real calls on a local LiveKit server. Put `livekit-server` from the
   [official releases](https://github.com/livekit/livekit/releases) in `.tmp/livekit`, or set `LIVEKIT_SERVER_BIN`.
   `VIDEO_E2E_UNCONFIGURED=1` checks the "not set up" state instead.
