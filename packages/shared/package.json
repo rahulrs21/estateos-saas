@@ -5,6 +5,7 @@
   "description": "Pure TypeScript shared by the EstateOS web and mobile apps. No React, Next.js, Node or browser APIs.",
   "exports": {
     "./leads": "./src/leads.ts",
+    "./calls": "./src/calls.ts",
     "./inbox": "./src/inbox.ts",
     "./ai": "./src/ai.ts",
     "./notifications": "./src/notifications.ts",
