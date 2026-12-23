@@ -17,7 +17,7 @@ import { useActiveCompany } from "@/features/company/active-company";
 import { DeveloperCard, ProjectCard } from "@/features/projects/project-parts";
 import { countOf } from "@/lib/count";
 import { useDebounced } from "@/lib/use-debounced";
-import { useColors } from "@/theme";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 type Row = { kind: "project"; item: MobileProjectSummary } | { kind: "developer"; item: MobileDeveloperSummary };
@@ -71,7 +71,7 @@ export default function ProjectsScreen() {
           accessibilityLabel={view === "projects" ? "Search projects" : "Search developers"}
         />
       </HeroHeader>
-      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+      <View style={[styles.sheet, groundStyle(colors)]}>
         <FlashList
           data={list.isPending || (list.isError && !rows.length) ? [] : rows}
           keyExtractor={row => `${row.kind}:${row.item.id}`}

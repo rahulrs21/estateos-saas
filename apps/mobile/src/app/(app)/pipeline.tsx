@@ -16,7 +16,7 @@ import { askAbout } from "@/features/copilot/ask-subject";
 import { LeadCard } from "@/features/leads/lead-card";
 import { openLeadFromCard } from "@/features/leads/lead-transition";
 import { countOf } from "@/lib/count";
-import { useColors, useScheme } from "@/theme";
+import { groundStyle, useColors, useScheme } from "@/theme";
 import { radius, space, stageColors } from "@/theme/tokens";
 
 const GAP = 12;
@@ -61,7 +61,7 @@ export default function PipelineScreen() {
           />
         )}
       />
-      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+      <View style={[styles.sheet, groundStyle(colors)]}>
         {all.isPending ? (
           <View style={styles.state} accessible accessibilityLabel="Loading the pipeline"><ActivityIndicator color={colors.secondaryLabel} /></View>
         ) : all.isError && !first ? (

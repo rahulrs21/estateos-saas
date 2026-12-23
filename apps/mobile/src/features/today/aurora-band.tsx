@@ -15,6 +15,9 @@ const OVERSCROLL = 240;
 export function AuroraBand({ height }: { height: number }) {
   const colors = useColors();
   return (
+    <>
+    {/* Over the coloured light of Liquid Glass the band's end would be a line, so it thins out below. */}
+    {colors.ground ? <LinearGradient pointerEvents="none" colors={[colors.groupedBackground, `${colors.groupedBackground}00`]} style={[styles.after, { top: height }]} /> : null}
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.band, { top: -OVERSCROLL, height: height + OVERSCROLL }]}>
       <LinearGradient colors={["#020C0A", "#04211B", "#073329"]} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />
       {/* The aurora stays a backdrop: dimmed, and without stars, so it never competes with the text on it. */}
@@ -25,11 +28,13 @@ export function AuroraBand({ height }: { height: number }) {
       <LinearGradient colors={["rgba(2,12,10,0.45)", "rgba(2,12,10,0.25)", "rgba(2,12,10,0.1)"]} locations={[0, 0.6, 1]} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={[`${colors.groupedBackground}00`, colors.groupedBackground]} style={styles.fade} />
     </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   band: { position: "absolute", left: 0, right: 0, overflow: "hidden" },
+  after: { position: "absolute", left: 0, right: 0, height: 220 },
   aurora: { opacity: 0.4 },
   fade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 90 },
 });

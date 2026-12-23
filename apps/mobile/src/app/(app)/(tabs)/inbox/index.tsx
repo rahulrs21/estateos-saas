@@ -25,7 +25,7 @@ import { ConversationCard } from "@/features/inbox/conversation-card";
 import { conversationQuickActions } from "@/features/inbox/conversation-quick-look";
 import { INBOX_FILTERS, INBOX_SEGMENTS, inboxFilterFrom, inboxRow, inboxView, type InboxFilterView, type InboxRowView } from "@/features/inbox/inbox-model";
 import { useDebounced } from "@/lib/use-debounced";
-import { useColors } from "@/theme";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 /** The pills' counts: Mine and Unassigned come from the inbox counts; All has none. */
@@ -70,7 +70,7 @@ export default function InboxScreen() {
   const setFilter = (value: InboxFilterView | null) => router.setParams({ filter: value ?? "" });
   const pickFilter = () => show({
     title: "Show",
-    actions: [{ label: "No Filter", onPress: () => setFilter(null) }, ...INBOX_FILTERS.map(option => ({ label: option.label, onPress: () => setFilter(option.view) }))],
+    actions: [{ label: "No Filter", selected: !filter, onPress: () => setFilter(null) }, ...INBOX_FILTERS.map(option => ({ label: option.label, selected: option.view === filter, onPress: () => setFilter(option.view) }))],
   });
   const pickSegment = (index: number) => {
     setSegment(index);
@@ -106,7 +106,7 @@ export default function InboxScreen() {
         />
       </HeroHeader>
 
-      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+      <View style={[styles.sheet, groundStyle(colors)]}>
         <FlashList
           onScroll={onTabBarScroll}
           scrollEventThrottle={16}

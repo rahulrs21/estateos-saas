@@ -11,7 +11,7 @@ import { Text } from "@/components/ui/text";
 import { InventoryPhoto } from "@/features/inventory/inventory-parts";
 import { priceOf } from "@/features/inventory/inventory-model";
 import { barHeights } from "@/components/ui/stat-widget";
-import { useColors, useScheme } from "@/theme";
+import { cardEdge, useColors, useScheme, useSolidColors } from "@/theme";
 import { radius, size, type ColorToken } from "@/theme/tokens";
 
 import { CountUp } from "./count-up";
@@ -22,9 +22,10 @@ const EMPTY_DAYS = Array.from({ length: 30 }, () => 0);
 
 /** The soft shadow under rich cards in light mode; dark mode separates cards by colour alone. */
 function useCardShadow() {
-  return useScheme() === "dark" ? null : {
+  const dark = useScheme() === "dark";
+  return cardEdge(useColors(), dark ? null : {
     shadowColor: "#102A34", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2,
-  } as const;
+  });
 }
 
 /** Avatar, "Good morning," and the name, then the bell and "+" as round buttons; white on the aurora band. */
@@ -70,7 +71,7 @@ export function TodaySearch() {
  * and a bar per day that grows in from left to right when the figures arrive.
  */
 export function HeroCard({ dashboard }: { dashboard: MobileDashboard | undefined }) {
-  const colors = useColors();
+  const colors = useSolidColors();
   const leads = dashboard?.leads.status === "ok" ? dashboard.leads.data : null;
   const widget = leads ? newLeadsWidget(leads) : null;
   const values = widget?.daily ?? EMPTY_DAYS;
@@ -138,7 +139,7 @@ export function OverviewCard({ dashboard, onPickRange }: { dashboard: MobileDash
     { label: "Open", value: pipeline ? String(pipeline.openLeads) : DASH, caption: pipeline ? "in pipeline" : null, symbol: "target", color: "tint" },
   ];
   return (
-    <LinearGradient colors={[colors.softStart, colors.softEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.overview}>
+    <LinearGradient colors={[colors.softStart, colors.softEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.overview, cardEdge(colors, null)]}>
       <View style={styles.overviewHead}>
         <Text variant="subhead" weight="600" accessibilityRole="header">Pipeline overview</Text>
         <PressScale accessibilityRole="button" accessibilityLabel={`Period, ${dashboard?.label ?? "Last 30 days"}`} accessibilityHint="Changes the period" onPress={onPickRange} style={[styles.chip, { backgroundColor: colors.surface }]}>
@@ -256,7 +257,7 @@ export function AskAiBanner() {
   const colors = useColors();
   return (
     <PressScale accessibilityRole="button" accessibilityLabel="Ask EstateOS AI, answers from your CRM" onPress={() => router.navigate("/ask-ai")}>
-      <LinearGradient colors={[colors.softStart, colors.softEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.banner}>
+      <LinearGradient colors={[colors.softStart, colors.softEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.banner, cardEdge(colors, null)]}>
         <View style={[styles.bannerIcon, { backgroundColor: colors.tint }]}><Glyph name="sparkles" size={20} color={colors.onTint} /></View>
         <View style={styles.shrink}>
           <Text variant="subhead" weight="600">Ask EstateOS AI</Text>

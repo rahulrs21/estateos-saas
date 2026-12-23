@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Glyph } from "./glyph";
 import { Text } from "./text";
-import { useColors, useScheme } from "@/theme";
+import { useGlassPane, useScheme, useSolidColors } from "@/theme";
 
 export type ToastTone = "success" | "error";
 
@@ -65,8 +65,9 @@ const TOAST_EXIT = FadeOutUp.duration(DURATION.exit).easing(EASE_OUT);
  * distance); let go short of that and it springs back with the finger's speed. Tap dismisses too.
  */
 function ToastView({ toast, onDismiss }: { toast: ToastMessage; onDismiss: () => void }) {
-  const colors = useColors();
+  const colors = useSolidColors();
   const dark = useScheme() === "dark";
+  const pane = useGlassPane();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const tint = toast.tone === "success" ? colors.tint : colors.destructive;
@@ -103,7 +104,10 @@ function ToastView({ toast, onDismiss }: { toast: ToastMessage; onDismiss: () =>
         accessibilityLabel={toast.message}
         accessibilityHint="Dismisses this message"
         onPress={onDismiss}
-        style={[styles.toast, { backgroundColor: colors.surface, borderColor: dark ? "rgba(255,255,255,0.12)" : "transparent" }]}
+        style={[styles.toast, pane
+          // No elevation on glass: Android would draw the shadow through it.
+          ? { backgroundColor: pane.face, borderColor: pane.edge, elevation: 0, borderWidth: 1 }
+          : { backgroundColor: colors.surface, borderColor: dark ? "rgba(255,255,255,0.12)" : "transparent" }]}
       >
         <View style={[styles.icon, { backgroundColor: toast.tone === "success" ? colors.circleFill : "rgba(255,59,48,0.14)" }]}>
           <Glyph name={toast.tone === "success" ? "checkCircle" : "warning"} size={16} color={tint} />

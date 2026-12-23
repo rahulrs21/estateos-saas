@@ -1,7 +1,7 @@
 import { Children, Fragment, isValidElement, type ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { useColors } from "@/theme";
+import { cardEdge, useColors } from "@/theme";
 import { hairline, radius, separatorInset, space } from "@/theme/tokens";
 
 import { Text } from "./text";
@@ -31,7 +31,7 @@ export function GroupedSection({ header, footer, separatorInset: inset = separat
   return (
     <View style={styles.section}>
       {header ? <Text variant="sectionHeader" color="secondaryLabel" accessibilityRole="header" style={styles.inset}>{header}</Text> : null}
-      <View style={[styles.group, { backgroundColor: colors.surface }, contentStyle]}>
+      <View style={[styles.group, { backgroundColor: colors.surface }, cardEdge(colors, null), contentStyle]}>
         {rows.map((row, index) => (
           <Fragment key={row.key ?? index}>
             {index > 0 ? <Separator inset={inset} /> : null}

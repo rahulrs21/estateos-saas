@@ -12,15 +12,17 @@ import { useVersionPolicy } from "@/api/queries";
 import { connectQueryLifecycle, createQueryClient } from "@/api/query-client";
 import { SessionProvider, useSession } from "@/auth/session";
 import { PrimaryButton } from "@/components/ui/buttons";
+import { DialogHost } from "@/components/ui/glass-dialog";
 import { BlockingScreen } from "@/components/ui/states";
 import { navigationTheme } from "@/navigation/options";
 import { useColors, useScheme } from "@/theme";
+import { watchSolidSetting } from "@/theme/glass";
 import { appConfig } from "@/lib/app-config";
 import { reportError, tagCrashReports } from "@/lib/crash-reporting";
 import { applyAppearance, readAppearance } from "@/features/appearance/appearance";
 
 SplashScreen.preventAutoHideAsync();
-// Light, dark or the phone's setting, as chosen in Account.
+// Light, dark or the phone's setting, and Liquid Glass, as chosen in Account.
 applyAppearance(readAppearance());
 tagCrashReports(appConfig().variant);
 
@@ -44,12 +46,17 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 
 export default function RootLayout() {
   useEffect(() => connectQueryLifecycle(), []);
+  useEffect(() => watchSolidSetting(), []);
+  // Again with each new window: after leaving with Back, Android opens the app in a new one that has
+  // forgotten light or dark, while this code keeps running.
+  useEffect(() => applyAppearance(readAppearance()), []);
   return (
     // Gestures need one root for the whole app.
     <GestureHandlerRootView style={StyleSheet.absoluteFill}>
       <QueryClientProvider client={queryClient}>
         <SessionProvider>
           <RootNavigator />
+          <DialogHost />
         </SessionProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>

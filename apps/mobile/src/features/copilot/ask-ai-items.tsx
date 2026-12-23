@@ -12,7 +12,7 @@ import { Photo } from "@/components/ui/photo";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { leadRowInitials } from "@/features/leads/leads-model";
-import { useColors, useScheme } from "@/theme";
+import { cardEdge, useColors, useScheme } from "@/theme";
 import { radius } from "@/theme/tokens";
 
 import { MarkdownView } from "./markdown-view";
@@ -40,7 +40,7 @@ export function AnswerCard({ item, onRetry }: { item: CopilotItem; onRetry?: () 
   const dark = useScheme() === "dark";
   const streaming = item.status === "streaming";
   return (
-    <View style={[styles.answer, { backgroundColor: colors.surface }, dark ? null : styles.shadow]}>
+    <View style={[styles.answer, { backgroundColor: colors.surface }, cardEdge(colors, dark ? null : styles.shadow)]}>
       <View style={styles.label}>
         <View style={[styles.badge, { backgroundColor: colors.circleFill }]}><Glyph name="sparkles" size={14} color={colors.tint} /></View>
         <Text variant="subhead" weight="700" color="tint">EstateOS AI</Text>
@@ -90,7 +90,7 @@ function RecordRow({ card }: { card: CopilotCard }) {
       accessibilityLabel={[title, detail, route ? null : "open on the web"].filter(Boolean).join(", ")}
       disabled={!route}
       onPress={() => { if (route) router.push(route); }}
-      style={[styles.record, { backgroundColor: colors.groupedBackground }]}
+      style={[styles.record, { backgroundColor: colors.inset }]}
     >
       {card.kind === "lead" ? <Monogram initials={leadRowInitials(card.title)} size={48} tone="soft" /> : <Photo width={56} height={56} radius={14} />}
       <View style={styles.recordText}>

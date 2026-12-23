@@ -9,6 +9,7 @@ import { Glyph, type SymbolName } from "@/components/ui/glyph";
 import type { QuickAction } from "@/components/ui/quick-look";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
+import { placeCall } from "@/features/calls/place-call";
 import { askAbout } from "@/features/copilot/ask-subject";
 import { callUrl, whatsAppUrl } from "@/lib/contact";
 import { useColors } from "@/theme";
@@ -23,7 +24,7 @@ export function leadSwipeActions(lead: MobileLeadSummary): { contact: Action[]; 
   const whatsApp = whatsAppUrl(lead.phone);
   const open = (url: string) => () => { void Linking.openURL(url).catch(() => undefined); };
   const contact: Action[] = [
-    ...(call ? [{ name: "call", label: `Call ${lead.name}`, symbol: "phone" as const, run: open(call) }] : []),
+    ...(call ? [{ name: "call", label: `Call ${lead.name}`, symbol: "phone" as const, run: () => placeCall({ subject: lead.archived ? null : { kind: "LEAD", id: lead.id }, name: lead.name, phone: lead.phone }) }] : []),
     ...(whatsApp ? [{ name: "whatsapp", label: `WhatsApp ${lead.name}`, symbol: "bubble" as const, run: open(whatsApp) }] : []),
   ];
   const work: Action[] = lead.archived ? [] : [

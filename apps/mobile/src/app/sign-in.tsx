@@ -11,7 +11,7 @@ import { Glyph } from "@/components/ui/glyph";
 import { GradientButton } from "@/components/ui/gradient-button";
 import { FieldBox, FormCard } from "@/components/ui/rich-form";
 import { Text } from "@/components/ui/text";
-import { useColors } from "@/theme";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 /** Sign in with the EstateOS email and password, on the brand's green top and a rounded sheet. */
@@ -64,7 +64,7 @@ export default function SignInScreen() {
           <Text variant="body" style={{ color: colors.onHeroMuted }}>Use the email and password you use for EstateOS on the web.</Text>
         </LinearGradient>
 
-        <View style={[styles.sheet, { backgroundColor: colors.groupedBackground, paddingBottom: insets.bottom + 24 }]}>
+        <View style={[styles.sheet, groundStyle(colors), { paddingBottom: insets.bottom + 24 }]}>
           {notice ? (
             <View style={[styles.notice, { backgroundColor: colors.circleFill }]} accessibilityRole="alert">
               <Glyph name="warning" size={16} color={colors.warningText} />

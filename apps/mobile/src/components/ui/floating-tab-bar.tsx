@@ -1,12 +1,15 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Keyboard, Platform, Pressable, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
-  Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming, type SharedValue,
+  Easing, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming, type SharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { scheduleOnRN } from "react-native-worklets";
 
-import { useColors, useScheme } from "@/theme";
+import { useColors, useGlass, useScheme } from "@/theme";
+import { glassBar } from "@/theme/tokens";
 
 import { androidBlur, type GlassTargetRef } from "./glass-target";
 import { Glyph, type SymbolName } from "./glyph";
@@ -21,6 +24,10 @@ import { Text } from "./text";
  * you scroll up, near the top and on a tab switch, and it stays out of the keyboard's way. Builds
  * without native blur get a frosted, nearly opaque pane instead. On iPhone the system bar is kept:
  * iOS 26 draws it as real Liquid Glass and minimizes it on scroll itself.
+ *
+ * With Liquid Glass on (Account), the bar goes further: clear at its rim, the page visible around
+ * it, and the lens can be dragged. It lifts out of the bar, enlarges what it passes over, and
+ * opens the tab it is let go on.
  */
 
 export interface FloatingTab {
@@ -103,6 +110,26 @@ export function useTabBarScroll(): ((event: NativeSyntheticEvent<NativeScrollEve
 /** Springs for the lens: quick to arrive, a soft settle, never a wobble you wait for. */
 const LENS_SPRING = { damping: 20, stiffness: 260, mass: 0.9 } as const;
 
+/** Where the lens comes to rest when let go: the tab nearest to where its speed was carrying it. */
+export function tabAt(x: number, velocity: number, slot: number, count: number): number {
+  "worklet";
+  if (slot <= 0) return 0;
+  // Apple's scroll deceleration, at its snappier rate.
+  const landing = x + ((velocity / 1000) * 0.99) / (1 - 0.99);
+  return Math.max(0, Math.min(count - 1, Math.round(landing / slot)));
+}
+
+/** The lens stays on the bar: past either end it follows the finger less and less. */
+export function heldBack(x: number, max: number): number {
+  "worklet";
+  const over = x < 0 ? x : x > max ? x - max : 0;
+  if (over === 0) return x;
+  const give = (over * 40 * 0.55) / (40 + 0.55 * Math.abs(over));
+  return (x < 0 ? 0 : max) + give;
+}
+
+const FOLLOW_SPRING = { damping: 34, stiffness: 520, mass: 0.6 } as const;
+
 export function FloatingTabBar({ tabs, selected, onSelect, blurTarget }: {
   tabs: readonly FloatingTab[];
   selected: number;
@@ -133,7 +160,12 @@ export function FloatingTabBar({ tabs, selected, onSelect, blurTarget }: {
     lensX.set(withSpring(target, LENS_SPRING));
     stretch.set(withSequence(withTiming(1.22, { duration: 110, easing: Easing.out(Easing.quad) }), withSpring(1, LENS_SPRING)));
   }, [selected, slot, reduceMotion, lensX, stretch]);
-  const lens = useAnimatedStyle(() => ({ transform: [{ translateX: lensX.get() }, { scaleX: stretch.get() }] }));
+  // 1 while a finger carries the lens: it swells past the bar's edges, as a drop lifted off the glass.
+  const lift = useSharedValue(0);
+  const lens = useAnimatedStyle(() => {
+    const up = reduceMotion ? 0 : lift.get();
+    return { transform: [{ translateX: lensX.get() }, { scaleX: stretch.get() * (1 + up * 0.12) }, { scaleY: 1 + up * 0.22 }] };
+  });
 
   // Tucked away while scrolling down into content; always back on a tab switch.
   const scrolledAway = useContext(ScrollAway);
@@ -156,6 +188,41 @@ export function FloatingTabBar({ tabs, selected, onSelect, blurTarget }: {
 
   const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
   const glass = Boolean(androidBlur && blurTarget);
+  const liquid = useGlass();
+  const look = glassBar[dark ? "dark" : "light"];
+
+  // Carrying the lens. The tab under it is shown as chosen on the way, and opens on release.
+  const [under, setUnder] = useState<number | null>(null);
+  const lastTab = tabs.length - 1;
+  const grabbedAt = useSharedValue(0);
+  const drag = Gesture.Pan()
+    .enabled(liquid && slot > 0)
+    .activeOffsetX([-10, 10])
+    .failOffsetY([-28, 28])
+    .onStart(event => {
+      // Taken by the lens itself, it keeps its place under the finger; from anywhere else it comes to the finger.
+      const onLens = event.x >= lensX.get() && event.x <= lensX.get() + slot;
+      grabbedAt.set(onLens ? event.x - event.translationX - lensX.get() : slot / 2);
+      lift.set(withSpring(1, LENS_SPRING));
+    })
+    .onUpdate(event => {
+      lensX.set(withSpring(heldBack(event.x - grabbedAt.get(), lastTab * slot), FOLLOW_SPRING));
+      if (!reduceMotion) stretch.set(withTiming(1 + Math.min(0.22, Math.abs(event.velocityX) / 7000), { duration: 80 }));
+    })
+    .onEnd(event => {
+      const index = tabAt(event.x - grabbedAt.get(), event.velocityX, slot, lastTab + 1);
+      lensX.set(reduceMotion ? index * slot : withSpring(index * slot, { ...LENS_SPRING, velocity: event.velocityX }));
+      if (index !== selected) scheduleOnRN(onSelect, index);
+    })
+    .onFinalize((_event, finished) => {
+      lift.set(withSpring(0, LENS_SPRING));
+      stretch.set(withSpring(1, LENS_SPRING));
+      if (!finished && slot) lensX.set(withSpring(selected * slot, LENS_SPRING));
+    });
+  useAnimatedReaction(
+    () => (lift.get() > 0.5 && slot ? Math.max(0, Math.min(lastTab, Math.round(lensX.get() / slot))) : null),
+    (now, before) => { if (now !== before) scheduleOnRN(setUnder, now); },
+  );
 
   // Liquid feel: the glass gives a little under the finger (wider, flatter) and springs back on release.
   const squish = useSharedValue(0);
@@ -167,18 +234,28 @@ export function FloatingTabBar({ tabs, selected, onSelect, blurTarget }: {
     <>
       {/* The scroll-edge fade, as on iOS: content softens toward the bottom edge behind the bar. */}
       <Animated.View pointerEvents="none" style={[styles.fade, { height: BAR_HEIGHT + GAP_BELOW + insets.bottom + 28 }, fadeStyle]}>
-        <LinearGradient colors={[`${colors.groupedBackground}00`, `${colors.groupedBackground}B3`, colors.groupedBackground]} locations={[0, 0.6, 1]} style={styles.fill} />
+        <LinearGradient
+          // Liquid Glass needs the page behind and around it, so there it only softens at the very bottom.
+          colors={liquid
+            ? [`${colors.groupedBackground}00`, `${colors.groupedBackground}26`, `${colors.groupedBackground}A6`]
+            : [`${colors.groupedBackground}00`, `${colors.groupedBackground}B3`, colors.groupedBackground]}
+          locations={[0, 0.6, 1]}
+          style={styles.fill}
+        />
       </Animated.View>
       <Animated.View pointerEvents="box-none" style={[styles.wrap, { bottom: insets.bottom + GAP_BELOW }, slide]}>
         <Animated.View
           accessibilityRole="tablist"
           style={[
             styles.bar,
+            liquid ? { boxShadow: look.shadow } : styles.clipped,
             // Without native blur the pane is frosted and nearly opaque; with it, the blur is the glass.
             { backgroundColor: glass ? "transparent" : dark ? "rgba(38,40,42,0.93)" : "rgba(250,252,251,0.93)", borderColor: dark ? "rgba(255,255,255,0.16)" : "rgba(15,40,34,0.10)" },
             squishStyle,
           ]}
         >
+          {/* The body, clipped to the pill on its own so that a lifted lens can reach past it. */}
+          <View pointerEvents="none" style={[styles.layer, styles.clipped]}>
           {glass && androidBlur && blurTarget ? (
             <>
               {/* Liquid Glass: a light blur keeps the colours behind vivid, with only a whisper of tint. */}
@@ -186,14 +263,16 @@ export function FloatingTabBar({ tabs, selected, onSelect, blurTarget }: {
                 key={attach}
                 blurTarget={blurTarget}
                 blurMethod="dimezisBlurViewSdk31Plus"
-                intensity={dark ? 45 : 40}
+                intensity={liquid ? 26 : dark ? 45 : 40}
                 blurReductionFactor={3}
                 tint={dark ? "dark" : "light"}
                 style={styles.layer}
               />
-              <View pointerEvents="none" style={[styles.layer, { backgroundColor: dark ? "rgba(20,22,24,0.22)" : "rgba(255,255,255,0.28)" }]} />
+              {liquid ? null : <View style={[styles.layer, { backgroundColor: dark ? "rgba(20,22,24,0.22)" : "rgba(255,255,255,0.28)" }]} />}
             </>
           ) : null}
+          {liquid ? <LiquidBody dark={dark} /> : (
+            <>
           {/* Edge light, as refracted by thick glass: bright along the top, a softer glow returning along the bottom. */}
           <LinearGradient
             pointerEvents="none"
@@ -213,10 +292,15 @@ export function FloatingTabBar({ tabs, selected, onSelect, blurTarget }: {
           />
           {/* The rim: a hairline that is brightest on top, as glass edges are. */}
           <View pointerEvents="none" style={[styles.rim, { borderTopColor: dark ? "rgba(255,255,255,0.34)" : "rgba(255,255,255,1)" }]} />
+            </>
+          )}
+          </View>
+          <GestureDetector gesture={drag}>
           <View style={styles.row} onLayout={onLayout}>
             {slot ? (
               <Animated.View pointerEvents="none" style={[styles.lensBox, { width: slot }, lens]}>
                 {/* The lens: a clear glass droplet over the selected tab, lit on top, with a faint brand tint. */}
+                {liquid ? <LiquidLens dark={dark} /> : (
                 <View style={[styles.lens, { backgroundColor: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.6)", borderColor: dark ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.95)" }]}>
                   <LinearGradient
                     colors={[dark ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.8)", colors.tintFill]}
@@ -224,19 +308,56 @@ export function FloatingTabBar({ tabs, selected, onSelect, blurTarget }: {
                     style={styles.lensFill}
                   />
                 </View>
+                )}
               </Animated.View>
             ) : null}
             {tabs.map((tab, index) => (
-              <TabButton key={tab.key} tab={tab} active={index === selected} onPress={() => onSelect(index)} onPressIn={squeeze} onPressOut={release} />
+              <TabButton key={tab.key} tab={tab} active={index === selected} shown={index === (under ?? selected)} index={index} slot={slot} lensX={lensX} lift={lift} onPress={() => onSelect(index)} onPressIn={squeeze} onPressOut={release} />
             ))}
           </View>
+          </GestureDetector>
         </Animated.View>
       </Animated.View>
     </>
   );
 }
 
-function TabButton({ tab, active, onPress, onPressIn, onPressOut }: { tab: FloatingTab; active: boolean; onPress: () => void; onPressIn: () => void; onPressOut: () => void }) {
+/** The glass itself: caught colour, a veil that clears toward the rim, the thickness of the edge, and the rim. */
+function LiquidBody({ dark }: { dark: boolean }) {
+  const look = glassBar[dark ? "dark" : "light"];
+  const clear = `${look.depth.slice(0, look.depth.lastIndexOf(","))},0)`;
+  return (
+    <>
+      <LinearGradient colors={look.wash} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.layer} />
+      <LinearGradient colors={[look.edge, look.veil, look.veil, look.edge]} locations={[0, 0.17, 0.83, 1]} style={styles.layer} />
+      {/* The dark line just inside a thick edge, under the lit rim. */}
+      <LinearGradient colors={[look.depth, clear, clear, look.depth]} locations={[0, 0.09, 0.88, 1]} style={styles.layer} />
+      <View style={[styles.layer, styles.liquidRim, { borderTopColor: look.rim, borderLeftColor: look.rimLow, borderRightColor: look.rimLow, borderBottomColor: look.rimLow }]} />
+    </>
+  );
+}
+
+/** The drop over the chosen tab: clearer than the bar, lit along the top, with a glint. */
+function LiquidLens({ dark }: { dark: boolean }) {
+  const look = glassBar[dark ? "dark" : "light"];
+  return (
+    <View style={[styles.lens, styles.liquidLens, { backgroundColor: look.lens, borderColor: look.lensRim, boxShadow: dark ? "0px 3px 10px rgba(0,0,0,0.45)" : "0px 3px 10px rgba(8,60,50,0.20)" }]}>
+      <LinearGradient
+        colors={dark ? ["rgba(255,255,255,0.22)", "rgba(255,255,255,0)", "rgba(140,232,208,0.14)"] : ["rgba(255,255,255,0.95)", "rgba(255,255,255,0)", "rgba(64,214,176,0.24)"]}
+        locations={[0, 0.45, 1]}
+        style={[styles.lensFill, styles.lensRound]}
+      />
+    </View>
+  );
+}
+
+function TabButton({ tab, active, shown, index, slot, lensX, lift, onPress, onPressIn, onPressOut }: {
+  tab: FloatingTab; active: boolean;
+  /** Drawn as chosen: the open tab, or the one a carried lens is over. */
+  shown: boolean;
+  index: number; slot: number; lensX: SharedValue<number>; lift: SharedValue<number>;
+  onPress: () => void; onPressIn: () => void; onPressOut: () => void;
+}) {
   const colors = useColors();
   const reduceMotion = useReducedMotion();
   const pop = useSharedValue(1);
@@ -244,8 +365,12 @@ function TabButton({ tab, active, onPress, onPressIn, onPressOut }: { tab: Float
     if (!active || reduceMotion) return;
     pop.set(withSequence(withTiming(1.16, { duration: 120, easing: Easing.out(Easing.quad) }), withSpring(1, { damping: 12, stiffness: 300 })));
   }, [active, reduceMotion, pop]);
-  const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.get() }] }));
-  const color = active ? colors.tint : colors.label;
+  const iconStyle = useAnimatedStyle(() => {
+    // Under a lifted lens the icon is enlarged, as glass would; more the closer the lens is.
+    const near = slot && !reduceMotion ? Math.max(0, 1 - Math.abs(lensX.get() - index * slot) / slot) : 0;
+    return { transform: [{ scale: pop.get() * (1 + near * lift.get() * 0.18) }] };
+  });
+  const color = shown ? colors.tint : colors.label;
 
   return (
     <Pressable
@@ -259,14 +384,14 @@ function TabButton({ tab, active, onPress, onPressIn, onPressOut }: { tab: Float
       style={styles.item}
     >
       <Animated.View style={iconStyle}>
-        <Glyph name={active ? tab.iconSelected : tab.icon} size={23} color={color} weight={active ? "semibold" : "regular"} />
+        <Glyph name={shown ? tab.iconSelected : tab.icon} size={23} color={color} weight={shown ? "semibold" : "regular"} />
         {tab.badge ? (
           <View style={[styles.badge, { backgroundColor: colors.badge }]}>
             <Text style={styles.badgeText} numberOfLines={1}>{tab.badge}</Text>
           </View>
         ) : null}
       </Animated.View>
-      <Text variant="tabLabel" weight={active ? "700" : "600"} style={{ color }} numberOfLines={1}>{tab.label}</Text>
+      <Text variant="tabLabel" weight={shown ? "700" : "600"} style={{ color }} numberOfLines={1}>{tab.label}</Text>
     </Pressable>
   );
 }
@@ -278,7 +403,11 @@ const styles = StyleSheet.create({
   fade: { position: "absolute", left: 0, right: 0, bottom: 0 },
   wrap: { position: "absolute", left: 16, right: 16 },
   // No elevation: on Android an elevated translucent view shows its own shadow through the glass.
-  bar: { height: BAR_HEIGHT, borderRadius: RADIUS, borderCurve: "continuous", borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 6, overflow: "hidden" },
+  bar: { height: BAR_HEIGHT, borderRadius: RADIUS, borderCurve: "continuous", borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 6 },
+  clipped: { overflow: "hidden" },
+  liquidRim: { borderWidth: 1 },
+  liquidLens: { borderWidth: 1, overflow: "visible" },
+  lensRound: { borderRadius: 25 },
   layer: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: RADIUS },
   rim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: RADIUS, borderTopWidth: 1 },
   row: { flex: 1, flexDirection: "row" },

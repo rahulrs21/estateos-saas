@@ -4,7 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { Monogram } from "@/components/ui/avatar";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
-import { useColors, useScheme } from "@/theme";
+import { cardEdge, useColors, useScheme } from "@/theme";
 import { radius } from "@/theme/tokens";
 
 import { inboxRowLabel, type InboxRowView } from "./inbox-model";
@@ -28,7 +28,7 @@ export const ConversationCard = memo(function ConversationCard({ row, onPress, o
       accessibilityLabel={inboxRowLabel(row)}
       onPress={() => onPress(row.id)}
       onLongPress={onLongPress ? () => onLongPress(row) : undefined}
-      style={[styles.card, { backgroundColor: colors.surface }, dark ? null : styles.shadow]}
+      style={[styles.card, { backgroundColor: colors.surface }, cardEdge(colors, dark ? null : styles.shadow)]}
     >
       <View>
         <Monogram initials={row.initials} size={48} tone="soft" />

@@ -1,7 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { FloatingTabBar, scrollStep, type FloatingTab, type ScrollTrack } from "./floating-tab-bar";
+import { setGlass } from "@/theme/glass";
+
+import { FloatingTabBar, heldBack, scrollStep, tabAt, type FloatingTab, type ScrollTrack } from "./floating-tab-bar";
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
 
@@ -53,5 +55,38 @@ describe("scrolling the bar away", () => {
     expect(scrollStep(track, 2050, 2000)).toBeNull();
     expect(track.hidden).toBe(true);
     expect(scrollStep(track, 20, 2000)).toBe(false);
+  });
+});
+
+describe("the glass lens", () => {
+  it("rests on the nearest tab, or on the one a flick was carrying it to", () => {
+    expect(tabAt(70, 0, 70, 5)).toBe(1);
+    expect(tabAt(100, 0, 70, 5)).toBe(1);
+    expect(tabAt(110, 0, 70, 5)).toBe(2);
+    expect(tabAt(70, 900, 70, 5)).toBe(2);
+    expect(tabAt(140, -900, 70, 5)).toBe(1);
+  });
+
+  it("never lands past either end, nor on nothing before the bar is measured", () => {
+    expect(tabAt(-30, -5000, 70, 5)).toBe(0);
+    expect(tabAt(290, 5000, 70, 5)).toBe(4);
+    expect(tabAt(100, 0, 0, 5)).toBe(0);
+  });
+
+  it("follows the finger on the bar, and less and less past its ends", () => {
+    expect(heldBack(120, 280)).toBe(120);
+    expect(heldBack(300, 280)).toBeGreaterThan(280);
+    expect(heldBack(300, 280)).toBeLessThan(300);
+    expect(heldBack(-400, 280)).toBeGreaterThan(-40);
+  });
+
+  it("keeps every tab a tab in the Liquid Glass look", async () => {
+    await act(async () => setGlass(true));
+    const onSelect = jest.fn();
+    await render(<SafeAreaProvider initialMetrics={metrics}><FloatingTabBar tabs={TABS} selected={1} onSelect={onSelect} /></SafeAreaProvider>);
+    expect(screen.getByRole("tab", { name: "Leads" })).toBeSelected();
+    await fireEvent.press(screen.getByRole("tab", { name: "Today" }));
+    expect(onSelect).toHaveBeenCalledWith(0);
+    await act(async () => setGlass(false));
   });
 });

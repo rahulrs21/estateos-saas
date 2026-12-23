@@ -8,6 +8,7 @@ import { useSession } from "@/auth/session";
 import { PrimaryButton, TintedButton } from "@/components/ui/buttons";
 import { BlockingScreen, FullScreenLoader } from "@/components/ui/states";
 import { ToastProvider } from "@/components/ui/toast";
+import { CallReturn } from "@/features/calls/call-return";
 import { PushProvider } from "@/features/push/push-provider";
 import { HeroHeader } from "@/components/ui/hero-header";
 import { ActiveCompanyProvider } from "@/features/company/active-company";
@@ -15,7 +16,7 @@ import { CompanyPicker } from "@/features/company/company-picker";
 import { leadAnimation } from "@/features/leads/lead-transition";
 import { AppLockProvider } from "@/features/lock/app-lock";
 import { formSheetOptions, largeTitleOptions, modalOptions, pushOptions, richSheetOptions } from "@/navigation/options";
-import { useColors } from "@/theme";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 /**
@@ -75,6 +76,7 @@ function Workspace() {
     <ActiveCompanyProvider value={{ company: data.activeCompany, me: data }}>
       <ToastProvider>
         <PushProvider companyId={data.activeCompany.id}>
+          <CallReturn companyId={data.activeCompany.id} />
           <Stack screenOptions={{ contentStyle: { backgroundColor: colors.groupedBackground } }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Today" }} />
             {/* Pushed over the tabs, so the tab bar hides (DESIGN_SPEC.md, section 2). */}
@@ -161,6 +163,7 @@ function Workspace() {
             />
             <Stack.Screen name="conversation-link" options={richSheetOptions(colors, "Link to a Lead")} />
             <Stack.Screen name="lead-note" options={richSheetOptions(colors, "Add Note")} />
+            <Stack.Screen name="log-call" options={richSheetOptions(colors, "Log Call")} />
           </Stack>
         </PushProvider>
       </ToastProvider>
@@ -174,7 +177,7 @@ function ChooseCompany({ companies, onSignOut }: { companies: Parameters<typeof 
   return (
     <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
       <HeroHeader title="Choose a Company" subtitle="Pick the one to work in; you can switch later from Account." />
-      <ScrollView style={[styles.sheet, { backgroundColor: colors.groupedBackground }]} contentContainerStyle={[styles.choose, { paddingBottom: insets.bottom + 24 }]}>
+      <ScrollView style={[styles.sheet, groundStyle(colors)]} contentContainerStyle={[styles.choose, { paddingBottom: insets.bottom + 24 }]}>
         <CompanyPicker companies={companies} activeId={null} />
         <TintedButton title="Sign Out" onPress={onSignOut} />
       </ScrollView>

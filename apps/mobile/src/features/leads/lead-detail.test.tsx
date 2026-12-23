@@ -1,6 +1,6 @@
-import type { MobileLeadDetail, MobileLeadInsights } from "@estateos/shared/mobile";
-import { fireEvent, render, screen } from "@testing-library/react-native";
-import { ActionSheetIOS, Linking } from "react-native";
+import type { MobileCallHistory, MobileLeadDetail, MobileLeadInsights } from "@estateos/shared/mobile";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { ActionSheetIOS, Alert, Linking } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
@@ -18,6 +18,10 @@ let mockAnalyzeState: { isPending: boolean; error: unknown } = { isPending: fals
 let mockDetail: { data?: MobileLeadDetail; isError: boolean; error: unknown; refetch: jest.Mock };
 let mockInsights: { data?: MobileLeadInsights; refetch: jest.Mock };
 let mockConversation: string | null = null;
+let mockCalls: MobileCallHistory | undefined;
+const mockToast = jest.fn();
+const mockCalendar = jest.fn();
+const mockContact = jest.fn();
 
 jest.mock("@/auth/session", () => ({}));
 jest.mock("expo-router", () => ({
@@ -28,6 +32,9 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "OWNER" } }) }));
 jest.mock("@/api/inbox", () => ({ useLeadConversation: () => ({ data: mockConversation }) }));
+jest.mock("@/api/calls", () => ({ useCallHistory: () => ({ data: mockCalls, refetch: jest.fn() }) }));
+jest.mock("@/components/ui/toast", () => ({ useToast: () => mockToast }));
+jest.mock("@/lib/phone-cards", () => ({ addToCalendar: (...args: unknown[]) => mockCalendar(...args), saveToContacts: (...args: unknown[]) => mockContact(...args) }));
 jest.mock("@/api/leads", () => ({
   isLeadId: (value: string) => value === leadId,
   useLead: () => mockDetail,
@@ -122,6 +129,9 @@ describe("Lead detail screen", () => {
     mockDetail = { data: detail(), isError: false, error: null, refetch: jest.fn() };
     mockInsights = { data: insights, refetch: jest.fn() };
     mockConversation = null;
+    mockCalls = undefined;
+    mockCalendar.mockResolvedValue(undefined);
+    mockContact.mockResolvedValue(undefined);
     mockAnalyzeState = { isPending: false, error: null };
   });
 
@@ -235,6 +245,35 @@ describe("Lead detail screen", () => {
     await render(<Screen />);
     await fireEvent.press(screen.getByRole("button", { name: "Prepare with AI" }));
     expect(mockBrief).toHaveBeenCalledWith(viewing.id);
+  });
+
+  it("puts the next viewing in the phone's calendar, also for members without AI", async () => {
+    const viewing = { id: "77777777-7777-4777-8777-777777777777", property: "DEMO-P-023", scheduledAt: "2027-01-10T10:00:00.000Z", brief: null };
+    mockInsights = { data: { ...insights, canAnalyze: false, viewing }, refetch: jest.fn() };
+    await render(<Screen />);
+    expect(screen.queryByRole("button", { name: "Prepare with AI" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Add to Calendar" }));
+    expect(mockCalendar).toHaveBeenCalledWith(expect.objectContaining({ id: viewing.id, title: "Viewing with Huda Al Kaabi", startsAt: viewing.scheduledAt }));
+  });
+
+  it("saves the lead to the phone's contacts, and says when the phone cannot", async () => {
+    mockContact.mockRejectedValue(new Error("no app"));
+    await render(<Screen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Save to Phone Contacts" }));
+    expect(mockContact).toHaveBeenCalledWith(expect.objectContaining({ name: "Huda Al Kaabi", phone: "+44 7700 900047" }));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith("This phone could not open its contacts", "error"));
+  });
+
+  it("asks before calling a lead on the do-not-call list", async () => {
+    mockCalls = { subject: { name: "Huda Al Kaabi", archived: false }, numbers: [{ choice: "PRIMARY", number: "+44 7700 900047", doNotCall: true, noMarketing: false }], calls: [], total: 0 };
+    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    await render(<Screen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Call Huda Al Kaabi" }));
+    expect(openURL).not.toHaveBeenCalled();
+    expect(alert.mock.calls[0]![0]).toBe("Do Not Call");
+    openURL.mockRestore();
+    alert.mockRestore();
   });
 
   it("offers a retry when the lead does not load", async () => {

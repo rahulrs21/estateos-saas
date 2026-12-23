@@ -17,10 +17,11 @@ import { Text } from "@/components/ui/text";
 import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { leadRowInitials, leadSubtitle } from "@/features/leads/leads-model";
-import { defaultReminder, hourLabel, REMINDER_HOURS, reminderDateLabel, reminderDays, reminderIso } from "@/features/leads/new-lead-model";
-import { ChipButton, FieldBox, FormCard, SheetHero } from "@/components/ui/rich-form";
+import { defaultReminder, reminderIso } from "@/features/leads/new-lead-model";
+import { WhenPicker } from "@/features/leads/when-picker";
+import { FieldBox, FormCard, SheetHero } from "@/components/ui/rich-form";
 import { useDebounced } from "@/lib/use-debounced";
-import { useColors } from "@/theme";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 /**
@@ -70,7 +71,7 @@ export default function BookViewingSheet() {
       keyboardVerticalOffset={Platform.OS === "android" ? insets.top : 0}
     >
       <SheetHero title="Book Viewing" subtitle={title || "Pick the time and the lead."} onClose={() => router.back()} />
-      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+      <View style={[styles.sheet, groundStyle(colors)]}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
           {message ? (
             <View style={[styles.message, { borderColor: colors.destructive }]}>
@@ -80,19 +81,7 @@ export default function BookViewingSheet() {
           ) : null}
 
           <FormCard symbol="calendar" title="When" footer="Dubai time. You are the attending agent; the customer's confirmation starts as pending.">
-            <View style={styles.when}>
-              <Text variant="body" style={styles.fill}>Viewing</Text>
-              <ChipButton
-                label={reminderDateLabel(when.day)}
-                accessibilityLabel={`Viewing date, ${reminderDateLabel(when.day)}`}
-                onPress={() => show({ title: "Viewing on", actions: reminderDays(now).map(day => ({ label: day.label, onPress: () => setWhen(current => ({ ...current, day: day.day })) })) })}
-              />
-              <ChipButton
-                label={hourLabel(when.hour)}
-                accessibilityLabel={`Viewing time, ${hourLabel(when.hour)}, Dubai time`}
-                onPress={() => show({ title: "Viewing at (Dubai time)", actions: REMINDER_HOURS.map(option => ({ label: option.label, onPress: () => setWhen(current => ({ ...current, hour: option.hour })) })) })}
-              />
-            </View>
+            <WhenPicker title="Viewing" name="Viewing" now={now} value={when} onChange={setWhen} show={show} />
           </FormCard>
 
           <FormCard symbol="person" title="Lead">
@@ -125,7 +114,7 @@ export default function BookViewingSheet() {
                       accessibilityLabel={`${lead.name}${selected ? ", selected" : ""}`}
                       accessibilityState={{ selected }}
                       onPress={() => setLeadId(lead.id)}
-                      style={[styles.lead, { backgroundColor: selected ? colors.circleFill : colors.groupedBackground, borderColor: selected ? colors.tint : "transparent" }]}
+                      style={[styles.lead, { backgroundColor: selected ? colors.circleFill : colors.inset, borderColor: selected ? colors.tint : "transparent" }]}
                     >
                       <Monogram initials={leadRowInitials(lead.name)} size={40} tone="soft" />
                       <View style={styles.fill}>
@@ -145,7 +134,7 @@ export default function BookViewingSheet() {
           </FormCard>
         </ScrollView>
 
-        <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12), backgroundColor: colors.groupedBackground }]}>
+        <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
           <GradientButton title="Book Viewing" busyLabel="Booking" disabled={!leadId || !page} busy={book.isPending} onPress={submit} />
         </View>
       </View>
@@ -159,7 +148,6 @@ const styles = StyleSheet.create({
   sheet: { flex: 1, marginTop: -24, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },
   content: { paddingHorizontal: space.screen, paddingTop: 20, paddingBottom: 24, gap: 14 },
   message: { flexDirection: "row", alignItems: "flex-start", gap: 8, borderWidth: 1, borderRadius: 16, borderCurve: "continuous", padding: 12 },
-  when: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 },
   leads: { gap: 8 },
   lead: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 16, borderCurve: "continuous", borderWidth: 1.5 },
   check: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },

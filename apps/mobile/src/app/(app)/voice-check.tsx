@@ -142,7 +142,7 @@ function VoiceCheck({ api }: { api: NonNullable<ReturnType<typeof audioApi>> }) 
       </Text>
 
       <FormCard symbol="mic" title="1. Microphone" footer={`Up to ${MAX_SECONDS} seconds, as sent to speech-to-text. The phone prefers ${preferred.toLocaleString("en-US")} Hz.`}>
-        <View style={[styles.meterTrack, { backgroundColor: colors.groupedBackground }]} accessible accessibilityLabel={`Microphone level ${Math.round(meter * 100)} percent`}>
+        <View style={[styles.meterTrack, { backgroundColor: colors.inset }]} accessible accessibilityLabel={`Microphone level ${Math.round(meter * 100)} percent`}>
           <View style={[styles.meterFill, { width: `${Math.round(meter * 100)}%`, backgroundColor: colors.tint }]} />
         </View>
         {phase === "recording"
@@ -198,7 +198,7 @@ function Verdict({ ok, good, bad }: { ok: boolean | null; good: string; bad: str
   const colors = useColors();
   if (ok === null) return null;
   return (
-    <View style={[styles.verdict, { backgroundColor: colors.groupedBackground }]}>
+    <View style={[styles.verdict, { backgroundColor: colors.inset }]}>
       <Glyph name={ok ? "checkCircle" : "warning"} size={16} color={ok ? colors.successText : colors.warningText} />
       <Text variant="footnote" weight="600" color={ok ? "successText" : "warningText"} style={styles.flex}>{ok ? good : bad}</Text>
     </View>

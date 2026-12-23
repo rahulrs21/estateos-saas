@@ -26,7 +26,7 @@ import { InventoryHero, InventoryRow } from "@/features/inventory/inventory-part
 import { inventoryQuickActions } from "@/features/inventory/inventory-quick-look";
 import { countOf } from "@/lib/count";
 import { useDebounced } from "@/lib/use-debounced";
-import { useColors } from "@/theme";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 const VIEWS = [{ view: "properties", label: "Properties" }, { view: "listings", label: "Listings" }] as const;
@@ -66,7 +66,7 @@ export default function InventoryScreen() {
     actions: inventoryQuickActions(item, openProperty),
   }), [openQuickLook, openProperty]);
   const statusLabel = STATUS_CHOICES.find(option => option.key === status)?.label ?? "Available";
-  const pickStatus = () => show({ title: "Show", actions: STATUS_CHOICES.map(option => ({ label: option.label, onPress: () => setStatus(option.key) })) });
+  const pickStatus = () => show({ title: "Show", actions: STATUS_CHOICES.map(option => ({ label: option.label, selected: option.key === status, onPress: () => setStatus(option.key) })) });
 
   const refresh = async () => {
     setRefreshing(true);
@@ -94,7 +94,7 @@ export default function InventoryScreen() {
         />
       </HeroHeader>
 
-      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+      <View style={[styles.sheet, groundStyle(colors)]}>
         <FlashList
           onScroll={onTabBarScroll}
           scrollEventThrottle={16}

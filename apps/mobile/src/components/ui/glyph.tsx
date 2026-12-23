@@ -64,6 +64,7 @@ export const SYMBOLS = {
   stop: { ios: "stop.fill", android: "stop" },
   warning: { ios: "exclamationmark.triangle.fill", android: "warning" },
   trash: { ios: "trash", android: "delete" },
+  drop: { ios: "drop.fill", android: "water_drop" },
   update: { ios: "arrow.down.app.fill", android: "system_update" },
   offline: { ios: "wifi.slash", android: "wifi_off" },
   lock: { ios: "lock.fill", android: "lock" },

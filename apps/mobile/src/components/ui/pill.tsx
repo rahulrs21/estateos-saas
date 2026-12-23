@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 
 import { useColors, useScheme } from "@/theme";
-import { radius } from "@/theme/tokens";
+import { controlRim, radius } from "@/theme/tokens";
 
 import { PressScale } from "./press-scale";
 import { Text } from "./text";
@@ -16,7 +16,9 @@ export function FilterPill({ label, count, selected, onPress, choice = false, di
 }) {
   const colors = useColors();
   const shadow = useScheme() === "dark" || selected || choice ? null : styles.shadow;
-  const idle = choice ? colors.groupedBackground : colors.surface;
+  // In Liquid Glass the pill is a drop of glass, clear or in the tint; choices on a card stay flat.
+  const edge = !choice && colors.glassEdge ? (selected ? controlRim : colors.glassEdge) : shadow;
+  const idle = choice ? colors.inset : colors.surface;
   return (
     <PressScale
       accessibilityRole={choice ? "radio" : "tab"}
@@ -24,7 +26,8 @@ export function FilterPill({ label, count, selected, onPress, choice = false, di
       accessibilityLabel={count == null ? label : `${label}, ${count}`}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.pill, { backgroundColor: selected ? colors.tint : idle }, shadow, disabled ? styles.disabled : null]}
+      swellTo={1.05}
+      style={[styles.pill, { backgroundColor: selected ? colors.tint : idle }, edge, disabled ? styles.disabled : null]}
     >
       <Text variant="subhead" weight="600" style={{ color: selected ? colors.onTint : colors.label }}>{label}</Text>
       {count == null ? null : (

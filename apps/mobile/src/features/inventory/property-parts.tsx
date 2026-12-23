@@ -1,24 +1,47 @@
 import type { MobilePropertyDetail } from "@estateos/shared/mobile";
 import { BlurView } from "expo-blur";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import MapView, { Circle, Marker } from "react-native-maps";
 
+import { AppleGlass, useAppleGlass } from "@/components/ui/apple-glass";
 import { Glyph, type SymbolName } from "@/components/ui/glyph";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { appConfig } from "@/lib/app-config";
-import { useColors, useScheme } from "@/theme";
+import { cardEdge, useColors, useGlass, useScheme } from "@/theme";
 import { hairline, PRESSED_OPACITY, radius } from "@/theme/tokens";
 
 import { infoStrip, mapsUrl } from "./property-model";
 
+const Grouped = createContext(false);
+
+/** What a button over the photo is made of: Apple's glass on iOS 26, else a light blur. */
+function Frost() {
+  const apple = useAppleGlass();
+  if (apple) return <AppleGlass radius={20} look="regular" scheme="light" />;
+  return <><BlurView intensity={30} tint="light" style={StyleSheet.absoluteFill} /><View style={[StyleSheet.absoluteFill, styles.frostFill]} /></>;
+}
+
+/** Frosted buttons beside each other over the photo; in Liquid Glass one frosted body holds them. */
+export function FrostedGroup({ children }: { children: ReactNode }) {
+  const glass = useGlass();
+  return (
+    <Grouped.Provider value={glass}>
+      <View style={glass ? styles.frostedGroup : styles.frostedRow}>
+        {glass ? <Frost /> : null}
+        {children}
+      </View>
+    </Grouped.Provider>
+  );
+}
+
 /** A round frosted button over the photo (back, share, more), 40 pt with a 44 pt touch area. */
 export function FrostedButton({ symbol, label, onPress }: { symbol: SymbolName; label: string; onPress: () => void }) {
+  const grouped = useContext(Grouped);
   return (
-    <PressScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={styles.frosted}>
-      <BlurView intensity={30} tint="light" style={StyleSheet.absoluteFill} />
-      <View style={[StyleSheet.absoluteFill, styles.frostFill]} />
+    <PressScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={grouped ? { top: 4, bottom: 4 } : 4} style={[styles.frosted, grouped ? styles.wider : null]}>
+      {grouped ? null : <Frost />}
       <Glyph name={symbol} size={17} color="#000000" weight="semibold" />
     </PressScale>
   );
@@ -45,7 +68,7 @@ export function InfoCard({ symbol, title, children }: { symbol: SymbolName; titl
   const colors = useColors();
   const dark = useScheme() === "dark";
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface }, dark ? null : styles.shadow]}>
+    <View style={[styles.card, { backgroundColor: colors.surface }, cardEdge(colors, dark ? null : styles.shadow)]}>
       <View style={styles.cardTitle}>
         <View style={[styles.icon, { backgroundColor: colors.circleFill }]}><Glyph name={symbol} size={16} color={colors.tint} /></View>
         <Text variant="headline" accessibilityRole="header">{title}</Text>
@@ -115,6 +138,10 @@ export function LocationMap({ location, place }: { location: NonNullable<MobileP
 
 const styles = StyleSheet.create({
   frosted: { width: 40, height: 40, borderRadius: 20, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  frostedRow: { flexDirection: "row", gap: 10 },
+  frostedGroup: { flexDirection: "row", borderRadius: 20, overflow: "hidden" },
+  // 44 pt wide: neighbours touch, so there is no room for a touch area beyond the button.
+  wider: { width: 44 },
   frostFill: { backgroundColor: "rgba(255,255,255,0.88)" },
   strip: { flexDirection: "row", gap: 8 },
   cell: { flex: 1, alignItems: "center", gap: 4, paddingVertical: 12, paddingHorizontal: 4, borderRadius: 16, borderCurve: "continuous" },

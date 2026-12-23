@@ -13,6 +13,7 @@ import { ListRow } from "@/components/ui/list-row";
 import { Photo } from "@/components/ui/photo";
 import { SearchField } from "@/components/ui/search-field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { SlideToConfirm } from "@/components/ui/slide-to-confirm";
 import { StageLabel } from "@/components/ui/stage-label";
 import { BarSparkline, StatWidget } from "@/components/ui/stat-widget";
 import { Text } from "@/components/ui/text";
@@ -43,9 +44,18 @@ function Gallery() {
   const [message, setMessage] = useState("");
   const [question, setQuestion] = useState("");
   const nextStage = demoPipeline[stage + 1];
+  const [slides, setSlides] = useState(0);
+  const trySlide = async () => {
+    await new Promise(resolve => { setTimeout(resolve, 900); });
+    setSlides(count => count + 1);
+    if (slides === 0) throw new Error("demo");
+  };
 
   return (
     <LargeTitleScreen title="Components" subtitle="Demo data from the design. Development builds only.">
+      <Block name="SlideToConfirm (first try fails, second works)">
+        <SlideToConfirm label="Slide to Delete" pending="Deleting…" done="Deleted" failed="Not deleted. Slide to try again." run={trySlide} />
+      </Block>
       <Block name="LargeTitleHeader">
         <View style={[styles.sample, { backgroundColor: colors.groupedBackground }]}>
           <LargeTitleHeader

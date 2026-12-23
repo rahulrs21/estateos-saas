@@ -1,13 +1,14 @@
 import { useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { setStatusBarStyle } from "expo-status-bar";
-import { useCallback, type ReactNode } from "react";
+import { createContext, useCallback, useContext, type ReactNode } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useColors, useScheme } from "@/theme";
-import { inputText, size } from "@/theme/tokens";
+import { useColors, useGlass, useScheme } from "@/theme";
+import { controlRim, inputText, size } from "@/theme/tokens";
 
+import { AppleGlass, useAppleGlass } from "./apple-glass";
 import { Glyph, type SymbolName } from "./glyph";
 import { PressScale } from "./press-scale";
 import { Text } from "./text";
@@ -33,7 +34,7 @@ export function HeroHeader({ title, subtitle, actions, onBack, children }: {
           <Text variant="largeTitle" accessibilityRole="header" style={{ color: colors.onHero }} numberOfLines={1}>{title}</Text>
           {subtitle ? <Text variant="subhead" style={{ color: colors.onHeroMuted }} numberOfLines={2}>{subtitle}</Text> : null}
         </View>
-        {actions ? <View style={styles.actions}>{actions}</View> : null}
+        {actions ? <HeroActions>{actions}</HeroActions> : null}
       </View>
       {children}
     </LinearGradient>
@@ -49,11 +50,40 @@ export function useLightStatusBar() {
   }, [scheme]));
 }
 
+const Grouped = createContext(false);
+
+/** Round buttons beside each other on the hero. In Liquid Glass they share one body of glass (its Button Group). */
+export function HeroActions({ children }: { children: ReactNode }) {
+  const glass = useGlass();
+  const apple = useAppleGlass();
+  return (
+    <Grouped.Provider value={glass}>
+      <View style={glass ? [styles.group, apple ? null : [styles.drawn, controlRim]] : styles.actions}>
+        <AppleGlass radius={size.touch / 2} scheme="dark" />
+        {children}
+      </View>
+    </Grouped.Provider>
+  );
+}
+
 /** A round glassy button on the hero ("+", filter); `active` fills it white. */
 export function HeroButton({ symbol, label, onPress, active = false }: { symbol: SymbolName; label: string; onPress: () => void; active?: boolean }) {
   const colors = useColors();
+  const glass = useGlass();
+  const apple = useAppleGlass();
+  const grouped = useContext(Grouped);
+  const face = active ? "#FFFFFF" : grouped || apple ? "transparent" : glass ? "rgba(255,255,255,0.20)" : "rgba(255,255,255,0.16)";
   return (
-    <PressScale accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.button, { backgroundColor: active ? "#FFFFFF" : "rgba(255,255,255,0.16)" }]}>
+    <PressScale
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      swellTo={1.1}
+      // Neighbours in a group touch, so a press never reaches past its own button.
+      hitSlop={grouped ? { top: 8, bottom: 8 } : 8}
+      style={[styles.button, { backgroundColor: face }, glass && !grouped && !apple ? controlRim : null]}
+    >
+      {grouped || active ? null : <AppleGlass radius={size.touch / 2} scheme="dark" />}
       <Glyph name={symbol} size={19} color={active ? colors.heroEnd : "#FFFFFF"} weight="semibold" />
     </PressScale>
   );
@@ -71,9 +101,10 @@ export function HeroSearch({ value, onChangeText, placeholder, accessibilityLabe
 }) {
   const colors = useColors();
   const dark = useScheme() === "dark";
+  const glass = useGlass();
   const ink = dark ? "#FFFFFF" : "#000000";
   return (
-    <View style={[styles.search, { backgroundColor: dark ? "rgba(255,255,255,0.14)" : "#FFFFFF" }]}>
+    <View style={[styles.search, { backgroundColor: dark ? "rgba(255,255,255,0.14)" : glass ? "rgba(255,255,255,0.82)" : "#FFFFFF" }, glass ? controlRim : null]}>
       <Glyph name="search" size={17} color={dark ? colors.onHeroMuted : colors.secondaryLabel} weight="medium" />
       <TextInput
         value={value}
@@ -105,6 +136,8 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4 },
   titleText: { flex: 1, minWidth: 0 },
   actions: { flexDirection: "row", gap: 10 },
+  group: { flexDirection: "row", borderRadius: size.touch / 2 },
+  drawn: { backgroundColor: "rgba(255,255,255,0.20)" },
   button: { width: size.touch, height: size.touch, borderRadius: size.touch / 2, alignItems: "center", justifyContent: "center" },
   search: { height: 46, borderRadius: 23, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16 },
   input: { flex: 1, minWidth: 0, paddingVertical: 0 },

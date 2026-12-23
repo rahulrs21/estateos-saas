@@ -15,7 +15,7 @@ import { askAbout } from "@/features/copilot/ask-subject";
 import { statusOf } from "@/features/inventory/inventory-model";
 import { ContactLine, LeadHero, RichCard, Tile } from "@/features/leads/lead-detail-rich";
 import { constructionOf, handoverLabel, unitLines } from "@/features/projects/project-parts";
-import { useColors } from "@/theme";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 /** A maps search for the place: the coordinates the server allowed, else the address or place name. */
@@ -66,11 +66,11 @@ export default function ProjectScreen() {
   return (
     <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 32 + insets.bottom }}
+        contentContainerStyle={styles.page}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FFFFFF" progressBackgroundColor={colors.surface} />}
       >
         <LeadHero name={project.name} stage={stage.label} urgent={false} score={null} onEdit={null} onAsk={() => askAbout("project", project.name)} />
-        <View style={[styles.sheet, styles.sheetPadding, { backgroundColor: colors.groupedBackground }]}>
+        <View style={[styles.sheet, styles.sheetPadding, groundStyle(colors), { paddingBottom: 32 + insets.bottom }]}>
           <View style={styles.tiles}>
             <Tile label="from" value={project.startingPrice?.replace(/^From /, "") ?? "On request"} />
             <Tile label="available" value={`${project.availableUnits}${project.totalUnits != null ? ` of ${project.totalUnits}` : ""}`} />
@@ -131,7 +131,9 @@ export default function ProjectScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  sheet: { marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
+  // The sheet reaches the end of the page, so its ground (Liquid Glass) never stops short.
+  page: { flexGrow: 1 },
+  sheet: { flexGrow: 1, marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
   sheetPadding: { paddingHorizontal: space.screen, paddingTop: 20, gap: 14 },
   tiles: { flexDirection: "row", gap: 10 },
   loadingArea: { flex: 1, paddingHorizontal: space.screen, paddingTop: 20 },

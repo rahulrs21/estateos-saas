@@ -111,10 +111,10 @@ function Analysis({ analysis, target }: { analysis: MobileLeadAnalysis; target: 
 }
 
 /** The next viewing, with a brief to read on the way: the client's needs, the property's points, what to ask. */
-export function ViewingBriefCard({ insights, request, now }: { insights: MobileLeadInsights; request: AiRequest; now: Date }) {
+export function ViewingBriefCard({ insights, request, now, onCalendar }: { insights: MobileLeadInsights; request: AiRequest; now: Date; onCalendar: () => void }) {
   const [open, setOpen] = useState(false);
   const { viewing, canAnalyze } = insights;
-  if (!viewing || (!viewing.brief && !canAnalyze)) return null;
+  if (!viewing) return null;
   const { brief } = viewing;
   return (
     <RichCard title="Next Viewing" symbol="calendar">
@@ -122,6 +122,7 @@ export function ViewingBriefCard({ insights, request, now }: { insights: MobileL
         <Text variant="headline">{dueLabel(viewing.scheduledAt, now)}</Text>
         <Text variant="subhead" color="secondaryLabel">{viewing.property}</Text>
       </View>
+      <TintedButton title="Add to Calendar" size="inline" onPress={onCalendar} accessibilityHint="Opens your phone's calendar" />
       {brief ? (
         <>
           <Text variant="body">{brief.summary}</Text>
@@ -140,9 +141,11 @@ export function ViewingBriefCard({ insights, request, now }: { insights: MobileL
       {canAnalyze ? (
         <TintedButton title={brief ? "Update Brief" : "Prepare with AI"} size="inline" loading={request.busy} onPress={request.run} accessibilityHint="Uses your company's AI allowance" />
       ) : null}
-      <Text variant="footnote" color="secondaryLabel">
-        {request.busy ? "Preparing the brief. This can take up to a minute." : brief ? `Written by AI, ${compactTime(brief.createdAt, now)}. Check it before you act on it.` : "A short brief for this viewing. Uses your company's AI allowance."}
-      </Text>
+      {brief || canAnalyze ? (
+        <Text variant="footnote" color="secondaryLabel">
+          {request.busy ? "Preparing the brief. This can take up to a minute." : brief ? `Written by AI, ${compactTime(brief.createdAt, now)}. Check it before you act on it.` : "A short brief for this viewing. Uses your company's AI allowance."}
+        </Text>
+      ) : null}
     </RichCard>
   );
 }

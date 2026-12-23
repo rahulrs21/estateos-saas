@@ -12,7 +12,7 @@ import { ListRow } from "@/components/ui/list-row";
 import { agendaRow, agendaSections, completedSubtitle, dayTitle, monthHeading, sameWeekdayIn, todayNumber } from "@/features/agenda/agenda-model";
 import { AgendaHeading, EmptyDay, HeroWeekStrip, TaskCard } from "@/features/agenda/agenda-rich";
 import { useActiveCompany } from "@/features/company/active-company";
-import { useColors } from "@/theme";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 /** 04 Agenda in the rich look: the week on the green header, then overdue tasks, the chosen day and what was done here. */
@@ -55,7 +55,7 @@ export default function AgendaScreen() {
           <HeroWeekStrip now={now} selected={selected} onSelect={setSelected} onWeekChange={week => setSelected(current => sameWeekdayIn(week, current, now))} />
         </HeroHeader>
 
-        <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+        <View style={[styles.sheet, groundStyle(colors)]}>
           {tasks.isPending ? (
             <ActivityIndicator style={styles.loading} color={colors.secondaryLabel} accessibilityLabel="Loading tasks" />
           ) : tasks.isError && !tasks.data ? (

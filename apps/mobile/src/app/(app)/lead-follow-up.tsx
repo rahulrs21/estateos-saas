@@ -7,11 +7,13 @@ import { ApiError } from "@/api/client";
 import { useLead, useScheduleFollowUp } from "@/api/leads";
 import { Glyph } from "@/components/ui/glyph";
 import { FilterPill } from "@/components/ui/pill";
-import { FieldBox, FormCard } from "@/components/ui/rich-form";
+import { FieldBox, FormCard, SwitchRow } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { Text } from "@/components/ui/text";
+import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { dubaiDateTime, FOLLOW_UP_TIMES, followUpDays, followUpPresets } from "@/lib/follow-up-presets";
+import { addToCalendar } from "@/lib/phone-cards";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 import { useColors } from "@/theme";
 
@@ -23,6 +25,7 @@ export default function LeadFollowUpScreen() {
   const { leadId = "", title: suggested = "" } = useLocalSearchParams<{ leadId: string; title?: string }>();
   const { company } = useActiveCompany();
   const colors = useColors();
+  const toast = useToast();
   const lead = useLead(company.id, leadId).data?.lead;
   const schedule = useScheduleFollowUp(company.id, leadId);
   // One clock for the whole visit, so the choices do not shift while someone picks.
@@ -31,6 +34,7 @@ export default function LeadFollowUpScreen() {
   const days = useMemo(() => followUpDays(now), [now]);
   const [title, setTitle] = useState(suggested.slice(0, 200));
   const [when, setWhen] = useState<When | null>(presets[0] ? { kind: "preset", at: presets[0].at } : null);
+  const [calendar, setCalendar] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const dueAt = when?.kind === "preset" ? when.at : when && when.minutes !== null ? dubaiDateTime(when.day, when.minutes, now) : null;
@@ -47,10 +51,15 @@ export default function LeadFollowUpScreen() {
       return;
     }
     setError(null);
-    schedule.mutate({ title: parsed.data.title, dueAt: parsed.data.dueAt }, {
+    const { title: what, dueAt: at } = parsed.data;
+    schedule.mutate({ title: what, dueAt: at }, {
       onSuccess: () => {
         guard.leave();
         router.back();
+        if (calendar) {
+          addToCalendar({ id: `${leadId}-${Date.parse(at)}`, title: lead ? `${what} (${lead.name})` : what, startsAt: at, minutes: 30, reminder: 15 })
+            .catch(() => toast("Scheduled, but this phone could not open its calendar", "error"));
+        }
       },
       onError: failure => setError(failure instanceof ApiError ? failure.message : "The follow-up could not be scheduled. Try again."),
     });
@@ -136,6 +145,7 @@ export default function LeadFollowUpScreen() {
           <Glyph name="calendar" size={16} color={colors.tint} />
           <Text variant="subhead" weight="600" style={styles.summaryText}>{dueAt ? `${formatLeadDate(dueAt, true)} (Dubai time)` : "Choose a time"}</Text>
         </View>
+        <SwitchRow title="Add to my phone's calendar" symbol="calendarFill" value={calendar} onValueChange={setCalendar} disabled={schedule.isPending} />
       </FormCard>
     </RichSheet>
   );

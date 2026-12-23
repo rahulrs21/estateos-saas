@@ -186,7 +186,7 @@ function Notes({ data }: { data: MobileConversation }) {
         <ChipButton label={add.isPending ? "Adding…" : "Add Note"} accessibilityLabel="Add note" disabled={!body || add.isPending} onPress={() => add.mutate(body, { onSuccess: () => setNote("") })} />
       </View>
       {data.notes.length ? data.notes.map(item => (
-        <View key={item.id} style={[styles.noteCard, { backgroundColor: colors.groupedBackground }]} accessible accessibilityLabel={`Note by ${item.author ?? "a team member"}, ${formatLeadDate(item.createdAt, true)}: ${item.body}`}>
+        <View key={item.id} style={[styles.noteCard, { backgroundColor: colors.inset }]} accessible accessibilityLabel={`Note by ${item.author ?? "a team member"}, ${formatLeadDate(item.createdAt, true)}: ${item.body}`}>
           <Text variant="body" selectable>{item.body}</Text>
           <Text variant="caption" color="secondaryLabel">{[item.author ?? "Team member", formatLeadDate(item.createdAt, true)].join(" · ")}</Text>
         </View>

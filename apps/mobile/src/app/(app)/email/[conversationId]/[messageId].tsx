@@ -13,7 +13,7 @@ import { ListRow } from "@/components/ui/list-row";
 import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
 import { emailNavigation, webViewPackage } from "@/features/inbox/email-web-view";
-import { useColors } from "@/theme";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 /**
@@ -89,7 +89,7 @@ export default function EmailScreen() {
   return (
     <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
       <HeroHeader title="Email" subtitle="As it was sent" onBack={() => router.back()} />
-      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>{body}</View>
+      <View style={[styles.sheet, groundStyle(colors)]}>{body}</View>
     </View>
   );
 }

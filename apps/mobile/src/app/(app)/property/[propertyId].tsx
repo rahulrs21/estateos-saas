@@ -19,8 +19,8 @@ import { askAbout } from "@/features/copilot/ask-subject";
 import { InventoryPhoto } from "@/features/inventory/inventory-parts";
 import { PropertyLeadsCard } from "@/features/inventory/property-leads-card";
 import { detailRows, placeLine, shareMessage, statusLine } from "@/features/inventory/property-model";
-import { FrostedButton, InfoCard, InfoRow, InfoStrip, LocationMap } from "@/features/inventory/property-parts";
-import { useColors, useScheme } from "@/theme";
+import { FrostedButton, FrostedGroup, InfoCard, InfoRow, InfoStrip, LocationMap } from "@/features/inventory/property-parts";
+import { groundStyle, useColors, useScheme, useSolidColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 const PHOTO_HEIGHT = 380;
@@ -33,6 +33,8 @@ const PHOTO_HEIGHT = 380;
 export default function PropertyDetailScreen() {
   const colors = useColors();
   const dark = useScheme() === "dark";
+  // The bar floats over the scrolling details, so it stays solid in Liquid Glass.
+  const solid = useSolidColors();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { propertyId = "" } = useLocalSearchParams<{ propertyId: string }>();
@@ -56,7 +58,7 @@ export default function PropertyDetailScreen() {
     <View style={[styles.buttons, { top: insets.top + 7 }]} pointerEvents="box-none">
       <FrostedButton symbol="back" label="Back" onPress={() => router.back()} />
       {property ? (
-        <View style={styles.right}>
+        <FrostedGroup>
           <FrostedButton symbol="sparkles" label="Ask AI about this property" onPress={() => askAbout("property", property.reference)} />
           <FrostedButton symbol="share" label="Share" onPress={share} />
           <FrostedButton
@@ -70,7 +72,7 @@ export default function PropertyDetailScreen() {
               ],
             })}
           />
-        </View>
+        </FrostedGroup>
       ) : null}
     </View>
   );
@@ -80,7 +82,7 @@ export default function PropertyDetailScreen() {
     return (
       <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
         <View style={[styles.photoArea, { backgroundColor: colors.imagePlaceholder }]} />
-        <View style={[styles.sheet, styles.padded, { backgroundColor: colors.groupedBackground }]}>
+        <View style={[styles.sheet, styles.padded, groundStyle(colors)]}>
           {missing ? (
             <GroupedSection footer="It may have been removed, or it is not available to you.">
               <ListRow title="This property is unavailable" titleColor="secondaryLabel" />
@@ -103,7 +105,7 @@ export default function PropertyDetailScreen() {
   return (
     <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 56 + 24 + insets.bottom + 32 }}
+        contentContainerStyle={styles.page}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
       >
         <View style={styles.photoArea}>
@@ -126,7 +128,7 @@ export default function PropertyDetailScreen() {
           ) : null}
         </View>
 
-        <View style={[styles.sheet, styles.body, { backgroundColor: colors.groupedBackground }]}>
+        <View style={[styles.sheet, styles.body, groundStyle(colors), { paddingBottom: 56 + 24 + insets.bottom + 32 }]}>
           <View style={styles.heading}>
             <View style={[styles.statusPill, { backgroundColor: tinted(colors[status.color], dark) }]}>
               <Text variant="caption" weight="700" color={status.color} style={styles.status}>{status.text}</Text>
@@ -160,7 +162,7 @@ export default function PropertyDetailScreen() {
         </View>
       </ScrollView>
 
-      <View style={[styles.bar, { paddingBottom: insets.bottom + 12, backgroundColor: colors.surface }, dark ? null : styles.barShadow]}>
+      <View style={[styles.bar, { paddingBottom: insets.bottom + 12, backgroundColor: solid.surface }, dark ? null : styles.barShadow]}>
         <PressScale accessibilityRole="button" accessibilityLabel="Share" onPress={share} style={[styles.shareButton, { backgroundColor: colors.circleFill }]}>
           <Glyph name="share" size={20} color={colors.tint} weight="semibold" />
         </PressScale>
@@ -175,14 +177,15 @@ export default function PropertyDetailScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   padded: { padding: space.screen, paddingTop: 24 },
-  sheet: { marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderCurve: "continuous" },
+  // The sheet reaches the end of the page, so its ground (Liquid Glass) never stops short.
+  page: { flexGrow: 1 },
+  sheet: { flexGrow: 1, marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderCurve: "continuous" },
   topShade: { position: "absolute", top: 0, left: 0, right: 0 },
   shrink: { flexShrink: 1 },
   photoArea: { height: PHOTO_HEIGHT },
   counter: { position: "absolute", right: 14, bottom: 40, backgroundColor: "rgba(0,0,0,0.45)", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
   counterText: { color: "#FFFFFF" },
   buttons: { position: "absolute", left: 16, right: 16, flexDirection: "row", justifyContent: "space-between" },
-  right: { flexDirection: "row", gap: 10 },
   body: { paddingTop: 22, paddingHorizontal: space.screen, gap: 14 },
   heading: { paddingHorizontal: 4, alignItems: "flex-start", marginBottom: 4 },
   statusPill: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },

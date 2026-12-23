@@ -4,7 +4,8 @@ import Animated, { FadeIn, SlideInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EASE_OUT } from "@/lib/motion";
-import { useColors } from "@/theme";
+import { useGlassPane, useSolidColors } from "@/theme";
+import { SolidSurfaces } from "@/theme/glass";
 import { hairline, radius, space } from "@/theme/tokens";
 
 import { Glyph, type SymbolName } from "./glyph";
@@ -29,7 +30,9 @@ interface Request {
  * screen and closes on a tap outside, Cancel or an action. Render `sheet` once in the screen.
  */
 export function useQuickLook(): { open: (request: Request) => void; sheet: ReactNode } {
-  const colors = useColors();
+  const colors = useSolidColors();
+  const pane = useGlassPane();
+  const face = pane?.face ?? colors.surface;
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [request, setRequest] = useState<Request | null>(null);
@@ -50,8 +53,10 @@ export function useQuickLook(): { open: (request: Request) => void; sheet: React
             <Pressable style={styles.fill} accessibilityRole="button" accessibilityLabel="Close" onPress={() => choose(null)} />
           </Animated.View>
           <Animated.View entering={SlideInDown.duration(280).easing(EASE_OUT)} style={[styles.panel, { paddingBottom: insets.bottom + 10, maxHeight: height * 0.85 }]}>
-            <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>{request.preview}</View>
-            <View style={[styles.group, { backgroundColor: colors.surface }]}>
+            <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              <SolidSurfaces value>{request.preview}</SolidSurfaces>
+            </View>
+            <View style={[styles.group, { backgroundColor: face }]}>
               <ScrollView bounces={false}>
                 {request.actions.map((action, index) => (
                   <Pressable
@@ -71,7 +76,7 @@ export function useQuickLook(): { open: (request: Request) => void; sheet: React
               accessibilityRole="button"
               accessibilityLabel="Cancel"
               onPress={() => choose(null)}
-              style={({ pressed }) => [styles.group, styles.cancel, { backgroundColor: pressed ? colors.rowPressed : colors.surface }]}
+              style={({ pressed }) => [styles.group, styles.cancel, { backgroundColor: pressed ? colors.rowPressed : face }]}
             >
               <Text variant="headline" color="tint">Cancel</Text>
             </Pressable>

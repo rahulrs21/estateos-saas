@@ -1,15 +1,21 @@
+import { numberChoice } from "@estateos/shared/mobile";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
+import { useCallHistory } from "@/api/calls";
 import { useContact, useContactLeads } from "@/api/contacts";
+import { TintedButton } from "@/components/ui/buttons";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
 import { Text } from "@/components/ui/text";
 import { DetailSkeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
+import { CallsCard } from "@/features/calls/calls-card";
+import { placeCall } from "@/features/calls/place-call";
 import { useActiveCompany } from "@/features/company/active-company";
 import { askAbout } from "@/features/copilot/ask-subject";
 import { LeadCard } from "@/features/leads/lead-card";
@@ -17,7 +23,8 @@ import { openLeadFromCard } from "@/features/leads/lead-transition";
 import { languageName } from "@/features/leads/lead-detail-model";
 import { ContactLine, LeadActions, LeadHero, RichCard, Tile } from "@/features/leads/lead-detail-rich";
 import { callUrl, emailUrl, whatsAppUrl } from "@/lib/contact";
-import { useColors } from "@/theme";
+import { saveToContacts } from "@/lib/phone-cards";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 const open = (url: string | null) => (url ? () => { void Linking.openURL(url); } : null);
@@ -34,12 +41,15 @@ export default function ContactScreen() {
   const detail = useContact(company.id, contactId);
   const contact = detail.data?.contact;
   const leads = useContactLeads(company.id, contact);
+  const subject = useMemo(() => ({ kind: "CONTACT" as const, id: contactId }), [contactId]);
+  const calls = useCallHistory(company.id, subject);
+  const toast = useToast();
   const [refreshing, setRefreshing] = useState(false);
   const [now] = useState(() => new Date());
 
   const refresh = async () => {
     setRefreshing(true);
-    try { await Promise.all([detail.refetch(), leads.refetch()]); } finally { setRefreshing(false); }
+    try { await Promise.all([detail.refetch(), leads.refetch(), calls.refetch()]); } finally { setRefreshing(false); }
   };
 
   if (!contact) {
@@ -58,7 +68,10 @@ export default function ContactScreen() {
   }
 
   const language = languageName(contact.language);
-  const call = open(callUrl(contact.phone));
+  const dial = (phone: string | null) => (callUrl(phone)
+    ? () => placeCall({ subject, name: contact.name, phone, doNotCall: numberChoice(calls.data, phone)?.doNotCall })
+    : null);
+  const call = dial(contact.phone);
   const whatsApp = open(whatsAppUrl(contact.phone));
   const email = open(emailUrl(contact.email));
   const list = leads.data ?? [];
@@ -66,11 +79,11 @@ export default function ContactScreen() {
   return (
     <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 32 + insets.bottom }}
+        contentContainerStyle={styles.page}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FFFFFF" progressBackgroundColor={colors.surface} />}
       >
         <LeadHero name={contact.name} stage={contact.nationality ?? "Contact"} urgent={false} score={null} onEdit={null} onAsk={() => askAbout("contact", contact.name)} />
-        <View style={[styles.sheet, styles.sheetPadding, { backgroundColor: colors.groupedBackground }]}>
+        <View style={[styles.sheet, styles.sheetPadding, groundStyle(colors), { paddingBottom: 32 + insets.bottom }]}>
           <LeadActions actions={[
             { symbol: "phone", label: "call", accessibilityLabel: `Call ${contact.name}`, onPress: call },
             { symbol: "message", label: "WhatsApp", accessibilityLabel: `WhatsApp ${contact.name}`, onPress: whatsApp },
@@ -79,7 +92,7 @@ export default function ContactScreen() {
 
           <RichCard title="Details" symbol="person">
             {contact.phone ? <ContactLine symbol="phone" label="mobile" value={contact.phone} onPress={call} hint="Calls this number" /> : null}
-            {contact.alternatePhone ? <ContactLine symbol="phone" label="other phone" value={contact.alternatePhone} onPress={open(callUrl(contact.alternatePhone))} hint="Calls this number" /> : null}
+            {contact.alternatePhone ? <ContactLine symbol="phone" label="other phone" value={contact.alternatePhone} onPress={dial(contact.alternatePhone)} hint="Calls this number" /> : null}
             {contact.email ? <ContactLine symbol="envelope" label="email" value={contact.email} onPress={email} hint="Writes an email" /> : null}
             {contact.nationality || language ? (
               <View style={styles.tiles}>
@@ -87,8 +100,12 @@ export default function ContactScreen() {
                 {language ? <Tile label="language" value={language} /> : null}
               </View>
             ) : null}
-            {!contact.phone && !contact.email && !contact.alternatePhone ? <Text variant="subhead" color="secondaryLabel">No phone or email</Text> : null}
+            {!contact.phone && !contact.email && !contact.alternatePhone ? <Text variant="subhead" color="secondaryLabel">No phone or email</Text> : (
+              <TintedButton title="Save to Phone Contacts" size="inline" onPress={() => { saveToContacts(contact).catch(() => toast("This phone could not open its contacts", "error")); }} />
+            )}
           </RichCard>
+
+          <CallsCard history={calls.data} subject={subject} phone={contact.phone} now={now} />
 
           {contact.notes ? (
             <RichCard title="Notes" symbol="doc">
@@ -121,7 +138,9 @@ export default function ContactScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  sheet: { marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
+  // The sheet reaches the end of the page, so its ground (Liquid Glass) never stops short.
+  page: { flexGrow: 1 },
+  sheet: { flexGrow: 1, marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
   sheetPadding: { paddingHorizontal: space.screen, paddingTop: 20, gap: 14 },
   tiles: { flexDirection: "row", gap: 10 },
   leads: { gap: 10 },

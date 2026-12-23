@@ -21,7 +21,7 @@ import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { useVoiceMode } from "@/features/voice/use-voice-mode";
 import { VoiceOverlay } from "@/features/voice/voice-overlay";
-import { useColors, useScheme } from "@/theme";
+import { cardEdge, groundStyle, useColors, useScheme } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 import { AskAiItem } from "./ask-ai-items";
@@ -50,7 +50,7 @@ export function AskAiView({ subject = null, onBack }: { subject?: AskSubject | n
     return (
       <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
         {header}
-        <View style={[styles.sheet, styles.padded, { backgroundColor: colors.groupedBackground }]}>
+        <View style={[styles.sheet, styles.padded, groundStyle(colors)]}>
           {status.isError ? (
             <GroupedSection footer={status.error instanceof ApiError ? status.error.message : "Ask AI did not load."}>
               <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void status.refetch(); }} />
@@ -64,7 +64,7 @@ export function AskAiView({ subject = null, onBack }: { subject?: AskSubject | n
     return (
       <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
         {header}
-        <View style={[styles.sheet, styles.padded, { backgroundColor: colors.groupedBackground }]}>
+        <View style={[styles.sheet, styles.padded, groundStyle(colors)]}>
           <GroupedSection footer={status.data.message ?? "An owner or administrator can turn on EstateOS AI on the web."}>
             <ListRow title="Ask AI is off" titleColor="secondaryLabel" />
           </GroupedSection>
@@ -190,7 +190,7 @@ function Chat({ subject, onBack, subtitle, maxInputChars, voiceEnabled }: {
           </>
         )}
       />
-      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+      <View style={[styles.sheet, groundStyle(colors)]}>
         <FlatList
           ref={list}
           data={chat.items}
@@ -255,7 +255,7 @@ function Welcome({ starters, onAsk }: { starters: readonly string[]; onAsk: (que
   const dark = useScheme() === "dark";
   return (
     <View style={styles.welcome}>
-      <LinearGradient colors={[colors.softStart, colors.softEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.welcomeCard}>
+      <LinearGradient colors={[colors.softStart, colors.softEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.welcomeCard, cardEdge(colors, null)]}>
         <View style={[styles.welcomeBadge, { backgroundColor: colors.tint }]}><Glyph name="sparkles" size={22} color={colors.onTint} /></View>
         <Text variant="title2" weight="700">How can I help today?</Text>
         <Text variant="subhead" color="secondaryLabel">
@@ -270,7 +270,7 @@ function Welcome({ starters, onAsk }: { starters: readonly string[]; onAsk: (que
           accessibilityRole="button"
           accessibilityLabel={starter}
           onPress={() => onAsk(starter)}
-          style={[styles.starter, { backgroundColor: colors.surface }, dark ? null : styles.shadow]}
+          style={[styles.starter, { backgroundColor: colors.surface }, cardEdge(colors, dark ? null : styles.shadow)]}
         >
           <Text variant="body" weight="500" style={styles.starterText}>{starter}</Text>
           <View style={[styles.starterArrow, { backgroundColor: colors.circleFill }]}><Glyph name="arrowRight" size={13} color={colors.tint} weight="bold" /></View>

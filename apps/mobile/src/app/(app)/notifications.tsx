@@ -14,7 +14,7 @@ import { Text } from "@/components/ui/text";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
 import { compactTime } from "@/lib/dates";
-import { useColors, useScheme } from "@/theme";
+import { cardEdge, groundStyle, useColors, useScheme } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 const KIND: Record<NotificationType, SymbolName> = {
@@ -59,7 +59,7 @@ export default function NotificationsScreen() {
         onBack={() => router.back()}
         actions={unread ? <HeroButton symbol="checkmark" label="Mark all as read" onPress={() => { if (!markAll.isPending) markAll.mutate(); }} /> : undefined}
       />
-      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+      <View style={[styles.sheet, groundStyle(colors)]}>
         {list.isPending ? (
           <View style={styles.loading}><ListSkeleton label="Loading notifications" /></View>
         ) : list.isError ? (
@@ -88,7 +88,7 @@ export default function NotificationsScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={[fresh ? "Unread" : null, item.title, item.body, compactTime(item.createdAt, now)].filter(Boolean).join(", ")}
                   onPress={() => open(item)}
-                  style={[styles.card, { backgroundColor: colors.surface }, dark ? null : styles.shadow]}
+                  style={[styles.card, { backgroundColor: colors.surface }, cardEdge(colors, dark ? null : styles.shadow)]}
                 >
                   <View style={[styles.icon, { backgroundColor: colors.circleFill }]}><Glyph name={KIND[item.type]} size={18} color={colors.tint} /></View>
                   <View style={styles.body}>

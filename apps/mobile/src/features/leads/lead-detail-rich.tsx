@@ -7,12 +7,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PrimaryButton, TintedButton } from "@/components/ui/buttons";
 import { Glyph, type SymbolName } from "@/components/ui/glyph";
-import { HeroButton, useLightStatusBar } from "@/components/ui/hero-header";
+import { HeroActions, HeroButton, useLightStatusBar } from "@/components/ui/hero-header";
+import { usePopover } from "@/components/ui/popover";
 import { Photo } from "@/components/ui/photo";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
-import { useColors, useScheme } from "@/theme";
-import { radius, size, inputText } from "@/theme/tokens";
+import { cardEdge, useColors, useGlass, useScheme } from "@/theme";
+import { controlRim, radius, size, inputText } from "@/theme/tokens";
 
 import { HERO_AVATAR, heroInitials } from "./lead-transition";
 import { leadRowInitials } from "./leads-model";
@@ -20,9 +21,10 @@ import { activityRows, createdFooter, languageName, type PipelineView } from "./
 
 type Lead = MobileLeadDetail["lead"];
 
-/** The light shadow under the rich look's cards; none in dark mode. */
+/** The light shadow under the rich look's cards; none in dark mode, and a lit rim in Liquid Glass. */
 function useCardShadow() {
-  return useScheme() === "dark" ? null : styles.shadow;
+  const dark = useScheme() === "dark";
+  return cardEdge(useColors(), dark ? null : styles.shadow);
 }
 
 /** A white rounded card with an optional titled header. */
@@ -59,10 +61,10 @@ export function LeadHero({ name, stage, urgent, score, onEdit, onAsk, avatarRef,
     <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 8 }]}>
       <View style={styles.heroBar}>
         <HeroButton symbol="back" label="Back" onPress={() => router.back()} />
-        <View style={styles.heroButtons}>
+        <HeroActions>
           {onAsk ? <HeroButton symbol="sparkles" label={`Ask AI about ${name}`} onPress={onAsk} /> : null}
           {onEdit ? <HeroButton symbol="compose" label="Edit" onPress={onEdit} /> : null}
-        </View>
+        </HeroActions>
       </View>
       <View style={styles.heroCenter}>
         <View ref={avatarRef} collapsable={false} style={[styles.heroAvatar, avatarHidden ? styles.hidden : null]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -72,10 +74,30 @@ export function LeadHero({ name, stage, urgent, score, onEdit, onAsk, avatarRef,
         <View style={styles.heroChips}>
           <View style={styles.heroChip}><Text variant="footnote" weight="600" style={{ color: colors.onHero }}>{stage}</Text></View>
           {urgent ? <View style={[styles.heroChip, { backgroundColor: colors.destructive }]}><Text variant="footnote" weight="700" style={{ color: "#FFFFFF" }}>Urgent</Text></View> : null}
-          {score != null ? <View style={styles.heroChip}><Text variant="footnote" weight="600" style={{ color: colors.onHero }}>{`Score ${score}/100`}</Text></View> : null}
+          {score != null ? <ScoreChip score={score} onAsk={onAsk} /> : null}
         </View>
       </View>
     </LinearGradient>
+  );
+}
+
+/** The lead's score. In Liquid Glass it unfolds into what the number is. */
+function ScoreChip({ score, onAsk }: { score: number; onAsk?: () => void }) {
+  const colors = useColors();
+  const glass = useGlass();
+  const label = `Score ${score}/100`;
+  const { open, popover } = usePopover({
+    title: label,
+    description: "Worked out by EstateOS rules from this lead's details and activity, not by AI. It is a guide to who to call first.",
+    action: onAsk ? { label: "Ask AI About This Lead", onPress: onAsk } : null,
+  });
+  const text = <Text variant="footnote" weight="600" style={{ color: colors.onHero }}>{label}</Text>;
+  if (!glass) return <View style={styles.heroChip}>{text}</View>;
+  return (
+    <>
+      <PressScale accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Explains the score" onPress={open} swellTo={1.06} style={[styles.heroChip, controlRim]}>{text}</PressScale>
+      {popover}
+    </>
   );
 }
 
@@ -123,7 +145,7 @@ export function ContactLine({ symbol, label, value, onPress, hint }: { symbol: S
   );
 }
 
-export function ContactCard({ lead, onCall, onEmail }: { lead: Lead; onCall: (() => void) | null; onEmail: (() => void) | null }) {
+export function ContactCard({ lead, onCall, onEmail, onSave }: { lead: Lead; onCall: (() => void) | null; onEmail: (() => void) | null; onSave: () => void }) {
   const language = languageName(lead.preferredLanguage);
   const nothing = !lead.phone && !lead.email && !lead.nationality && !language;
   return (
@@ -137,6 +159,7 @@ export function ContactCard({ lead, onCall, onEmail }: { lead: Lead; onCall: (()
         </View>
       ) : null}
       {nothing ? <Text variant="subhead" color="secondaryLabel">No contact details</Text> : null}
+      {lead.phone || lead.email ? <TintedButton title="Save to Phone Contacts" size="inline" onPress={onSave} /> : null}
     </RichCard>
   );
 }
@@ -145,7 +168,7 @@ export function ContactCard({ lead, onCall, onEmail }: { lead: Lead; onCall: (()
 export function Tile({ label, value }: { label: string; value: string }) {
   const colors = useColors();
   return (
-    <View style={[styles.tile, { backgroundColor: colors.groupedBackground }]}>
+    <View style={[styles.tile, { backgroundColor: colors.inset }]}>
       <Text variant="caption" color="secondaryLabel">{label}</Text>
       <Text variant="headline" numberOfLines={2}>{value}</Text>
     </View>
@@ -215,7 +238,7 @@ export function SuggestionCard({ insights, onDraft }: { insights: MobileLeadInsi
   if (!step || dismissed) return null;
   const draftable = step.message && onDraft;
   return (
-    <LinearGradient colors={[colors.softStart, colors.softEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
+    <LinearGradient colors={[colors.softStart, colors.softEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.card, cardEdge(colors, null)]}>
       <View style={styles.cardHead}>
         <View style={[styles.sparkle, { backgroundColor: colors.tint }]}><Glyph name="sparkles" size={14} color={colors.onTint} /></View>
         <Text variant="subhead" weight="600" color="tint" style={styles.flex}>Suggested next step</Text>
@@ -271,7 +294,7 @@ export function ActivityCard({ lead, timeline, onAddNote, saving, canNote }: {
   return (
     <RichCard title="Activity" symbol="clock">
       {canNote ? (
-        <View style={[styles.noteBox, { backgroundColor: colors.groupedBackground }]}>
+        <View style={[styles.noteBox, { backgroundColor: colors.inset }]}>
           <TextInput
             ref={input}
             value={note}
@@ -321,11 +344,14 @@ export function ActivityCard({ lead, timeline, onAddNote, saving, canNote }: {
 /** The pinned bottom bar: "Schedule Follow-up" on the green gradient, and More beside it. */
 export function LeadBottomBar({ onFollowUp, onMore }: { onFollowUp: () => void; onMore: (() => void) | null }) {
   const colors = useColors();
+  const glass = useGlass();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.bar, { paddingBottom: insets.bottom + 12, backgroundColor: colors.groupedBackground }]}>
-      <PressScale scaleTo={0.98} accessibilityRole="button" accessibilityLabel="Schedule Follow-up" onPress={onFollowUp} style={styles.flex}>
-        <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.cta}>
+    <View style={[styles.bar, { paddingBottom: insets.bottom + 12 }, glass ? null : { backgroundColor: colors.groupedBackground }]}>
+      {/* Over coloured light a flat bar would show as a strip, so the page fades out under the buttons. */}
+      {glass ? <LinearGradient pointerEvents="none" colors={[`${colors.groupedBackground}00`, colors.groupedBackground]} locations={[0, 0.5]} style={styles.barFade} /> : null}
+      <PressScale scaleTo={0.98} swellTo={1.02} accessibilityRole="button" accessibilityLabel="Schedule Follow-up" onPress={onFollowUp} style={styles.flex}>
+        <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.cta, glass ? controlRim : null]}>
           <View style={styles.flex}>
             <Text variant="headline" style={{ color: colors.onHero }}>Schedule Follow-up</Text>
             <Text variant="footnote" style={{ color: colors.onHeroMuted }}>A call, a viewing or a reminder</Text>
@@ -334,7 +360,7 @@ export function LeadBottomBar({ onFollowUp, onMore }: { onFollowUp: () => void; 
         </LinearGradient>
       </PressScale>
       {onMore ? (
-        <PressScale accessibilityRole="button" accessibilityLabel="More actions" onPress={onMore} style={[styles.more, { backgroundColor: colors.surface }]}>
+        <PressScale accessibilityRole="button" accessibilityLabel="More actions" onPress={onMore} swellTo={1.08} style={[styles.more, { backgroundColor: colors.surface }, cardEdge(colors, null)]}>
           <Glyph name="more" size={20} color={colors.label} />
         </PressScale>
       ) : null}
@@ -350,7 +376,6 @@ const styles = StyleSheet.create({
   cardHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   hero: { paddingHorizontal: 16, paddingBottom: 48 },
   heroBar: { flexDirection: "row", justifyContent: "space-between" },
-  heroButtons: { flexDirection: "row", gap: 10 },
   heroCenter: { alignItems: "center", gap: 8, marginTop: 4 },
   hidden: { opacity: 0 },
   heroAvatar: { width: HERO_AVATAR, height: HERO_AVATAR, borderRadius: HERO_AVATAR / 2, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
@@ -384,6 +409,7 @@ const styles = StyleSheet.create({
   eventDot: { width: 10, height: 10, borderRadius: 5, marginTop: 6 },
   eventLine: { flex: 1, width: 2, marginTop: 4 },
   eventText: { paddingBottom: 14 },
+  barFade: { position: "absolute", top: -28, right: 0, bottom: 0, left: 0 },
   bar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 10, paddingHorizontal: 16 },
   cta: { borderRadius: 22, paddingVertical: 14, paddingLeft: 20, paddingRight: 12, flexDirection: "row", alignItems: "center", gap: 12 },
   ctaArrow: { width: 38, height: 38, borderRadius: 19, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },

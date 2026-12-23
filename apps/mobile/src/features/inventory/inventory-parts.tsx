@@ -9,7 +9,7 @@ import { Glyph } from "@/components/ui/glyph";
 import { Photo } from "@/components/ui/photo";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
-import { useColors, useScheme } from "@/theme";
+import { cardEdge, useColors, useScheme } from "@/theme";
 import { colors as palette, radius, type ColorToken } from "@/theme/tokens";
 
 import { heroLines, rowLines, statusOf } from "./inventory-model";
@@ -83,7 +83,7 @@ export const InventoryRow = memo(function InventoryRow({ item, onPress, onLongPr
       accessibilityLabel={[lines.price, lines.detail, status.label].filter(Boolean).join(", ")}
       onPress={() => onPress(item.propertyId)}
       onLongPress={onLongPress ? () => onLongPress(item) : undefined}
-      style={[styles.card, { backgroundColor: colors.surface }, dark ? null : styles.shadow]}
+      style={[styles.card, { backgroundColor: colors.surface }, cardEdge(colors, dark ? null : styles.shadow)]}
     >
       <InventoryPhoto mediaId={item.coverMediaId} width={76} height={76} radius={16} />
       <View style={styles.rowText}>

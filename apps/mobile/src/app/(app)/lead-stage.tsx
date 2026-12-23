@@ -8,7 +8,7 @@ import { Glyph } from "@/components/ui/glyph";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
-import { useColors } from "@/theme";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 /** Moves a lead along its pipeline, in a sheet that fits its content. Same choices and rules as the web. */
@@ -21,7 +21,7 @@ export default function LeadStageSheet() {
 
   if (!detail.data) {
     return (
-      <View style={[styles.state, { backgroundColor: colors.groupedBackground }]}>
+      <View style={[styles.state, groundStyle(colors)]}>
         {detail.isPending ? <ActivityIndicator color={colors.secondaryLabel} accessibilityLabel="Loading the stages" /> : <Text variant="subhead" color="secondaryLabel">This lead is unavailable</Text>}
       </View>
     );
@@ -36,7 +36,7 @@ export default function LeadStageSheet() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: colors.groupedBackground }} contentContainerStyle={styles.content}>
+    <ScrollView style={groundStyle(colors)} contentContainerStyle={styles.content}>
       <Text variant="title3" accessibilityRole="header">Change Stage</Text>
       <Text variant="subhead" color="secondaryLabel">
         {editable ? `Move ${lead.name} to another stage.` : "This lead's stage can no longer change."}

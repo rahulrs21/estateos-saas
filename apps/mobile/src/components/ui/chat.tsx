@@ -2,7 +2,7 @@ import type { ImageSource } from "expo-image";
 import type { ComponentRef, Ref } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
-import { useColors, useScheme } from "@/theme";
+import { cardEdge, useColors, useScheme } from "@/theme";
 import { PRESSED_OPACITY, hairline, radius, inputText } from "@/theme/tokens";
 
 import { Glyph } from "./glyph";
@@ -29,7 +29,7 @@ export const bubbleShape = StyleSheet.create({
 export function useIncomingBubble() {
   const colors = useColors();
   const dark = useScheme() === "dark";
-  return [{ backgroundColor: dark ? colors.chatIncoming : colors.surface }, dark ? null : bubbleShape.shadow];
+  return [{ backgroundColor: dark ? colors.chatIncoming : colors.surface }, cardEdge(colors, dark ? null : bubbleShape.shadow)];
 }
 
 /** A chat bubble: incoming white on the left, outgoing in the tint on the right; up to 75% wide. */
@@ -66,7 +66,7 @@ export function PropertyCardBubble({ photo, price, title, onPress }: PropertyCar
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
-        { backgroundColor: colors.groupedBackground, borderColor: colors.cardBorder },
+        { backgroundColor: colors.inset, borderColor: colors.cardBorder },
         pressed ? styles.pressed : null,
       ]}
     >
@@ -209,7 +209,7 @@ export function Composer({ value, onChangeText, placeholder, accessibilityLabel,
           <Glyph name="plus" size={19} color={colors.tint} weight="semibold" />
         </PressScale>
       ) : null}
-      <View style={[styles.chatField, { backgroundColor: colors.groupedBackground }]}>{input}</View>
+      <View style={[styles.chatField, { backgroundColor: colors.inset }]}>{input}</View>
       {canSend ? (
         <PressScale accessibilityRole="button" accessibilityLabel="Send" onPress={onSend} hitSlop={4} style={[styles.round, { backgroundColor: colors.tint }]}>
           <Glyph name="arrowUp" size={18} color={colors.onTint} weight="bold" />

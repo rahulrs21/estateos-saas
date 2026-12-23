@@ -1,6 +1,6 @@
 import { usePreventRemove } from "expo-router";
 import { useState } from "react";
-import { Alert } from "react-native";
+import { ask } from "./ask";
 
 /**
  * Asks before a form with unsaved work closes (back, swipe, close button).
@@ -17,7 +17,7 @@ export function useDiscardGuard(dirty: boolean, question: { title: string; messa
   const [leaving, setLeaving] = useState(false);
   const guarding = dirty && !leaving;
   const release = usePreventRemove(guarding, ({ repeat }) => {
-    Alert.alert(question.title, question.message, [
+    ask(question.title, question.message, [
       { text: "Keep Editing", style: "cancel" },
       { text: "Discard", style: "destructive", onPress: () => { setLeaving(true); repeat(); } },
     ]);

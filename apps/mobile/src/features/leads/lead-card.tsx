@@ -7,7 +7,7 @@ import { Glyph } from "@/components/ui/glyph";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { followUpState } from "@/lib/dates";
-import { useColors, useScheme } from "@/theme";
+import { cardEdge, useColors, useScheme } from "@/theme";
 import { radius, stageColors } from "@/theme/tokens";
 
 import { rememberCardAvatar } from "./lead-transition";
@@ -51,7 +51,7 @@ export const LeadCard = memo(function LeadCard({ lead, now, onPress, onLongPress
       onLongPress={onLongPress ? () => onLongPress(lead) : undefined}
       accessibilityActions={actions?.map(action => ({ name: action.name, label: action.label }))}
       onAccessibilityAction={event => actions?.find(action => action.name === event.nativeEvent.actionName)?.run()}
-      style={[styles.card, { backgroundColor: colors.surface }, dark ? null : styles.shadow]}
+      style={[styles.card, { backgroundColor: colors.surface }, cardEdge(colors, dark ? null : styles.shadow)]}
     >
       <View style={styles.top}>
         <View ref={avatar} collapsable={false}><Monogram initials={leadRowInitials(lead.name)} size={46} tone="soft" /></View>

@@ -187,7 +187,7 @@ function Fill({ data, template, onBack }: { data: MobileConversation; template: 
       ) : null}
 
       <FormCard symbol="bubble" title="The customer receives">
-        <View style={[styles.preview, { backgroundColor: colors.groupedBackground }]} accessibilityLabel={`Preview: ${preview}`}>
+        <View style={[styles.preview, { backgroundColor: colors.inset }]} accessibilityLabel={`Preview: ${preview}`}>
           <Text variant="body" selectable>{preview}</Text>
         </View>
       </FormCard>

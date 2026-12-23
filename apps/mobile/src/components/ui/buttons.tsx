@@ -1,5 +1,7 @@
+import { useRef, type ComponentRef } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 
+import { openingFrom } from "@/lib/opener";
 import { useColors } from "@/theme";
 import { PRESSED_OPACITY, radius, size } from "@/theme/tokens";
 
@@ -20,14 +22,16 @@ export interface ButtonProps {
 }
 
 function BaseButton({ title, onPress, size: height = "large", loading = false, disabled = false, grow = false, accessibilityHint, style, background, foreground }: ButtonProps & { background: string; foreground: string }) {
+  const view = useRef<ComponentRef<typeof Pressable>>(null);
   return (
     <Pressable
+      ref={view}
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       disabled={disabled || loading}
-      onPress={onPress}
+      onPress={() => openingFrom(view.current, onPress)}
       style={({ pressed }) => [
         styles.button,
         { height: height === "large" ? size.primaryButton : size.inlineButton, backgroundColor: background },

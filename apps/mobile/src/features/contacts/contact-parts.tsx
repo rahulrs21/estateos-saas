@@ -7,7 +7,7 @@ import { Glyph } from "@/components/ui/glyph";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { leadRowInitials } from "@/features/leads/leads-model";
-import { useColors, useScheme } from "@/theme";
+import { cardEdge, useColors, useScheme } from "@/theme";
 import { radius } from "@/theme/tokens";
 
 /** The line under a contact's name: phone and email, whichever it has ("No contact details" when neither). */
@@ -26,7 +26,7 @@ export const ContactRowCard = memo(function ContactRowCard({ contact, onPress }:
       accessibilityRole="button"
       accessibilityLabel={[contact.name, subtitle, contact.nationality].filter(Boolean).join(", ")}
       onPress={() => onPress(contact.id)}
-      style={[styles.card, { backgroundColor: colors.surface }, dark ? null : styles.shadow]}
+      style={[styles.card, { backgroundColor: colors.surface }, cardEdge(colors, dark ? null : styles.shadow)]}
     >
       <Monogram initials={leadRowInitials(contact.name)} size={46} tone="soft" />
       <View style={styles.text}>

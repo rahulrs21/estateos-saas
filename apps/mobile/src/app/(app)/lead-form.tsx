@@ -109,8 +109,8 @@ function LeadEditor({ form, title }: { form: MobileLeadForm; title: string }) {
           show({
             title: label,
             actions: [
-              ...(emptyLabel ? [{ label: emptyLabel, onPress: () => set(field)("") }] : []),
-              ...options.map(item => ({ label: item.label, onPress: () => set(field)(item.value) })),
+              ...(emptyLabel ? [{ label: emptyLabel, selected: !values[field], onPress: () => set(field)("") }] : []),
+              ...options.map(item => ({ label: item.label, selected: item.value === values[field], onPress: () => set(field)(item.value) })),
             ],
           });
         }}

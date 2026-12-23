@@ -25,7 +25,7 @@ import { UpNext } from "@/features/today/up-next";
 import { appConfig } from "@/lib/app-config";
 import { greeting } from "@/lib/greeting";
 import { EASE_OUT } from "@/lib/motion";
-import { useColors } from "@/theme";
+import { groundStyle, useColors } from "@/theme";
 import { space } from "@/theme/tokens";
 
 const reason = (error: unknown, fallback: string) => (error instanceof ApiError ? error.message : fallback);
@@ -78,6 +78,7 @@ export default function TodayScreen() {
 
   return (
     <GlassTarget tab="(today)" style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
+      {colors.ground ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, groundStyle(colors)]} /> : null}
       <ScrollView
         onScroll={onTabBarScroll}
         scrollEventThrottle={16}
@@ -98,7 +99,7 @@ export default function TodayScreen() {
           <Animated.View entering={enter(2)}>
             <OverviewCard
               dashboard={dashboard.data}
-              onPickRange={() => show({ title: "Period", actions: RANGE_CHOICES.map(choice => ({ label: choice.label, onPress: () => setRange(choice.range) })) })}
+              onPickRange={() => show({ title: "Period", actions: RANGE_CHOICES.map(choice => ({ label: choice.label, selected: choice.range === range, onPress: () => setRange(choice.range) })) })}
             />
           </Animated.View>
           {figuresFailed ? (

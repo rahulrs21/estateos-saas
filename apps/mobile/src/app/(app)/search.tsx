@@ -33,7 +33,7 @@ import {
   type SearchKind, type SearchListItem, type SearchScopeChoice, type SearchSource, type SearchSources,
 } from "@/features/search/search-model";
 import { useDebounced } from "@/lib/use-debounced";
-import { useColors } from "@/theme";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 interface PagedQuery<P> {
@@ -133,7 +133,7 @@ export default function SearchScreen() {
           onSubmitEditing={() => remember(text)}
         />
       </HeroHeader>
-      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+      <View style={[styles.sheet, groundStyle(colors)]}>
         <FlashList
           data={items}
           keyExtractor={item => item.key}

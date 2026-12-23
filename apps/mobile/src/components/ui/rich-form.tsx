@@ -1,13 +1,15 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from "react";
-import { Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
+import { useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from "react";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
 
 import { Glyph, type SymbolName } from "./glyph";
 import { HeroButton } from "./hero-header";
 import { PressScale } from "./press-scale";
 import { Text } from "./text";
-import { useColors, useScheme } from "@/theme";
-import { PRESSED_OPACITY, radius, inputText } from "@/theme/tokens";
+import { Toggle } from "./toggle";
+import { cardEdge, useColors, useGlass, useScheme } from "@/theme";
+import { controlRim, PRESSED_OPACITY, radius, inputText } from "@/theme/tokens";
 
 /**
  * Rich-look building blocks for forms and settings (New Lead, Book Viewing, Account).
@@ -35,7 +37,7 @@ export function FormCard({ symbol, title, footer, children }: { symbol: SymbolNa
   const colors = useColors();
   const dark = useScheme() === "dark";
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface }, dark ? null : styles.shadow]}>
+    <View style={[styles.card, { backgroundColor: colors.surface }, cardEdge(colors, dark ? null : styles.shadow)]}>
       <View style={styles.cardTitle}>
         <View style={[styles.icon, { backgroundColor: colors.circleFill }]}><Glyph name={symbol} size={16} color={colors.tint} /></View>
         <Text variant="headline" accessibilityRole="header">{title}</Text>
@@ -61,14 +63,20 @@ export function FieldBox({ label, invalid = false, error, leading, password = fa
 }) {
   const colors = useColors();
   const [shown, setShown] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const glass = useGlass();
+  // Liquid Glass's Input: a button that empties the field while it is being filled in.
+  const clearable = glass && focused && Boolean(props.value) && !password && !props.multiline && props.editable !== false;
   return (
     <View style={styles.field}>
       <Text variant="footnote" weight="600" color="secondaryLabel" importantForAccessibility="no" accessibilityElementsHidden>{label}</Text>
-      <View style={[styles.box, props.multiline ? styles.multiBox : null, { backgroundColor: colors.groupedBackground, borderColor: invalid || error ? colors.destructive : "transparent" }]}>
+      <View style={[styles.box, props.multiline ? styles.multiBox : null, { backgroundColor: colors.inset, borderColor: invalid || error ? colors.destructive : "transparent" }]}>
         {leading}
         <TextInput
           {...props}
           ref={ref}
+          onFocus={event => { setFocused(true); props.onFocus?.(event); }}
+          onBlur={event => { setFocused(false); props.onBlur?.(event); }}
           secureTextEntry={password ? !shown : props.secureTextEntry}
           accessibilityLabel={props.accessibilityLabel ?? label}
           placeholderTextColor={colors.placeholder}
@@ -76,6 +84,11 @@ export function FieldBox({ label, invalid = false, error, leading, password = fa
           accessibilityHint={error ?? props.accessibilityHint}
           style={[inputText, styles.input, props.multiline ? styles.multiInput : null, { color: colors.label }]}
         />
+        {clearable ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${label}`} hitSlop={10} onPress={() => props.onChangeText?.("")}>
+            <Glyph name="clear" size={18} color={colors.placeholder} />
+          </Pressable>
+        ) : null}
         {password ? (
           <Pressable accessibilityRole="button" accessibilityLabel={shown ? "Hide password" : "Show password"} hitSlop={10} onPress={() => setShown(value => !value)}>
             <Glyph name={shown ? "eyeSlash" : "eye"} size={18} color={colors.secondaryLabel} />
@@ -103,7 +116,7 @@ export function SelectRow({ title, subtitle, leading, selected, disabled = false
       accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.select, { backgroundColor: selected ? colors.circleFill : colors.groupedBackground, borderColor: selected ? colors.tint : "transparent" }, disabled && !selected ? styles.disabled : null]}
+      style={[styles.select, { backgroundColor: selected ? colors.circleFill : colors.inset, borderColor: selected ? colors.tint : "transparent" }, disabled && !selected ? styles.disabled : null]}
     >
       {leading}
       <View style={styles.grow}>
@@ -128,7 +141,7 @@ export function ChoiceBox({ label, value, onPress, accessibilityLabel }: { label
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? `${label}, ${value}`}
         onPress={onPress}
-        style={[styles.box, styles.choice, { backgroundColor: colors.groupedBackground }]}
+        style={[styles.box, styles.choice, { backgroundColor: colors.inset }]}
       >
         <Text variant="body" numberOfLines={1} style={styles.shrink}>{value}</Text>
         <Glyph name="chevronDown" size={12} color={colors.tint} weight="bold" />
@@ -140,8 +153,10 @@ export function ChoiceBox({ label, value, onPress, accessibilityLabel }: { label
 /** Two or more side-by-side choices (Buy / Rent): the chosen one filled in the tint. */
 export function ChoicePills<T extends string>({ label, options, value, onChange }: { label: string; options: readonly { value: T; label: string }[]; value: T; onChange: (value: T) => void }) {
   const colors = useColors();
+  const glass = useGlass();
   return (
-    <View style={[styles.pills, { backgroundColor: colors.groupedBackground }]} accessibilityRole="tablist" accessibilityLabel={label}>
+    <View style={[styles.pills, { backgroundColor: colors.inset }]} accessibilityRole="tablist" accessibilityLabel={label}>
+      {glass ? <ChoiceLens count={options.length} index={options.findIndex(option => option.value === value)} /> : null}
       {options.map(option => {
         const selected = option.value === value;
         return (
@@ -151,7 +166,7 @@ export function ChoicePills<T extends string>({ label, options, value, onChange 
             accessibilityLabel={option.label}
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
-            style={[styles.pill, selected ? { backgroundColor: colors.tint } : null]}
+            style={[styles.pill, selected && !glass ? { backgroundColor: colors.tint } : null]}
           >
             <Text variant="subhead" weight="600" style={{ color: selected ? colors.onTint : colors.label }}>{option.label}</Text>
           </Pressable>
@@ -160,6 +175,42 @@ export function ChoicePills<T extends string>({ label, options, value, onChange 
     </View>
   );
 }
+
+/**
+ * Liquid Glass: the choice travels as one drop of tinted glass. It springs to the new option with
+ * Liquid Glass UI's slide spring and stretches on the way; with Reduce Motion it is simply there.
+ */
+function ChoiceLens({ count, index }: { count: number; index: number }) {
+  const colors = useColors();
+  const reduceMotion = useReducedMotion();
+  const [width, setWidth] = useState(0);
+  const slot = (width - PILLS_PADDING * 2 + PILLS_GAP) / count;
+  const x = useSharedValue(0);
+  const stretch = useSharedValue(1);
+  const placed = useRef(false);
+  useEffect(() => {
+    if (!width || index < 0) return;
+    // The first time, it starts on the choice; only a change makes it travel.
+    if (reduceMotion || !placed.current) {
+      placed.current = true;
+      x.set(index * slot);
+      return;
+    }
+    x.set(withSpring(index * slot, SLIDE_SPRING));
+    stretch.set(withSequence(withTiming(1.14, { duration: 120 }), withSpring(1, SLIDE_SPRING)));
+  }, [index, slot, width, reduceMotion, x, stretch]);
+  const travel = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { scaleX: stretch.get() }] }));
+  return (
+    <View pointerEvents="none" style={styles.lensTrack} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+      {width && index >= 0 ? <Animated.View style={[styles.lens, { width: slot - PILLS_GAP, backgroundColor: colors.tint }, controlRim, travel]} /> : null}
+    </View>
+  );
+}
+
+/** Liquid Glass UI's spring for a lens sliding to a new option (omega 14, zeta 0.75). */
+const SLIDE_SPRING = { mass: 1, stiffness: 196, damping: 21 } as const;
+const PILLS_PADDING = 4;
+const PILLS_GAP = 4;
 
 /** A switch row; the whole row toggles it, and screen readers hear one switch. */
 export function SwitchRow({ title, symbol, value, onValueChange, disabled = false }: {
@@ -177,16 +228,7 @@ export function SwitchRow({ title, symbol, value, onValueChange, disabled = fals
     >
       {symbol ? <View style={[styles.rowIcon, { backgroundColor: colors.circleFill }]}><Glyph name={symbol} size={15} color={colors.tint} /></View> : null}
       <Text variant="body" style={styles.grow}>{title}</Text>
-      <Switch
-        value={value}
-        disabled={disabled}
-        onValueChange={onValueChange}
-        trackColor={{ true: colors.switchOn, false: colors.switchOff }}
-        thumbColor="#FFFFFF"
-        ios_backgroundColor={colors.switchOff}
-        accessibilityElementsHidden
-        importantForAccessibility="no"
-      />
+      <Toggle value={value} disabled={disabled} onValueChange={onValueChange} />
     </Pressable>
   );
 }
@@ -253,13 +295,15 @@ const styles = StyleSheet.create({
   cardTitle: { flexDirection: "row", alignItems: "center", gap: 10 },
   icon: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   field: { gap: 6 },
-  box: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 14, borderCurve: "continuous", borderWidth: 1.5, paddingHorizontal: 14 },
+  box: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 14, borderCurve: "continuous", borderWidth: 1.5, borderColor: "transparent", paddingHorizontal: 14 },
   choice: { justifyContent: "space-between" },
   input: { flex: 1, minWidth: 0, paddingVertical: 12 },
   multiBox: { alignItems: "flex-start" },
   multiInput: { minHeight: 140 },
   shrink: { flexShrink: 1 },
-  pills: { flexDirection: "row", borderRadius: 16, padding: 4, gap: 4 },
+  pills: { flexDirection: "row", borderRadius: 16, padding: PILLS_PADDING, gap: PILLS_GAP },
+  lensTrack: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
+  lens: { position: "absolute", top: PILLS_PADDING, bottom: PILLS_PADDING, left: PILLS_PADDING, borderRadius: 12, borderCurve: "continuous" },
   pill: { flex: 1, minHeight: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   switchRow: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },
   cardRow: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },

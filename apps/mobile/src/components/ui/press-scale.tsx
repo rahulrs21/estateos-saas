@@ -1,12 +1,22 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { cubicBezier, useReducedMotion } from "react-native-reanimated";
+
+import { openingFrom } from "@/lib/opener";
+import { useGlass } from "@/theme";
 
 /** 120 ms with a strong ease-out: feedback the moment a finger lands (animate-expo standard). */
 const PRESS_TRANSITION = {
   transitionProperty: "transform",
   transitionDuration: 120,
   transitionTimingFunction: cubicBezier(0.23, 1, 0.32, 1),
+} as const;
+
+/** Glass gives like a drop: it swells under the finger, a touch past its size, and settles. */
+const SWELL_TRANSITION = {
+  transitionProperty: "transform",
+  transitionDuration: 260,
+  transitionTimingFunction: cubicBezier(0.34, 1.45, 0.64, 1),
 } as const;
 
 /**
@@ -41,6 +51,8 @@ export interface PressScaleProps extends Omit<PressableProps, "style" | "childre
   containerStyle?: StyleProp<ViewStyle>;
   /** 0.97 by default; larger cards can take 0.98. */
   scaleTo?: number;
+  /** A control that swells by this much in Liquid Glass (1.06) instead of shrinking. Never for cards: they hold content and stay still. */
+  swellTo?: number;
 }
 
 /**
@@ -48,20 +60,25 @@ export interface PressScaleProps extends Omit<PressableProps, "style" | "childre
  * Reanimated CSS transition (no shared value, no per-frame work on the JS thread). With Reduce
  * Motion it dims instead. No haptic: taps are not commits.
  */
-export function PressScale({ children, style, containerStyle, scaleTo = 0.97, onPressIn, onPressOut, hitSlop = 8, ...props }: PressScaleProps) {
+export function PressScale({ children, style, containerStyle, scaleTo = 0.97, swellTo, onPress, onPressIn, onPressOut, hitSlop = 8, ...props }: PressScaleProps) {
   const reduceMotion = useReducedMotion();
   const [pressed, setPressed] = useState(false);
+  const view = useRef<ComponentRef<typeof Pressable>>(null);
+  const swells = useGlass() && swellTo !== undefined;
   const { outer, inner } = splitPressStyle(style);
   return (
     <Pressable
       {...props}
+      ref={view}
+      // A menu opened by this press grows out of this button.
+      onPress={onPress ? event => openingFrom(view.current, () => onPress(event)) : undefined}
       style={[outer, containerStyle]}
       hitSlop={hitSlop}
       pressRetentionOffset={16}
       onPressIn={event => { setPressed(true); onPressIn?.(event); }}
       onPressOut={event => { setPressed(false); onPressOut?.(event); }}
     >
-      <Animated.View style={[inner, PRESS_TRANSITION, pressed ? (reduceMotion ? { opacity: 0.85 } : { transform: [{ scale: scaleTo }] }) : null]}>
+      <Animated.View style={[inner, swells ? SWELL_TRANSITION : PRESS_TRANSITION, pressed ? (reduceMotion ? { opacity: 0.85 } : { transform: [{ scale: swells ? swellTo : scaleTo }] }) : null]}>
         {children}
       </Animated.View>
     </Pressable>

@@ -6,7 +6,7 @@ import { Glyph } from "./glyph";
 import { GradientButton } from "./gradient-button";
 import { SheetHero } from "./rich-form";
 import { Text } from "./text";
-import { useColors } from "@/theme";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 export type SheetAction = { title: string; onPress: () => void; disabled?: boolean; busy?: boolean; busyLabel?: string };
@@ -36,13 +36,13 @@ export function RichSheet({ title, subtitle, onClose, message, action, fullScree
   return (
     <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.groupedBackground }]} behavior="padding">
       <SheetHero title={title} subtitle={subtitle} onClose={onClose} topInset={fullScreen && Platform.OS === "android" ? insets.top : 0} />
-      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+      <View style={[styles.sheet, groundStyle(colors)]}>
         <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, action ? null : { paddingBottom: 24 + insets.bottom }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
           {message ? <SheetMessage text={message} /> : null}
           {children}
         </ScrollView>
         {action ? (
-          <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12), backgroundColor: colors.groupedBackground }]}>
+          <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
             <GradientButton title={action.title} busyLabel={action.busyLabel} disabled={action.disabled} busy={action.busy} onPress={action.onPress} />
           </View>
         ) : null}

@@ -1,13 +1,14 @@
 import { leadFormRequest, type MobileLeadForm } from "@estateos/shared/mobile";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useMemo, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
 import { useLeadForm, useSaveLead } from "@/api/leads";
-import { useActionSheet } from "@/components/ui/action-sheet";
+import { useActionSheet, type SheetAction } from "@/components/ui/action-sheet";
 import { Glyph } from "@/components/ui/glyph";
+import { PressScale } from "@/components/ui/press-scale";
 import { GradientButton } from "@/components/ui/gradient-button";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
@@ -15,11 +16,12 @@ import { Text } from "@/components/ui/text";
 import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import {
-  budgetRanges, COUNTRY_CODES, defaultReminder, hourLabel, newLeadValues, PROPERTY_TYPES, REMINDER_HOURS, reminderDateLabel, reminderDays, splitName, type NewLeadState,
+  budgetRanges, COUNTRY_CODES, defaultReminder, newLeadValues, PROPERTY_TYPES, splitName, type NewLeadState,
 } from "@/features/leads/new-lead-model";
-import { ChipButton, ChoiceBox, ChoicePills, FieldBox, FormCard, SheetHero, SwitchRow } from "@/components/ui/rich-form";
+import { WhenPicker } from "@/features/leads/when-picker";
+import { ChoiceBox, ChoicePills, FieldBox, FormCard, SheetHero, SwitchRow } from "@/components/ui/rich-form";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
-import { useColors } from "@/theme";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 const TRANSACTIONS = [{ value: "BUY", label: "Buy" }, { value: "RENT", label: "Rent" }] as const;
@@ -48,7 +50,7 @@ export default function NewLeadScreen() {
     return (
       <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
         <SheetHero title="New Lead" subtitle={HERO_LINE} onClose={() => router.back()} topInset={heroInset} />
-        <View style={[styles.sheet, styles.padded, { backgroundColor: colors.groupedBackground }]}>
+        <View style={[styles.sheet, styles.padded, groundStyle(colors)]}>
           {form.isError ? (
             <GroupedSection footer={form.error instanceof ApiError ? form.error.message : "The form did not load."}>
               <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void form.refetch(); }} />
@@ -114,9 +116,8 @@ function NewLeadForm({ form }: { form: MobileLeadForm }) {
   };
 
   const assignee = form.assignees.find(member => member.id === state.assignee);
-  const days = reminderDays(now);
 
-  const pick = (title: string, actions: { label: string; onPress: () => void }[]) => show({ title, actions });
+  const pick = (title: string, actions: SheetAction[]) => show({ title, actions });
 
   return (
     <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.groupedBackground }]} behavior="padding">
@@ -129,7 +130,7 @@ function NewLeadForm({ form }: { form: MobileLeadForm }) {
         onClose={() => router.back()}
         topInset={heroInset}
       />
-      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+      <View style={[styles.sheet, groundStyle(colors)]}>
         <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
           {message ? (
             <View style={[styles.message, { borderColor: colors.destructive }]}>
@@ -160,16 +161,16 @@ function NewLeadForm({ form }: { form: MobileLeadForm }) {
               autoComplete="tel"
               invalid={invalid.has("phone")}
               leading={(
-                <Pressable
+                <PressScale
                   accessibilityRole="button"
                   accessibilityLabel={`Country code ${state.code}`}
                   hitSlop={8}
-                  onPress={() => pick("Country code", COUNTRY_CODES.map(option => ({ label: option.label, onPress: () => set("code", option.code) })))}
+                  onPress={() => pick("Country code", COUNTRY_CODES.map(option => ({ label: option.label, selected: option.code === state.code, onPress: () => set("code", option.code) })))}
                   style={[styles.code, { borderRightColor: colors.separator }]}
                 >
                   <Text variant="body" weight="600" color="tint">{state.code}</Text>
                   <Glyph name="chevronDown" size={10} color={colors.tint} weight="bold" />
-                </Pressable>
+                </PressScale>
               )}
             />
             <FieldBox label="Email" placeholder="name@example.com" value={state.email} onChangeText={value => set("email", value)}
@@ -189,7 +190,7 @@ function NewLeadForm({ form }: { form: MobileLeadForm }) {
                 <ChoiceBox
                   label="Property type"
                   value={state.propertyType || "Any"}
-                  onPress={() => pick("Property type", [{ label: "Any", onPress: () => set("propertyType", "") }, ...PROPERTY_TYPES.map(item => ({ label: item, onPress: () => set("propertyType", item) }))])}
+                  onPress={() => pick("Property type", [{ label: "Any", selected: !state.propertyType, onPress: () => set("propertyType", "") }, ...PROPERTY_TYPES.map(item => ({ label: item, selected: item === state.propertyType, onPress: () => set("propertyType", item) }))])}
                 />
               </View>
               <View style={styles.fill}>
@@ -197,8 +198,8 @@ function NewLeadForm({ form }: { form: MobileLeadForm }) {
                   label="Budget"
                   value={state.budget?.label ?? "Any"}
                   onPress={() => pick(state.transaction === "RENT" ? "Yearly rent" : "Budget", [
-                    { label: "Any", onPress: () => set("budget", null) },
-                    ...budgetRanges(state.transaction).map(range => ({ label: range.label, onPress: () => set("budget", range) })),
+                    { label: "Any", selected: !state.budget, onPress: () => set("budget", null) },
+                    ...budgetRanges(state.transaction).map(range => ({ label: range.label, selected: range.label === state.budget?.label, onPress: () => set("budget", range) })),
                   ])}
                 />
               </View>
@@ -212,8 +213,8 @@ function NewLeadForm({ form }: { form: MobileLeadForm }) {
                 label="Assign to"
                 value={assignee?.name ?? "Unassigned"}
                 onPress={() => pick("Assign to", [
-                  { label: "Unassigned", onPress: () => set("assignee", "") },
-                  ...form.assignees.map(member => ({ label: member.name, onPress: () => set("assignee", member.id) })),
+                  { label: "Unassigned", selected: !state.assignee, onPress: () => set("assignee", "") },
+                  ...form.assignees.map(member => ({ label: member.name, selected: member.id === state.assignee, onPress: () => set("assignee", member.id) })),
                 ])}
               />
             ) : (
@@ -223,25 +224,11 @@ function NewLeadForm({ form }: { form: MobileLeadForm }) {
               </View>
             )}
             <SwitchRow title="Schedule follow-up" value={state.followUp} onValueChange={value => set("followUp", value)} />
-            {state.followUp ? (
-              <View style={styles.remind}>
-                <Text variant="body" style={styles.fill}>Remind me</Text>
-                <ChipButton
-                  label={reminderDateLabel(state.remind.day)}
-                  accessibilityLabel={`Reminder date, ${reminderDateLabel(state.remind.day)}`}
-                  onPress={() => pick("Remind me on", days.map(day => ({ label: day.label, onPress: () => set("remind", { ...state.remind, day: day.day }) })))}
-                />
-                <ChipButton
-                  label={hourLabel(state.remind.hour)}
-                  accessibilityLabel={`Reminder time, ${hourLabel(state.remind.hour)}, Dubai time`}
-                  onPress={() => pick("Remind me at (Dubai time)", REMINDER_HOURS.map(option => ({ label: option.label, onPress: () => set("remind", { ...state.remind, hour: option.hour }) })))}
-                />
-              </View>
-            ) : null}
+            {state.followUp ? <WhenPicker title="Remind me" name="Reminder" now={now} value={state.remind} onChange={remind => set("remind", remind)} show={show} /> : null}
           </FormCard>
         </ScrollView>
 
-        <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12), backgroundColor: colors.groupedBackground }]}>
+        <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
           <GradientButton title="Add Lead" busyLabel="Adding" disabled={!state.first.trim()} busy={save.isPending} onPress={add} />
         </View>
       </View>
@@ -260,6 +247,5 @@ const styles = StyleSheet.create({
   pair: { flexDirection: "row", gap: 10 },
   code: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, paddingRight: 10, borderRightWidth: StyleSheet.hairlineWidth },
   static: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  remind: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 },
   bar: { paddingHorizontal: space.screen, paddingTop: 10 },
 });

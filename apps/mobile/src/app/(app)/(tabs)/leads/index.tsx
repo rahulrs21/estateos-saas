@@ -27,7 +27,7 @@ import { leadQuickActions, SwipeableLeadCard } from "@/features/leads/swipeable-
 import { LEAD_QUICK_FILTERS, LEAD_SEGMENTS, leadFilters, leadListItems, quickFilterFrom, type LeadListItem, type LeadQuickFilter } from "@/features/leads/leads-model";
 import { countOf } from "@/lib/count";
 import { useDebounced } from "@/lib/use-debounced";
-import { useColors } from "@/theme";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 /**
@@ -77,7 +77,7 @@ export default function LeadsScreen() {
   const setQuick = (value: LeadQuickFilter) => router.setParams({ filter: value ?? "" });
   const pickFilter = () => show({
     title: "Show",
-    actions: [{ label: "All Leads", onPress: () => setQuick(null) }, ...LEAD_QUICK_FILTERS.map(option => ({ label: option.label, onPress: () => setQuick(option.value) }))],
+    actions: [{ label: "All Leads", selected: !quick, onPress: () => setQuick(null) }, ...LEAD_QUICK_FILTERS.map(option => ({ label: option.label, selected: option.value === quick, onPress: () => setQuick(option.value) }))],
   });
 
   const refresh = async () => {
@@ -117,7 +117,7 @@ export default function LeadsScreen() {
         />
       </HeroHeader>
 
-      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+      <View style={[styles.sheet, groundStyle(colors)]}>
         <FlashList
           onScroll={onTabBarScroll}
           scrollEventThrottle={16}

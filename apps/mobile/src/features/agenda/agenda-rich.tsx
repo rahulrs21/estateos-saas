@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type N
 import { Glyph } from "@/components/ui/glyph";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
-import { useColors, useScheme } from "@/theme";
+import { cardEdge, useColors, useScheme } from "@/theme";
 import { radius, size, type ColorToken } from "@/theme/tokens";
 
 import { weekDays, type AgendaRow } from "./agenda-model";
@@ -88,7 +88,7 @@ export function TaskCard({ row, onComplete, done = false, doneSubtitle }: { row:
     </View>
   );
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface }, dark ? null : styles.shadow, done ? styles.doneCard : null]}>
+    <View style={[styles.card, { backgroundColor: colors.surface }, cardEdge(colors, dark ? null : styles.shadow), done ? styles.doneCard : null]}>
       <Pressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked: done, disabled: done }}

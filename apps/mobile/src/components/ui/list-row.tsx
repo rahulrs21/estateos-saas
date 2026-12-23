@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { useColors } from "@/theme";
 import { size, space, type ColorToken } from "@/theme/tokens";
 
 import { Glyph } from "./glyph";
 import { Text } from "./text";
+import { Toggle } from "./toggle";
 
 export interface ListRowProps {
   title: string;
@@ -77,15 +78,7 @@ export function ListRow({
           {value ? <Text variant="body" color="secondaryLabel" numberOfLines={1} style={styles.value}>{value}</Text> : null}
           {trailing}
           {toggle ? (
-            <Switch
-              value={toggle.value}
-              onValueChange={toggle.onValueChange}
-              trackColor={{ true: colors.switchOn, false: colors.switchOff }}
-              thumbColor="#FFFFFF"
-              ios_backgroundColor={colors.switchOff}
-              accessibilityElementsHidden
-              importantForAccessibility="no"
-            />
+            <Toggle value={toggle.value} onValueChange={toggle.onValueChange} />
           ) : null}
           {showAccessory === "chevron" ? <Glyph name="chevronRight" size={13} color={colors.chevron} weight="semibold" /> : null}
           {showAccessory === "popup" ? <Glyph name="chevronUpDown" size={12} color={colors.secondaryLabel} weight="semibold" /> : null}

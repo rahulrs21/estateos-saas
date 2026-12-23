@@ -13,6 +13,7 @@ const mockSetLock = jest.fn((_next: boolean) => Promise.resolve(null));
 const mockSaveAppearance = jest.fn();
 let mockPermission = "undetermined";
 let mockCompanies = 1;
+let mockHeldOff = false;
 
 jest.mock("expo-router", () => ({
   router: { back: () => mockBack(), push: (...args: unknown[]) => mockPush(...args) },
@@ -33,7 +34,8 @@ jest.mock("@/features/company/active-company", () => ({
 jest.mock("@/api/queries", () => ({ useTaskCount: () => ({ data: 3 }) }));
 jest.mock("@/features/lock/app-lock", () => ({ useAppLock: () => ({ enabled: false, method: "Face ID", setEnabled: mockSetLock }) }));
 jest.mock("@/features/push/push-provider", () => ({ usePush: () => ({ permission: mockPermission, enable: mockEnablePush, unregister: mockUnregister }) }));
-jest.mock("@/features/appearance/appearance", () => ({ readAppearance: () => "system", saveAppearance: (mode: string) => mockSaveAppearance(mode) }));
+jest.mock("@/features/appearance/appearance", () => ({ readAppearance: () => ({ mode: "system", glass: false }), saveAppearance: (choice: unknown) => mockSaveAppearance(choice) }));
+jest.mock("@/theme/glass", () => ({ ...jest.requireActual<object>("@/theme/glass"), useGlassHeldOff: () => mockHeldOff }));
 jest.mock("@/lib/app-config", () => ({
   appConfig: () => ({ variant: "staging", apiUrl: "https://staging.example.com" }),
   variantLabels: { development: "Development", staging: "Staging", production: "Production" },
@@ -47,6 +49,7 @@ describe("Account", () => {
     jest.clearAllMocks();
     mockPermission = "undetermined";
     mockCompanies = 1;
+    mockHeldOff = false;
   });
 
   it("shows who is signed in, and opens tasks and notifications", async () => {
@@ -71,12 +74,33 @@ describe("Account", () => {
   it("changes the appearance, the app lock and notifications", async () => {
     await renderAccount();
     await fireEvent.press(screen.getByRole("tab", { name: "Dark" }));
-    expect(mockSaveAppearance).toHaveBeenCalledWith("dark");
+    expect(mockSaveAppearance).toHaveBeenCalledWith({ mode: "dark", glass: false });
     expect(screen.getByRole("tab", { name: "Dark" })).toBeSelected();
     await fireEvent.press(screen.getByRole("switch", { name: "App lock" }));
     expect(mockSetLock).toHaveBeenCalledWith(true);
     await fireEvent.press(screen.getByRole("button", { name: "Phone notifications, Off" }));
     expect(mockEnablePush).toHaveBeenCalled();
+  });
+
+  it("turns Liquid Glass on and off, and keeps it when the mode changes", async () => {
+    await renderAccount();
+    expect(screen.getByRole("switch", { name: "Liquid Glass" })).not.toBeChecked();
+    await fireEvent.press(screen.getByRole("switch", { name: "Liquid Glass" }));
+    expect(mockSaveAppearance).toHaveBeenLastCalledWith({ mode: "system", glass: true });
+    expect(screen.getByRole("switch", { name: "Liquid Glass" })).toBeChecked();
+    await fireEvent.press(screen.getByRole("tab", { name: "Light" }));
+    expect(mockSaveAppearance).toHaveBeenLastCalledWith({ mode: "light", glass: true });
+    await fireEvent.press(screen.getByRole("switch", { name: "Liquid Glass" }));
+    expect(mockSaveAppearance).toHaveBeenLastCalledWith({ mode: "light", glass: false });
+  });
+
+  it("says why Liquid Glass is off when the phone asks for solid surfaces", async () => {
+    mockHeldOff = true;
+    await renderAccount();
+    expect(screen.getByRole("switch", { name: "Liquid Glass" })).toBeDisabled();
+    expect(screen.getByText(/^Off while Reduce Transparency is on/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("switch", { name: "Liquid Glass" }));
+    expect(mockSaveAppearance).not.toHaveBeenCalled();
   });
 
   it("does not offer turning on notifications when the phone cannot have them", async () => {

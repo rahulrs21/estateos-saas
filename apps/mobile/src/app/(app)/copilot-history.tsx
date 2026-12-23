@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { ActivityIndicator, Alert, FlatList, Platform, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
@@ -9,8 +9,9 @@ import { PressScale } from "@/components/ui/press-scale";
 import { ChipButton, SheetHero } from "@/components/ui/rich-form";
 import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
+import { ask } from "@/lib/ask";
 import { compactTime } from "@/lib/dates";
-import { useColors, useScheme } from "@/theme";
+import { cardEdge, groundStyle, useColors, useScheme } from "@/theme";
 import { radius, size, space } from "@/theme/tokens";
 
 /** The member's own Copilot conversations (private to them), most recent first. */
@@ -23,9 +24,15 @@ export default function CopilotHistoryScreen() {
   const remove = useDeleteCopilotConversation(company.id);
 
   function confirmDelete(id: string, title: string) {
-    Alert.alert("Delete this conversation?", `"${title}" and its answers are removed for good.`, [
+    ask("Delete this conversation?", `"${title}" and its answers are removed for good.`, [
       { text: "Cancel", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: () => remove.mutate(id) },
+      {
+        text: "Delete",
+        main: true,
+        onPress: () => remove.mutate(id),
+        // In Liquid Glass it takes a slide, and the dialog waits for the server.
+        slide: { label: "Slide to Delete", pending: "Deleting…", done: "Deleted", failed: "Not deleted. Slide to try again.", run: () => remove.mutateAsync(id) },
+      },
     ]);
   }
 
@@ -54,7 +61,7 @@ export default function CopilotHistoryScreen() {
         )}
         ListFooterComponent={list.data.hasNext ? <Text variant="footnote" color="secondaryLabel" style={[styles.center, styles.more]}>Older conversations are on the web.</Text> : undefined}
         renderItem={({ item }) => (
-          <View style={[styles.card, { backgroundColor: colors.surface }, dark ? null : styles.shadow]}>
+          <View style={[styles.card, { backgroundColor: colors.surface }, cardEdge(colors, dark ? null : styles.shadow)]}>
             <PressScale
               scaleTo={0.98}
               accessibilityRole="button"
@@ -81,7 +88,7 @@ export default function CopilotHistoryScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
       <SheetHero title="Conversations" subtitle="Your Copilot history, private to you" onClose={() => router.back()} topInset={Platform.OS === "android" ? insets.top : 0} />
-      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>{body}</View>
+      <View style={[styles.sheet, groundStyle(colors)]}>{body}</View>
     </View>
   );
 }

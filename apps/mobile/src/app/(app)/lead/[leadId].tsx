@@ -1,9 +1,11 @@
 import { canChangeLeadStage } from "@estateos/shared/leads";
+import { numberChoice } from "@estateos/shared/mobile";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
-import { Alert, Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useCallHistory } from "@/api/calls";
 import { ApiError } from "@/api/client";
 import { useLeadConversation } from "@/api/inbox";
 import { isLeadId, useAddLeadNote, useAnalyzeLead, useLead, useLeadInsights, useLeadPreview, useMoveLeadStage, useViewingBrief } from "@/api/leads";
@@ -11,6 +13,9 @@ import { useActionSheet } from "@/components/ui/action-sheet";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
 import { DetailSkeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
+import { CallsCard } from "@/features/calls/calls-card";
+import { placeCall } from "@/features/calls/place-call";
 import { useActiveCompany } from "@/features/company/active-company";
 import { askAbout } from "@/features/copilot/ask-subject";
 import { AiSummaryCard, ViewingBriefCard, type ActionTarget } from "@/features/leads/lead-ai-cards";
@@ -19,8 +24,10 @@ import {
   ActivityCard, BestMatchCard, ContactCard, LeadActions, LeadBottomBar, LeadHero, PipelineCard, RequirementsCard, SuggestionCard,
 } from "@/features/leads/lead-detail-rich";
 import { useAvatarFlight } from "@/features/leads/lead-transition";
+import { ask } from "@/lib/ask";
 import { callUrl, emailUrl, whatsAppUrl } from "@/lib/contact";
-import { useColors } from "@/theme";
+import { addToCalendar, saveToContacts } from "@/lib/phone-cards";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 const open = (url: string | null) => (url ? () => { void Linking.openURL(url); } : null);
@@ -35,6 +42,9 @@ export default function LeadDetailScreen() {
   const detail = useLead(company.id, leadId);
   const preview = useLeadPreview(company.id, leadId);
   const insights = useLeadInsights(company.id, leadId);
+  const subject = useMemo(() => ({ kind: "LEAD" as const, id: leadId }), [leadId]);
+  const calls = useCallHistory(company.id, subject, isLeadId(leadId));
+  const toast = useToast();
   const conversationId = useLeadConversation(company.id, leadId).data ?? null;
   const move = useMoveLeadStage(company.id, leadId);
   const addNote = useAddLeadNote(company.id, leadId);
@@ -57,7 +67,7 @@ export default function LeadDetailScreen() {
 
   const refresh = async () => {
     setRefreshing(true);
-    try { await Promise.all([detail.refetch(), insights.refetch()]); } finally { setRefreshing(false); }
+    try { await Promise.all([detail.refetch(), insights.refetch(), calls.refetch()]); } finally { setRefreshing(false); }
   };
   // "More": Mark as Lost, chosen from the sheet, is the confirmation (as in iOS).
   const lost = choice && pipeline?.lost ? { choice, option: pipeline.lost } : null;
@@ -74,7 +84,10 @@ export default function LeadDetailScreen() {
         </GroupedSection>
       ) : <DetailSkeleton label="Loading lead" />;
     }
-    const call = open(callUrl(lead.phone));
+    const dial = (phone: string | null) => (callUrl(phone)
+      ? () => placeCall({ subject: editable ? subject : null, name: lead.name, phone, doNotCall: numberChoice(calls.data, phone)?.doNotCall })
+      : null);
+    const call = dial(lead.phone);
     const email = open(emailUrl(lead.email));
     const message = conversationId
       ? () => router.push({ pathname: "/chat/[conversationId]", params: { conversationId } })
@@ -113,6 +126,12 @@ export default function LeadDetailScreen() {
             <ViewingBriefCard
               insights={insights.data}
               now={now}
+              onCalendar={() => {
+                const viewing = insights.data?.viewing;
+                if (!viewing) return;
+                addToCalendar({ id: viewing.id, title: `Viewing with ${lead.name}`, startsAt: viewing.scheduledAt, minutes: 60, notes: viewing.property, reminder: 60 })
+                  .catch(() => toast("This phone could not open its calendar", "error"));
+              }}
               request={{ busy: brief.isPending, error: brief.error ? reason(brief.error, "The brief could not be written. Try again.") : null, run: () => { if (viewingId) brief.mutate(viewingId); } }}
             />
             <AiSummaryCard
@@ -123,7 +142,14 @@ export default function LeadDetailScreen() {
           </>
         ) : null}
 
-        <ContactCard lead={lead} onCall={call} onEmail={email} />
+        <ContactCard
+          lead={lead}
+          onCall={call}
+          onEmail={email}
+          onSave={() => { saveToContacts(lead).catch(() => toast("This phone could not open its contacts", "error")); }}
+        />
+
+        <CallsCard history={calls.data} subject={subject} phone={lead.phone} now={now} />
 
         {choice && pipeline ? (
           <PipelineCard
@@ -150,7 +176,7 @@ export default function LeadDetailScreen() {
           saving={addNote.isPending}
           onAddNote={(note, done) => addNote.mutate(note, {
             onSuccess: done,
-            onError: error => Alert.alert("The note was not saved", reason(error, "Try again in a moment.")),
+            onError: error => ask("The note was not saved", reason(error, "Try again in a moment.")),
           })}
         />
       </>
@@ -162,7 +188,7 @@ export default function LeadDetailScreen() {
       <ScrollView
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: editable ? 100 + insets.bottom : 32 + insets.bottom }}
+        contentContainerStyle={styles.page}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} enabled={Boolean(data)} tintColor={colors.secondaryLabel} />}
       >
         <LeadHero
@@ -175,7 +201,7 @@ export default function LeadDetailScreen() {
           avatarRef={flight.avatarRef}
           avatarHidden={flight.flying}
         />
-        <View style={[styles.sheet, styles.sheetPadding, { backgroundColor: colors.groupedBackground }]}>{body()}</View>
+        <View style={[styles.sheet, styles.sheetPadding, groundStyle(colors), { paddingBottom: editable ? 100 + insets.bottom : 32 + insets.bottom }]}>{body()}</View>
       </ScrollView>
       {editable ? <LeadBottomBar onFollowUp={() => router.push({ pathname: "/lead-follow-up", params: { leadId } })} onMore={more} /> : null}
       {sheet}
@@ -186,6 +212,8 @@ export default function LeadDetailScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  sheet: { marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
+  // The sheet reaches the end of the page, so its ground (Liquid Glass) never stops short.
+  page: { flexGrow: 1 },
+  sheet: { flexGrow: 1, marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
   sheetPadding: { paddingHorizontal: space.screen, paddingTop: 20, gap: 14 },
 });

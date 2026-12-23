@@ -6,7 +6,7 @@ import { useSwitchCompany } from "@/api/queries";
 import { Glyph } from "@/components/ui/glyph";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
-import { useColors, useScheme } from "@/theme";
+import { cardEdge, useColors, useScheme } from "@/theme";
 import { radius } from "@/theme/tokens";
 
 /** Lists the person's companies as cards; picking one makes it active on the server. */
@@ -31,7 +31,7 @@ export function CompanyPicker({ companies, activeId, onSwitched }: { companies: 
             accessibilityState={{ selected: active, disabled: active || switchCompany.isPending, busy: pendingId === company.id }}
             disabled={active || switchCompany.isPending}
             onPress={() => switchCompany.mutate(company.id, { onSuccess: () => onSwitched?.() })}
-            style={[styles.row, { backgroundColor: active ? colors.circleFill : colors.surface, borderColor: active ? colors.tint : "transparent" }, dark || active ? null : styles.shadow]}
+            style={[styles.row, { backgroundColor: active ? colors.circleFill : colors.surface, borderColor: active ? colors.tint : "transparent" }, active ? null : cardEdge(colors, dark ? null : styles.shadow)]}
           >
             <View style={[styles.icon, { backgroundColor: active ? colors.surface : colors.circleFill }]}><Glyph name="building" size={18} color={colors.tint} /></View>
             <View style={styles.text}>

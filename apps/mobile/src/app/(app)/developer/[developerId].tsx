@@ -14,7 +14,7 @@ import { useActiveCompany } from "@/features/company/active-company";
 import { ContactLine, LeadActions, LeadHero, RichCard } from "@/features/leads/lead-detail-rich";
 import { ProjectCard } from "@/features/projects/project-parts";
 import { callUrl, emailUrl } from "@/lib/contact";
-import { useColors } from "@/theme";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 const open = (url: string | null) => (url ? () => { void Linking.openURL(url); } : null);
@@ -72,11 +72,11 @@ export default function DeveloperScreen() {
   return (
     <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 32 + insets.bottom }}
+        contentContainerStyle={styles.page}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FFFFFF" progressBackgroundColor={colors.surface} />}
       >
         <LeadHero name={developer.name} stage={developer.country ?? "Developer"} urgent={false} score={null} onEdit={null} />
-        <View style={[styles.sheet, styles.sheetPadding, { backgroundColor: colors.groupedBackground }]}>
+        <View style={[styles.sheet, styles.sheetPadding, groundStyle(colors), { paddingBottom: 32 + insets.bottom }]}>
           <LeadActions actions={[
             { symbol: "phone", label: "call", accessibilityLabel: `Call ${developer.name}`, onPress: call },
             { symbol: "envelope", label: "mail", accessibilityLabel: `Email ${developer.name}`, onPress: email },
@@ -111,7 +111,9 @@ export default function DeveloperScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  sheet: { marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
+  // The sheet reaches the end of the page, so its ground (Liquid Glass) never stops short.
+  page: { flexGrow: 1 },
+  sheet: { flexGrow: 1, marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
   sheetPadding: { paddingHorizontal: space.screen, paddingTop: 20, gap: 14 },
   projects: { gap: 10 },
   loadingArea: { flex: 1, paddingHorizontal: space.screen, paddingTop: 20 },

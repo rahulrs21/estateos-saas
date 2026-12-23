@@ -2,7 +2,7 @@ import { CHANNEL_LABELS, MAX_CAPTION_CHARS } from "@estateos/shared/inbox";
 import { sendNowMessage, type MobileConversation, type MobileMessage, type SendNowOutcome } from "@estateos/shared/mobile";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
@@ -19,6 +19,7 @@ import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
 import { Text } from "@/components/ui/text";
 import { useToast } from "@/components/ui/toast";
+import { placeCall } from "@/features/calls/place-call";
 import { useActiveCompany } from "@/features/company/active-company";
 import { ChatHeader } from "@/features/inbox/chat-header";
 import { ChatMessage } from "@/features/inbox/chat-message";
@@ -26,7 +27,7 @@ import { chatInitials, formatSize, systemLine, threadRows, type ThreadRow } from
 import { blockedReason } from "@/features/inbox/reply-rules";
 import { callUrl } from "@/lib/contact";
 import { kindLabel, openReceivedFile, pickAttachment, type PickedFile } from "@/lib/files";
-import { useColors, useScheme } from "@/theme";
+import { cardEdge, groundStyle, useColors, useScheme } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 const reason = (error: unknown, fallback: string) => (error instanceof ApiError ? error.message : fallback);
@@ -46,7 +47,7 @@ export default function ChatScreen() {
     return (
       <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
         <ChatHeader title="Conversation" subtitle={null} initials={null} unread={0} onBack={() => router.back()} onOpenPerson={() => undefined} personHint="" onCall={null} />
-        <View style={[styles.sheet, styles.state, { backgroundColor: colors.groupedBackground }]}>
+        <View style={[styles.sheet, styles.state, groundStyle(colors)]}>
           {unavailable ? (
             <GroupedSection footer="It may have been removed, or it is no longer shared with you.">
               <ListRow title="This conversation is unavailable" titleColor="secondaryLabel" />
@@ -129,9 +130,9 @@ function Thread({ data }: { data: MobileConversation }) {
         onBack={() => router.back()}
         onOpenPerson={openPerson}
         personHint={conversation.lead ? "Opens the lead" : "Shows the conversation's details"}
-        onCall={call ? () => { void Linking.openURL(call); } : null}
+        onCall={call ? () => placeCall({ subject: conversation.lead ? { kind: "LEAD", id: conversation.lead.id } : null, name: conversation.title, phone: conversation.customerIdentity }) : null}
       />
-      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+      <View style={[styles.sheet, groundStyle(colors)]}>
         {messages.isPending ? (
           <View style={styles.state}><ActivityIndicator color={colors.secondaryLabel} accessibilityLabel="Loading messages" /></View>
         ) : messages.isError && !rows.length ? (
@@ -260,7 +261,7 @@ function ChatComposer({ data, onMore }: { data: MobileConversation; onMore: (act
   ].filter(Boolean).join(" ");
 
   return (
-    <View style={[styles.composer, { paddingBottom: insets.bottom + 10, backgroundColor: colors.surface }, dark ? null : styles.composerShadow]}>
+    <View style={[styles.composer, { paddingBottom: insets.bottom + 10, backgroundColor: colors.surface }, cardEdge(colors, dark ? null : styles.composerShadow)]}>
       {blocked ? (
         <View style={[styles.blocked, { backgroundColor: colors.circleFill }]}>
           <Text variant="footnote" color="secondaryLabel">{blocked.text}</Text>
@@ -286,7 +287,7 @@ function ChatComposer({ data, onMore }: { data: MobileConversation; onMore: (act
           ) : null}
           {notes ? <Text variant="caption" color="secondaryLabel" style={styles.note}>{notes}</Text> : null}
           {picked ? (
-            <View style={[styles.picked, { backgroundColor: colors.groupedBackground }]} accessible accessibilityLabel={`Attached ${kindLabel(picked.kind).toLowerCase()}: ${picked.name}, ${formatSize(picked.size)}`}>
+            <View style={[styles.picked, { backgroundColor: colors.inset }]} accessible accessibilityLabel={`Attached ${kindLabel(picked.kind).toLowerCase()}: ${picked.name}, ${formatSize(picked.size)}`}>
               <Glyph name={picked.kind === "IMAGE" ? "photo" : picked.kind === "VIDEO" ? "play" : "doc"} size={20} color={colors.tint} />
               <View style={styles.fill}>
                 <Text variant="subhead" weight="600" numberOfLines={1}>{picked.name}</Text>

@@ -35,6 +35,65 @@ A form with unsaved work asks before closing through `useDiscardGuard` (`lib/use
 Such a sheet must not be a form sheet on Android, which can always be dragged away
 (see New Lead in `app/(app)/_layout.tsx`).
 
+## Liquid Glass (Account, under Appearance; off by default)
+
+A second look for every screen, in light and dark mode: see-through cards with a lit rim over soft
+coloured light, glass buttons that swell, and a choice that travels as a drop. Its rules come from
+Liquid Glass UI (liquidglass.onemorethink.dev, MIT; the skill is in `.claude/skills/liquid-glass`).
+That library draws with WebGL on web pages and cannot run in this app, so the look is rebuilt here
+with React Native's own gradients and outlines. The skill is for a web page, not for `apps/mobile`.
+
+- **Nothing to do in a screen** that uses the tokens: `useColors()` returns the glass palettes
+  (`glassColors` in `tokens.ts`) while it is on. Three habits keep that true:
+  - the sheet or page behind cards: `style={[styles.sheet, groundStyle(colors)]}`;
+  - a card's shadow: `cardEdge(colors, dark ? null : styles.shadow)`. Never `elevation` on its own:
+    Android draws it through see-through cards. Never a blurred `boxShadow` on glass: with one on
+    every card, Leads took 77 ms a frame on a Galaxy A73; the drawn rim takes 29, the solid look 22
+    (development build);
+  - a field or box that lies on a card: `colors.inset`, not `colors.groupedBackground`.
+- **What floats over other content is a glass pane that is almost solid** (menus, popovers, dialogs,
+  toasts, Quick Look): `useGlassPane()`. Its face is 98.5% solid so the text stays readable, and the
+  tests check that. A bar over a scrolling page stays fully solid: `useSolidColors()`, or
+  `SolidSurfaces` around it.
+- A sheet inside a scrolling page grows to the page's end (`flexGrow: 1` on the page and the sheet,
+  the bottom padding on the sheet), so the coloured light never stops short.
+- Controls swell (`PressScale swellTo`); cards never do. Reduce Motion stops both.
+- The glass stays off while the phone asks for solid surfaces (Reduce Transparency on iPhone, High
+  contrast text on Android); Account says so.
+- `tokens.test.ts` checks every text colour over the lights as they are drawn across the screen.
+- Cards do not blur what is behind them: the ground is already soft, and one live blur per card
+  would slow long lists. Bending the background at the rim would need a new native package.
+
+### Glass components
+
+They appear only while Liquid Glass is on; the solid look keeps the plain version. On iPhone, menus,
+questions and switches stay Apple's own. A screen calls the same thing in both looks:
+
+| Use | For | In Liquid Glass |
+| --- | --- | --- |
+| `useActionSheet` (`selected: true` on the current choice) | a list of choices | a menu that grows out of the button that opened it, up or down |
+| `usePopover` (`popover.tsx`) | a short explanation of a number or label | a pane out of that label (lead score) |
+| `ask` (`lib/ask.ts`), never `Alert.alert` | a question or a message | a dialog; `slide` on an answer asks for a slide instead of a tap |
+| `SlideToConfirm` | something that cannot be undone | the slide (deleting an Ask AI conversation) |
+| `Toggle`, `SwitchRow` | on or off | a glass switch |
+| `WhenPicker` (`features/leads/when-picker.tsx`) | a day and an hour | one chip that unfolds into two wheels |
+| `HeroActions`, `FrostedGroup` | two or more round header buttons | one glass body around them |
+| `GradientButton` | the main action | its arrow is a drop that joins the button while it saves |
+| `FloatingTabBar` (Android) | the footer menu | clear at the rim, the page visible around it, and a drop over the open tab that can be dragged to another |
+
+- A menu or popover grows out of the button that was pressed, so open it from a `PressScale` or a
+  button in `buttons.tsx`: they tell `lib/opener.ts` where they are. Anything else gets the bottom panel.
+- On iPhone with iOS 26, round header buttons are made of Apple's own glass: `AppleGlass` and `useAppleGlass`
+  (`apple-glass.tsx`). Android and older iPhones draw theirs. How to build with it: the skill in
+  `.claude/skills/liquid-glass-native`.
+- The footer's labels lie on `glassBar.veil`, which the tests check over a black and a white page. Make the bar
+  clearer at its edge, never by thinning the veil.
+- Wheels belong in a pane, never in a scrolling page: scrolling past them there changed the date.
+- Light, dark and system go through `setScheme` (`theme/index.ts`), never `Appearance.setColorScheme`:
+  it tells every screen in the same step, where React Native alone showed half a page in the old mode.
+- Not used, on purpose: the kit's slider, accordion, page sweep and "New" badge (no screen needs them)
+  and its checkbox (`SelectRow` has one).
+
 ## Building blocks (`src/components/ui`)
 
 - **Text and icons:** `Text` (the type scale in tokens), `Glyph` (SF Symbols on iPhone, Material

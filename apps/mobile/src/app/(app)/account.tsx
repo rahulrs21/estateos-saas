@@ -3,7 +3,7 @@ import Constants from "expo-constants";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, Linking, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTaskCount } from "@/api/queries";
@@ -12,13 +12,15 @@ import { HeroButton, useLightStatusBar } from "@/components/ui/hero-header";
 import { PressScale } from "@/components/ui/press-scale";
 import { CardRow, ChoicePills, FormCard, SwitchRow } from "@/components/ui/rich-form";
 import { Text } from "@/components/ui/text";
-import { readAppearance, saveAppearance, type AppearanceMode } from "@/features/appearance/appearance";
+import { readAppearance, saveAppearance, type AppearanceChoice } from "@/features/appearance/appearance";
 import { useActiveCompany } from "@/features/company/active-company";
 import { leadRowInitials } from "@/features/leads/leads-model";
 import { useAppLock } from "@/features/lock/app-lock";
 import { usePush } from "@/features/push/push-provider";
+import { ask } from "@/lib/ask";
 import { appConfig, variantLabels } from "@/lib/app-config";
-import { useColors, useScheme } from "@/theme";
+import { groundStyle, useColors, useScheme } from "@/theme";
+import { useGlassHeldOff } from "@/theme/glass";
 import { radius, space } from "@/theme/tokens";
 
 // On iPhone Account is a page sheet below the status bar; on Android it covers the screen.
@@ -40,17 +42,23 @@ export default function AccountScreen() {
   const lock = useAppLock();
   const push = usePush();
   const tasks = useTaskCount(company.id).data;
-  const [appearance, setAppearance] = useState<AppearanceMode>(readAppearance);
+  const [appearance, setAppearance] = useState<AppearanceChoice>(readAppearance);
+  const glassHeldOff = useGlassHeldOff();
+  const changeAppearance = (change: Partial<AppearanceChoice>) => {
+    const next = { ...appearance, ...change };
+    setAppearance(next);
+    void saveAppearance(next);
+  };
   const [changingLock, setChangingLock] = useState(false);
   const config = appConfig();
   const name = me.user.displayName?.trim() || me.user.email;
   const canSwitch = me.companies.length > 1;
 
   const confirmSignOut = () => {
-    Alert.alert("Sign out of EstateOS?", "You will need your email and password to sign in again on this phone.", [
+    ask("Sign out of EstateOS?", "You will need your email and password to sign in again on this phone.", [
       { text: "Cancel", style: "cancel" },
       // The phone stops receiving this member's notifications before the session ends.
-      { text: "Sign Out", style: "destructive", onPress: () => { void push.unregister().finally(() => signOut()); } },
+      { text: "Sign Out", main: true, onPress: () => { void push.unregister().finally(() => signOut()); } },
     ]);
   };
 
@@ -58,7 +66,7 @@ export default function AccountScreen() {
     setChangingLock(true);
     const message = await lock.setEnabled(next);
     setChangingLock(false);
-    if (message) Alert.alert("App lock", message);
+    if (message) ask("App Lock", message);
   };
 
   // Notifications: ask when not decided; when refused, only the phone's Settings can change it.
@@ -72,7 +80,7 @@ export default function AccountScreen() {
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
+      <ScrollView contentContainerStyle={styles.page}>
         <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: IOS ? 20 : insets.top + 12 }]}>
           <View style={styles.heroBar}>
             <Text variant="largeTitle" accessibilityRole="header" style={{ color: colors.onHero }}>Account</Text>
@@ -90,7 +98,7 @@ export default function AccountScreen() {
           </View>
         </LinearGradient>
 
-        <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+        <View style={[styles.sheet, groundStyle(colors), { paddingBottom: insets.bottom + 32 }]}>
           <FormCard symbol="building" title="Company" footer={canSwitch ? undefined : "You belong to one company."}>
             <CardRow
               title={company.name}
@@ -117,9 +125,23 @@ export default function AccountScreen() {
             <ChoicePills
               label="Appearance"
               options={APPEARANCE}
-              value={appearance}
-              onChange={mode => { setAppearance(mode); void saveAppearance(mode); }}
+              value={appearance.mode}
+              onChange={mode => changeAppearance({ mode })}
             />
+            <View style={styles.setting}>
+              <SwitchRow
+                symbol="drop"
+                title="Liquid Glass"
+                value={appearance.glass && !glassHeldOff}
+                disabled={glassHeldOff}
+                onValueChange={glass => changeAppearance({ glass })}
+              />
+              <Text variant="footnote" color="secondaryLabel">
+                {glassHeldOff
+                  ? `Off while ${IOS ? "Reduce Transparency" : "High contrast text"} is on in this phone's accessibility settings.`
+                  : "See-through cards and glass buttons over soft colour, in light and dark mode."}
+              </Text>
+            </View>
             <CardRow symbol="bellOutline" title="Phone notifications" value={pushRow.value} onPress={pushRow.onPress} accessibilityHint={pushRow.hint} />
             <SwitchRow
               symbol="shield"
@@ -147,7 +169,7 @@ export default function AccountScreen() {
             accessibilityRole="button"
             accessibilityLabel="Sign Out"
             onPress={confirmSignOut}
-            style={[styles.signOut, { backgroundColor: colors.surface, borderColor: colors.destructive }, dark ? null : styles.shadow]}
+            style={[styles.signOut, { backgroundColor: colors.surface, borderColor: colors.destructive }, dark || colors.glassEdge ? null : styles.shadow]}
           >
             <Text variant="headline" color="destructive">Sign Out</Text>
           </PressScale>
@@ -169,7 +191,10 @@ const styles = StyleSheet.create({
   initials: { fontSize: 28, lineHeight: 34, fontWeight: "700" },
   profileText: { flex: 1, minWidth: 0, gap: 2, alignItems: "flex-start" },
   roleChip: { marginTop: 6, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: "rgba(255,255,255,0.18)" },
-  sheet: { marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderCurve: "continuous", paddingHorizontal: space.screen, paddingTop: 22, gap: 14 },
+  // The sheet reaches the end of the page, so its ground (Liquid Glass) never stops short.
+  page: { flexGrow: 1 },
+  sheet: { flexGrow: 1, marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderCurve: "continuous", paddingHorizontal: space.screen, paddingTop: 22, gap: 14 },
+  setting: { gap: 4 },
   signOut: { minHeight: 52, borderRadius: radius.photoCard, borderCurve: "continuous", borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
   shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   footer: { marginHorizontal: 8, textAlign: "center" },

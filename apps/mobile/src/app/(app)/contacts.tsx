@@ -16,7 +16,7 @@ import { useActiveCompany } from "@/features/company/active-company";
 import { ContactRowCard } from "@/features/contacts/contact-parts";
 import { countOf } from "@/lib/count";
 import { useDebounced } from "@/lib/use-debounced";
-import { useColors } from "@/theme";
+import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 /**
@@ -50,7 +50,7 @@ export default function ContactsScreen() {
       <HeroHeader title="Contacts" subtitle={total != null ? countOf(total, "contact") : " "} onBack={() => router.back()}>
         <HeroSearch value={searchText} onChangeText={setSearchText} placeholder="Search name, phone or email" accessibilityLabel="Search contacts" />
       </HeroHeader>
-      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+      <View style={[styles.sheet, groundStyle(colors)]}>
         <FlashList
           data={list.isPending || (list.isError && !contacts.length) ? [] : contacts}
           keyExtractor={item => item.id}

@@ -7,7 +7,7 @@ import { Glyph } from "@/components/ui/glyph";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { leadRowInitials } from "@/features/leads/leads-model";
-import { useColors, useScheme } from "@/theme";
+import { cardEdge, useColors, useScheme } from "@/theme";
 import { radius, type ColorToken } from "@/theme/tokens";
 
 const MONTH_YEAR = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -55,7 +55,7 @@ export const ProjectCard = memo(function ProjectCard({ project, onPress }: { pro
       accessibilityRole="button"
       accessibilityLabel={[project.name, subtitle, stage.label, project.startingPrice, `${project.availableUnits} available`, handover].filter(Boolean).join(", ")}
       onPress={() => onPress(project.id)}
-      style={[styles.card, { backgroundColor: colors.surface }, dark ? null : styles.shadow]}
+      style={[styles.card, { backgroundColor: colors.surface }, cardEdge(colors, dark ? null : styles.shadow)]}
     >
       <View style={styles.top}>
         <View style={[styles.icon, { backgroundColor: colors.circleFill }]}><Glyph name="building" size={22} color={colors.tint} /></View>
@@ -66,9 +66,9 @@ export const ProjectCard = memo(function ProjectCard({ project, onPress }: { pro
         <View style={[styles.arrow, { backgroundColor: colors.circleFill }]}><Glyph name="arrowRight" size={14} color={colors.tint} weight="semibold" /></View>
       </View>
       <View style={styles.chips}>
-        <View style={[styles.chip, { backgroundColor: colors.groupedBackground }]}><Text variant="footnote" weight="600" color={stage.color}>{stage.label}</Text></View>
-        {project.startingPrice ? <View style={[styles.chip, { backgroundColor: colors.groupedBackground }]}><Text variant="footnote" weight="600">{project.startingPrice}</Text></View> : null}
-        <View style={[styles.chip, { backgroundColor: colors.groupedBackground }]}><Text variant="footnote" weight="600" color="successText">{`${project.availableUnits} available`}</Text></View>
+        <View style={[styles.chip, { backgroundColor: colors.inset }]}><Text variant="footnote" weight="600" color={stage.color}>{stage.label}</Text></View>
+        {project.startingPrice ? <View style={[styles.chip, { backgroundColor: colors.inset }]}><Text variant="footnote" weight="600">{project.startingPrice}</Text></View> : null}
+        <View style={[styles.chip, { backgroundColor: colors.inset }]}><Text variant="footnote" weight="600" color="successText">{`${project.availableUnits} available`}</Text></View>
       </View>
       {handover ? <Text variant="footnote" color="secondaryLabel">{handover}</Text> : null}
     </PressScale>
@@ -86,7 +86,7 @@ export const DeveloperCard = memo(function DeveloperCard({ developer, onPress }:
       accessibilityRole="button"
       accessibilityLabel={[developer.name, subtitle].join(", ")}
       onPress={() => onPress(developer.id)}
-      style={[styles.card, styles.row, { backgroundColor: colors.surface }, dark ? null : styles.shadow]}
+      style={[styles.card, styles.row, { backgroundColor: colors.surface }, cardEdge(colors, dark ? null : styles.shadow)]}
     >
       <Monogram initials={leadRowInitials(developer.name)} size={46} tone="soft" />
       <View style={styles.text}>
