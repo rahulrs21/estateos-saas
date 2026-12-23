@@ -1,14 +1,14 @@
-import { radius, spacing } from "@estateos/shared/tokens";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import type { AudioContext as AudioContextType, AudioRecorder as AudioRecorderType } from "react-native-audio-api";
 
-import { Button } from "@/design/button";
-import { GlassSurface } from "@/design/glass";
-import { Icon } from "@/design/icon";
-import { EmptyState } from "@/design/states";
-import { Text } from "@/design/text";
-import { useTheme } from "@/design/theme";
+import { PrimaryButton, TintedButton } from "@/components/ui/buttons";
+import { Glyph } from "@/components/ui/glyph";
+import { FormCard } from "@/components/ui/rich-form";
+import { EmptyState } from "@/components/ui/states";
+import { Text } from "@/components/ui/text";
+import { useColors } from "@/theme";
+import { space } from "@/theme/tokens";
 import { audioApi } from "@/features/voice/audio";
 import { ChunkStats, floatToPcm16, level, pcm16ToFloat, resample } from "@/features/voice/pcm";
 
@@ -36,7 +36,7 @@ export default function VoiceCheckScreen() {
 }
 
 function VoiceCheck({ api }: { api: NonNullable<ReturnType<typeof audioApi>> }) {
-  const { colors, tiles } = useTheme();
+  const colors = useColors();
   const [phase, setPhase] = useState<Phase>("idle");
   const [meter, setMeter] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -137,36 +137,32 @@ function VoiceCheck({ api }: { api: NonNullable<ReturnType<typeof audioApi>> }) 
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Text tone="muted">
+      <Text variant="subhead" color="secondaryLabel">
         Checks the phone side of Copilot voice mode. Speak for a few seconds, then play it back. Nothing leaves this phone; the speech services are not used.
       </Text>
 
-      <GlassSurface weight="strong" style={styles.panel}>
-        <Text variant="footnote" weight="700" tone="muted">1. Microphone (as sent to speech-to-text)</Text>
-        <View style={[styles.meterTrack, { backgroundColor: colors.muted }]} accessible accessibilityLabel={`Microphone level ${Math.round(meter * 100)} percent`}>
-          <View style={[styles.meterFill, { width: `${Math.round(meter * 100)}%`, backgroundColor: colors.primary }]} />
+      <FormCard symbol="mic" title="1. Microphone" footer={`Up to ${MAX_SECONDS} seconds, as sent to speech-to-text. The phone prefers ${preferred.toLocaleString("en-US")} Hz.`}>
+        <View style={[styles.meterTrack, { backgroundColor: colors.groupedBackground }]} accessible accessibilityLabel={`Microphone level ${Math.round(meter * 100)} percent`}>
+          <View style={[styles.meterFill, { width: `${Math.round(meter * 100)}%`, backgroundColor: colors.tint }]} />
         </View>
         {phase === "recording"
-          ? <Button title="Stop" variant="secondary" icon="stop" onPress={() => { void stopRecording(); }} />
-          : <Button title={mic ? "Record again" : "Start microphone"} icon="sparkles" disabled={phase === "playing"} onPress={() => { void startRecording(); }} />}
-        <Text variant="caption" tone="muted">{`Up to ${MAX_SECONDS} seconds. The phone prefers ${preferred.toLocaleString("en-US")} Hz.`}</Text>
-      </GlassSurface>
+          ? <TintedButton title="Stop" size="inline" onPress={() => { void stopRecording(); }} />
+          : <PrimaryButton title={mic ? "Record Again" : "Start Microphone"} size="inline" disabled={phase === "playing"} onPress={() => { void startRecording(); }} />}
+      </FormCard>
 
       {mic ? (
-        <GlassSurface weight="strong" style={styles.panel}>
-          <Text variant="footnote" weight="700" tone="muted">Microphone results</Text>
+        <FormCard symbol="chart" title="Microphone results">
           <Fact label="Sample rate delivered" value={`${mic.sampleRate.toLocaleString("en-US")} Hz${mic.sampleRate === MIC_RATE ? "" : " (resampled to 16,000)"}`} />
           <Fact label="Chunks" value={`${mic.chunks} over ${mic.seconds} s`} />
           <Fact label="Time between chunks" value={`${mic.averageGapMs} ms on average, ${mic.longestGapMs} ms at most`} />
           <Fact label="Data rate" value={`${mic.bytesPerSecond.toLocaleString("en-US")} bytes/s (32,000 expected)`} />
           <Verdict ok={micOk} good="Steady enough to stream to speech-to-text." bad="Chunks arrive unevenly; live transcription could lag on this phone." />
-        </GlassSurface>
+        </FormCard>
       ) : null}
 
       {mic && mic.chunks ? (
-        <GlassSurface weight="strong" style={styles.panel}>
-          <Text variant="footnote" weight="700" tone="muted">2. Playback (as spoken answers would stream)</Text>
-          <Button title={phase === "playing" ? "Playing…" : "Play back at 24 kHz"} icon="play" disabled={phase === "playing" || phase === "recording"} onPress={() => { void playBack(); }} />
+        <FormCard symbol="play" title="2. Playback" footer="As spoken answers would stream.">
+          <PrimaryButton title={phase === "playing" ? "Playing…" : "Play Back at 24 kHz"} size="inline" disabled={phase === "playing" || phase === "recording"} onPress={() => { void playBack(); }} />
           {playback ? (
             <>
               <Fact label="Chunks queued" value={String(playback.chunks)} />
@@ -176,13 +172,13 @@ function VoiceCheck({ api }: { api: NonNullable<ReturnType<typeof audioApi>> }) 
               ) : null}
             </>
           ) : null}
-        </GlassSurface>
+        </FormCard>
       ) : null}
 
       {error ? (
-        <View style={[styles.error, { backgroundColor: tiles.rose.bg }]} accessibilityRole="alert">
-          <Icon name="warning" size={16} color={tiles.rose.fg} />
-          <Text variant="footnote" style={[styles.flex, { color: tiles.rose.fg }]}>{error}</Text>
+        <View style={[styles.error, { borderColor: colors.destructive }]} accessibilityRole="alert">
+          <Glyph name="warning" size={16} color={colors.destructive} />
+          <Text variant="footnote" color="destructive" style={styles.flex}>{error}</Text>
         </View>
       ) : null}
     </ScrollView>
@@ -192,32 +188,30 @@ function VoiceCheck({ api }: { api: NonNullable<ReturnType<typeof audioApi>> }) 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.fact}>
-      <Text variant="footnote" tone="muted" style={styles.flex}>{label}</Text>
-      <Text variant="footnote" weight="700" style={styles.value}>{value}</Text>
+      <Text variant="footnote" color="secondaryLabel" style={styles.flex}>{label}</Text>
+      <Text variant="footnote" weight="600" style={styles.value}>{value}</Text>
     </View>
   );
 }
 
 function Verdict({ ok, good, bad }: { ok: boolean | null; good: string; bad: string }) {
-  const { tiles } = useTheme();
+  const colors = useColors();
   if (ok === null) return null;
-  const tone = ok ? tiles.green : tiles.amber;
   return (
-    <View style={[styles.verdict, { backgroundColor: tone.bg }]}>
-      <Icon name={ok ? "checkCircle" : "warning"} size={16} color={tone.fg} />
-      <Text variant="footnote" weight="600" style={[styles.flex, { color: tone.fg }]}>{ok ? good : bad}</Text>
+    <View style={[styles.verdict, { backgroundColor: colors.groupedBackground }]}>
+      <Glyph name={ok ? "checkCircle" : "warning"} size={16} color={ok ? colors.successText : colors.warningText} />
+      <Text variant="footnote" weight="600" color={ok ? "successText" : "warningText"} style={styles.flex}>{ok ? good : bad}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing[4], gap: spacing[4], paddingBottom: spacing[12] },
-  panel: { padding: spacing[4], gap: spacing[3] },
+  content: { padding: space.screen, gap: 14, paddingBottom: 48 },
   meterTrack: { height: 10, borderRadius: 5, overflow: "hidden" },
   meterFill: { height: 10, borderRadius: 5 },
-  fact: { flexDirection: "row", gap: spacing[3] },
+  fact: { flexDirection: "row", gap: 12 },
   value: { flexShrink: 1, textAlign: "right" },
   flex: { flex: 1 },
-  verdict: { flexDirection: "row", gap: spacing[2], alignItems: "center", padding: spacing[3], borderRadius: radius.md },
-  error: { flexDirection: "row", gap: spacing[2], alignItems: "flex-start", padding: spacing[3], borderRadius: radius.md },
+  verdict: { flexDirection: "row", gap: 8, alignItems: "center", padding: 12, borderRadius: 14 },
+  error: { flexDirection: "row", gap: 8, alignItems: "flex-start", padding: 12, borderRadius: 16, borderWidth: 1 },
 });

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { useIdentity, useSession } from "@/auth/session";
-import { useToast } from "@/design/toast";
+import { useToast } from "@/components/ui/toast";
 
 import { ApiError } from "./client";
 import { isLeadId, sameCompany } from "./leads";

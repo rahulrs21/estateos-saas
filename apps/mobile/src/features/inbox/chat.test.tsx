@@ -17,7 +17,7 @@ let mockConversation: { data?: MobileConversation; isError: boolean; error: unkn
 let mockMessages: { data?: { pages: { messages: MobileMessage[] }[] }; isPending: boolean; isError: boolean; hasNextPage: boolean; isFetchingNextPage: boolean };
 
 jest.mock("@/auth/session", () => ({ useSession: () => ({ api: {} }) }));
-jest.mock("@/design/toast", () => ({ useToast: () => jest.fn() }));
+jest.mock("@/components/ui/toast", () => ({ useToast: () => jest.fn() }));
 jest.mock("expo-router", () => ({
   router: { push: (...args: unknown[]) => mockPush(...args), back: () => mockBack() },
   useLocalSearchParams: () => ({ conversationId }),

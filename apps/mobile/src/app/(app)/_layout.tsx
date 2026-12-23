@@ -1,4 +1,3 @@
-import { spacing } from "@estateos/shared/tokens";
 import { Stack } from "expo-router";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -6,17 +5,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError } from "@/api/client";
 import { useMe } from "@/api/queries";
 import { useSession } from "@/auth/session";
-import { Button } from "@/design/button";
-import { BlockingScreen, FullScreenLoader } from "@/design/states";
-import { ToastProvider } from "@/design/toast";
+import { PrimaryButton, TintedButton } from "@/components/ui/buttons";
+import { BlockingScreen, FullScreenLoader } from "@/components/ui/states";
+import { ToastProvider } from "@/components/ui/toast";
 import { PushProvider } from "@/features/push/push-provider";
-import { Text } from "@/design/text";
-import { useTheme } from "@/design/theme";
+import { HeroHeader } from "@/components/ui/hero-header";
 import { ActiveCompanyProvider } from "@/features/company/active-company";
 import { CompanyPicker } from "@/features/company/company-picker";
 import { AppLockProvider } from "@/features/lock/app-lock";
 import { formSheetOptions, largeTitleOptions, modalOptions, pushOptions, richSheetOptions } from "@/navigation/options";
 import { useColors } from "@/theme";
+import { radius, space } from "@/theme/tokens";
 
 /**
  * Everything after sign-in. The server decides which companies the person belongs to and which
@@ -34,7 +33,6 @@ export default function SignedInLayout() {
 }
 
 function Workspace() {
-  const theme = useTheme();
   const colors = useColors();
   const { signOut } = useSession();
   const me = useMe();
@@ -48,8 +46,8 @@ function Workspace() {
         title="Your workspace did not load"
         message={me.error instanceof ApiError ? me.error.message : "Try again in a moment."}
       >
-        <Button title="Try again" loading={me.isRefetching} onPress={() => me.refetch()} />
-        <Button title="Sign out" variant="plain" onPress={() => signOut()} />
+        <PrimaryButton title="Try Again" loading={me.isRefetching} onPress={() => { void me.refetch(); }} />
+        <TintedButton title="Sign Out" onPress={() => { void signOut(); }} />
       </BlockingScreen>
     );
   }
@@ -64,8 +62,8 @@ function Workspace() {
           ? "You have an invitation waiting. Accept it in EstateOS on the web, then check again here."
           : "Create your company in EstateOS on the web, or ask your administrator to invite you. Then check again here."}
       >
-        <Button title="Check again" loading={me.isRefetching} onPress={() => me.refetch()} />
-        <Button title="Sign out" variant="plain" onPress={() => signOut()} />
+        <PrimaryButton title="Check Again" loading={me.isRefetching} onPress={() => { void me.refetch(); }} />
+        <TintedButton title="Sign Out" onPress={() => { void signOut(); }} />
       </BlockingScreen>
     );
   }
@@ -117,15 +115,8 @@ function Workspace() {
             />
             <Stack.Screen
               name="switch-company"
-              options={{
-                presentation: "formSheet",
-                sheetAllowedDetents: "fitToContents",
-                sheetGrabberVisible: true,
-                title: "Switch company",
-                headerShadowVisible: false,
-                headerStyle: { backgroundColor: theme.colors.background },
-                headerTitleStyle: { color: theme.colors.foreground },
-              }}
+              // The sheet draws its own title in the rich look.
+              options={{ presentation: "formSheet", sheetAllowedDetents: "fitToContents", sheetGrabberVisible: true, title: "Switch Company", headerShown: false, contentStyle: { backgroundColor: colors.groupedBackground } }}
             />
             <Stack.Screen
               name="lead-stage"
@@ -144,39 +135,11 @@ function Workspace() {
             <Stack.Screen name="lead-assign" options={richSheetOptions(colors, "Assign Lead")} />
             <Stack.Screen name="conversation-manage" options={richSheetOptions(colors, "Conversation")} />
             <Stack.Screen name="conversation-template" options={richSheetOptions(colors, "WhatsApp Template")} />
-            <Stack.Screen
-              name="copilot-history"
-              options={{
-                presentation: "modal",
-                title: "Conversations",
-                headerShadowVisible: false,
-                headerTintColor: theme.colors.primary,
-                headerStyle: { backgroundColor: theme.materials.canvas },
-                headerTitleStyle: { color: theme.colors.foreground },
-              }}
-            />
-            <Stack.Screen
-              name="voice-check"
-              options={{
-                title: "Voice check",
-                headerShadowVisible: false,
-                headerTintColor: theme.colors.primary,
-                headerStyle: { backgroundColor: theme.materials.canvas },
-                headerTitleStyle: { color: theme.colors.foreground },
-                headerBackTitle: "Back",
-              }}
-            />
-            <Stack.Screen
-              name="notifications"
-              options={{
-                title: "Notifications",
-                headerShadowVisible: false,
-                headerTintColor: theme.colors.primary,
-                headerStyle: { backgroundColor: theme.materials.canvas },
-                headerTitleStyle: { color: theme.colors.foreground },
-                headerBackTitle: "Back",
-              }}
-            />
+            <Stack.Screen name="copilot-history" options={richSheetOptions(colors, "Conversations")} />
+            {/* A development tool (voice-check.tsx): the plain native bar is enough. */}
+            <Stack.Screen name="voice-check" options={{ ...pushOptions(colors), title: "Voice Check" }} />
+            {/* Notifications draws its own green header (rich look). */}
+            <Stack.Screen name="notifications" options={{ ...pushOptions(colors), title: "Notifications", headerShown: false }} />
             <Stack.Screen
               name="attachment"
               options={{
@@ -199,20 +162,21 @@ function Workspace() {
 }
 
 function ChooseCompany({ companies, onSignOut }: { companies: Parameters<typeof CompanyPicker>[0]["companies"]; onSignOut: () => void }) {
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   return (
-    <ScrollView contentContainerStyle={[styles.choose, { paddingTop: insets.top + spacing[10], paddingBottom: insets.bottom + spacing[6] }]}>
-      <View style={styles.chooseHeading}>
-        <Text variant="title1" accessibilityRole="header">Choose a company</Text>
-        <Text tone="muted">You belong to more than one company. Pick the one to work in; you can switch later from Account.</Text>
-      </View>
-      <CompanyPicker companies={companies} activeId={null} />
-      <Button title="Sign out" variant="plain" onPress={onSignOut} />
-    </ScrollView>
+    <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
+      <HeroHeader title="Choose a Company" subtitle="Pick the one to work in; you can switch later from Account." />
+      <ScrollView style={[styles.sheet, { backgroundColor: colors.groupedBackground }]} contentContainerStyle={[styles.choose, { paddingBottom: insets.bottom + 24 }]}>
+        <CompanyPicker companies={companies} activeId={null} />
+        <TintedButton title="Sign Out" onPress={onSignOut} />
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  choose: { paddingHorizontal: spacing[4], gap: spacing[6], maxWidth: 560, width: "100%", alignSelf: "center" },
-  chooseHeading: { gap: spacing[2], paddingHorizontal: spacing[2] },
+  fill: { flex: 1 },
+  sheet: { flex: 1, marginTop: -24, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
+  choose: { paddingHorizontal: space.screen, paddingTop: 20, gap: 20, maxWidth: 560, width: "100%", alignSelf: "center" },
 });

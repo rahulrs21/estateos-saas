@@ -18,7 +18,7 @@ import { Glyph } from "@/components/ui/glyph";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
 import { Text } from "@/components/ui/text";
-import { useToast } from "@/design/toast";
+import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { ChatHeader } from "@/features/inbox/chat-header";
 import { ChatMessage } from "@/features/inbox/chat-message";

@@ -1,6 +1,5 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { StyleSheet, View } from "react-native";
-
-import { Gradient } from "./gradient";
 
 /** The bars of the EstateOS mark on the web's 64-unit grid (src/app/icon.svg). */
 const BARS = [
@@ -17,14 +16,14 @@ export function BrandMark({ size = 44, colors = ["#0b866b", "#065f4f"] }: { size
   const unit = size / 64;
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: size, height: size }}>
-      <Gradient colors={colors} style={[styles.tile, { borderRadius: 17 * unit }]}>
+      <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.tile, { borderRadius: 17 * unit }]}>
         {BARS.map(bar => (
           <View
             key={bar.x}
             style={[styles.bar, { left: bar.x * unit, top: bar.y * unit, width: 9 * unit, height: bar.height * unit, borderRadius: 2 * unit }]}
           />
         ))}
-      </Gradient>
+      </LinearGradient>
     </View>
   );
 }

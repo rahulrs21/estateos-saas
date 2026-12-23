@@ -1,12 +1,13 @@
 import type { MobileNotifications } from "@estateos/shared/mobile";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import NotificationsScreen from "@/app/(app)/notifications";
 
 import { pushDestination } from "./push-provider";
 
 jest.mock("@/auth/session", () => ({}));
-jest.mock("@/design/toast", () => ({ useToast: () => jest.fn() }));
+jest.mock("@/components/ui/toast", () => ({ useToast: () => jest.fn() }));
 
 const mockNavigate = jest.fn();
 const mockMarkRead = jest.fn();
@@ -14,13 +15,15 @@ const mockMarkAll = jest.fn();
 let mockList: MobileNotifications;
 
 jest.mock("expo-router", () => ({
-  useIsFocused: () => true, router: { navigate: (...args: unknown[]) => mockNavigate(...args) }, Stack: { Screen: () => null } }));
+  useIsFocused: () => true, useFocusEffect: () => undefined, router: { navigate: (...args: unknown[]) => mockNavigate(...args), back: jest.fn() }, Stack: { Screen: () => null } }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "ProPixel", role: "OWNER" } }) }));
 jest.mock("@/api/notifications", () => ({
   useNotifications: () => ({ data: mockList, isPending: false, isError: false, dataUpdatedAt: Date.parse("2026-12-11T08:00:00.000Z"), refetch: jest.fn() }),
   useMarkNotificationRead: () => ({ mutate: mockMarkRead }),
   useMarkAllNotificationsRead: () => ({ mutate: mockMarkAll, isPending: false }),
 }));
+
+const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
 
 describe("tapping a push", () => {
   it("opens the lead, the inbox, or the notification list", () => {
@@ -41,7 +44,7 @@ describe("Notifications", () => {
         { id: "n2", type: "INBOX_ASSIGNED", title: "Conversation assigned", body: "Lina", readAt: "2026-12-10T08:00:00.000Z", createdAt: "2026-12-10T07:00:00.000Z", lead: null },
       ],
     };
-    await render(<NotificationsScreen />);
+    await render(<SafeAreaProvider initialMetrics={metrics}><NotificationsScreen /></SafeAreaProvider>);
     await fireEvent.press(screen.getByRole("button", { name: /^Unread, New lead assigned, Omar Haddad/ }));
     expect(mockMarkRead).toHaveBeenCalledWith("n1");
     expect(mockNavigate).toHaveBeenCalledWith({ pathname: "/lead/[leadId]", params: { leadId: "l1" } });
@@ -52,7 +55,7 @@ describe("Notifications", () => {
 
   it("says when there is nothing", async () => {
     mockList = { total: 0, unread: 0, notifications: [] };
-    await render(<NotificationsScreen />);
-    expect(screen.getByText("No notifications")).toBeOnTheScreen();
+    await render(<SafeAreaProvider initialMetrics={metrics}><NotificationsScreen /></SafeAreaProvider>);
+    expect(screen.getByText("No Notifications")).toBeOnTheScreen();
   });
 });

@@ -1,15 +1,15 @@
-import { spacing } from "@estateos/shared/tokens";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { validateEmail } from "@/auth/policy";
 import { useSession } from "@/auth/session";
-import { Button } from "@/design/button";
-import { EmptyState } from "@/design/states";
-import { Text } from "@/design/text";
-import { TextField } from "@/design/text-field";
+import { FieldBox, FormCard } from "@/components/ui/rich-form";
+import { RichSheet } from "@/components/ui/rich-sheet";
+import { EmptyState } from "@/components/ui/states";
+import { TintedButton } from "@/components/ui/buttons";
 
+/** Sends a password reset link to the account's email (Firebase), as on the web. */
 export default function ForgotPasswordScreen() {
   const { sendPasswordReset } = useSession();
   const params = useLocalSearchParams<{ email?: string }>();
@@ -19,6 +19,7 @@ export default function ForgotPasswordScreen() {
   const [sending, setSending] = useState(false);
 
   async function submit() {
+    if (sending) return;
     const valid = validateEmail(email);
     if (!valid.ok) {
       setError(valid.error);
@@ -34,26 +35,33 @@ export default function ForgotPasswordScreen() {
 
   if (sentTo) {
     return (
-      <View style={styles.sent}>
-        <EmptyState
-          icon="mail"
-          title="Check your email"
-          message={`If an EstateOS account uses ${sentTo}, a link to reset the password is on its way.`}
-          action={<Button title="Back to sign in" block={false} onPress={() => router.back()} />}
-        />
-      </View>
+      <RichSheet title="Check Your Email" subtitle="A reset link is on its way" onClose={() => router.back()}>
+        <View style={styles.sent}>
+          <EmptyState
+            icon="envelope"
+            title="Check your email"
+            message={`If an EstateOS account uses ${sentTo}, a link to reset the password is on its way.`}
+            action={<TintedButton title="Back to Sign In" size="inline" onPress={() => router.back()} />}
+          />
+        </View>
+      </RichSheet>
     );
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-        <Text tone="muted">Enter your account email and EstateOS will send you a link to choose a new password.</Text>
-        <TextField
+    <RichSheet
+      title="Reset Password"
+      subtitle="We email you a link to choose a new one"
+      onClose={() => router.back()}
+      action={{ title: "Send Reset Link", busyLabel: "Sending", busy: sending, onPress: () => { void submit(); } }}
+    >
+      <FormCard symbol="envelope" title="Account email" footer="Use the email you sign in to EstateOS with.">
+        <FieldBox
           label="Email"
           value={email}
           onChangeText={setEmail}
           error={error}
+          placeholder="you@agency.com"
           autoCapitalize="none"
           autoComplete="email"
           autoCorrect={false}
@@ -61,16 +69,14 @@ export default function ForgotPasswordScreen() {
           keyboardType="email-address"
           textContentType="username"
           returnKeyType="send"
-          onSubmitEditing={submit}
+          onSubmitEditing={() => { void submit(); }}
           editable={!sending}
         />
-        <Button title="Send reset link" loading={sending} onPress={submit} />
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </FormCard>
+    </RichSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing[6], gap: spacing[5], maxWidth: 520, width: "100%", alignSelf: "center" },
-  sent: { flex: 1, justifyContent: "center" },
+  sent: { paddingTop: 24 },
 });

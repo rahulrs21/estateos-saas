@@ -19,7 +19,7 @@ import { FilterPill } from "@/components/ui/pill";
 import { ChipButton, ChoiceBox, FieldBox, FormCard } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { Text } from "@/components/ui/text";
-import { useToast } from "@/design/toast";
+import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { followUpPresets } from "@/lib/follow-up-presets";
 import { useColors } from "@/theme";

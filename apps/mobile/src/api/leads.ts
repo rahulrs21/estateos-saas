@@ -14,7 +14,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { z } from "zod";
 
 import { useIdentity, useSession } from "@/auth/session";
-import { useToast } from "@/design/toast";
+import { useToast } from "@/components/ui/toast";
 
 import { ApiError } from "./client";
 

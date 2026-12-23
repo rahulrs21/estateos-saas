@@ -7,7 +7,7 @@ import { Platform } from "react-native";
 import { z } from "zod";
 
 import { useSession } from "@/auth/session";
-import { useToast } from "@/design/toast";
+import { useToast } from "@/components/ui/toast";
 
 import { askPushPermission, messagingModule, pushPermission, pushToken, type PushPermission } from "./messaging";
 

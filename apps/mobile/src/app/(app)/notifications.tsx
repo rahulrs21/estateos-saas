@@ -1,33 +1,36 @@
 import type { MobileNotification, NotificationType } from "@estateos/shared/mobile";
-import { minTouchTarget, spacing } from "@estateos/shared/tokens";
-import { router, Stack } from "expo-router";
+import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
 import { useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications } from "@/api/notifications";
-import { Icon, type IconName } from "@/design/icon";
-import { Skeleton } from "@/design/skeleton";
-import { EmptyState, ErrorState } from "@/design/states";
-import { Text } from "@/design/text";
-import { elevation, shape, useTheme, type Theme } from "@/design/theme";
+import { Glyph, type SymbolName } from "@/components/ui/glyph";
+import { HeroButton, HeroHeader } from "@/components/ui/hero-header";
+import { PressScale } from "@/components/ui/press-scale";
+import { ChipButton } from "@/components/ui/rich-form";
+import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
 import { compactTime } from "@/lib/dates";
+import { useColors, useScheme } from "@/theme";
+import { radius, space } from "@/theme/tokens";
 
-const KIND: Record<NotificationType, { icon: IconName; tone: keyof Theme["tiles"] }> = {
-  LEAD_ASSIGNED: { icon: "leads", tone: "teal" },
-  LEAD_UNASSIGNED: { icon: "leads", tone: "amber" },
-  AUTOMATION: { icon: "tasks", tone: "violet" },
-  APPROVAL_REQUESTED: { icon: "checkCircle", tone: "rose" },
-  INBOX_MESSAGE: { icon: "inbox", tone: "blue" },
-  INBOX_ASSIGNED: { icon: "inbox", tone: "blue" },
-  AI_CALL: { icon: "phone", tone: "violet" },
+const KIND: Record<NotificationType, SymbolName> = {
+  LEAD_ASSIGNED: "people",
+  LEAD_UNASSIGNED: "people",
+  AUTOMATION: "sparkles",
+  APPROVAL_REQUESTED: "checkCircle",
+  INBOX_MESSAGE: "bubble",
+  INBOX_ASSIGNED: "bubble",
+  AI_CALL: "phone",
 };
 
 /** The web bell's notifications on the phone: unread first in look, newest first in order. Tapping one reads it and opens its lead. */
 export default function NotificationsScreen() {
-  const theme = useTheme();
-  const { colors, materials, tiles } = theme;
+  const colors = useColors();
+  const dark = useScheme() === "dark";
+  const insets = useSafeAreaInsets();
   const { company } = useActiveCompany();
   const list = useNotifications(company.id);
   const markRead = useMarkNotificationRead(company.id);
@@ -44,73 +47,78 @@ export default function NotificationsScreen() {
 
   async function refresh() {
     setRefreshing(true);
-    await list.refetch();
-    setRefreshing(false);
+    try { await list.refetch(); } finally { setRefreshing(false); }
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: materials.canvas }]}>
-      <Stack.Screen
-        options={{
-          headerRight: unread ? () => (
-            <Pressable accessibilityRole="button" accessibilityLabel="Mark all as read" hitSlop={12} onPress={() => markAll.mutate()} disabled={markAll.isPending}>
-              <Text tone="primary" weight="700">Read all</Text>
-            </Pressable>
-          ) : undefined,
-        }}
+    <View style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
+      <HeroHeader
+        title="Notifications"
+        subtitle={list.data ? (unread ? `${unread} unread` : "All caught up") : " "}
+        onBack={() => router.back()}
+        actions={unread ? <HeroButton symbol="checkmark" label="Mark all as read" onPress={() => { if (!markAll.isPending) markAll.mutate(); }} /> : undefined}
       />
-      {list.isPending ? (
-        <View style={styles.loading}>{Array.from({ length: 6 }, (_, index) => <View key={index} style={styles.skeletonRow}><Skeleton width="60%" /><Skeleton width="85%" height={12} /></View>)}</View>
-      ) : list.isError ? (
-        <ErrorState message={list.error instanceof ApiError ? list.error.message : "Notifications did not load."} onRetry={() => list.refetch()} retrying={list.isRefetching} />
-      ) : (
-        <FlatList
-          data={list.data.notifications}
-          keyExtractor={item => item.id}
-          contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />}
-          ListEmptyComponent={<EmptyState icon="checkCircle" title="No notifications" message="Lead assignments, approvals and inbox updates appear here." />}
-          renderItem={({ item }) => {
-            const kind = KIND[item.type];
-            const fresh = !item.readAt;
-            return (
-              <View style={styles.cell}>
-                <Pressable
+      <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
+        {list.isPending ? (
+          <View style={styles.state}><ActivityIndicator color={colors.secondaryLabel} accessibilityLabel="Loading notifications" /></View>
+        ) : list.isError ? (
+          <View style={styles.state}>
+            <Text variant="subhead" color="secondaryLabel" style={styles.center}>{list.error instanceof ApiError ? list.error.message : "Notifications did not load."}</Text>
+            <ChipButton label="Try Again" accessibilityLabel="Try again" disabled={list.isRefetching} onPress={() => { void list.refetch(); }} />
+          </View>
+        ) : (
+          <FlatList
+            data={list.data.notifications}
+            keyExtractor={item => item.id}
+            contentContainerStyle={[styles.list, { paddingBottom: 32 + insets.bottom }]}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+            ListEmptyComponent={(
+              <View style={styles.state}>
+                <Glyph name="bellOutline" size={32} color={colors.secondaryLabel} />
+                <Text variant="title3" color="secondaryLabel">No Notifications</Text>
+                <Text variant="subhead" color="secondaryLabel" style={styles.center}>Lead assignments, approvals and inbox updates appear here.</Text>
+              </View>
+            )}
+            renderItem={({ item }) => {
+              const fresh = !item.readAt;
+              return (
+                <PressScale
+                  scaleTo={0.98}
                   accessibilityRole="button"
                   accessibilityLabel={[fresh ? "Unread" : null, item.title, item.body, compactTime(item.createdAt, now)].filter(Boolean).join(", ")}
                   onPress={() => open(item)}
-                  style={({ pressed }) => [styles.card, elevation(theme, 1), { backgroundColor: pressed ? colors.muted : colors.card, borderColor: fresh ? colors.primary : materials.glassBorder }, fresh ? styles.fresh : null]}
+                  style={[styles.card, { backgroundColor: colors.surface, borderColor: fresh ? colors.tint : "transparent" }, dark ? null : styles.shadow]}
                 >
-                  <View style={[styles.icon, { backgroundColor: tiles[kind.tone].bg }]}><Icon name={kind.icon} size={18} color={tiles[kind.tone].fg} /></View>
+                  <View style={[styles.icon, { backgroundColor: colors.circleFill }]}><Glyph name={KIND[item.type]} size={18} color={colors.tint} /></View>
                   <View style={styles.body}>
                     <View style={styles.line}>
-                      <Text weight={fresh ? "800" : "600"} numberOfLines={2} style={styles.title}>{item.title}</Text>
-                      <Text variant="caption" tone={fresh ? "primary" : "muted"}>{compactTime(item.createdAt, now)}</Text>
+                      <Text variant="headline" weight={fresh ? "700" : "600"} numberOfLines={2} style={styles.title}>{item.title}</Text>
+                      <Text variant="caption" color={fresh ? "tint" : "secondaryLabel"}>{compactTime(item.createdAt, now)}</Text>
                     </View>
-                    {item.body ? <Text variant="footnote" tone="muted" numberOfLines={2}>{item.body}</Text> : null}
+                    {item.body ? <Text variant="footnote" color="secondaryLabel" numberOfLines={2}>{item.body}</Text> : null}
                   </View>
-                  {fresh ? <View style={[styles.dot, { backgroundColor: colors.primary }]} /> : null}
-                </Pressable>
-              </View>
-            );
-          }}
-        />
-      )}
+                  {fresh ? <View style={[styles.dot, { backgroundColor: colors.tint }]} /> : null}
+                </PressScale>
+              );
+            }}
+          />
+        )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  loading: { paddingTop: spacing[2] },
-  skeletonRow: { gap: spacing[2], paddingHorizontal: spacing[4], paddingVertical: spacing[3] },
-  list: { paddingVertical: spacing[3], paddingBottom: spacing[12] },
-  cell: { paddingHorizontal: spacing[4], paddingVertical: 5 },
-  card: { flexDirection: "row", alignItems: "flex-start", gap: spacing[3], padding: spacing[3] + 2, minHeight: minTouchTarget + 16, borderRadius: shape.card, borderCurve: "continuous", borderWidth: StyleSheet.hairlineWidth },
-  fresh: { borderWidth: 1 },
-  icon: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  sheet: { flex: 1, marginTop: -24, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, overflow: "hidden" },
+  list: { paddingHorizontal: space.screen, paddingTop: 18, gap: 10 },
+  state: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, paddingVertical: 48, paddingHorizontal: 24 },
+  center: { textAlign: "center" },
+  card: { flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 14, borderRadius: radius.richCard, borderCurve: "continuous", borderWidth: 1.5 },
+  shadow: { shadowColor: "#102A34", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
+  icon: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   body: { flex: 1, gap: 2, minWidth: 0 },
-  line: { flexDirection: "row", alignItems: "flex-start", gap: spacing[2] },
+  line: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   title: { flex: 1 },
-  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
+  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 8 },
 });

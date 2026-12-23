@@ -14,7 +14,7 @@ let mockForm: { data?: MobileLeadForm; isError: boolean; error: unknown; refetch
 let mockParams: { fromConversationId?: string } = {};
 
 jest.mock("@/auth/session", () => ({}));
-jest.mock("@/design/toast", () => ({ useToast: () => jest.fn() }));
+jest.mock("@/components/ui/toast", () => ({ useToast: () => jest.fn() }));
 let mockScreenOptions: { gestureEnabled?: boolean }[] = [];
 jest.mock("expo-router", () => ({
   router: { back: () => mockBack(), push: (...args: unknown[]) => mockPush(...args) },

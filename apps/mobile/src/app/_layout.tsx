@@ -11,9 +11,10 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useVersionPolicy } from "@/api/queries";
 import { connectQueryLifecycle, createQueryClient } from "@/api/query-client";
 import { SessionProvider, useSession } from "@/auth/session";
-import { Button } from "@/design/button";
-import { BlockingScreen } from "@/design/states";
-import { navigationTheme, useTheme } from "@/design/theme";
+import { PrimaryButton } from "@/components/ui/buttons";
+import { BlockingScreen } from "@/components/ui/states";
+import { navigationTheme } from "@/navigation/options";
+import { useColors, useScheme } from "@/theme";
 import { appConfig } from "@/lib/app-config";
 import { reportError, tagCrashReports } from "@/lib/crash-reporting";
 import { applyAppearance, readAppearance } from "@/features/appearance/appearance";
@@ -35,7 +36,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
     <View style={{ flex: 1 }}>
       <BlockingScreen icon="warning" title="Something went wrong" message="This screen hit a problem and was reported to the EstateOS team. Try again, or restart the app if it keeps happening.">
-        <Button title="Try again" onPress={() => { void retry(); }} />
+        <PrimaryButton title="Try Again" onPress={() => { void retry(); }} />
       </BlockingScreen>
     </View>
   );
@@ -57,7 +58,8 @@ export default function RootLayout() {
 
 
 function RootNavigator() {
-  const theme = useTheme();
+  const colors = useColors();
+  const dark = useScheme() === "dark";
   const { state } = useSession();
   const policy = useVersionPolicy();
   const ready = state.status !== "initializing";
@@ -73,8 +75,8 @@ function RootNavigator() {
   const required = policy.data && updateRequirement(Constants.expoConfig?.version ?? "", policy.data) === "required";
 
   return (
-    <ThemeProvider value={navigationTheme(theme)}>
-      <StatusBar style={theme.scheme === "dark" ? "light" : "dark"} />
+    <ThemeProvider value={navigationTheme(colors, dark)}>
+      <StatusBar style={dark ? "light" : "dark"} />
       {required ? (
         <BlockingScreen
           icon="update"
@@ -82,7 +84,7 @@ function RootNavigator() {
           message="This version of the app is no longer supported. Install the latest version from the App Store or Google Play to continue."
         />
       ) : (
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.materials.canvas } }}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.groupedBackground } }}>
           <Stack.Protected guard={state.status === "signedIn"}>
             <Stack.Screen name="(app)" />
           </Stack.Protected>
@@ -90,17 +92,8 @@ function RootNavigator() {
             {/* First, so signing out (or a first launch) lands on the welcome screen, as the website's logo leads to its landing page. */}
             <Stack.Screen name="welcome" />
             <Stack.Screen name="sign-in" />
-            <Stack.Screen
-              name="forgot-password"
-              options={{
-                headerShown: true,
-                title: "Reset password",
-                headerShadowVisible: false,
-                headerTintColor: theme.colors.primary,
-                headerTitleStyle: { color: theme.colors.foreground },
-                headerStyle: { backgroundColor: theme.colors.background },
-              }}
-            />
+            {/* A rich sheet with its own green top (forgot-password.tsx). */}
+            <Stack.Screen name="forgot-password" options={{ presentation: "modal", title: "Reset Password", contentStyle: { backgroundColor: colors.groupedBackground } }} />
           </Stack.Protected>
         </Stack>
       )}

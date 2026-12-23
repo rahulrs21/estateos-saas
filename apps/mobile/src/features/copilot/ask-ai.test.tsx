@@ -16,7 +16,7 @@ let mockBusy = false;
 let mockItems: CopilotItem[] = [];
 
 jest.mock("@/auth/session", () => ({}));
-jest.mock("@/design/toast", () => ({ useToast: () => jest.fn() }));
+jest.mock("@/components/ui/toast", () => ({ useToast: () => jest.fn() }));
 jest.mock("expo-router", () => ({
   router: { push: (...args: unknown[]) => mockPush(...args), navigate: jest.fn() },
   Stack: { Screen: () => null },

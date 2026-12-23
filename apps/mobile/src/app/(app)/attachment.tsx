@@ -8,7 +8,7 @@ import { attachmentPath, isConversationId } from "@/api/inbox";
 import { useSession } from "@/auth/session";
 import { Glyph } from "@/components/ui/glyph";
 import { Text } from "@/components/ui/text";
-import { useToast } from "@/design/toast";
+import { useToast } from "@/components/ui/toast";
 import { AttachmentImage } from "@/features/inbox/attachment-image";
 import { openReceivedFile } from "@/lib/files";
 

@@ -1,17 +1,18 @@
-import { spacing } from "@estateos/shared/tokens";
 import { requireOptionalNativeModule } from "expo";
 import { File, Paths } from "expo-file-system";
 import type * as LocalAuthenticationModule from "expo-local-authentication";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AppState, Modal, Platform, StyleSheet, View } from "react-native";
+import { ActivityIndicator, AppState, Modal, Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSession } from "@/auth/session";
-import { Button } from "@/design/button";
-import { Aurora, Gradient } from "@/design/gradient";
-import { Icon } from "@/design/icon";
-import { Text } from "@/design/text";
-import { useTheme } from "@/design/theme";
+import { LinearGradient } from "expo-linear-gradient";
+
+import { AuroraBackground } from "@/components/ui/backgrounds/aurora-background";
+import { Glyph } from "@/components/ui/glyph";
+import { PressScale } from "@/components/ui/press-scale";
+import { Text } from "@/components/ui/text";
+import { useColors } from "@/theme";
 
 import { lockedAtStart, lockEnabledFor, lockOnReturn, parseLockSettings, unlockFailure, type LockSettings, type UnlockOutcome } from "./lock-rules";
 
@@ -155,9 +156,9 @@ export function AppLockProvider({ uid, restored, children }: { uid: string; rest
   );
 }
 
-/** Covers everything, modals included. Locked, it asks straight away and offers sign-out. */
+/** Covers everything, modals included, on the brand's green with a soft aurora. Locked, it asks straight away and offers sign-out. */
 function LockScreen({ locked, method, onUnlocked }: { locked: boolean; method: string | null; onUnlocked: () => void }) {
-  const { materials, tiles } = useTheme();
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const { signOut } = useSession();
   const [message, setMessage] = useState<string | null>(null);
@@ -186,29 +187,43 @@ function LockScreen({ locked, method, onUnlocked }: { locked: boolean; method: s
 
   return (
     <Modal visible animationType="none" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={() => undefined}>
-      <View style={[styles.fill, { backgroundColor: materials.canvas, paddingTop: insets.top, paddingBottom: insets.bottom + spacing[6] }]}>
-        <Aurora colors={materials.aurora} height={420} />
+      <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.fill, { paddingTop: insets.top, paddingBottom: insets.bottom + 24 }]}>
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.aurora]}><AuroraBackground stars={false} /></View>
         <View style={styles.body}>
-          <Gradient colors={materials.brand} style={styles.mark}>
-            <Icon name="lock" size={34} color={materials.brandText} />
-          </Gradient>
-          <Text variant="title2" weight="800" align="center" accessibilityRole="header">EstateOS is locked</Text>
-          {locked ? <Text tone="muted" align="center">{`Unlock with ${method ?? "your screen lock"} to continue.`}</Text> : null}
+          <View style={styles.mark}><Glyph name="lock" size={32} color={colors.heroEnd} /></View>
+          <Text variant="title1" weight="700" accessibilityRole="header" style={[styles.center, { color: colors.onHero }]}>EstateOS is locked</Text>
+          {locked ? <Text variant="body" style={[styles.center, { color: colors.onHeroMuted }]}>{`Unlock with ${method ?? "your screen lock"} to continue.`}</Text> : null}
           {message ? (
-            <View accessible accessibilityRole="alert" style={[styles.notice, { backgroundColor: tiles.rose.bg }]}>
-              <Icon name="warning" size={16} color={tiles.rose.fg} />
-              <Text variant="footnote" style={[styles.flex, { color: tiles.rose.fg }]}>{message}</Text>
+            <View accessible accessibilityRole="alert" style={styles.notice}>
+              <Glyph name="warning" size={16} color="#FFFFFF" />
+              <Text variant="footnote" style={[styles.flex, { color: "#FFFFFF" }]}>{message}</Text>
             </View>
           ) : null}
         </View>
         {locked ? (
           <View style={styles.actions}>
-            <Button title="Unlock" icon="lock" loading={checking} onPress={() => { void unlock(); }} />
-            <Button title="Sign out" variant="plain" onPress={() => { void signOut(); }} />
-            <Text variant="caption" tone="muted" align="center">You can sign in again with your password.</Text>
+            <PressScale
+              accessibilityRole="button"
+              accessibilityLabel="Unlock"
+              accessibilityState={{ busy: checking, disabled: checking }}
+              disabled={checking}
+              onPress={() => { void unlock(); }}
+              style={styles.unlock}
+            >
+              {checking ? <ActivityIndicator color={colors.heroEnd} /> : (
+                <>
+                  <Glyph name="lock" size={18} color={colors.heroEnd} />
+                  <Text variant="headline" style={{ color: colors.heroEnd }}>Unlock</Text>
+                </>
+              )}
+            </PressScale>
+            <PressScale accessibilityRole="button" accessibilityLabel="Sign out" onPress={() => { void signOut(); }} style={styles.signOut}>
+              <Text variant="headline" style={{ color: colors.onHero }}>Sign Out</Text>
+            </PressScale>
+            <Text variant="caption" style={[styles.center, { color: colors.onHeroMuted }]}>You can sign in again with your password.</Text>
           </View>
         ) : null}
-      </View>
+      </LinearGradient>
     </Modal>
   );
 }
@@ -216,8 +231,12 @@ function LockScreen({ locked, method, onUnlocked }: { locked: boolean; method: s
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   flex: { flex: 1 },
-  body: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing[3], paddingHorizontal: spacing[6] },
-  mark: { width: 76, height: 76, borderRadius: 24, alignItems: "center", justifyContent: "center", overflow: "hidden", marginBottom: spacing[2] },
-  notice: { flexDirection: "row", alignItems: "center", gap: spacing[2], borderRadius: 14, paddingHorizontal: spacing[3], paddingVertical: spacing[2] },
-  actions: { gap: spacing[2], paddingHorizontal: spacing[6] },
+  aurora: { opacity: 0.45 },
+  center: { textAlign: "center" },
+  body: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 28 },
+  mark: { width: 80, height: 80, borderRadius: 40, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF", marginBottom: 8 },
+  notice: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "rgba(255,59,48,0.35)" },
+  actions: { gap: 10, paddingHorizontal: 24 },
+  unlock: { height: 54, borderRadius: 27, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: "#FFFFFF" },
+  signOut: { height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.14)" },
 });

@@ -1,4 +1,4 @@
-import type { NativeStackNavigationOptions } from "expo-router";
+import { DarkTheme, DefaultTheme, type NativeStackNavigationOptions, type Theme as NavigationTheme } from "expo-router";
 import { Platform } from "react-native";
 
 import type { Colors } from "@/theme/tokens";
@@ -66,4 +66,13 @@ export function formSheetOptions(colors: Colors, title: string): NativeStackNavi
  */
 export function richSheetOptions(colors: Colors, title: string): NativeStackNavigationOptions {
   return { presentation: "modal", title, headerShown: false, contentStyle: { backgroundColor: colors.groupedBackground } };
+}
+
+/** React Navigation's colours (screen backgrounds, native bars, transitions) from the app's tokens. */
+export function navigationTheme(colors: Colors, dark: boolean): NavigationTheme {
+  const base = dark ? DarkTheme : DefaultTheme;
+  return {
+    ...base,
+    colors: { ...base.colors, primary: colors.tint, background: colors.groupedBackground, card: colors.surface, text: colors.label, border: colors.separator, notification: colors.destructive },
+  };
 }

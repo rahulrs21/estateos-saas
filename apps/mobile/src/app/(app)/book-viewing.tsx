@@ -14,7 +14,7 @@ import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
-import { useToast } from "@/design/toast";
+import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { leadRowInitials, leadSubtitle } from "@/features/leads/leads-model";
 import { defaultReminder, hourLabel, REMINDER_HOURS, reminderDateLabel, reminderDays, reminderIso } from "@/features/leads/new-lead-model";

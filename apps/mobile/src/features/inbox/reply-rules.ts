@@ -1,13 +1,13 @@
 import { formatLeadDate } from "@estateos/shared/leads";
 import type { MobileConversation } from "@estateos/shared/mobile";
 
-import type { IconName } from "@/design/icon";
+import type { SymbolName } from "@/components/ui/glyph";
 
 /**
  * Why the message box is closed, in plain words; null when the member can write. `template` is set
  * when an approved WhatsApp template can still be sent (outside the 24-hour window).
  */
-export function blockedReason(data: MobileConversation): { icon: IconName; text: string; template?: boolean } | null {
+export function blockedReason(data: MobileConversation): { icon: SymbolName; text: string; template?: boolean } | null {
   const { conversation, composer } = data;
   if (conversation.optedOut) return { icon: "lock", text: "This customer opted out of messages. Replies cannot be sent." };
   if (!composer.sendMode) return { icon: "lock", text: composer.note };

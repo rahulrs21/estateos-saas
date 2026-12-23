@@ -12,7 +12,7 @@ import { GradientButton } from "@/components/ui/gradient-button";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
 import { Text } from "@/components/ui/text";
-import { useToast } from "@/design/toast";
+import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import {
   budgetRanges, COUNTRY_CODES, defaultReminder, hourLabel, newLeadValues, PROPERTY_TYPES, REMINDER_HOURS, reminderDateLabel, reminderDays, splitName, type NewLeadState,

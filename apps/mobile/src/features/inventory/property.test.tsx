@@ -16,7 +16,7 @@ const mockBook = jest.fn();
 let mockDetail: { data?: MobilePropertyDetail; isError: boolean; error: unknown; refetch: jest.Mock };
 
 jest.mock("@/auth/session", () => ({}));
-jest.mock("@/design/toast", () => ({ useToast: () => jest.fn() }));
+jest.mock("@/components/ui/toast", () => ({ useToast: () => jest.fn() }));
 jest.mock("expo-router", () => ({
   router: { push: (...args: unknown[]) => mockPush(...args), back: () => mockBack() },
   useLocalSearchParams: () => ({ propertyId, title: "3-bed townhouse, Marisol Yas Gardens" }),

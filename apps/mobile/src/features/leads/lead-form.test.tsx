@@ -8,7 +8,7 @@ const mockSave = jest.fn();
 let mockForm: { data?: MobileLeadForm; isPending: boolean; isError: boolean; error: unknown; refetch: jest.Mock };
 
 jest.mock("@/auth/session", () => ({}));
-jest.mock("@/design/toast", () => ({ useToast: () => jest.fn() }));
+jest.mock("@/components/ui/toast", () => ({ useToast: () => jest.fn() }));
 jest.mock("expo-router", () => ({
   router: { back: jest.fn(), push: jest.fn() },
   useLocalSearchParams: () => ({ leadId: "44444444-4444-4444-8444-444444444444" }),

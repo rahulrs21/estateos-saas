@@ -72,7 +72,7 @@ const light = {
   selectedDay: "#000000",
   onSelectedDay: "#FFFFFF",
   /** The rich look (2026-12-16): the hero card's deep green gradient, top-left to bottom-right. */
-  heroStart: "#0B8A72",
+  heroStart: "#0A846D",
   heroEnd: "#05493D",
   /** Text on the hero gradient, and its quieter lines. */
   onHero: "#FFFFFF",

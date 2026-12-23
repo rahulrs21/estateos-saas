@@ -1,4 +1,3 @@
-import { radius, spacing } from "@estateos/shared/tokens";
 import * as Haptics from "expo-haptics";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
@@ -9,9 +8,9 @@ import { scheduleOnRN } from "react-native-worklets";
 import { DURATION, EASE_OUT, SNAP_BACK } from "@/lib/motion";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Icon } from "./icon";
+import { Glyph } from "./glyph";
 import { Text } from "./text";
-import { useTheme } from "./theme";
+import { useColors, useScheme } from "@/theme";
 
 export type ToastTone = "success" | "error";
 
@@ -67,10 +66,11 @@ const TOAST_EXIT = FadeOutUp.duration(DURATION.exit).easing(EASE_OUT);
  * distance); let go short of that and it springs back with the finger's speed. Tap dismisses too.
  */
 function ToastView({ toast, onDismiss }: { toast: ToastMessage; onDismiss: () => void }) {
-  const { colors, tiles } = useTheme();
+  const colors = useColors();
+  const dark = useScheme() === "dark";
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
-  const tint = toast.tone === "success" ? tiles.teal.fg : colors.destructive;
+  const tint = toast.tone === "success" ? colors.tint : colors.destructive;
   const x = useSharedValue(0);
   const y = useSharedValue(0);
   const swipe = useMemo(() => Gesture.Pan()
@@ -95,7 +95,7 @@ function ToastView({ toast, onDismiss }: { toast: ToastMessage; onDismiss: () =>
       entering={reduceMotion ? FadeInUp.duration(DURATION.enter).withInitialValues({ transform: [{ translateY: 0 }] }) : TOAST_ENTER}
       exiting={TOAST_EXIT}
       pointerEvents="box-none"
-      style={[styles.host, { top: insets.top + spacing[2] }]}
+      style={[styles.host, { top: insets.top + 8 }]}
     >
       <GestureDetector gesture={swipe}>
       <Animated.View style={dragged}>
@@ -104,11 +104,13 @@ function ToastView({ toast, onDismiss }: { toast: ToastMessage; onDismiss: () =>
         accessibilityLabel={toast.message}
         accessibilityHint="Dismisses this message"
         onPress={onDismiss}
-        style={[styles.toast, { backgroundColor: colors.popover, borderColor: colors.border }]}
+        style={[styles.toast, { backgroundColor: colors.surface, borderColor: dark ? "rgba(255,255,255,0.12)" : "transparent" }]}
       >
-        <Icon name={toast.tone === "success" ? "checkCircle" : "warning"} size={18} color={tint} />
+        <View style={[styles.icon, { backgroundColor: toast.tone === "success" ? colors.circleFill : "rgba(255,59,48,0.14)" }]}>
+          <Glyph name={toast.tone === "success" ? "checkCircle" : "warning"} size={16} color={tint} />
+        </View>
         <View style={styles.text}>
-          <Text variant="footnote" weight="600" numberOfLines={3}>{toast.message}</Text>
+          <Text variant="subhead" weight="600" numberOfLines={3}>{toast.message}</Text>
         </View>
       </Pressable>
       </Animated.View>
@@ -124,22 +126,24 @@ export function useToast(): ShowToast {
 }
 
 const styles = StyleSheet.create({
-  host: { position: "absolute", left: spacing[4], right: spacing[4], alignItems: "center", zIndex: 1000, elevation: 1000 },
+  host: { position: "absolute", left: 16, right: 16, alignItems: "center", zIndex: 1000, elevation: 1000 },
   toast: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing[2],
+    gap: 10,
     maxWidth: 520,
-    minHeight: 44,
-    paddingHorizontal: spacing[4],
-    paddingVertical: spacing[3],
-    borderRadius: radius.full,
+    minHeight: 48,
+    paddingStart: 8,
+    paddingEnd: 18,
+    paddingVertical: 8,
+    borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: "#000",
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
+    shadowColor: "#102A34",
+    shadowOpacity: 0.16,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
   },
+  icon: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   text: { flexShrink: 1 },
 });

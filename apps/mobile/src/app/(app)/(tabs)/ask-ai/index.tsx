@@ -17,7 +17,7 @@ import { HeroButton, HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
-import { useToast } from "@/design/toast";
+import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { AskAiItem } from "@/features/copilot/ask-ai-items";
 import { allowanceLine } from "@/features/copilot/ask-ai-model";

@@ -15,7 +15,7 @@ import { CirclesBackground } from "@/components/ui/backgrounds/circles-backgroun
 import { Glyph, type SymbolName } from "@/components/ui/glyph";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
-import { BrandMark } from "@/design/brand-mark";
+import { BrandMark } from "@/components/ui/brand-mark";
 import { appConfig } from "@/lib/app-config";
 import { dayPart, type DayPart } from "@/lib/day-night";
 import { DURATION, EASE_OUT } from "@/lib/motion";
@@ -60,7 +60,7 @@ const LOOKS: Record<DayPart, Look> = {
     pillBg: "rgba(8,117,99,0.09)", pillText: "#065C4E",
     cardBg: "#FFFFFF", cardBorder: "rgba(8,117,99,0.14)",
     chipBg: "rgba(255,255,255,0.85)", chipText: "#065C4E",
-    primary: ["#0B8A72", "#05493D"], primaryText: "#FFFFFF", arrowBg: "#FFFFFF", arrowInk: "#05493D",
+    primary: ["#0A846D", "#05493D"], primaryText: "#FFFFFF", arrowBg: "#FFFFFF", arrowInk: "#05493D",
     link: "#087563", statusBar: "dark",
   },
   night: {
@@ -123,7 +123,7 @@ export default function WelcomeScreen() {
         : <AuroraBackground reach={0.5} />}
 
       <View style={[styles.top, { paddingTop: insets.top + 12 }]} accessible accessibilityLabel="EstateOS">
-        <BrandMark size={34} colors={part === "day" ? ["#0B8A72", "#05493D"] : ["rgba(255,255,255,0.22)", "rgba(255,255,255,0.08)"]} />
+        <BrandMark size={34} colors={part === "day" ? ["#0A846D", "#05493D"] : ["rgba(255,255,255,0.22)", "rgba(255,255,255,0.08)"]} />
         <Text variant="headline" weight="800" style={{ color: look.ink }}>Estate<Text variant="headline" weight="800" style={{ color: look.brandWord }}>OS</Text></Text>
       </View>
 

@@ -13,7 +13,7 @@ const mockBrochure = normalizeTemplate({ name: "project_brochure", language: "en
 
 jest.mock("expo-router", () => ({
   useIsFocused: () => true, router: { back: jest.fn() }, useLocalSearchParams: () => ({ conversationId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" }) }));
-jest.mock("@/design/toast", () => ({ useToast: () => jest.fn() }));
+jest.mock("@/components/ui/toast", () => ({ useToast: () => jest.fn() }));
 jest.mock("@/features/company/active-company", () => ({
   useActiveCompany: () => ({ company: { id: "c1", name: "ProPixel", role: "AGENT" }, me: { user: { uid: "u1", email: "aisha@example.test", displayName: "Aisha Rahman" } } }),
 }));

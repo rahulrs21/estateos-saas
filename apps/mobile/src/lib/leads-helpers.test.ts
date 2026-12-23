@@ -7,7 +7,7 @@ import { createFollowUpSchema } from "@estateos/shared/leads";
 import { dubaiDateTime, FOLLOW_UP_TIMES, followUpDays, followUpPresets } from "./follow-up-presets";
 
 jest.mock("@/auth/session", () => ({}));
-jest.mock("@/design/toast", () => ({}));
+jest.mock("@/components/ui/toast", () => ({}));
 
 // 9 Dec 2026, 2:00 PM in Dubai (10:00 UTC).
 const now = new Date("2026-12-09T10:00:00.000Z");

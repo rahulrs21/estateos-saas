@@ -23,6 +23,11 @@ describe.each(["light", "dark"] as const)("%s tokens", scheme => {
     expect(contrast(palette[text], palette[background])).toBeGreaterThanOrEqual(4.5);
   });
 
+  it("keeps titles readable on the green hero, at both ends of its gradient (sheets, Sign In, App Lock)", () => {
+    expect(contrast(palette.onHero, palette.heroStart)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.onHero, palette.heroEnd)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("keeps text on filled tint readable (primary buttons, outgoing bubbles)", () => {
     expect(contrast(palette.onTint, palette.tint)).toBeGreaterThanOrEqual(4.5);
   });

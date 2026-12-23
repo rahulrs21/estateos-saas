@@ -11,7 +11,7 @@ import { PressScale } from "@/components/ui/press-scale";
 import { ChipButton, FieldBox, FormCard } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { Text } from "@/components/ui/text";
-import { useToast } from "@/design/toast";
+import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { templateTitle } from "@/features/inbox/reply-rules";
 import { useColors } from "@/theme";

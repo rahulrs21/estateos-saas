@@ -63,6 +63,13 @@ export const SYMBOLS = {
   photo: { ios: "photo.fill", android: "image" },
   stop: { ios: "stop.fill", android: "stop" },
   warning: { ios: "exclamationmark.triangle.fill", android: "warning" },
+  trash: { ios: "trash", android: "delete" },
+  update: { ios: "arrow.down.app.fill", android: "system_update" },
+  offline: { ios: "wifi.slash", android: "wifi_off" },
+  lock: { ios: "lock.fill", android: "lock" },
+  micOff: { ios: "mic.slash.fill", android: "mic_off" },
+  eye: { ios: "eye", android: "visibility" },
+  eyeSlash: { ios: "eye.slash", android: "visibility_off" },
 } as const satisfies Record<string, { ios: SymbolViewProps["name"] & string; android: AndroidSymbol }>;
 
 export type SymbolName = keyof typeof SYMBOLS;

@@ -1,5 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import type { ComponentProps, ReactNode } from "react";
+import { useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from "react";
 import { Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
 
 import { Glyph, type SymbolName } from "./glyph";
@@ -52,8 +52,15 @@ type InputProps = Omit<ComponentProps<typeof TextInput>, "style" | "placeholderT
  * A labelled grey box to type in; red outline when the server's rules refuse it, with `error` (the
  * rule in words) under it. `leading` sits before the text ("+971 ⌄").
  */
-export function FieldBox({ label, invalid = false, error, leading, ...props }: InputProps & { label: string; invalid?: boolean; error?: string | null; leading?: ReactNode }) {
+export function FieldBox({ label, invalid = false, error, leading, password = false, ref, ...props }: InputProps & {
+  label: string; invalid?: boolean; error?: string | null; leading?: ReactNode;
+  /** A password: hidden, with a button to show it. */
+  password?: boolean;
+  /** To move the cursor here from the field before ("Next" on the keyboard). */
+  ref?: Ref<ComponentRef<typeof TextInput>>;
+}) {
   const colors = useColors();
+  const [shown, setShown] = useState(false);
   return (
     <View style={styles.field}>
       <Text variant="footnote" weight="600" color="secondaryLabel" importantForAccessibility="no" accessibilityElementsHidden>{label}</Text>
@@ -61,12 +68,19 @@ export function FieldBox({ label, invalid = false, error, leading, ...props }: I
         {leading}
         <TextInput
           {...props}
+          ref={ref}
+          secureTextEntry={password ? !shown : props.secureTextEntry}
           accessibilityLabel={props.accessibilityLabel ?? label}
           placeholderTextColor={colors.placeholder}
           textAlignVertical={props.multiline ? "top" : props.textAlignVertical}
           accessibilityHint={error ?? props.accessibilityHint}
           style={[inputText, styles.input, props.multiline ? styles.multiInput : null, { color: colors.label }]}
         />
+        {password ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={shown ? "Hide password" : "Show password"} hitSlop={10} onPress={() => setShown(value => !value)}>
+            <Glyph name={shown ? "eyeSlash" : "eye"} size={18} color={colors.secondaryLabel} />
+          </Pressable>
+        ) : null}
       </View>
       {error ? <Text variant="footnote" color="destructive">{error}</Text> : null}
     </View>
