@@ -1,6 +1,7 @@
 import {
   mobileInventoryListSchema,
   mobilePropertyDetailSchema,
+  propertyLeadsSchema,
   type MobileInventoryList,
   type MobileInventoryQuery,
 } from "@estateos/shared/mobile";
@@ -32,6 +33,7 @@ export const inventoryKeys = {
   all: (companyId: string) => [companyId, "inventory"] as const,
   list: (companyId: string, filters: InventoryFilters) => [companyId, "inventory", "list", filters] as const,
   property: (companyId: string, propertyId: string) => [companyId, "inventory", "property", propertyId] as const,
+  leads: (companyId: string, propertyId: string) => [companyId, "inventory", "leads", propertyId] as const,
 };
 
 export function inventoryListPath(filters: InventoryFilters, page: number) {
@@ -74,6 +76,20 @@ export function useProperty(companyId: string, propertyId: string) {
     enabled: isPropertyId(propertyId),
     queryFn: async ({ signal }) =>
       inCompany(await api.request(`/api/mobile/inventory/properties/${propertyId}`, { schema: mobilePropertyDetailSchema, signal }), companyId, queryClient, uid),
+  });
+}
+
+/**
+ * The member's leads whose requirements fit the property (EstateOS rules, no AI allowance). Asked
+ * for once the property itself has loaded, which is where the company is checked.
+ */
+export function usePropertyLeads(companyId: string, propertyId: string, enabled: boolean) {
+  const { api } = useSession();
+  return useQuery({
+    queryKey: inventoryKeys.leads(companyId, propertyId),
+    enabled: enabled && isPropertyId(propertyId),
+    queryFn: ({ signal }) => api.request(`/api/ai/sales/properties/${propertyId}/leads`, { schema: propertyLeadsSchema, signal }),
+    staleTime: 60_000,
   });
 }
 

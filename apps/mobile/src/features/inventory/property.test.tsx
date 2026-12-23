@@ -1,18 +1,20 @@
-import type { MobileLeadList, MobilePropertyDetail } from "@estateos/shared/mobile";
+import type { MobileLeadList, MobilePropertyDetail, PropertyLeads } from "@estateos/shared/mobile";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Share } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { ApiError } from "@/api/client";
 import BookViewingSheet from "@/app/(app)/book-viewing";
 import PropertyDetailScreen from "@/app/(app)/property/[propertyId]";
 import { demoPropertyDetail } from "@/mocks";
 
-import { detailRows, infoStrip, mapsUrl, placeLine, shareMessage, statusLine } from "./property-model";
+import { detailRows, infoStrip, mapsUrl, matchReasons, placeLine, shareMessage, statusLine } from "./property-model";
 
 const propertyId = "22222222-2222-4222-8222-222222222222";
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockBook = jest.fn();
+let mockLeads: { data?: PropertyLeads; isError: boolean; error: unknown; refetch: jest.Mock };
 let mockDetail: { data?: MobilePropertyDetail; isError: boolean; error: unknown; refetch: jest.Mock };
 
 jest.mock("@/auth/session", () => ({}));
@@ -32,6 +34,7 @@ jest.mock("@/api/inbox", () => ({ useFileSource: () => ({ data: undefined }) }))
 jest.mock("@/api/inventory", () => ({
   ...jest.requireActual("@/api/inventory"),
   useProperty: () => mockDetail,
+  usePropertyLeads: () => mockLeads,
   useBookViewing: () => ({ mutate: mockBook, isPending: false }),
 }));
 const leadPage: MobileLeadList = {
@@ -67,6 +70,7 @@ describe("Property detail model", () => {
 
 describe("Property detail screen", () => {
   beforeEach(() => {
+    mockLeads = { data: { matches: [], totalMatches: 0, note: null }, isError: false, error: null, refetch: jest.fn() };
     jest.clearAllMocks();
     mockDetail = { data: { ...demoPropertyDetail, property }, isError: false, error: null, refetch: jest.fn() };
   });
@@ -121,5 +125,49 @@ describe("Book Viewing", () => {
     });
     await act(async () => { mockBook.mock.calls[0]?.[1].onSuccess(); });
     expect(mockBack).toHaveBeenCalled();
+  });
+});
+
+describe("Matching leads on a property", () => {
+  const match = (index: number, reasons: string[]): PropertyLeads["matches"][number] => ({ leadId: `33333333-3333-4333-8333-33333333333${index}`, name: `Lead ${index}`, status: "QUALIFIED", reasons });
+  const show = () => render(<SafeAreaProvider initialMetrics={metrics}><PropertyDetailScreen /></SafeAreaProvider>);
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockDetail = { data: { ...demoPropertyDetail, property }, isError: false, error: null, refetch: jest.fn() };
+    mockLeads = { data: { matches: [], totalMatches: 0, note: null }, isError: false, error: null, refetch: jest.fn() };
+  });
+
+  it("keeps the reasons that say something about the lead", () => {
+    expect(matchReasons(["Available inventory", "Location matches Yas Island", "Active sale listing", "Within the AED budget"])).toBe("Location matches Yas Island · Within the AED budget");
+    expect(matchReasons(["Available inventory", "Active sale listing", "Price quoted in AED; no budget limit set"])).toBe("No requirements recorded yet");
+  });
+
+  it("shows the best three, all on a tap, and opens a lead", async () => {
+    mockLeads.data = { matches: [1, 2, 3, 4].map(index => match(index, ["Location matches Yas Island"])), totalMatches: 4, note: null };
+    await show();
+    expect(screen.queryByText("Lead 4")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Show All 4" }));
+    await fireEvent.press(screen.getByRole("button", { name: /^Lead 4/ }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/lead/[leadId]", params: { leadId: match(4, []).leadId } });
+  });
+
+  it("says when nothing fits, retries a failure, and is not there without access", async () => {
+    const first = await show();
+    expect(screen.getByText("No open lead's requirements fit this property yet.")).toBeOnTheScreen();
+    await first.unmount();
+    mockLeads = { data: undefined, isError: true, error: new Error("offline"), refetch: jest.fn() };
+    const second = await show();
+    await fireEvent.press(screen.getByRole("button", { name: /^Try Again/ }));
+    expect(mockLeads.refetch).toHaveBeenCalled();
+    await second.unmount();
+    mockLeads = { data: undefined, isError: true, error: new ApiError(403, "FORBIDDEN", "No access."), refetch: jest.fn() };
+    await show();
+    expect(screen.queryByText("Matching Leads")).toBeNull();
+  });
+
+  it("asks AI about the property by its reference", async () => {
+    await show();
+    await fireEvent.press(screen.getByRole("button", { name: "Ask AI about this property" }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/ask-about", params: { kind: "property", name: property.reference } });
   });
 });

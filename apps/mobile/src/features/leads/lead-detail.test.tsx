@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { ActionSheetIOS, Linking } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { ApiError } from "@/api/client";
 import LeadDetailScreen from "@/app/(app)/lead/[leadId]";
 
 import { activityRows, createdFooter, languageName, lookingFor, pipelineView, requirementRows, stageChoiceFor } from "./lead-detail-model";
@@ -11,6 +12,9 @@ const leadId = "33333333-3333-4333-8333-333333333333";
 const mockPush = jest.fn();
 const mockMove = jest.fn();
 const mockNote = jest.fn();
+const mockAnalyze = jest.fn();
+const mockBrief = jest.fn();
+let mockAnalyzeState: { isPending: boolean; error: unknown } = { isPending: false, error: null };
 let mockDetail: { data?: MobileLeadDetail; isError: boolean; error: unknown; refetch: jest.Mock };
 let mockInsights: { data?: MobileLeadInsights; refetch: jest.Mock };
 let mockConversation: string | null = null;
@@ -30,6 +34,8 @@ jest.mock("@/api/leads", () => ({
   useLeadPreview: () => undefined,
   useLeadInsights: () => mockInsights,
   useMoveLeadStage: () => ({ mutate: mockMove, isPending: false }),
+  useAnalyzeLead: () => ({ mutate: mockAnalyze, ...mockAnalyzeState }),
+  useViewingBrief: () => ({ mutate: mockBrief, isPending: false, error: null }),
   useAddLeadNote: () => ({ mutate: mockNote, isPending: false }),
 }));
 
@@ -59,6 +65,19 @@ const insights: MobileLeadInsights = {
   companyId: "c1", score: 70,
   nextStep: { title: "Follow up after the viewing", detail: "She wants a second viewing with family.", severity: "HIGH", message: true },
   match: { reviewed: 22, matched: 1, best: { propertyId: "22222222-2222-4222-8222-222222222222", price: "AED 2,810,000", title: "Marisol Yas Gardens · DEMO-P-023", reason: "In budget · Yas Island · 3 beds" } },
+  canAnalyze: true, analysis: null, viewing: null,
+};
+const analysis: NonNullable<MobileLeadInsights["analysis"]> = {
+  summary: "A serious buyer who liked the last viewing.",
+  nextActions: [
+    { title: "Call about the second viewing", reason: "Family wants to come.", type: "CALL" },
+    { title: "Book the second viewing", reason: "Asked for this week.", type: "SCHEDULE_VIEWING" },
+    { title: "Record the outcome", reason: "The last viewing has none.", type: "RECORD_VIEWING_OUTCOME" },
+    { title: "Update the budget", reason: "It is two weeks old.", type: "UPDATE_REQUIREMENTS" },
+  ],
+  questions: ["When do you want to move?"], followUp: "Call within two days.",
+  properties: [{ propertyId: "22222222-2222-4222-8222-222222222222", title: "Marisol Yas Gardens · DEMO-P-023", price: "AED 2,810,000", why: "Three bedrooms." }],
+  caveats: [], createdAt: "2026-12-07T07:00:00.000Z", createdBy: "Rahul DXB", outdated: false,
 };
 
 describe("Lead detail model", () => {
@@ -103,6 +122,7 @@ describe("Lead detail screen", () => {
     mockDetail = { data: detail(), isError: false, error: null, refetch: jest.fn() };
     mockInsights = { data: insights, refetch: jest.fn() };
     mockConversation = null;
+    mockAnalyzeState = { isPending: false, error: null };
   });
 
   it("shows the lead as the design lays it out", async () => {
@@ -163,6 +183,58 @@ describe("Lead detail screen", () => {
     mockInsights = { data: undefined, refetch: jest.fn() };
     await render(<Screen />);
     expect(screen.queryByText(/BEST MATCH/)).toBeNull();
+  });
+
+  it("opens Ask AI about this lead", async () => {
+    await render(<Screen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Ask AI about Huda Al Kaabi" }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/ask-about", params: { kind: "lead", name: "Huda Al Kaabi" } });
+  });
+
+  it("asks Claude for a summary only on a tap, and says why when it is refused", async () => {
+    await render(<Screen />);
+    expect(mockAnalyze).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("button", { name: "Summarize Lead" }));
+    expect(mockAnalyze).toHaveBeenCalledTimes(1);
+    mockAnalyzeState = { isPending: false, error: new ApiError(429, "AI_QUOTA_EXCEEDED", "This month's allowance is used up.") };
+    await render(<Screen />);
+    expect(screen.getByText("This month's allowance is used up.")).toBeOnTheScreen();
+  });
+
+  it("shows the last summary, opens what each action needs, and the rest on Show More", async () => {
+    mockInsights = { data: { ...insights, analysis: { ...analysis, outdated: true } }, refetch: jest.fn() };
+    await render(<Screen />);
+    expect(screen.getByText("A serious buyer who liked the last viewing.")).toBeOnTheScreen();
+    expect(screen.getByText("The lead has changed since this was written.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Book the second viewing, Asked for this week." }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/lead-follow-up", params: { leadId, title: "Viewing with Huda Al Kaabi" } });
+    // Recorded on the web only, so it is words here, not a button.
+    expect(screen.queryByRole("button", { name: /^Record the outcome/ })).toBeNull();
+    expect(screen.queryByText("When do you want to move?")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Show More" }));
+    expect(screen.getByText("When do you want to move?")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Update the budget, It is two weeks old." }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/lead-form", params: { leadId } });
+    expect(screen.getByRole("button", { name: "Update Summary" })).toBeOnTheScreen();
+  });
+
+  it("keeps a stored summary readable when AI is off, and hides the card when there is nothing to show", async () => {
+    mockInsights = { data: { ...insights, canAnalyze: false, analysis }, refetch: jest.fn() };
+    const { unmount } = await render(<Screen />);
+    expect(screen.getByText("AI Summary")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Update Summary" })).toBeNull();
+    await unmount();
+    mockInsights = { data: { ...insights, canAnalyze: false }, refetch: jest.fn() };
+    await render(<Screen />);
+    expect(screen.queryByText("AI Summary")).toBeNull();
+  });
+
+  it("prepares the next viewing", async () => {
+    const viewing = { id: "77777777-7777-4777-8777-777777777777", property: "DEMO-P-023", scheduledAt: "2027-01-10T10:00:00.000Z", brief: null };
+    mockInsights = { data: { ...insights, viewing }, refetch: jest.fn() };
+    await render(<Screen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Prepare with AI" }));
+    expect(mockBrief).toHaveBeenCalledWith(viewing.id);
   });
 
   it("offers a retry when the lead does not load", async () => {

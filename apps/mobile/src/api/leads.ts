@@ -5,6 +5,7 @@ import {
   mobileLeadInsightsSchema,
   mobileLeadFormSchema,
   mobileLeadListSchema,
+  quietLeadsSchema,
   type LeadFormRequest,
   type MobileLeadDetail,
   type MobileLeadList,
@@ -17,7 +18,7 @@ import { useIdentity, useSession } from "@/auth/session";
 import { useToast } from "@/components/ui/toast";
 import { SAVES } from "@/lib/haptics";
 
-import { ApiError } from "./client";
+import { AI_TIMEOUT_MS, ApiError } from "./client";
 
 /*
  * Leads in the active company. Keys start with the company ID (see queries.ts), so switching
@@ -43,6 +44,7 @@ export const leadKeys = {
   list: (companyId: string, filters: LeadListFilters) => [companyId, "leads", "list", filters] as const,
   detail: (companyId: string, leadId: string) => [companyId, "leads", "detail", leadId] as const,
   insights: (companyId: string, leadId: string) => [companyId, "leads", "insights", leadId] as const,
+  quiet: (companyId: string) => [companyId, "leads", "quiet"] as const,
   count: (companyId: string, filters: LeadListFilters) => [companyId, "leads", "count", filters] as const,
 };
 
@@ -132,6 +134,46 @@ export function useLeadInsights(companyId: string, leadId: string) {
     queryFn: async ({ signal }) =>
       inCompany(await api.request(`/api/mobile/leads/${leadId}/insights`, { schema: mobileLeadInsightsSchema, signal }), companyId, queryClient, uid),
     staleTime: 60_000,
+  });
+}
+
+/**
+ * Asks Claude for a new analysis of the lead (the web's endpoint; it counts against the company's
+ * AI allowance, so only ever on a tap). The server stores it; the insights are read again either
+ * way, because it may have finished after the phone lost the connection.
+ */
+export function useAnalyzeLead(companyId: string, leadId: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.request(`/api/ai/sales/leads/${leadId}/analyze`, { method: "POST", body: {}, schema: z.unknown(), organizationId: companyId, timeoutMs: AI_TIMEOUT_MS }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: leadKeys.insights(companyId, leadId) }),
+  });
+}
+
+/** Asks Claude to prepare the member for a viewing, like useAnalyzeLead. */
+export function useViewingBrief(companyId: string, leadId: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (viewingId: string) => {
+      if (!isLeadId(viewingId)) throw new ApiError(0, "INVALID_PATH", "This viewing is unavailable.");
+      return api.request(`/api/ai/sales/viewings/${viewingId}/brief`, { method: "POST", body: { leadId }, schema: z.unknown(), organizationId: companyId, timeoutMs: AI_TIMEOUT_MS });
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: leadKeys.insights(companyId, leadId) }),
+  });
+}
+
+/** Leads that have gone quiet, for Today when nothing is due (GET /api/mobile/leads/quiet). */
+export function useQuietLeads(companyId: string, enabled: boolean) {
+  const { api } = useSession();
+  const { uid } = useIdentity();
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: leadKeys.quiet(companyId),
+    enabled,
+    queryFn: async ({ signal }) => inCompany(await api.request("/api/mobile/leads/quiet", { schema: quietLeadsSchema, signal }), companyId, queryClient, uid),
+    staleTime: 5 * 60_000,
   });
 }
 

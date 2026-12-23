@@ -9,6 +9,7 @@ import { Glyph, type SymbolName } from "@/components/ui/glyph";
 import type { QuickAction } from "@/components/ui/quick-look";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
+import { askAbout } from "@/features/copilot/ask-subject";
 import { callUrl, whatsAppUrl } from "@/lib/contact";
 import { useColors } from "@/theme";
 
@@ -40,6 +41,7 @@ export function leadQuickActions(lead: MobileLeadSummary, open: (leadId: string)
     { label: "Open Lead", symbol: "arrowRight", onPress: () => open(lead.id) },
     ...[...contact, ...work].map(action => ({ label: titles[action.name] ?? action.label, symbol: action.symbol, onPress: action.run })),
     ...(lead.archived ? [] : [{ label: "Add Note", symbol: "compose" as const, onPress: () => router.push({ pathname: "/lead-note", params: { leadId: lead.id } }) }]),
+    { label: "Ask AI", symbol: "sparkles", onPress: () => askAbout("lead", lead.name) },
   ];
 }
 

@@ -44,8 +44,10 @@ export function RichCard({ title, symbol, accessory, children }: { title?: strin
 }
 
 /** The green header: back and Edit, the avatar, the name, the stage, and urgency and score chips. */
-export function LeadHero({ name, stage, urgent, score, onEdit, avatarRef, avatarHidden = false }: {
+export function LeadHero({ name, stage, urgent, score, onEdit, onAsk, avatarRef, avatarHidden = false }: {
   name: string; stage: string; urgent: boolean; score: number | null; onEdit: (() => void) | null;
+  /** Opens Ask AI about this record. */
+  onAsk?: () => void;
   /** For the move from a lead's card (lead-transition): where the avatar lands, and hidden until it does. */
   avatarRef?: RefObject<ComponentRef<typeof View> | null>; avatarHidden?: boolean;
 }) {
@@ -57,7 +59,10 @@ export function LeadHero({ name, stage, urgent, score, onEdit, avatarRef, avatar
     <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 8 }]}>
       <View style={styles.heroBar}>
         <HeroButton symbol="back" label="Back" onPress={() => router.back()} />
-        {onEdit ? <HeroButton symbol="compose" label="Edit" onPress={onEdit} /> : null}
+        <View style={styles.heroButtons}>
+          {onAsk ? <HeroButton symbol="sparkles" label={`Ask AI about ${name}`} onPress={onAsk} /> : null}
+          {onEdit ? <HeroButton symbol="compose" label="Edit" onPress={onEdit} /> : null}
+        </View>
       </View>
       <View style={styles.heroCenter}>
         <View ref={avatarRef} collapsable={false} style={[styles.heroAvatar, avatarHidden ? styles.hidden : null]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -345,6 +350,7 @@ const styles = StyleSheet.create({
   cardHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   hero: { paddingHorizontal: 16, paddingBottom: 48 },
   heroBar: { flexDirection: "row", justifyContent: "space-between" },
+  heroButtons: { flexDirection: "row", gap: 10 },
   heroCenter: { alignItems: "center", gap: 8, marginTop: 4 },
   hidden: { opacity: 0 },
   heroAvatar: { width: HERO_AVATAR, height: HERO_AVATAR, borderRadius: HERO_AVATAR / 2, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },

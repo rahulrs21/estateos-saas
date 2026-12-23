@@ -1,4 +1,4 @@
-import type { MobileDashboard, MobileTask } from "@estateos/shared/mobile";
+import type { MobileDashboard, MobileTask, QuietLead } from "@estateos/shared/mobile";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { ActionSheetIOS } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -23,6 +23,12 @@ jest.mock("@/features/company/active-company", () => ({
   }),
 }));
 jest.mock("@/api/tasks", () => ({ useTasks: () => mockTasks }));
+let mockQuiet: QuietLead[] = [];
+const mockQuietAsked: boolean[] = [];
+jest.mock("@/api/leads", () => ({
+  ...jest.requireActual("@/api/leads"),
+  useQuietLeads: (_companyId: string, enabled: boolean) => { mockQuietAsked.push(enabled); return { data: enabled ? { companyId: "c1", leads: mockQuiet } : undefined, refetch: jest.fn() }; },
+}));
 const mockRanges: string[] = [];
 let mockListings: { data?: { pages: { items: typeof demoInventoryItems }[] }; refetch: jest.Mock } = { refetch: jest.fn() };
 jest.mock("@/api/dashboard", () => ({ useDashboard: (_companyId: string, range: string) => { mockRanges.push(range); return mockDashboard; } }));
@@ -102,6 +108,8 @@ describe("Today screen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockRanges.length = 0;
+    mockQuietAsked.length = 0;
+    mockQuiet = [];
     jest.useFakeTimers({ now });
     mockDashboard = { data: dashboard, isError: false, error: null, refetch: jest.fn() };
     mockTasks = { data: { tasks: [task({})] }, isPending: false, isError: false, error: null, refetch: jest.fn() };
@@ -135,6 +143,27 @@ describe("Today screen", () => {
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/property/[propertyId]", params: { propertyId: "demo-p-023" } });
     await fireEvent.press(screen.getByRole("button", { name: "Ask EstateOS AI, answers from your CRM" }));
     expect(mockNavigate).toHaveBeenLastCalledWith("/ask-ai");
+  });
+
+  it("offers leads gone quiet only when nothing is due", async () => {
+    mockQuiet = [{ id: lead, name: "Omar Haddad", status: "QUALIFIED", stage: "Qualified", assignee: "Rahul DXB", quietDays: 23 }];
+    const { unmount } = await renderToday();
+    expect(mockQuietAsked).not.toContain(true);
+    expect(screen.queryByText("Omar Haddad")).toBeNull();
+    await unmount();
+
+    // The team queue is not the member's own work, so it does not count as due.
+    mockTasks = { ...mockTasks, data: { tasks: [task({ queue: true })] } };
+    const second = await renderToday();
+    expect(screen.getByText("Nothing is due. These leads have gone quiet.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Omar Haddad, Qualified · quiet for 23 days · Rahul DXB" }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/lead/[leadId]", params: { leadId: lead } });
+    await second.unmount();
+
+    mockQuiet = [];
+    await renderToday();
+    await fireEvent.press(screen.getByRole("button", { name: /^All caught up/ }));
+    expect(mockPush).toHaveBeenLastCalledWith("/leads");
   });
 
   it("changes the period from the overview's chip", async () => {

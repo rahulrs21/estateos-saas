@@ -15,6 +15,8 @@ screens use only what is described here; anything missing is added here first, t
 - Every screen has loading, empty and error states (`components/ui/states.tsx`).
 - Motion follows `docs/mobile/DESIGN_GUIDE.md`: press feedback at 0.97 scale (`PressScale`), no
   entrance animations on screens people open all day, and nothing moves with Reduce Motion on.
+- A screen with a text field wraps itself in `KeyboardAvoidingView behavior="padding"`, on Android too:
+  the app draws edge to edge, so Android no longer shrinks the window for the keyboard.
 - The phone vibrates only when the server accepts a change the member made: put `meta: SAVES`
   (`lib/haptics.ts`) on the mutation. Never call `expo-haptics` from a screen or component.
 
@@ -46,6 +48,10 @@ Such a sheet must not be a form sheet on Android, which can always be dragged aw
   `TintedButton` (inside cards and blocking screens), `HeroButton` (round, on the green header).
 - **Opening a lead from its card:** `openLeadFromCard` (`features/leads/lead-transition.tsx`), so the
   avatar travels into the header.
+- **AI on a screen:** `askAbout(kind, name)` (`features/copilot/ask-subject.ts`) from a `sparkles` button
+  opens Ask AI over the record; `AiList` (`ai-text.tsx`) shows a titled list the AI wrote. Claude is asked
+  only on a tap, the button says it uses the AI allowance, and written text says when it was written and
+  to check it. Claude's words never vibrate the phone: nothing of the member's was saved.
 - **Lists:** `FilterPill` (filter tabs, with counts), `ListRow`, `GroupedSection`, `StageLabel`,
   `Monogram` (initials avatar).
 - **Feedback:** `useToast` (`toast.tsx`; one short message at the top, swipe or tap to dismiss),

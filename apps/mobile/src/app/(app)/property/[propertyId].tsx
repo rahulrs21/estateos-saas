@@ -5,7 +5,7 @@ import { RefreshControl, ScrollView, Share, StyleSheet, useWindowDimensions, Vie
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
-import { isPropertyId, useProperty } from "@/api/inventory";
+import { isPropertyId, useProperty, usePropertyLeads } from "@/api/inventory";
 import { useActionSheet } from "@/components/ui/action-sheet";
 import { Glyph } from "@/components/ui/glyph";
 import { GradientButton } from "@/components/ui/gradient-button";
@@ -15,7 +15,9 @@ import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
+import { askAbout } from "@/features/copilot/ask-subject";
 import { InventoryPhoto } from "@/features/inventory/inventory-parts";
+import { PropertyLeadsCard } from "@/features/inventory/property-leads-card";
 import { detailRows, placeLine, shareMessage, statusLine } from "@/features/inventory/property-model";
 import { FrostedButton, InfoCard, InfoRow, InfoStrip, LocationMap } from "@/features/inventory/property-parts";
 import { useColors, useScheme } from "@/theme";
@@ -36,6 +38,7 @@ export default function PropertyDetailScreen() {
   const { propertyId = "" } = useLocalSearchParams<{ propertyId: string }>();
   const { company } = useActiveCompany();
   const detail = useProperty(company.id, propertyId);
+  const leads = usePropertyLeads(company.id, propertyId, Boolean(detail.data));
   const { show, sheet } = useActionSheet();
   const [photo, setPhoto] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -46,7 +49,7 @@ export default function PropertyDetailScreen() {
   const book = () => { if (property) router.push({ pathname: "/book-viewing", params: { propertyId: property.id, title: property.title } }); };
   const refresh = async () => {
     setRefreshing(true);
-    try { await detail.refetch(); } finally { setRefreshing(false); }
+    try { await Promise.all([detail.refetch(), leads.refetch()]); } finally { setRefreshing(false); }
   };
 
   const buttons = (
@@ -54,6 +57,7 @@ export default function PropertyDetailScreen() {
       <FrostedButton symbol="back" label="Back" onPress={() => router.back()} />
       {property ? (
         <View style={styles.right}>
+          <FrostedButton symbol="sparkles" label="Ask AI about this property" onPress={() => askAbout("property", property.reference)} />
           <FrostedButton symbol="share" label="Share" onPress={share} />
           <FrostedButton
             symbol="more"
@@ -144,6 +148,8 @@ export default function PropertyDetailScreen() {
               {detailRows(property).map((row, index) => <InfoRow key={row.label} label={row.label} value={row.value} first={index === 0} />)}
             </View>
           </InfoCard>
+
+          <PropertyLeadsCard query={leads} />
 
           {location ? (
             <InfoCard symbol="map" title="Location">

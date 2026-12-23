@@ -1,15 +1,16 @@
-import type { MobileTask } from "@estateos/shared/mobile";
+import { leadInitials } from "@estateos/shared/leads";
+import type { MobileTask, QuietLead } from "@estateos/shared/mobile";
 import { router } from "expo-router";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
-import { IconTile } from "@/components/ui/avatar";
+import { IconTile, Monogram } from "@/components/ui/avatar";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
 import { Text } from "@/components/ui/text";
 import { useColors } from "@/theme";
 import { PRESSED_OPACITY, size } from "@/theme/tokens";
 
-import { upNextRows } from "./today-model";
+import { quietLine, upNextRows } from "./today-model";
 
 export interface UpNextProps {
   tasks: readonly MobileTask[] | undefined;
@@ -17,10 +18,12 @@ export interface UpNextProps {
   /** Why the tasks did not load, with a retry. */
   error: { message: string; retry: () => void } | null;
   now: Date;
+  /** Shown when nothing is due: open leads nobody has touched for two weeks. */
+  quiet: readonly QuietLead[];
 }
 
-/** "Up Next" and "See All" (Agenda), then the soonest tasks as Settings-style rows. */
-export function UpNext({ tasks, loading, error, now }: UpNextProps) {
+/** "Up Next" and "See All" (Agenda), then the soonest tasks as Settings-style rows, or the leads gone quiet when nothing is due. */
+export function UpNext({ tasks, loading, error, now, quiet }: UpNextProps) {
   const colors = useColors();
   const rows = tasks ? upNextRows(tasks, now) : [];
   return (
@@ -50,10 +53,20 @@ export function UpNext({ tasks, loading, error, now }: UpNextProps) {
           <ListRow
             leading={<IconTile symbol="checkCircle" color="green" size={30} />}
             title="All caught up"
-            subtitle="Nothing is due. A good moment to reach out to new leads."
+            subtitle={quiet.length ? "Nothing is due. These leads have gone quiet." : "Nothing is due. A good moment to reach out to new leads."}
             subtitleVariant="footnote"
-            onPress={() => router.push("/leads")}
+            onPress={quiet.length ? undefined : () => router.push("/leads")}
           />
+          {quiet.map(lead => (
+            <ListRow
+              key={lead.id}
+              leading={<Monogram initials={leadInitials(lead.name) || null} size={30} />}
+              title={lead.name}
+              subtitle={quietLine(lead)}
+              subtitleVariant="footnote"
+              onPress={() => router.push({ pathname: "/lead/[leadId]", params: { leadId: lead.id } })}
+            />
+          ))}
         </GroupedSection>
       ) : (
         <GroupedSection separatorInset={58}>

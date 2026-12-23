@@ -7,10 +7,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
 import { NO_LEAD_FILTERS, useLeadList } from "@/api/leads";
-import { HeroHeader } from "@/components/ui/hero-header";
+import { useActionSheet } from "@/components/ui/action-sheet";
+import { HeroButton, HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
 import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
+import { askAbout } from "@/features/copilot/ask-subject";
 import { LeadCard } from "@/features/leads/lead-card";
 import { openLeadFromCard } from "@/features/leads/lead-transition";
 import { countOf } from "@/lib/count";
@@ -35,6 +37,7 @@ export default function PipelineScreen() {
   const all = useLeadList(company.id, NO_LEAD_FILTERS);
   const first = all.data?.pages[0];
   const stages = first?.stages ?? [];
+  const { show, sheet } = useActionSheet();
   const columnWidth = Math.min(380, width - space.screen * 2 - 28);
   const [now] = useState(() => new Date());
 
@@ -44,6 +47,19 @@ export default function PipelineScreen() {
         title="Pipeline"
         subtitle={first ? `${countOf(first.total, "lead")} · ${countOf(stages.length, "stage")}` : " "}
         onBack={() => router.back()}
+        actions={(
+          <HeroButton
+            symbol="sparkles"
+            label="AI for your pipeline"
+            onPress={() => show({
+              title: "Pipeline",
+              actions: [
+                { label: "Summarize with AI", onPress: () => router.push("/pipeline-summary") },
+                { label: "Ask a Question", onPress: () => askAbout("pipeline") },
+              ],
+            })}
+          />
+        )}
       />
       <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
         {all.isPending ? (
@@ -67,6 +83,7 @@ export default function PipelineScreen() {
           />
         )}
       </View>
+      {sheet}
     </View>
   );
 }

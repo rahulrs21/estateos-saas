@@ -6,12 +6,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
 import { useLeadConversation } from "@/api/inbox";
-import { isLeadId, useAddLeadNote, useLead, useLeadInsights, useLeadPreview, useMoveLeadStage } from "@/api/leads";
+import { isLeadId, useAddLeadNote, useAnalyzeLead, useLead, useLeadInsights, useLeadPreview, useMoveLeadStage, useViewingBrief } from "@/api/leads";
 import { useActionSheet } from "@/components/ui/action-sheet";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
+import { askAbout } from "@/features/copilot/ask-subject";
+import { AiSummaryCard, ViewingBriefCard, type ActionTarget } from "@/features/leads/lead-ai-cards";
 import { isUrgent, pipelineView, requirementRows, stageChoiceFor } from "@/features/leads/lead-detail-model";
 import {
   ActivityCard, BestMatchCard, ContactCard, LeadActions, LeadBottomBar, LeadHero, PipelineCard, RequirementsCard, SuggestionCard,
@@ -36,6 +38,9 @@ export default function LeadDetailScreen() {
   const conversationId = useLeadConversation(company.id, leadId).data ?? null;
   const move = useMoveLeadStage(company.id, leadId);
   const addNote = useAddLeadNote(company.id, leadId);
+  const analyze = useAnalyzeLead(company.id, leadId);
+  const brief = useViewingBrief(company.id, leadId);
+  const [now] = useState(() => new Date());
   const { show, sheet } = useActionSheet();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -74,6 +79,21 @@ export default function LeadDetailScreen() {
     const message = conversationId
       ? () => router.push({ pathname: "/chat/[conversationId]", params: { conversationId } })
       : open(whatsAppUrl(lead.phone));
+    const viewingFollowUp = () => router.push({ pathname: "/lead-follow-up", params: { leadId, title: `Viewing with ${lead.name}` } });
+    // Each suggested action opens where the member does it; recording a viewing's outcome or
+    // qualification is on the web only, so those are not tappable.
+    const target: ActionTarget = type => {
+      switch (type) {
+        case "CALL": return call;
+        case "EMAIL_DRAFT": return email;
+        case "WHATSAPP_DRAFT": case "SHARE_PROPERTIES": case "CONFIRM_VIEWING": return message;
+        case "SCHEDULE_FOLLOW_UP": return editable ? () => router.push({ pathname: "/lead-follow-up", params: { leadId } }) : null;
+        case "SCHEDULE_VIEWING": return editable ? viewingFollowUp : null;
+        case "UPDATE_REQUIREMENTS": return editable ? () => router.push({ pathname: "/lead-form", params: { leadId } }) : null;
+        default: return null;
+      }
+    };
+    const viewingId = insights.data?.viewing?.id;
     return (
       <>
         <LeadActions actions={[
@@ -82,11 +102,26 @@ export default function LeadDetailScreen() {
           { symbol: "envelope", label: "mail", accessibilityLabel: `Email ${lead.name}`, onPress: email },
           {
             symbol: "calendar", label: "viewing", accessibilityLabel: `Schedule a viewing with ${lead.name}`,
-            onPress: editable ? () => router.push({ pathname: "/lead-follow-up", params: { leadId, title: `Viewing with ${lead.name}` } }) : null,
+            onPress: editable ? viewingFollowUp : null,
           },
         ]} />
 
         {insights.data ? <SuggestionCard insights={insights.data} onDraft={message} /> : null}
+
+        {insights.data ? (
+          <>
+            <ViewingBriefCard
+              insights={insights.data}
+              now={now}
+              request={{ busy: brief.isPending, error: brief.error ? reason(brief.error, "The brief could not be written. Try again.") : null, run: () => { if (viewingId) brief.mutate(viewingId); } }}
+            />
+            <AiSummaryCard
+              insights={insights.data}
+              target={target}
+              request={{ busy: analyze.isPending, error: analyze.error ? reason(analyze.error, "The summary could not be written. Try again.") : null, run: () => analyze.mutate() }}
+            />
+          </>
+        ) : null}
 
         <ContactCard lead={lead} onCall={call} onEmail={email} />
 
@@ -136,6 +171,7 @@ export default function LeadDetailScreen() {
           urgent={shown ? isUrgent(shown) : false}
           score={lead ? insights.data?.score ?? null : null}
           onEdit={editable ? () => router.push({ pathname: "/lead-form", params: { leadId } }) : null}
+          onAsk={shown ? () => askAbout("lead", shown.name) : undefined}
           avatarRef={flight.avatarRef}
           avatarHidden={flight.flying}
         />

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError } from "@/api/client";
 import { useDashboard } from "@/api/dashboard";
 import { DEFAULT_INVENTORY_FILTERS, useInventory } from "@/api/inventory";
+import { useQuietLeads } from "@/api/leads";
 import { useTasks } from "@/api/tasks";
 import { useActionSheet } from "@/components/ui/action-sheet";
 import { useTabBarScroll, useTabBarSpace } from "@/components/ui/floating-tab-bar";
@@ -19,7 +20,7 @@ import { ListRow } from "@/components/ui/list-row";
 import { useActiveCompany } from "@/features/company/active-company";
 import { AuroraBand } from "@/features/today/aurora-band";
 import { AskAiBanner, HeroCard, ListingsCarousel, OverviewCard, QuickAccess, SectionTitle, TodayHeader, TodaySearch } from "@/features/today/today-cards";
-import { RANGE_CHOICES } from "@/features/today/today-model";
+import { RANGE_CHOICES, upNextRows } from "@/features/today/today-model";
 import { UpNext } from "@/features/today/up-next";
 import { appConfig } from "@/lib/app-config";
 import { greeting } from "@/lib/greeting";
@@ -54,6 +55,10 @@ export default function TodayScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [now] = useState(() => new Date());
 
+  // Only asked for when there is nothing due to show instead.
+  const nothingDue = tasks.data !== undefined && upNextRows(tasks.data.tasks, now).length === 0;
+  const quiet = useQuietLeads(company.id, nothingDue);
+
   const name = me.user.displayName?.trim() || me.user.email;
   const figuresFailed = dashboard.isError || dashboard.data?.leads.status === "error" || dashboard.data?.pipeline.status === "error";
   const figuresMessage = dashboard.isError
@@ -65,7 +70,7 @@ export default function TodayScreen() {
   const refresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([dashboard.refetch(), tasks.refetch(), listings.refetch()]);
+      await Promise.all([dashboard.refetch(), tasks.refetch(), listings.refetch(), nothingDue ? quiet.refetch() : null]);
     } finally {
       setRefreshing(false);
     }
@@ -110,6 +115,7 @@ export default function TodayScreen() {
               loading={tasks.isPending}
               error={tasks.isError && !tasks.data ? { message: reason(tasks.error, "Your tasks did not load."), retry: () => { void tasks.refetch(); } } : null}
               now={now}
+              quiet={quiet.data?.leads ?? []}
             />
           </Animated.View>
         </View>

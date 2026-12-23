@@ -4,6 +4,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import type { CopilotItem } from "@/api/copilot";
 import AskAiScreen from "@/app/(app)/(tabs)/ask-ai/index";
 
+import { AskAiView } from "./ask-ai-view";
+import { askOpening, askQuestions, askSubject } from "./ask-subject";
 import { allowanceLine } from "./ask-ai-model";
 
 const mockSend = jest.fn();
@@ -104,5 +106,43 @@ describe("Ask AI", () => {
     await renderAskAi();
     expect(screen.getByText("Ask AI is off")).toBeOnTheScreen();
     expect(screen.getByText("AI is not turned on for this company.")).toBeOnTheScreen();
+  });
+});
+
+describe("Ask AI about a record", () => {
+  const subject = askSubject("lead", "  Huda   Al Kaabi ")!;
+  const onBack = jest.fn();
+  beforeEach(() => { jest.clearAllMocks(); mockStatus = enabled(); mockBusy = false; mockItems = []; });
+  const show = () => render(<SafeAreaProvider initialMetrics={metrics}><AskAiView subject={subject} onBack={onBack} /></SafeAreaProvider>);
+
+  it("accepts only known subjects, and names the record in every question", () => {
+    expect(subject).toEqual({ kind: "lead", name: "Huda Al Kaabi" });
+    expect(askSubject("invoice", "X")).toBeNull();
+    expect(askSubject("lead", " ")).toBeNull();
+    expect(askSubject("pipeline", undefined)).toEqual({ kind: "pipeline", name: "your pipeline" });
+    for (const kind of ["lead", "property", "contact", "project"] as const) {
+      for (const question of askQuestions({ kind, name: "DEMO-1" })) expect(question).toContain("DEMO-1");
+      expect(askOpening({ kind, name: "DEMO-1" })).toContain("DEMO-1");
+    }
+  });
+
+  it("is ready to ask but sends nothing by itself, nor the opening alone", async () => {
+    await show();
+    expect(screen.getByText("About Huda Al Kaabi")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Ask EstateOS AI").props.value).toBe("About lead Huda Al Kaabi: ");
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    await fireEvent.press(screen.getByRole("button", { name: "Send" }));
+    expect(mockSend).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText("Ask EstateOS AI"), "About lead Huda Al Kaabi: what is her budget?");
+    await fireEvent.press(screen.getByRole("button", { name: "Send" }));
+    expect(mockSend).toHaveBeenCalledWith("About lead Huda Al Kaabi: what is her budget?");
+  });
+
+  it("asks a ready question on a tap, and goes back to the record", async () => {
+    await show();
+    await fireEvent.press(screen.getByRole("button", { name: "Which properties match lead Huda Al Kaabi?" }));
+    expect(mockSend).toHaveBeenCalledWith("Which properties match lead Huda Al Kaabi?");
+    await fireEvent.press(screen.getByRole("button", { name: "Back" }));
+    expect(onBack).toHaveBeenCalled();
   });
 });

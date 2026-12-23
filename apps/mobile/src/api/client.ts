@@ -19,6 +19,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Claude may write for up to two minutes on the server before it gives up; wait a little longer. */
+export const AI_TIMEOUT_MS = 130_000;
+
 export const OFFLINE_MESSAGE = "You are offline. Check your connection and try again.";
 
 export interface ApiClientOptions {
@@ -43,6 +46,8 @@ export interface RequestOptions<T> {
   /** Endpoints that need no sign-in, such as the app's version policy. */
   publicEndpoint?: boolean;
   signal?: AbortSignal;
+  /** How long to wait for the answer, when the usual time is too short (Claude writing a summary). */
+  timeoutMs?: number;
   /** A raw body instead of JSON (a file upload), with its type and any extra headers. */
   raw?: { bytes: Uint8Array; contentType: string; headers?: Record<string, string> };
 }
@@ -62,7 +67,7 @@ export function createApiClient({ baseUrl, getToken, onSessionEnded, fetch: send
 
     const controller = new AbortController();
     // Uploads get longer: a 25 MB document on a phone connection.
-    const timer = setTimeout(() => controller.abort(), options.raw ? Math.max(timeoutMs, 120_000) : timeoutMs);
+    const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? (options.raw ? Math.max(timeoutMs, 120_000) : timeoutMs));
     const sender = options.raw ? uploadFetch ?? defaultUploadFetch() : send;
     const abort = () => controller.abort();
     options.signal?.addEventListener("abort", abort);

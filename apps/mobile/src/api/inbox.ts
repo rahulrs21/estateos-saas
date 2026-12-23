@@ -25,7 +25,7 @@ import { appConfig } from "@/lib/app-config";
 import type { PickedFile } from "@/lib/files";
 import { SAVES, savesWhen } from "@/lib/haptics";
 
-import { ApiError } from "./client";
+import { AI_TIMEOUT_MS, ApiError } from "./client";
 import { isLeadId, queryString, sameCompany } from "./leads";
 
 /*
@@ -104,7 +104,7 @@ const draftSchema = z.object({ draft: z.string().nullable() });
 export function useDraftReply(companyId: string, id: string) {
   const { api } = useSession();
   return useMutation({
-    mutationFn: () => api.request(`/api/inbox/conversations/${id}/assistant`, { method: "POST", body: { target: "composer" }, schema: draftSchema, organizationId: companyId }),
+    mutationFn: () => api.request(`/api/inbox/conversations/${id}/assistant`, { method: "POST", body: { target: "composer" }, schema: draftSchema, organizationId: companyId, timeoutMs: AI_TIMEOUT_MS }),
   });
 }
 

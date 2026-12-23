@@ -79,6 +79,9 @@ Inbox and Tasks join the native tab bar as they ship (M4 and M5), so no tab open
 |---|---|
 | `GET /api/mobile/leads` | One page of leads plus filter choices, built by `toMobileLeadList()` from the web list's `getLeadsPageData()`. Same filters and validation as the web (`search`, `status`, `assignedMembershipId`, `followUp`, `sort`, `page`, `pageSize` of 10, 25 or 50); the date range defaults to all time. |
 | `GET /api/mobile/leads/[leadId]` | One lead, built by `toMobileLeadDetail()` from the web's `getLeadDetailData()`. Timeline entries carry the web's titles and descriptions. |
+| `GET /api/mobile/leads/[leadId]/insights` | The rule-based score, next step and best match, plus the last Claude analysis and the next viewing's brief as stored (`lead-insights.ts`). No AI call. |
+| `GET /api/mobile/leads/quiet` | Up to three open leads with no next follow-up and nothing recorded for 14 days, read as the member (`quiet-leads.ts`). |
+| `GET /api/mobile/pipeline-summary` | The member's own last pipeline summary, as stored (`sales-ai.ts`). |
 | `GET /api/mobile/lead-form` (`?leadId=` to edit) | The form's choices (sources, branches, agents, campaigns) and the lead's values, built by `toMobileLeadForm()` from the web's `getLeadFormData()`. |
 
 The shapes and their zod schemas live in `src/modules/mobile/leads.ts` and `lead-form.ts` (shared with the app). `leadFormRequest()` builds the save request exactly like the web's form and checks it with the web's `createLeadSchema` and `updateLeadSchema` before it is sent to `POST /api/leads` or `PATCH /api/leads/[leadId]`. Contact notes and other fields the app does not show stay on the server. Changes go through the web's own endpoints (`/api/leads/[leadId]/stage`, `/status` and `/notes`) with the `x-estateos-organization` check.

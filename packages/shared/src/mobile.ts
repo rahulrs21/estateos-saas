@@ -12,3 +12,5 @@ export * from "../../../src/modules/mobile/inventory";
 export * from "../../../src/modules/mobile/contacts";
 export * from "../../../src/modules/mobile/projects";
 export * from "../../../src/modules/mobile/lead-insights";
+export * from "../../../src/modules/mobile/sales-ai";
+export * from "../../../src/modules/mobile/quiet-leads";

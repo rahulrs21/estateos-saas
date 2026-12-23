@@ -1,5 +1,6 @@
 import type { MobileLeadList, MobileLeadSummary } from "@estateos/shared/mobile";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { ActionSheetIOS } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import type { LeadListFilters } from "@/api/leads";
@@ -51,6 +52,17 @@ describe("Pipeline", () => {
     expect(screen.getByRole("header", { name: "Qualified, 1 lead" })).toBeOnTheScreen();
     // Qualified has a lead without a budget, Won has no leads: neither has a value.
     expect(screen.getAllByText("No budgets yet")).toHaveLength(2);
+  });
+
+  it("offers a summary and a question from the header", async () => {
+    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
+    await renderBoard();
+    await fireEvent.press(screen.getByRole("button", { name: "AI for your pipeline" }));
+    expect(sheet.mock.calls[0]?.[0].options).toEqual(["Summarize with AI", "Ask a Question", "Cancel"]);
+    sheet.mock.calls[0]?.[1](0);
+    expect(mockPush).toHaveBeenLastCalledWith("/pipeline-summary");
+    sheet.mock.calls[0]?.[1](1);
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/ask-about", params: { kind: "pipeline", name: "" } });
   });
 
   it("says when a stage is empty, and opens a lead from its card", async () => {

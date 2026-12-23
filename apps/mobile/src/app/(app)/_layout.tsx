@@ -87,6 +87,9 @@ function Workspace() {
             <Stack.Screen name="chat/[conversationId]" options={{ ...pushOptions(colors, colors.surface), title: "Chat", headerShown: false }} />
             {/* Property detail runs its photo to the top edge with frosted buttons over it, so it draws its own top. */}
             <Stack.Screen name="property/[propertyId]" options={{ ...pushOptions(colors), title: "Property", headerShown: false }} />
+            {/* Ask AI about the record on screen, over it, so Back returns there. */}
+            <Stack.Screen name="ask-about" options={{ ...pushOptions(colors), title: "Ask AI", headerShown: false }} />
+            <Stack.Screen name="pipeline-summary" options={richSheetOptions(colors, "Pipeline Summary")} />
             {/* One search across leads, contacts and properties, from Today. */}
             <Stack.Screen name="search" options={{ ...pushOptions(colors), title: "Search", headerShown: false }} />
             {/* Contacts and a contact draw their own green header (rich look), like Lead detail. */}

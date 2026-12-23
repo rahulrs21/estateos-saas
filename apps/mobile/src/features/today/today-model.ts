@@ -1,4 +1,4 @@
-import type { MobileDashboard, MobileDashboardRange, MobileTask } from "@estateos/shared/mobile";
+import type { MobileDashboard, MobileDashboardRange, MobileTask, QuietLead } from "@estateos/shared/mobile";
 import type { Href } from "expo-router";
 
 import type { SymbolName } from "@/components/ui/glyph";
@@ -97,6 +97,9 @@ export function upNextRows(tasks: readonly MobileTask[], now: Date = new Date(),
     };
   });
 }
+
+/** "Qualified · quiet for 23 days · Rahul DXB". */
+export const quietLine = (lead: QuietLead) => [lead.stage, `quiet for ${lead.quietDays} days`, lead.assignee].filter(Boolean).join(" · ");
 
 /** The lead figures, or why they are missing. */
 export function leadFigures(dashboard: MobileDashboard | undefined) {

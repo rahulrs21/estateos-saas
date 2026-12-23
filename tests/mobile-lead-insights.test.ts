@@ -17,6 +17,7 @@ const source: LeadInsightsSource = {
       listing: { askingPriceMinor: "281000000", currency: "AED" },
     }],
   },
+  canAnalyze: false, lastChangedAt: null, analysis: null, viewing: null,
 };
 
 test("GET /api/mobile/leads/[leadId]/insights: the most pressing suggestion, the score and the best match", () => {

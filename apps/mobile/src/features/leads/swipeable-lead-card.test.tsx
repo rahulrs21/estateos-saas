@@ -30,7 +30,7 @@ describe("Lead Quick Look", () => {
   it("opens the lead first, then the swipe actions and Add Note", () => {
     const open = jest.fn();
     const actions = leadQuickActions(lead(), open);
-    expect(actions.map(action => action.label)).toEqual(["Open Lead", "Call", "WhatsApp", "Change Stage", "Schedule Follow-up", "Add Note"]);
+    expect(actions.map(action => action.label)).toEqual(["Open Lead", "Call", "WhatsApp", "Change Stage", "Schedule Follow-up", "Add Note", "Ask AI"]);
     actions[0]!.onPress();
     expect(open).toHaveBeenCalledWith(lead().id);
     actions[5]!.onPress();
@@ -38,6 +38,6 @@ describe("Lead Quick Look", () => {
   });
 
   it("offers only Open Lead for an archived lead without a number", () => {
-    expect(leadQuickActions(lead({ archived: true, phone: null }), jest.fn()).map(action => action.label)).toEqual(["Open Lead"]);
+    expect(leadQuickActions(lead({ archived: true, phone: null }), jest.fn()).map(action => action.label)).toEqual(["Open Lead", "Ask AI"]);
   });
 });

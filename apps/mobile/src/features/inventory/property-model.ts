@@ -65,3 +65,11 @@ export function mapsUrl(location: NonNullable<MobilePropertyDetail["location"]>,
     ? `https://maps.apple.com/?ll=${point}&q=${encodeURIComponent(label)}`
     : `https://www.google.com/maps/search/?api=1&query=${point}`;
 }
+
+/** Reasons that hold for every match, so they say nothing about this lead. */
+const EVERY_MATCH = /^(Available inventory|Active (sale|rental) listing|Price quoted|Monthly rent)/;
+
+/** Why a lead matches, in one line: "Location matches Yas Island · 3 bedrooms match 3". */
+export function matchReasons(reasons: readonly string[]): string {
+  return reasons.filter(reason => !EVERY_MATCH.test(reason)).join(" · ") || "No requirements recorded yet";
+}

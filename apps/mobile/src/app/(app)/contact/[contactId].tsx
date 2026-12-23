@@ -11,6 +11,7 @@ import { ListRow } from "@/components/ui/list-row";
 import { Text } from "@/components/ui/text";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
+import { askAbout } from "@/features/copilot/ask-subject";
 import { LeadCard } from "@/features/leads/lead-card";
 import { openLeadFromCard } from "@/features/leads/lead-transition";
 import { languageName } from "@/features/leads/lead-detail-model";
@@ -68,7 +69,7 @@ export default function ContactScreen() {
         contentContainerStyle={{ paddingBottom: 32 + insets.bottom }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FFFFFF" progressBackgroundColor={colors.surface} />}
       >
-        <LeadHero name={contact.name} stage={contact.nationality ?? "Contact"} urgent={false} score={null} onEdit={null} />
+        <LeadHero name={contact.name} stage={contact.nationality ?? "Contact"} urgent={false} score={null} onEdit={null} onAsk={() => askAbout("contact", contact.name)} />
         <View style={[styles.sheet, styles.sheetPadding, { backgroundColor: colors.groupedBackground }]}>
           <LeadActions actions={[
             { symbol: "phone", label: "call", accessibilityLabel: `Call ${contact.name}`, onPress: call },

@@ -136,7 +136,7 @@ function presentAssessment(row: LeadState["records"]["assessments"][number]) {
   };
 }
 
-async function latestInsightContent(context: Context, records: LeadState["records"], kind: InsightKind, filter: (row: LeadState["records"]["insights"][number]) => boolean = () => true) {
+export async function latestInsightContent(context: Context, records: LeadState["records"], kind: InsightKind, filter: (row: LeadState["records"]["insights"][number]) => boolean = () => true) {
   const row = records.insights.find(item => item.kind === kind && filter(item));
   if (!row) return null;
   try {

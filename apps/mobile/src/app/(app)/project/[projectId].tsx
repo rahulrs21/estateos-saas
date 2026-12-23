@@ -11,6 +11,7 @@ import { ListRow } from "@/components/ui/list-row";
 import { Text } from "@/components/ui/text";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
+import { askAbout } from "@/features/copilot/ask-subject";
 import { statusOf } from "@/features/inventory/inventory-model";
 import { ContactLine, LeadHero, RichCard, Tile } from "@/features/leads/lead-detail-rich";
 import { constructionOf, handoverLabel, unitLines } from "@/features/projects/project-parts";
@@ -68,7 +69,7 @@ export default function ProjectScreen() {
         contentContainerStyle={{ paddingBottom: 32 + insets.bottom }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FFFFFF" progressBackgroundColor={colors.surface} />}
       >
-        <LeadHero name={project.name} stage={stage.label} urgent={false} score={null} onEdit={null} />
+        <LeadHero name={project.name} stage={stage.label} urgent={false} score={null} onEdit={null} onAsk={() => askAbout("project", project.name)} />
         <View style={[styles.sheet, styles.sheetPadding, { backgroundColor: colors.groupedBackground }]}>
           <View style={styles.tiles}>
             <Tile label="from" value={project.startingPrice?.replace(/^From /, "") ?? "On request"} />
