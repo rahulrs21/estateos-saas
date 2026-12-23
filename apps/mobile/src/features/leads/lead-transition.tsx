@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useNavigation } from "expo-router";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { interpolateColor, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
@@ -6,7 +6,7 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { Glyph } from "@/components/ui/glyph";
 import { Text } from "@/components/ui/text";
-import { DURATION, EASE_OUT } from "@/lib/motion";
+import { DURATION, EASE_IN_OUT } from "@/lib/motion";
 import { useColors } from "@/theme";
 
 import { leadRowInitials } from "./leads-model";
@@ -79,11 +79,32 @@ export function useAvatarFlight(leadId: string, name: string): { avatarRef: RefO
   };
 }
 
+interface TransitionEvents {
+  addListener: (type: "transitionStart", listener: (event: { data: { closing: boolean } }) => void) => () => void;
+}
+
+/**
+ * False until this screen's own transition is on the display. The screen exists a moment before
+ * the phone first draws it, and anything that starts moving in that moment is over before it is
+ * seen. If the phone never reports the start, it counts as shown after the usual entering time.
+ */
+export function useScreenShown() {
+  const navigation = useNavigation<TransitionEvents>();
+  const [shown, setShown] = useState(false);
+  useLayoutEffect(() => navigation.addListener("transitionStart", event => { if (!event.data.closing) setShown(true); }), [navigation]);
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(true), DURATION.enter);
+    return () => clearTimeout(timer);
+  }, []);
+  return shown;
+}
+
 function AvatarFlight({ name, from, target, onDone }: { name: string; from: AvatarFrame; target: RefObject<ViewRef | null>; onDone: () => void }) {
   const colors = useColors();
   const layer = useRef<ViewRef>(null);
   const done = useRef(onDone);
   const [path, setPath] = useState<ReturnType<typeof flightPath> | null>(null);
+  const shown = useScreenShown();
   const progress = useSharedValue(0);
   const initials = leadRowInitials(name);
 
@@ -104,13 +125,13 @@ function AvatarFlight({ name, from, target, onDone }: { name: string; from: Avat
   }, []);
 
   useEffect(() => {
-    if (!path) return;
+    if (!path || !shown) return;
     const land = () => done.current();
-    progress.set(withTiming(1, { duration: DURATION.enter, easing: EASE_OUT }, finished => {
+    progress.set(withTiming(1, { duration: DURATION.enter, easing: EASE_IN_OUT }, finished => {
       "worklet";
       if (finished) scheduleOnRN(land);
     }));
-  }, [path, progress]);
+  }, [path, shown, progress]);
 
   const moving = useAnimatedStyle(() => {
     const left = 1 - progress.get();
