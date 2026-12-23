@@ -10918,6 +10918,12 @@ export interface VoiceAssistantTestSession_Key {
   __typename?: 'VoiceAssistantTestSession_Key';
 }
 
+export interface WebPushDevice_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'WebPushDevice_Key';
+}
+
 export interface WebsiteMedia_Key {
   organizationId: UUIDString;
   id: UUIDString;

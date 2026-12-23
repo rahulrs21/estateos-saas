@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { communicationsGet, errorMessage } from "@/modules/communications/client";
+import { CallAlerts } from "@/modules/push/components/call-alerts";
 import { PAST_PAGE } from "../model";
 import type { VideoCallsView } from "../server/service";
 import { CallRow } from "./call-list";
@@ -53,6 +54,7 @@ export function VideoHome({organizationId, canConfigure}: {organizationId: strin
       <NewCallDialog organizationId={organizationId} me={view?.me ?? ""} trigger={<Button size="lg" className="flex-1 sm:flex-none" disabled={!ready}><Video aria-hidden="true" />Start a call</Button>} />
     </PageHeader>
     {view && !view.configured && <VideoNotConfigured canConfigure={canConfigure} />}
+    {ready && <CallAlerts organizationId={organizationId} />}
     {error && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive"><span>{error}</span><Button size="sm" variant="outline" onClick={() => void load()}><RefreshCw aria-hidden="true" />Try again</Button></div>}
     {!view ? !error && <div role="status" aria-label="Loading video calls" className="space-y-5"><Skeleton className="h-40 rounded-xl" /><Skeleton className="h-64 rounded-xl" /></div> : <>
       {view.live.length > 0 && <Section title="Happening now" count={view.live.length}><ul className="divide-y">{view.live.map(call => <CallRow key={call.id} call={call} />)}</ul></Section>}

@@ -19,8 +19,8 @@ The external Zoom, Google Meet and Teams links under Communications > Meetings a
   A speaker can be chosen only where the mixer supports it (Chrome and Edge).
 - Ringing: an invited colleague hears a ringtone for up to a minute (`components/ringtone.ts`), also when EstateOS is in
   a background tab, and Android phones vibrate. Browsers allow the sound once the person has clicked or tapped in
-  EstateOS since opening it; until then the card says so and the ring starts at the first tap. A phone that is locked, or
-  a browser that is closed, cannot ring: that needs push notifications or the native app.
+  EstateOS since opening it; until then the card says so and the ring starts at the first tap. A locked phone or a closed
+  EstateOS is reached by [push](#push).
 - Phones: no phone browser lets a website share the screen. On a phone the Share button offers a photo (shown to the
   others as a shared screen) or the back camera. The back camera never has a background.
 - The client link card shown while the host is alone can be minimised to a small bar and maximised again.
@@ -85,11 +85,29 @@ LiveKit (signed): `POST /api/video/webhook`.
 When the last person leaves, the room closes after a minute. A planned call whose time is not over returns to
 Scheduled; any other call ends.
 
+## Push
+
+Call alerts reach a device that is locked, showing another app, or has EstateOS closed. Each person turns them on per
+device, on the Video calls page or in the notification bell, and can send a test.
+
+- Sent with Firebase Cloud Messaging through the server's own account: no key or extra service. `src/modules/push`.
+- `WebPushDevice`: one row per browser, for one member of one company; the last sign-in or company on it wins. Tokens are
+  read only by the server. Signing out ends all of a person's sessions, so it removes all of their devices.
+- The message has the colleague's name and IDs. The call's title is left out: it may name a client.
+- `public/push-sw.js` shows it. It repeats the alert every 5 seconds for up to a minute and stops when the call is
+  answered elsewhere, declined or over; then it says "Missed video call" if nobody answered. It handles notifications
+  only and never stores pages. If EstateOS is on the screen, only its own card is shown.
+- The sound is the device's notification sound: a website cannot play its own ringtone on a locked phone, override
+  silent mode or Do Not Disturb, or show a full-screen call. Only the native app can.
+- iPhone and iPad (iOS 16.4 or later): only after EstateOS is added to the home screen from Safari and opened from there.
+- Apple may stop the repeats early, so an iPhone can alert only once.
+- Not sent in local development. Deploy order: database, connector, app.
+
 ## Testing
 
 - `npm run test:video`: rules, links and configuration. The database permissions run with `npm run test:dataconnect`.
-- `VIDEO_E2E_PART=extras`, `=sound`, `=ring`, `=mobile` or `=calls` runs a part of the browser suite: client link, backgrounds
-  and phone sharing; how loud a call plays; the ringtone; phone widths (nothing scrolls sideways) and past-call pages; or everything else.
+- `VIDEO_E2E_PART=extras`, `=sound`, `=ring`, `=push`, `=mobile` or `=calls` runs a part of the browser suite: client link, backgrounds
+  and phone sharing; how loud a call plays; the ringtone; push alerts; phone widths (nothing scrolls sideways) and past-call pages; or everything else.
 - `npm run test:video:e2e`: three browsers in real calls on a local LiveKit server. Put `livekit-server` from the
   [official releases](https://github.com/livekit/livekit/releases) in `.tmp/livekit`, or set `LIVEKIT_SERVER_BIN`.
   `VIDEO_E2E_UNCONFIGURED=1` checks the "not set up" state instead.

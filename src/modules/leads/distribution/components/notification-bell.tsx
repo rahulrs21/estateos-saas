@@ -7,6 +7,7 @@ import { Bell, CheckCheck, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { formatLeadDate } from "@/modules/leads/components/lead-ui";
+import { CallAlerts } from "@/modules/push/components/call-alerts";
 import { leadRequest } from "@/modules/leads/client";
 import { alertPlan, badgeLabel, freshNotifications, NOTIFICATION_POLL_MS } from "../notification-alerts";
 import type { InAppNotification } from "../types";
@@ -125,6 +126,7 @@ export function NotificationBell({ organizationId }: { organizationId: string })
         const href = item.lead ? `/leads/${item.lead.id}` : item.type === "AI_CALL" ? "/communications/settings?section=ai-calls" : item.type === "VIDEO_CALL" ? "/video" : null;
         return <li key={item.id} className="py-1">{href ? <Link href={href} onClick={() => { void markRead(item); setOpen(false); }} className="block rounded-lg p-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{content}</Link> : <button type="button" onClick={() => void markRead(item)} className="w-full rounded-lg p-2 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{content}</button>}</li>;
       })}</ul>}
+      <CallAlerts organizationId={organizationId} compact />
     </section>}
   </div>;
 }

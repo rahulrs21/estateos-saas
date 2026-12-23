@@ -9,7 +9,7 @@ import { LeadAvatar } from "@/modules/leads/components/lead-ui";
 import type { RingingCall } from "../server/service";
 import { useVideoCall } from "./call-provider";
 import { savedDevices } from "./media";
-import { keepChecking, startRinging, unlockOnGesture } from "./ringtone";
+import { keepChecking, soundReady, startRinging, unlockOnGesture } from "./ringtone";
 
 /** In a background tab every second check is skipped. */
 const CHECK_MS = 5_000;
@@ -31,8 +31,15 @@ export function IncomingVideoCall({organizationId}: {organizationId: string}) {
     load();
     const stop = keepChecking(() => { if (document.visibilityState === "visible" || ++turn % 2 === 0) load(); }, CHECK_MS);
     document.addEventListener("visibilitychange", shown);
-    return () => { active = false; stop(); document.removeEventListener("visibilitychange", shown); };
-  }, []);
+    // The push worker (public/push-sw.js) says that a call rings, or which page a tapped notification opens.
+    const fromWorker = (event: MessageEvent<{type?: string; path?: string} | null>) => {
+      if (event.data?.type === "estateos-call-ringing") { load(); event.ports[0]?.postMessage({visible: document.visibilityState === "visible", sound: soundReady()}); }
+      if (event.data?.type === "estateos-open" && /^\/video(\/[0-9a-f-]{36})?$/i.test(event.data.path ?? "")) router.push(event.data.path!);
+    };
+    navigator.serviceWorker?.addEventListener("message", fromWorker);
+    navigator.serviceWorker?.startMessages();
+    return () => { active = false; stop(); document.removeEventListener("visibilitychange", shown); navigator.serviceWorker?.removeEventListener("message", fromWorker); };
+  }, [router]);
   // Answering or declining in one tab stops the ring in the others.
   useEffect(() => {
     if (typeof BroadcastChannel === "undefined") return;

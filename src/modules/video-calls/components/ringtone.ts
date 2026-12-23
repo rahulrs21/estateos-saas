@@ -33,6 +33,9 @@ function audio() {
 const wake = () => context?.resume().catch(() => undefined);
 function rest() { if (playing === 0) void context?.suspend().catch(() => undefined); }
 
+/** Whether a ring that starts now would be heard. */
+export const soundReady = () => unlocked || context?.state === "running";
+
 /** Lets sound play later without a tap. Call it once per page; it returns the clean-up. */
 export function unlockOnGesture() {
   const events = ["pointerdown", "touchend", "click", "keydown"] as const;

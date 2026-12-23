@@ -1,0 +1,32 @@
+# Push notifications to browsers (docs/VIDEO_CALLS.md#push). Members register and remove only their own browser; reading
+# tokens is server-only (NO_ACCESS).
+
+# The membership comes from the signed-in identity. Registering the same browser again anywhere moves its one row here.
+mutation RegisterWebPushDevice($organizationId: UUID!, $id: UUID!, $token: String!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.token.size() >= 20 && vars.token.size() <= 512") @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id}
+  }
+  webPushDevice_deleteMany(where: {id: {eq: $id}})
+  webPushDevice_insert(data: {organizationId: $organizationId, id: $id, membershipId_expr: "response.before.actor.id", token: $token})
+}
+
+mutation UnregisterWebPushDevice($organizationId: UUID!, $id: UUID!)
+  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") {
+  webPushDevice_deleteMany(where: {organizationId: {eq: $organizationId}, id: {eq: $id}, membership: {userProfileUid: {eq_expr: "auth.uid"}}})
+}
+
+# The browsers of these active members of one company.
+query WebPushDevicesForMembers($organizationId: UUID!, $membershipIds: [UUID!]!) @auth(level: NO_ACCESS) {
+  webPushDevices(where: {organizationId: {eq: $organizationId}, membershipId: {in: $membershipIds}, membership: {status: {eq: ACTIVE}}}, orderBy: [{createdAt: DESC}], limit: 200) {id membershipId token}
+}
+
+# Browsers FCM reports as gone (the permission was withdrawn, or the token was replaced).
+mutation RemoveWebPushDevices($organizationId: UUID!, $ids: [UUID!]!) @auth(level: NO_ACCESS) {
+  webPushDevice_deleteMany(where: {organizationId: {eq: $organizationId}, id: {in: $ids}})
+}
+
+# Signing out ends every session of the person, so none of their browsers may be called any more.
+mutation RemoveWebPushDevicesOfUser($uid: String!) @auth(level: NO_ACCESS) {
+  webPushDevice_deleteMany(where: {membership: {userProfileUid: {eq: $uid}}})
+}

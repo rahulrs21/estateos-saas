@@ -5382,6 +5382,17 @@ export interface RegisterSimulationLeadVariables {
   label: string;
 }
 
+export interface RegisterWebPushDeviceData {
+  webPushDevice_deleteMany: number;
+  webPushDevice_insert: WebPushDevice_Key;
+}
+
+export interface RegisterWebPushDeviceVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  token: string;
+}
+
 export interface RemoveMeetingAttendeeData {
   communicationMeetingAttendee_deleteMany: number;
 }
@@ -5401,6 +5412,23 @@ export interface RemoveVideoCallGuestVariables {
   organizationId: UUIDString;
   callId: UUIDString;
   guestId: UUIDString;
+}
+
+export interface RemoveWebPushDevicesData {
+  webPushDevice_deleteMany: number;
+}
+
+export interface RemoveWebPushDevicesOfUserData {
+  webPushDevice_deleteMany: number;
+}
+
+export interface RemoveWebPushDevicesOfUserVariables {
+  uid: string;
+}
+
+export interface RemoveWebPushDevicesVariables {
+  organizationId: UUIDString;
+  ids: UUIDString[];
 }
 
 export interface ReopenVideoCallData {
@@ -6018,6 +6046,15 @@ export interface UnansweredInboxCandidatesVariables {
   limit?: number;
 }
 
+export interface UnregisterWebPushDeviceData {
+  webPushDevice_deleteMany: number;
+}
+
+export interface UnregisterWebPushDeviceVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+}
+
 export interface UpdateCallRecordData {
   call?: CallRecord_Key | null;
   activity_insert: Activity_Key;
@@ -6275,6 +6312,25 @@ export interface VoiceAssistantTestSession_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'VoiceAssistantTestSession_Key';
+}
+
+export interface WebPushDevice_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'WebPushDevice_Key';
+}
+
+export interface WebPushDevicesForMembersData {
+  webPushDevices: ({
+    id: UUIDString;
+    membershipId: UUIDString;
+    token: string;
+  })[];
+}
+
+export interface WebPushDevicesForMembersVariables {
+  organizationId: UUIDString;
+  membershipIds: UUIDString[];
 }
 
 export interface WebsiteMedia_Key {
@@ -7470,4 +7526,29 @@ export function reopenVideoCall(vars: ReopenVideoCallVariables, options?: Operat
 export function finishVideoCall(dc: DataConnect, vars: FinishVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<FinishVideoCallData>>;
 /** Generated Node Admin SDK operation action function for the 'FinishVideoCall' Mutation. Allow users to pass in custom DataConnect instances. */
 export function finishVideoCall(vars: FinishVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<FinishVideoCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'RegisterWebPushDevice' Mutation. Allow users to execute without passing in DataConnect. */
+export function registerWebPushDevice(dc: DataConnect, vars: RegisterWebPushDeviceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RegisterWebPushDeviceData>>;
+/** Generated Node Admin SDK operation action function for the 'RegisterWebPushDevice' Mutation. Allow users to pass in custom DataConnect instances. */
+export function registerWebPushDevice(vars: RegisterWebPushDeviceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RegisterWebPushDeviceData>>;
+
+/** Generated Node Admin SDK operation action function for the 'UnregisterWebPushDevice' Mutation. Allow users to execute without passing in DataConnect. */
+export function unregisterWebPushDevice(dc: DataConnect, vars: UnregisterWebPushDeviceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<UnregisterWebPushDeviceData>>;
+/** Generated Node Admin SDK operation action function for the 'UnregisterWebPushDevice' Mutation. Allow users to pass in custom DataConnect instances. */
+export function unregisterWebPushDevice(vars: UnregisterWebPushDeviceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<UnregisterWebPushDeviceData>>;
+
+/** Generated Node Admin SDK operation action function for the 'WebPushDevicesForMembers' Query. Allow users to execute without passing in DataConnect. */
+export function webPushDevicesForMembers(dc: DataConnect, vars: WebPushDevicesForMembersVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<WebPushDevicesForMembersData>>;
+/** Generated Node Admin SDK operation action function for the 'WebPushDevicesForMembers' Query. Allow users to pass in custom DataConnect instances. */
+export function webPushDevicesForMembers(vars: WebPushDevicesForMembersVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<WebPushDevicesForMembersData>>;
+
+/** Generated Node Admin SDK operation action function for the 'RemoveWebPushDevices' Mutation. Allow users to execute without passing in DataConnect. */
+export function removeWebPushDevices(dc: DataConnect, vars: RemoveWebPushDevicesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveWebPushDevicesData>>;
+/** Generated Node Admin SDK operation action function for the 'RemoveWebPushDevices' Mutation. Allow users to pass in custom DataConnect instances. */
+export function removeWebPushDevices(vars: RemoveWebPushDevicesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveWebPushDevicesData>>;
+
+/** Generated Node Admin SDK operation action function for the 'RemoveWebPushDevicesOfUser' Mutation. Allow users to execute without passing in DataConnect. */
+export function removeWebPushDevicesOfUser(dc: DataConnect, vars: RemoveWebPushDevicesOfUserVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveWebPushDevicesOfUserData>>;
+/** Generated Node Admin SDK operation action function for the 'RemoveWebPushDevicesOfUser' Mutation. Allow users to pass in custom DataConnect instances. */
+export function removeWebPushDevicesOfUser(vars: RemoveWebPushDevicesOfUserVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveWebPushDevicesOfUserData>>;
 

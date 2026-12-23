@@ -14,7 +14,7 @@ import { fixture as f } from "./fixtures/sql-connect-fixtures.mjs";
 // server on this computer. Run through `npm run test:video:e2e` with livekit-server in .tmp/livekit
 // (docs/VIDEO_CALLS.md#testing) or LIVEKIT_SERVER_BIN. Three browsers with Chrome's test camera and
 // microphone: a host, a colleague and a client without an account. Nothing leaves this computer.
-// VIDEO_E2E_PART=calls, =extras, =sound, =ring or =mobile runs one part on its own.
+// VIDEO_E2E_PART=calls, =extras, =sound, =ring, =push or =mobile runs one part on its own.
 // VIDEO_E2E_UNCONFIGURED=1 checks only what people see before LiveKit is connected.
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const workspace = process.env.ESTATEOS_E2E_WORKSPACE, executable = process.env.ESTATEOS_TEST_BROWSER, authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -64,7 +64,7 @@ if (!unconfigured) {
 }
 const server = capture(spawn(process.execPath, [join(root, "node_modules/next/dist/bin/next"), "dev", "--hostname", "127.0.0.1", "--port", String(port)], {cwd: root, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], env: {
   ...process.env, NEXT_TELEMETRY_DISABLED: "1", NODE_ENV: "test", __NEXT_PROCESSED_ENV: "true", ESTATEOS_NEXT_DIST_DIR: ".tmp/ai-e2e/next", ESTATEOS_TSCONFIG_PATH: ".tmp/ai-e2e/tsconfig.json",
-  APP_ORIGIN: origin, FIREBASE_PROJECT_ID: "demo-estateos-test", NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-estateos-test", NEXT_PUBLIC_FIREBASE_API_KEY: "demo-key", NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "127.0.0.1", NEXT_PUBLIC_FIREBASE_APP_ID: "demo-app",
+  APP_ORIGIN: origin, FIREBASE_PROJECT_ID: "demo-estateos-test", NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-estateos-test", NEXT_PUBLIC_FIREBASE_API_KEY: "demo-key", NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "127.0.0.1", NEXT_PUBLIC_FIREBASE_APP_ID: "1:123456789012:web:e2e0000000000000000000",
   RATE_LIMIT_BACKEND: "sql-connect", LIVEKIT_URL: unconfigured ? "" : `ws://127.0.0.1:${livePort}`, LIVEKIT_API_KEY: unconfigured ? "" : liveKey, LIVEKIT_API_SECRET: unconfigured ? "" : liveSecret,
 }}), data => { serverLog = (serverLog + data).slice(-30000); });
 function stop(child) {
@@ -99,7 +99,9 @@ function connect(url, onEvent) {
 async function person(control, devtools, name) {
   const {browserContextId} = await control.command("Target.createBrowserContext");
   const {targetId} = await control.command("Target.createTarget", {url: "about:blank", browserContextId, width: 1440, height: 900});
+  const extra = [];
   const {command} = await connect(`ws://127.0.0.1:${devtools}/devtools/page/${targetId}`, message => {
+    for (const listener of extra) listener(message);
     if (message.method === "Runtime.exceptionThrown") exceptions.push(`${name}: ${message.params.exceptionDetails.exception?.description ?? message.params.exceptionDetails.text}`);
     if (message.method === "Runtime.consoleAPICalled" && message.params.type === "error") { const text = message.params.args.map(arg => arg.value ?? arg.description ?? "").join(" "); if (/hydrat|did not match|unique "key"|Maximum update|validateDOMNesting|cannot be a (child|descendant)/i.test(text)) exceptions.push(`${name}: ${text.slice(0, 600)}`); }
     if (message.method === "Page.javascriptDialogOpening") void command("Page.handleJavaScriptDialog", {accept: true}).catch(() => {});
@@ -134,7 +136,7 @@ async function person(control, devtools, name) {
     await waitFor("!location.pathname.startsWith('/onboarding')", "the selected workspace", 240);
   };
   await viewport(1440, 900);
-  return {name, command, evaluate, waitFor, load, screenshot, click, type, api, signIn, viewport, theme: dark => command("Emulation.setEmulatedMedia", {features: [{name: "prefers-color-scheme", value: dark ? "dark" : "light"}]})};
+  return {name, browserContextId, onEvent: listener => extra.push(listener), command, evaluate, waitFor, load, screenshot, click, type, api, signIn, viewport, theme: dark => command("Emulation.setEmulatedMedia", {features: [{name: "prefers-color-scheme", value: dark ? "dark" : "light"}]})};
 }
 
 const STAGE = "document.querySelector('[data-testid=call-stage]')";
@@ -496,6 +498,52 @@ try {
     await callee.waitFor(`!${ringing}`, "the ring to stop when the caller hangs up", 25); await pause(1200);
     assert.ok(await callee.evaluate("window.__peak()") < 0.01, "the caller hanging up stops the ringtone");
     pass(`a call rings aloud in front (${front.toFixed(2)}) and in a background tab (${behind.toFixed(2)}), with one alert, and stops when declined or hung up`);
+  }
+  if (part === "all" || part === "push") {
+    // ------------------------------------------------ push: turning alerts on, and what the push worker shows for a real message
+    const phone = await person(control, devtools, "push-phone");
+    // Google's push and registration services are replaced: nothing leaves this computer.
+    await phone.command("Page.addScriptToEvaluateOnNewDocument", {source: `(()=>{const real=window.fetch;window.__google=[];window.fetch=(input,init)=>{const url=String(input?.url??input);if(!/googleapis\\.com/.test(url))return real(input,init);window.__google.push(url);const body=url.includes('installations')?{name:'projects/x/installations/y',fid:'cccccccccccccccccccccc',refreshToken:'refresh',authToken:{token:'a.b.c',expiresIn:'604800s'}}:{token:'e2e-push-token:APA91b-0123456789_abcdefghij'};return Promise.resolve(new Response(JSON.stringify(body),{status:200,headers:{'Content-Type':'application/json'}}));};
+      const key=n=>crypto.getRandomValues(new Uint8Array(n)).buffer,made={endpoint:'https://fcm.googleapis.com/fcm/send/e2e',options:{},getKey:n=>key(n==='auth'?16:65),unsubscribe:async()=>true,toJSON(){return {endpoint:this.endpoint};}};PushManager.prototype.subscribe=async()=>made;PushManager.prototype.getSubscription=async()=>made;
+      window.__hidden=sessionStorage.getItem('hidden')==='1';Object.defineProperty(document,'visibilityState',{get:()=>window.__hidden?'hidden':'visible'});})()`});
+    await control.command("Browser.grantPermissions", {origin, browserContextId: phone.browserContextId, permissions: ["notifications"]});
+    await phone.signIn("agent-a");
+    const alerts = "document.querySelector('main [data-testid=call-alerts]')";
+    await phone.viewport(390, 740, true);
+    await phone.load("/video", `${alerts}?.dataset.state==='off'`);
+    assert.deepEqual(await phone.evaluate("[...document.querySelectorAll('link[rel=manifest],link[rel=apple-touch-icon]')].map(e=>e.rel+' '+new URL(e.href).pathname).sort()"), ["apple-touch-icon /app-icons/apple-touch-icon.png", "manifest /estateos.webmanifest"]);
+    assert.equal(await phone.evaluate("(async()=>{const m=await (await fetch('/estateos.webmanifest')).json();const ok=await Promise.all(m.icons.map(async i=>(await fetch(i.src)).ok));return m.display==='standalone'&&ok.every(Boolean);})()"), true, "the app can be installed");
+    await phone.screenshot("push-off");
+    await phone.click("Turn on", alerts);
+    await phone.waitFor(`${alerts}?.dataset.state==='on'`, "alerts to be on", 60);
+    await phone.screenshot("push-on");
+    const devices = async () => (await sql("query { webPushDevices { membershipId token } }")).webPushDevices;
+    const same = (a, b) => a.replaceAll("-", "") === b.replaceAll("-", "");
+    let [device, ...more] = await devices();
+    assert.equal(more.length, 0); assert.ok(same(device.membershipId, f.memberAgentA));
+    await phone.load("/leads", "Boolean(document.querySelector('[data-testid=notification-bell]'))"); await pause(2500);
+    assert.equal((await devices()).length, 1, "another visit renews the same row");
+
+    // The push worker, with a message as FCM delivers it.
+    let registrationId;
+    phone.onEvent(message => { if (message.method === "ServiceWorker.workerRegistrationUpdated") registrationId = message.params.registrations.find(item => item.scopeURL === `${origin}/`)?.registrationId ?? registrationId; });
+    await phone.command("ServiceWorker.enable"); await until(() => registrationId, "the push worker's registration", 15);
+    const made = await owner.api("/api/video/calls", {requestId: randomUUID(), kind: "TEAM", title: "Secret client name", inviteeIds: [f.memberAgentA]}); assert.ok(made.status < 300, JSON.stringify(made.body));
+    const callId = made.body.data.id, push = () => phone.command("ServiceWorker.deliverPushMessage", {origin, registrationId, data: JSON.stringify({data: {kind: "call", callId, organizationId: f.orgA, from: "Local owner-a", ringUntil: new Date(Date.now() + 60_000).toISOString()}, priority: "high"})});
+    const titles = "navigator.serviceWorker.getRegistration('/').then(r=>r.getNotifications()).then(l=>l.map(n=>n.title))";
+    await push(); await phone.waitFor("Boolean(document.querySelector('[data-testid=incoming-call]'))", "the card at once", 6); await pause(1800);
+    assert.deepEqual(await phone.evaluate(titles), [], "EstateOS on the screen rings itself, without a second alert");
+    // A page without the EstateOS shell stands for a locked phone: nothing answers the push worker.
+    await phone.load("/privacy"); await push();
+    await phone.waitFor(`${titles}.then(l=>l.length===1&&l[0]==='Local owner-a is calling')`, "the alert", 15);
+    await pause(6500); assert.deepEqual(await phone.evaluate(titles), ["Local owner-a is calling"], "it keeps ringing");
+    await owner.api(`/api/video/calls/${callId}/end`, {});
+    await phone.waitFor(`${titles}.then(l=>l.length===0)`, "the alert to go when the caller hangs up", 15);
+    // Signing out forgets the device.
+    await phone.load("/video", `${alerts}?.dataset.state==='on'`); await until(async () => (await devices()).length === 1, "the device", 20);
+    assert.equal((await phone.api("/api/auth/logout", {})).status, 200);
+    assert.equal((await devices()).length, 0, "a signed-out device is no longer called");
+    pass("a device turns call alerts on, a push alerts it until the caller hangs up, an open EstateOS shows one alert, and signing out stops it");
   }
   if (part === "all" || part === "mobile") {
     // ------------------------------------------------ phones: nothing scrolls sideways; pages of past calls; the link card

@@ -49,7 +49,7 @@
     "test:automations": "node scripts/test-maps.mjs tests/automations.test.ts",
     "test:communications": "node scripts/test-maps.mjs tests/communications.test.ts tests/communication-providers.test.ts tests/call-intelligence.test.ts tests/voice-assistant.test.ts tests/meetings-workflows.test.ts tests/communication-simulator.test.ts",
     "test:ai-calls": "node scripts/test-maps.mjs tests/ai-calls.test.ts",
-    "test:video": "node scripts/test-maps.mjs tests/video-calls.test.ts",
+    "test:video": "node scripts/test-maps.mjs tests/video-calls.test.ts tests/push.test.ts",
     "test:video:e2e": "node scripts/test-ai-e2e.mjs video",
     "test:lead-ads": "node scripts/test-maps.mjs tests/lead-ads.test.ts",
     "test:dashboard": "node scripts/test-maps.mjs tests/dashboard-model.test.ts tests/search-model.test.ts",

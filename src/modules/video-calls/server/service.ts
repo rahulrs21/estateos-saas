@@ -10,6 +10,7 @@ import { RINGING_CALL_TITLE } from "@/modules/leads/distribution/notification-al
 import { formatLeadDate } from "@/modules/leads/format-date";
 import { mapWorkspaceDataError, WorkspaceError } from "@/modules/organizations/server/errors";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
+import { ringDevices } from "@/modules/push/server/service";
 import {
   afterEmpty, callMinutes, createCallSchema, decideGuestSchema, guestIdentity, guestLinkSchema, inviteSchema, inviteText, memberIdentity, moderateSchema, notesSchema,
   parseIdentity, PAST_PAGE, RING_SECONDS, roomName, updateCallSchema, UPCOMING_GRACE_MS, waitingGuests,
@@ -144,16 +145,19 @@ export async function createCall(context: Context, body: unknown) {
 /** Invites each colleague; a live call also rings. Returns how many could not be invited (the call itself stands). */
 async function invite(context: Context, call: {id: string; title: string; startsAt: string | null}, membershipIds: string[]) {
   const me = context.profile.displayName || "A colleague";
+  const ringUntil = call.startsAt ? null : new Date(Date.now() + RING_SECONDS * 1000).toISOString(), rung: string[] = [];
   let failed = 0;
   for (const membershipId of new Set(membershipIds.map(canonicalUuid))) {
     if (membershipId === canonicalUuid(context.membership.id)) continue;
     try {
       await asMember(context, "InviteToVideoCall", (dc, options) => sdk.inviteToVideoCall(dc, {
-        organizationId: context.organizationId, callId: call.id, membershipId, ringUntil: call.startsAt ? null : new Date(Date.now() + RING_SECONDS * 1000).toISOString(), notificationId: randomUUID(),
+        organizationId: context.organizationId, callId: call.id, membershipId, ringUntil, notificationId: randomUUID(),
         notificationTitle: call.startsAt ? "Invited to a video call" : RINGING_CALL_TITLE, notificationBody: `${me}: ${call.title}${call.startsAt ? `, ${formatLeadDate(call.startsAt, true)} (Dubai time)` : ""}`.slice(0, 500),
       }, options));
+      rung.push(membershipId);
     } catch (error) { failed++; if (!(error instanceof WorkspaceError) || error.status >= 500) console.warn(JSON.stringify({event: "video.invite_failed", code: error instanceof WorkspaceError ? error.code : "UNKNOWN"})); }
   }
+  if (ringUntil) await ringDevices(rung, {organizationId: canonicalUuid(context.organizationId), callId: canonicalUuid(call.id), from: me, ringUntil});
   return failed;
 }
 

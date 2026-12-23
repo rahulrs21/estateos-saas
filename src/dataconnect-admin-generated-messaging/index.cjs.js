@@ -2007,3 +2007,38 @@ function finishVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
 }
 exports.finishVideoCall = finishVideoCall;
 
+function registerWebPushDevice(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('RegisterWebPushDevice', inputVars, inputOpts);
+}
+exports.registerWebPushDevice = registerWebPushDevice;
+
+function unregisterWebPushDevice(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('UnregisterWebPushDevice', inputVars, inputOpts);
+}
+exports.unregisterWebPushDevice = unregisterWebPushDevice;
+
+function webPushDevicesForMembers(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('WebPushDevicesForMembers', inputVars, inputOpts);
+}
+exports.webPushDevicesForMembers = webPushDevicesForMembers;
+
+function removeWebPushDevices(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('RemoveWebPushDevices', inputVars, inputOpts);
+}
+exports.removeWebPushDevices = removeWebPushDevices;
+
+function removeWebPushDevicesOfUser(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('RemoveWebPushDevicesOfUser', inputVars, inputOpts);
+}
+exports.removeWebPushDevicesOfUser = removeWebPushDevicesOfUser;
+

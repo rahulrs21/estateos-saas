@@ -25,6 +25,7 @@ import {registerInboxCases} from "./sql-connect-inbox.cases.mjs";
 import {registerLeadAdsCases} from "./sql-connect-lead-ads.cases.mjs";
 import {registerAiCallCases} from "./sql-connect-ai-calls.cases.mjs";
 import {registerVideoCallCases} from "./sql-connect-video-calls.cases.mjs";
+import {registerWebPushCases} from "./sql-connect-web-push.cases.mjs";
 
 // This harness refuses production, non-loopback hosts and non-demo project IDs.
 // Only fixture setup and deliberate FK-constraint probes use privileged access.
@@ -94,6 +95,7 @@ describe("SQL Connect tenant and authorization integration", { concurrency: fals
   registerLeadAdsCases({sdk,run,forbidden,dc});
   registerAiCallCases({sdk,run,forbidden,dc});
   registerVideoCallCases({sdk,run,forbidden,dc});
+  registerWebPushCases({sdk,run,forbidden,dc});
   before(async () => { await seedLocalDatabase(dc); });
   after(async () => { for (const app of apps) await deleteApp(app); });
 
