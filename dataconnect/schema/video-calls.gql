@@ -1,0 +1,78 @@
+# Video calls (docs/VIDEO_CALLS.md): calls EstateOS hosts itself on LiveKit. TEAM calls are private to the host and
+# the colleagues invited; CLIENT calls may be linked to a lead or contact and can have guests who join from a signed
+# link without an account. Audio, video and chat are never stored. SQL Connect cannot reorder enum values: add at the end.
+
+enum VideoCallKind { TEAM CLIENT }
+enum VideoCallStatus { SCHEDULED LIVE ENDED CANCELLED }
+enum VideoCallInviteStatus { INVITED JOINED DECLINED }
+enum VideoCallGuestStatus { WAITING ADMITTED DENIED REMOVED }
+
+type VideoCall @table(key: ["organization", "id"])
+  @index(fields: ["id"])
+  @index(fields: ["organizationId", "status", "startsAt"])
+  @index(fields: ["organizationId", "leadId", "startsAt"])
+  @index(fields: ["organizationId", "contactId", "startsAt"])
+  @index(fields: ["organizationId", "hostMembershipId", "startsAt"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  kind: VideoCallKind!
+  title: String! @col(dataType: "varchar(160)")
+  hostMembershipId: UUID!
+  hostMembership: Membership! @ref(fields: ["organizationId", "hostMembershipId"], references: ["organizationId", "id"], constraintName: "video_call_host_fkey")
+  leadId: UUID
+  lead: Lead @ref(fields: ["organizationId", "leadId"], references: ["organizationId", "id"], constraintName: "video_call_lead_fkey")
+  contactId: UUID
+  contact: Contact @ref(fields: ["organizationId", "contactId"], references: ["organizationId", "id"], constraintName: "video_call_contact_fkey")
+  status: VideoCallStatus!
+  # Planned for a time (true), or started at once (false: startsAt is when it was started).
+  scheduled: Boolean!
+  startsAt: Timestamp!
+  durationMinutes: Int! @default(value: 30)
+  agenda: String @col(dataType: "varchar(2000)")
+  notes: String @col(dataType: "varchar(8000)")
+  # The client link. It is derived from the server's key and this version, never stored; a new version replaces it.
+  guestAccess: Boolean! @default(value: false)
+  guestLinkVersion: Int! @default(value: 1)
+  waitingRoom: Boolean! @default(value: true)
+  startedAt: Timestamp
+  endedAt: Timestamp
+  revision: Int! @default(value: 1)
+  createdBy: UserProfile!
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# Colleagues invited to a call. While ringUntil is ahead, the call rings in their workspace.
+type VideoCallInvitee @table(key: ["organization", "callId", "membershipId"])
+  @index(fields: ["organizationId", "membershipId", "ringUntil"]) {
+  organizationId: UUID!
+  organization: Organization!
+  callId: UUID!
+  call: VideoCall! @ref(fields: ["organizationId", "callId"], references: ["organizationId", "id"], constraintName: "video_call_invitee_call_fkey")
+  membershipId: UUID!
+  membership: Membership! @ref(fields: ["organizationId", "membershipId"], references: ["organizationId", "id"], constraintName: "video_call_invitee_member_fkey")
+  status: VideoCallInviteStatus! @default(value: INVITED)
+  ringUntil: Timestamp
+  joinedAt: Timestamp
+  leftAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# People who joined from the client link. Only the name they typed is kept.
+type VideoCallGuest @table(key: ["organization", "id"])
+  @index(fields: ["organizationId", "callId", "status", "createdAt"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  callId: UUID!
+  call: VideoCall! @ref(fields: ["organizationId", "callId"], references: ["organizationId", "id"], constraintName: "video_call_guest_call_fkey")
+  displayName: String! @col(dataType: "varchar(60)")
+  status: VideoCallGuestStatus! @default(value: WAITING)
+  decidedBy: UserProfile
+  # Refreshed while the guest's page is open, so a guest who gave up leaves the waiting list.
+  lastSeenAt: Timestamp! @default(expr: "request.time")
+  joinedAt: Timestamp
+  leftAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+}

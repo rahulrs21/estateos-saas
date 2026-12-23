@@ -139,6 +139,11 @@ export const ActivityKind = {
   AI_CALL_COMPLETED: "AI_CALL_COMPLETED",
   AI_CALL_SKIPPED: "AI_CALL_SKIPPED",
   LEAD_REQUIREMENT_SUGGESTION_DECIDED: "LEAD_REQUIREMENT_SUGGESTION_DECIDED",
+  VIDEO_CALL_CREATED: "VIDEO_CALL_CREATED",
+  VIDEO_CALL_STARTED: "VIDEO_CALL_STARTED",
+  VIDEO_CALL_ENDED: "VIDEO_CALL_ENDED",
+  VIDEO_CALL_UPDATED: "VIDEO_CALL_UPDATED",
+  VIDEO_CALL_GUEST_DECIDED: "VIDEO_CALL_GUEST_DECIDED",
 }
 
 export const AdPlatform = {
@@ -300,6 +305,7 @@ export const AuditTargetType = {
   AD_PLATFORM_ACCOUNT: "AD_PLATFORM_ACCOUNT",
   AI_CALL_SETTINGS: "AI_CALL_SETTINGS",
   AI_CALL_JOB: "AI_CALL_JOB",
+  VIDEO_CALL: "VIDEO_CALL",
 }
 
 export const AutomationApprovalStatus = {
@@ -409,13 +415,6 @@ export const CallType = {
   INBOUND_ENQUIRY: "INBOUND_ENQUIRY",
 }
 
-export const CampaignSpendSource = {
-  MANUAL: "MANUAL",
-  META: "META",
-  GOOGLE: "GOOGLE",
-  TIKTOK: "TIKTOK",
-}
-
 export const CampaignStatus = {
   ACTIVE: "ACTIVE",
   PAUSED: "PAUSED",
@@ -493,6 +492,7 @@ export const InAppNotificationType = {
   INBOX_MESSAGE: "INBOX_MESSAGE",
   INBOX_ASSIGNED: "INBOX_ASSIGNED",
   AI_CALL: "AI_CALL",
+  VIDEO_CALL: "VIDEO_CALL",
 }
 
 export const InboxChannel = {
@@ -802,12 +802,6 @@ export const PendingEnquiryStatus = {
   DISMISSED: "DISMISSED",
 }
 
-export const PipelineStageType = {
-  OPEN: "OPEN",
-  WON: "WON",
-  LOST: "LOST",
-}
-
 export const PortalConnectionStatus = {
   NOT_CONFIGURED: "NOT_CONFIGURED",
   PENDING_APPROVAL: "PENDING_APPROVAL",
@@ -846,19 +840,6 @@ export const PropertyType = {
   OFFICE: "OFFICE",
   RETAIL: "RETAIL",
   WAREHOUSE: "WAREHOUSE",
-}
-
-export const PublicationAction = {
-  VALIDATE: "VALIDATE",
-  PUBLISH: "PUBLISH",
-  UPDATE: "UPDATE",
-  REMOVE: "REMOVE",
-}
-
-export const PublicationOutcome = {
-  SUCCEEDED: "SUCCEEDED",
-  FAILED: "FAILED",
-  SKIPPED: "SKIPPED",
 }
 
 export const RentalPeriod = {

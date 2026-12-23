@@ -1,7 +1,8 @@
 import { Retell, verify } from "retell-sdk";
 import type { CallStatus } from "../model";
 import { normalizeCallNumber } from "../phone";
-import { ProviderNotSupportedError, WebhookPayloadError, type AiCallRequest, type ProviderCallEvent, type TelephonyAdapter } from "./types";
+import { retellSipLineRequest } from "../../ai-calls/sip-line";
+import { ProviderNotSupportedError, ProviderRequestError, WebhookPayloadError, type AiCallRequest, type ProviderCallEvent, type SipLineRequest, type TelephonyAdapter } from "./types";
 
 /*
  * Retell AI (docs/TELEPHONY_PROVIDERS.md#retell). A voice agent platform, never
@@ -32,10 +33,20 @@ export function retellEndStatus(reason: string | undefined, answered: boolean): 
 }
 
 /** The parts of a call_analyzed payload the AI calling agent reads (never the transcript or recording URLs). */
+/**
+ * Whether the person on the line said anything, from Retell's transcript turns. Only this yes/no is
+ * kept: the transcript itself is never stored. Null when Retell sent no transcript.
+ */
+function callerSpoke(call: Record<string, unknown>): boolean | null {
+  const turns = Array.isArray(call.transcript_object) ? call.transcript_object as Array<Record<string, unknown>> : null;
+  if (!turns) return null;
+  return turns.some(turn => turn?.role === "user" && typeof turn.content === "string" && turn.content.trim().length > 0);
+}
+
 function retellAnalysis(call: Record<string, unknown>): Record<string, unknown> {
   const analysis = call.call_analysis && typeof call.call_analysis === "object" ? call.call_analysis as Record<string, unknown> : {};
   return {
-    call_status: call.call_status ?? null, disconnection_reason: call.disconnection_reason ?? null, duration_ms: call.duration_ms ?? null,
+    call_status: call.call_status ?? null, disconnection_reason: call.disconnection_reason ?? null, duration_ms: call.duration_ms ?? null, caller_spoke: callerSpoke(call),
     call_summary: analysis.call_summary ?? null, in_voicemail: analysis.in_voicemail ?? null,
     custom_analysis_data: analysis.custom_analysis_data && typeof analysis.custom_analysis_data === "object" ? analysis.custom_analysis_data : {},
     metadata: call.metadata && typeof call.metadata === "object" ? call.metadata : {},
@@ -117,4 +128,47 @@ export const retellAdapter: TelephonyAdapter = {
     if (typeof call.call_id !== "string" || !/^[A-Za-z0-9_-]{6,80}$/.test(call.call_id)) throw new WebhookPayloadError("Retell did not return a call ID.");
     return {providerCallId: call.call_id};
   },
+
+  async connectSipLine(account, apiKey, request: SipLineRequest) {
+    const agentId = account.externalAccountId ?? "";
+    if (!AGENT_ID.test(agentId)) throw new ProviderNotSupportedError("connecting a line without a Retell agent ID");
+    const body = retellSipLineRequest({...request, registered: true}, agentId, request.nickname);
+    const client = new Retell({apiKey});
+    try {
+      await client.phoneNumber.import(body);
+      return {created: true};
+    } catch (error) {
+      const status = retellStatus(error);
+      // Already connected to this account: update the line's server, login and agent instead.
+      if (status !== 409 && !/already exist/i.test(error instanceof Error ? error.message : "")) throw asRequestError(error);
+      try {
+        await client.phoneNumber.update(request.phoneNumber, {
+          termination_uri: body.termination_uri, auth_username: body.sip_trunk_auth_username, auth_password: body.sip_trunk_auth_password,
+          transport: body.transport, nickname: body.nickname, outbound_agents: body.outbound_agents, allowed_outbound_country_list: body.allowed_outbound_country_list,
+        });
+        return {created: false};
+      } catch (updateError) {
+        // Not on this account (for example another Retell workspace holds it): report the first refusal.
+        if (retellStatus(updateError) === 404) throw asRequestError(error);
+        throw asRequestError(updateError);
+      }
+    }
+  },
+
+  async removeNumber(apiKey, phoneNumber) {
+    try { await new Retell({apiKey}).phoneNumber.delete(phoneNumber); }
+    catch (error) { throw asRequestError(error); }
+  },
 };
+
+function retellStatus(error: unknown): number | undefined {
+  const status = (error as {status?: unknown} | null)?.status;
+  return typeof status === "number" ? status : undefined;
+}
+
+/** Retell's error without its request details (which would include the SIP password). */
+function asRequestError(error: unknown): ProviderRequestError {
+  const raw = error instanceof Error ? error.message : "";
+  const message = (/"message"\s*:\s*"([^"]{1,300})"/.exec(raw)?.[1] ?? raw.replace(/^\d{3}\s*/, "")).slice(0, 300);
+  return new ProviderRequestError(retellStatus(error), message);
+}

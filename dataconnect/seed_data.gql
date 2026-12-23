@@ -4,6 +4,7 @@
 # their own step: one mutation can hold at most 50 deletes (PostgreSQL allows
 # 100 function arguments for the combined result).
 mutation ResetEstateOSWebsites @transaction {
+  webPushDevice_deleteMany(all: true)
   # AI calling (docs/AI_CALLING_AGENT_PLAN.md) references leads, call records, lines and connections.
   leadRequirementSuggestion_deleteMany(all: true)
   aiCallTestCall_deleteMany(all: true)
@@ -59,6 +60,10 @@ mutation ResetEstateOSWebsites @transaction {
 }
 
 mutation ResetEstateOS @transaction {
+  # Video calls (docs/VIDEO_CALLS.md) reference leads, contacts and memberships. This step is now at the 50-delete limit; both are almost full.
+  videoCallGuest_deleteMany(all: true)
+  videoCallInvitee_deleteMany(all: true)
+  videoCall_deleteMany(all: true)
   leadPriorityReview_deleteMany(all: true)
   aiSalesInsight_deleteMany(all: true)
   leadQualificationAssessment_deleteMany(all: true)

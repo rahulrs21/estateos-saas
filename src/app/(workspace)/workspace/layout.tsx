@@ -5,7 +5,14 @@ import { PageSkeleton } from "@/components/shared/page-skeleton";
 import { requireSession } from "@/lib/auth/session";
 import { requireCompanyWorkspace } from "@/modules/organizations/server/workspace";
 
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+// EstateOS can be added to a phone's home screen; iPhones allow notifications only then (docs/VIDEO_CALLS.md#push).
+// Only staff pages offer it: a client's call page and agencies' websites do not.
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+  manifest: "/estateos.webmanifest",
+  icons: { icon: "/icon.svg", apple: "/app-icons/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "EstateOS", statusBarStyle: "default" },
+};
 
 async function AuthenticatedWorkspace({ children }: { children: React.ReactNode }) {
   const user = await requireSession();

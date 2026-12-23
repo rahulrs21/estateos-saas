@@ -53,6 +53,8 @@ const apple = useAppleGlass();
 - Set `colorScheme` when the app's mode can differ from the phone's, or the glass is light on a dark screen.
 - `isInteractive` needs the touch to reach the glass. Ours lies behind a `PressScale`, which gives the feedback.
 - `GlassContainer spacing` merges separate glass views. Several buttons in one `AppleGlass` body need no container.
+- Text on Apple's glass can adapt to what lies behind it: `PlatformColor("labelColor")`, on glass lower than 65 pt
+  (from the README of `@callstack/liquid-glass`). Do not add that package: it draws the same glass as this one.
 
 ## NativeTabs (expo-router 58)
 

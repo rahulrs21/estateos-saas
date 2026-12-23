@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Communication settings", robots: { i
 async function AuthenticatedSettings() {
   const { activeCompany } = await requireCompanyWorkspace();
   return <div className="space-y-5">
-    <PageHeader eyebrow="Communications" title="Calling settings" description="Calling rules, the do-not-call list, calling providers and company lines. Live calling stays off until a provider is verified and an owner or administrator confirms the arrangements." />
+    <PageHeader eyebrow="Communications" title="Calling settings" description="AI follow-up calls for new leads, calling rules, providers, company lines and the do-not-call list. Real calls stay off until a provider is verified and an owner or administrator confirms the arrangements." />
     <CommunicationsTabs current="settings" role={activeCompany.role} />
     <CommunicationSettingsView organizationId={activeCompany.id} />
   </div>;

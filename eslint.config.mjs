@@ -22,6 +22,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // The Expo app has its own ESLint config and dependencies (npm run mobile:lint).
     "apps/**",
+    // Copied from node_modules by scripts/copy-video-effects.mjs
+    "public/video-effects/**",
   ]),
 ]);
 

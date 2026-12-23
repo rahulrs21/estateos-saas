@@ -5,9 +5,8 @@ import { getAuth, initializeAuth, inMemoryPersistence, signOut, type Auth } from
 
 let clientAuth: Auth | undefined;
 
-export function getFirebaseClientAuth(): Auth {
-  if (clientAuth) return clientAuth;
-
+/** The public web configuration; it identifies the project and is not a credential. */
+export function firebaseWebConfig() {
   // Explicit accesses are required for Next.js to inline public configuration.
   // Service-account credentials must never be added to this configuration.
   const config = {
@@ -20,7 +19,13 @@ export function getFirebaseClientAuth(): Auth {
   if (Object.values(config).some((value) => !value?.trim())) {
     throw new Error("AUTH_CONFIGURATION_MISSING");
   }
+  return config;
+}
 
+export function getFirebaseClientAuth(): Auth {
+  if (clientAuth) return clientAuth;
+
+  const config = firebaseWebConfig();
   const existing = getApps().find((app) => app.name === "estateos-web");
   clientAuth = existing
     ? getAuth(existing)

@@ -139,6 +139,11 @@ const ActivityKind = {
   AI_CALL_COMPLETED: "AI_CALL_COMPLETED",
   AI_CALL_SKIPPED: "AI_CALL_SKIPPED",
   LEAD_REQUIREMENT_SUGGESTION_DECIDED: "LEAD_REQUIREMENT_SUGGESTION_DECIDED",
+  VIDEO_CALL_CREATED: "VIDEO_CALL_CREATED",
+  VIDEO_CALL_STARTED: "VIDEO_CALL_STARTED",
+  VIDEO_CALL_ENDED: "VIDEO_CALL_ENDED",
+  VIDEO_CALL_UPDATED: "VIDEO_CALL_UPDATED",
+  VIDEO_CALL_GUEST_DECIDED: "VIDEO_CALL_GUEST_DECIDED",
 }
 exports.ActivityKind = ActivityKind;
 
@@ -315,6 +320,7 @@ const AuditTargetType = {
   AD_PLATFORM_ACCOUNT: "AD_PLATFORM_ACCOUNT",
   AI_CALL_SETTINGS: "AI_CALL_SETTINGS",
   AI_CALL_JOB: "AI_CALL_JOB",
+  VIDEO_CALL: "VIDEO_CALL",
 }
 exports.AuditTargetType = AuditTargetType;
 
@@ -437,14 +443,6 @@ const CallType = {
 }
 exports.CallType = CallType;
 
-const CampaignSpendSource = {
-  MANUAL: "MANUAL",
-  META: "META",
-  GOOGLE: "GOOGLE",
-  TIKTOK: "TIKTOK",
-}
-exports.CampaignSpendSource = CampaignSpendSource;
-
 const CampaignStatus = {
   ACTIVE: "ACTIVE",
   PAUSED: "PAUSED",
@@ -532,6 +530,7 @@ const InAppNotificationType = {
   INBOX_MESSAGE: "INBOX_MESSAGE",
   INBOX_ASSIGNED: "INBOX_ASSIGNED",
   AI_CALL: "AI_CALL",
+  VIDEO_CALL: "VIDEO_CALL",
 }
 exports.InAppNotificationType = InAppNotificationType;
 
@@ -884,13 +883,6 @@ const PendingEnquiryStatus = {
 }
 exports.PendingEnquiryStatus = PendingEnquiryStatus;
 
-const PipelineStageType = {
-  OPEN: "OPEN",
-  WON: "WON",
-  LOST: "LOST",
-}
-exports.PipelineStageType = PipelineStageType;
-
 const PortalConnectionStatus = {
   NOT_CONFIGURED: "NOT_CONFIGURED",
   PENDING_APPROVAL: "PENDING_APPROVAL",
@@ -935,21 +927,6 @@ const PropertyType = {
   WAREHOUSE: "WAREHOUSE",
 }
 exports.PropertyType = PropertyType;
-
-const PublicationAction = {
-  VALIDATE: "VALIDATE",
-  PUBLISH: "PUBLISH",
-  UPDATE: "UPDATE",
-  REMOVE: "REMOVE",
-}
-exports.PublicationAction = PublicationAction;
-
-const PublicationOutcome = {
-  SUCCEEDED: "SUCCEEDED",
-  FAILED: "FAILED",
-  SKIPPED: "SKIPPED",
-}
-exports.PublicationOutcome = PublicationOutcome;
 
 const RentalPeriod = {
   MONTHLY: "MONTHLY",

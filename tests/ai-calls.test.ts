@@ -4,10 +4,10 @@ import { DEFAULT_RULES, type CommunicationRules } from "../src/modules/communica
 import { analysisFromProvider } from "../src/modules/ai-calls/analysis";
 import { aiCallBlocker, decideAiCall, type AiCallFacts } from "../src/modules/ai-calls/eligibility";
 import { AI_CALL_LIVE_ATTESTATION, aiCallSetupSteps, DEFAULT_AI_CALL_SETTINGS, isLiveAttested, settingsFrom, type AiCallSetupFacts } from "../src/modules/ai-calls/model";
-import { RETELL_AGENT_PROMPT, RETELL_AGENT_SETTINGS, RETELL_POST_CALL_FIELDS } from "../src/modules/ai-calls/retell-prompt";
+import { RETELL_AGENT_PROMPT, RETELL_AGENT_SETTINGS, RETELL_END_CALL_DESCRIPTION, RETELL_POST_CALL_FIELDS } from "../src/modules/ai-calls/retell-prompt";
 import { planOutcome } from "../src/modules/ai-calls/outcomes";
 import {
-  normalizeBedrooms, normalizePropertyType, normalizeTransactionType, parseBudget, planRequirementWrites, requirementsFromAnalysis, suggestionValue,
+  describeRequirements, normalizeBedrooms, normalizePropertyType, normalizeTransactionType, parseBudget, planRequirementWrites, requirementsFromAnalysis, suggestionValue,
   type LeadRequirementValues,
 } from "../src/modules/ai-calls/requirements";
 import { aiCallWindow, checkCallbackTime, firstAttemptDue, isWithinAiCallHours, nextAiCallTime } from "../src/modules/ai-calls/schedule";
@@ -295,7 +295,7 @@ test("the AI calling checklist ticks each step and is ready only when all are do
 test("the Retell agent prompt keeps the call short and keeps every safety rule", () => {
   for (const rule of ["you are an AI assistant", "Never quote prices", "not to be called", "speak to a person", "not the person you asked for"]) assert.ok(RETELL_AGENT_PROMPT.includes(rule), rule);
   assert.match(RETELL_AGENT_PROMPT, /under three minutes/);
-  for (const variable of ["{{agency_name}}", "{{first_name}}", "{{agent_name}}", "{{current_time_local}}", "{{calling_hours}}", "{{known_location}}", "{{known_bedrooms}}", "{{known_budget}}"]) {
+  for (const variable of ["{{agency_name}}", "{{first_name}}", "{{agent_reference}}", "{{current_time_local}}", "{{calling_hours}}", "{{known_location}}", "{{known_bedrooms}}", "{{known_budget}}"]) {
     assert.ok(RETELL_AGENT_PROMPT.includes(variable), variable);
   }
   assert.equal(RETELL_AGENT_SETTINGS.find(item => item.name === "Maximum call duration")?.value, "3 minutes");
@@ -309,4 +309,190 @@ test("the Retell agent prompt keeps the call short and keeps every safety rule",
   const analysis = analysisFromProvider({call_status: "ended", disconnection_reason: "agent_hangup", duration_ms: 150_000, custom_analysis_data: answers});
   assert.equal(analysis.outcome, "REQUIREMENTS_CAPTURED");
   assert.deepEqual(analysis.requirements, {transactionType: "BUY", preferredLocation: "Dubai Marina", bedroomPreference: "2", budgetMin: 2_000_000, budgetMax: 3_000_000});
+});
+
+test("a misheard \"2 BHK\" (\"two PSK\") is bedrooms, never a project", () => {
+  // The 2026-12-21 UAE test call: Retell wrote "2 BHK" as "two PSK" and put "PSK" in project_mentioned.
+  assert.deepEqual(requirementsFromAnalysis({transaction_type: "buy", preferred_location: "Dubai Marina", project_mentioned: "two PSK"}),
+    {transactionType: "BUY", preferredLocation: "Dubai Marina", bedroomPreference: "2"});
+  assert.deepEqual(requirementsFromAnalysis({project_mentioned: "PSK"}), {}, "a lone mishearing is dropped");
+  for (const heard of ["2 BHK", "2 bhk", "2 B H K", "2 BSK", "2 PHK"]) assert.equal(requirementsFromAnalysis({project_mentioned: heard}).bedroomPreference, "2", heard);
+  assert.equal(requirementsFromAnalysis({bedrooms: "3", project_mentioned: "2 BHK"}).bedroomPreference, "3", "the bedrooms field wins");
+  assert.equal(normalizeBedrooms("two PSK"), "2");
+  assert.deepEqual(requirementsFromAnalysis({project_mentioned: "Marina Gate"}), {projectMentioned: "Marina Gate"}, "a real project name is kept");
+});
+
+test("what the client said is summed up in one line", () => {
+  assert.equal(describeRequirements({transactionType: "BUY", preferredLocation: "Dubai Marina", bedroomPreference: "2", propertyType: "APARTMENT", budgetMin: 2_000_000, budgetMax: 2_500_000}),
+    "Buy · Dubai Marina · 2 bedrooms · Apartment · AED 2M-2.5M");
+  assert.equal(describeRequirements({transactionType: "RENT", bedroomPreference: "1", budgetMax: 90_000}), "Rent · 1 bedroom · Up to AED 90K");
+  assert.equal(describeRequirements({bedroomPreference: "Studio", budgetMin: 800_000, budgetMax: 800_000, financing: "CASH"}), "Studio · AED 800K · Cash");
+  assert.equal(describeRequirements({}), "");
+});
+
+test("the agent's notification says what the client told the AI", () => {
+  const captured = planOutcome({now, attempt: 1, settings, rules, lead: emptyLead,
+    analysis: analysis({outcome: "REQUIREMENTS_CAPTURED", requirements: {transactionType: "BUY", preferredLocation: "Dubai Marina", bedroomPreference: "2"}})});
+  assert.equal(captured.notification.body, "The client said: Buy · Dubai Marina · 2 bedrooms.");
+  const differs = planOutcome({now, attempt: 1, settings, rules, lead: {...emptyLead, preferredLocation: "JVC"},
+    analysis: analysis({outcome: "REQUIREMENTS_CAPTURED", requirements: {preferredLocation: "Dubai Marina"}})});
+  assert.match(differs.notification.body, /The client said: Dubai Marina\. Some answers differ from the lead/);
+  const confused = planOutcome({now, attempt: 1, settings, rules, lead: emptyLead, analysis: analysis({outcome: "WANTS_PERSON"})});
+  assert.equal(confused.urgent, true);
+  assert.match(confused.notification.body, /Call the lead now/);
+  const callback = planOutcome({now, attempt: 1, settings, rules, lead: emptyLead,
+    analysis: analysis({outcome: "CALLBACK_REQUESTED", callbackText: "tomorrow", requirements: {preferredLocation: "JVC"}})});
+  assert.match(callback.notification.body, /The client said: JVC\./);
+  assert.ok(captured.notification.body.length <= 500);
+});
+
+test("the member who placed a test call is told what the AI captured", async () => {
+  const { testNotification } = await import("../src/modules/ai-calls/server/test-result");
+  assert.deepEqual(testNotification({call_status: "ended", disconnection_reason: "agent_hangup", duration_ms: 35_000,
+    custom_analysis_data: {outcome: "requirements_captured", transaction_type: "buy", preferred_location: "Dubai Marina", project_mentioned: "two PSK"}}),
+    {title: "AI test call: requirements captured", body: "The client said: Buy · Dubai Marina · 2 bedrooms."});
+  assert.equal(testNotification({call_status: "not_connected", disconnection_reason: "invalid_destination"}).title, "AI test call: call failed");
+});
+
+test("the prompt handles mishearings and hands over to the agent instead of hanging up", () => {
+  for (const text of ["BHK", "PSK", "two-bedroom", "will contact you shortly", "Never end the call because an answer was unexpected", "ask them to confirm"]) {
+    assert.ok(RETELL_AGENT_PROMPT.includes(text), text);
+  }
+  assert.match(RETELL_END_CALL_DESCRIPTION, /Never use it while a question is waiting/);
+  assert.match(RETELL_AGENT_SETTINGS.find(item => item.name === "Boosted keywords")?.value ?? "", /BHK/);
+  assert.match(RETELL_POST_CALL_FIELDS.find(field => field.name === "project_mentioned")?.type ?? "", /Never bedroom words/);
+  assert.match(RETELL_POST_CALL_FIELDS.find(field => field.name === "outcome")?.type ?? "", /could not follow the caller/);
+});
+
+test("a connected call where the client never spoke is no answer, so it is retried, never \"not interested\"", async () => {
+  const { retellAdapter } = await import("../src/modules/communications/providers/retell");
+  // The 2026-12-21 1:41 PM call: answered silently, ended on inactivity, and Retell's model labelled it not_interested.
+  const silent = (extra: Record<string, unknown> = {}) => JSON.stringify({event: "call_analyzed", call: {
+    call_id: "call_silent1", call_type: "phone_call", agent_id: "agent_xyz789", direction: "outbound", call_status: "ended", disconnection_reason: "inactivity",
+    start_timestamp: 1_764_590_000_000, end_timestamp: 1_764_590_040_000, duration_ms: 40_000,
+    transcript_object: [{role: "agent", content: "Hi, this is the virtual assistant."}, {role: "agent", content: "Faza, is now a good time?"}],
+    call_analysis: {call_summary: "The user did not respond.", custom_analysis_data: {outcome: "not_interested", summary: "The user did not respond."}}, ...extra,
+  }});
+  const parse = (body: string) => retellAdapter.parseWebhook({rawBody: body, contentType: "application/json", signature: null, url: "https://app.example.test/x"})[0];
+  const event = parse(silent());
+  assert.equal(event.analysis?.caller_spoke, false);
+  assert.equal(JSON.stringify(event.analysis).includes("good time"), false, "only the yes/no is kept, never the words");
+  assert.equal(analysisFromProvider(event.analysis ?? {}).outcome, "NO_ANSWER");
+  const plan = planOutcome({now, attempt: 1, settings, rules, lead: emptyLead, analysis: analysisFromProvider(event.analysis ?? {})});
+  assert.ok(plan.retryAt, "the AI tries again");
+  assert.equal(plan.suppression, null, "the number is not put on any do-not-call list");
+
+  // A caller who did speak keeps the AI's outcome.
+  const spoke = parse(silent({transcript_object: [{role: "agent", content: "Hi"}, {role: "user", content: "Not interested, thanks."}], disconnection_reason: "agent_hangup"}));
+  assert.equal(spoke.analysis?.caller_spoke, true);
+  assert.equal(analysisFromProvider(spoke.analysis ?? {}).outcome, "NOT_INTERESTED");
+  // No transcript at all: an inactivity ending with nothing captured is still no answer.
+  assert.equal(analysisFromProvider({call_status: "ended", disconnection_reason: "inactivity", custom_analysis_data: {outcome: "not_interested"}}).outcome, "NO_ANSWER");
+  assert.equal(analysisFromProvider({call_status: "ended", disconnection_reason: "inactivity", caller_spoke: true, custom_analysis_data: {outcome: "not_interested"}}).outcome, "NOT_INTERESTED");
+});
+
+test("the call opens with a greeting, the client's name and the company, and names the agent clearly", async () => {
+  const { agentReference, buildOpeningLine, DEFAULT_OPENING_LINE, LEGACY_OPENING_LINE, namingVariables, spokenAgencyName, timeGreeting } = await import("../src/modules/ai-calls/opening");
+  assert.equal(spokenAgencyName("Demo Realty (Sample Data)"), "Demo Realty", "bracketed notes are not read out");
+  assert.equal(timeGreeting(dubai("2026-12-21T09:30:00"), "Asia/Dubai"), "Good morning");
+  assert.equal(timeGreeting(dubai("2026-12-21T13:41:00"), "Asia/Dubai"), "Good afternoon");
+  assert.equal(timeGreeting(dubai("2026-12-21T18:05:00"), "Asia/Dubai"), "Good evening");
+  assert.equal(agentReference("Sara", "Demo Realty"), "our agent Sara from Demo Realty");
+  assert.equal(agentReference("", "Demo Realty"), "one of our agents from Demo Realty");
+  const values = {greeting: "Good afternoon", firstName: "Rahul", agency: "Demo Realty", agentName: "Sara"};
+  assert.equal(buildOpeningLine(DEFAULT_OPENING_LINE, values), "Good afternoon Rahul, this is the virtual assistant, an AI, calling from Demo Realty about the property enquiry you sent us.");
+  assert.equal(buildOpeningLine(DEFAULT_OPENING_LINE, {...values, firstName: ""}), "Good afternoon, this is the virtual assistant, an AI, calling from Demo Realty about the property enquiry you sent us.", "no stray space before the comma");
+  assert.equal(buildOpeningLine(LEGACY_OPENING_LINE, values), buildOpeningLine(DEFAULT_OPENING_LINE, values), "the first default text gets the new opening");
+  assert.equal(buildOpeningLine("Hello {{first_name}}, I am an AI assistant for {{agency_name}}. {{agent_name}} asked me to call.", values), "Hello Rahul, I am an AI assistant for Demo Realty. Sara asked me to call.");
+  const sent = namingVariables({now: dubai("2026-12-21T13:41:00"), timeZone: "Asia/Dubai", organizationName: "Demo Realty (Sample Data)", clientFirstName: "Faza", agentFirstName: "Sara", openingLine: LEGACY_OPENING_LINE});
+  assert.deepEqual(sent, {greeting: "Good afternoon", agency_name: "Demo Realty", agent_name: "Sara", agent_reference: "our agent Sara from Demo Realty",
+    disclosure: "Good afternoon Faza, this is the virtual assistant, an AI, calling from Demo Realty about the property enquiry you sent us."});
+  assert.equal(settingsFrom({disclosureText: LEGACY_OPENING_LINE}).disclosureText, DEFAULT_OPENING_LINE);
+  assert.ok(/\bAI\b/.test(DEFAULT_OPENING_LINE), "the default still says it is an AI");
+  assert.match(RETELL_AGENT_PROMPT, /Our agent Sara from \{\{agency_name\}\} will contact you shortly/);
+});
+
+test("connecting a UAE SIP line: numbers, server addresses and the confirmation are checked", async () => {
+  const { normalizeSipServer, normalizeUaeLineNumber, sipLineSchema } = await import("../src/modules/ai-calls/sip-line");
+  assert.equal(normalizeUaeLineNumber("+971 4 123 4567"), "+97141234567");
+  assert.equal(normalizeUaeLineNumber("+971 50 332 4868"), "+971503324868");
+  assert.equal(normalizeUaeLineNumber("+1 865 464 9083"), null, "the calling line must be a UAE number");
+  for (const [given, expected] of [["sip.du.ae", "sip.du.ae"], ["SIP:Trunk.Example.ae:5060", "trunk.example.ae:5060"], ["sips:user@sip.example.ae;transport=tls", "sip.example.ae"],
+    ["185.12.34.56:5061", "185.12.34.56:5061"]] as const) assert.equal(normalizeSipServer(given), expected, given);
+  for (const bad of ["localhost", "10.0.0.5", "192.168.1.10:5060", "127.0.0.1", "172.20.1.1", "sip.example.ae:70000", "not a host", "1234", "pbx.local", "999.1.1.1"]) {
+    assert.equal(normalizeSipServer(bad), null, bad);
+  }
+  const valid = {phoneNumber: "+971 4 123 4567", sipServer: "sip.example.ae", username: "acme", password: " p@ss word ", registered: true};
+  const parsed = sipLineSchema.parse(valid);
+  assert.deepEqual(parsed, {phoneNumber: "+97141234567", sipServer: "sip.example.ae", username: "acme", password: " p@ss word ", transport: "TCP", registered: true}, "the password is kept exactly as typed");
+  assert.equal(sipLineSchema.safeParse({...valid, registered: false}).success, false, "the company must confirm the number is registered to it");
+  assert.equal(sipLineSchema.safeParse({...valid, phoneNumber: "+18654649083"}).success, false);
+  assert.equal(sipLineSchema.safeParse({...valid, username: "two words"}).success, false);
+  assert.equal(sipLineSchema.safeParse({...valid, transport: "WS"}).success, false);
+  assert.equal(sipLineSchema.safeParse({...valid, extra: 1}).success, false, "unknown fields are refused");
+});
+
+test("the Retell request binds the company agent and UAE-only calls; errors never show the password", async () => {
+  const { retellSipLineRequest, sipLineFailure, sipLineSchema } = await import("../src/modules/ai-calls/sip-line");
+  const input = sipLineSchema.parse({phoneNumber: "+97141234567", sipServer: "sip.example.ae", username: "acme", password: "Secr3t!", transport: "TLS", registered: true});
+  assert.deepEqual(retellSipLineRequest(input, "agent_abc123", "EstateOS · Demo Realty"), {
+    phone_number: "+97141234567", termination_uri: "sip.example.ae", sip_trunk_auth_username: "acme", sip_trunk_auth_password: "Secr3t!", transport: "TLS",
+    nickname: "EstateOS · Demo Realty", outbound_agents: [{agent_id: "agent_abc123", weight: 1}], allowed_outbound_country_list: ["AE"],
+  });
+  assert.equal(sipLineFailure(400, "Phone number already exists.", "x").reason, "ALREADY_ELSEWHERE");
+  assert.equal(sipLineFailure(401, "bad key", "x").reason, "NOT_AUTHORIZED");
+  assert.equal(sipLineFailure(undefined, "socket hang up", "x").reason, "UNAVAILABLE");
+  const rejected = sipLineFailure(422, "Invalid termination_uri for password Secr3t!", "Secr3t!");
+  assert.equal(rejected.reason, "REJECTED");
+  assert.equal(rejected.message.includes("Secr3t!"), false, "a provider message echoing the password is masked");
+});
+
+test("the Retell adapter imports a new line, updates one it already holds, and reports another account's number", async () => {
+  const { retellAdapter } = await import("../src/modules/communications/providers/retell");
+  const { ProviderRequestError } = await import("../src/modules/communications/providers/types");
+  const original = globalThis.fetch;
+  const seen: Array<{method: string; path: string; body: Record<string, unknown> | null}> = [];
+  const respond = (handler: (method: string, path: string) => {status: number; body: unknown}) => {
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+      const method = init?.method ?? "GET";
+      seen.push({method, path: url.pathname, body: init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : null});
+      const {status, body} = handler(method, url.pathname);
+      return new Response(JSON.stringify(body), {status, headers: {"content-type": "application/json"}});
+    }) as typeof fetch;
+  };
+  const request = {phoneNumber: "+97141234567", sipServer: "sip.example.ae", username: "acme", password: "Secr3t!", transport: "TCP" as const, nickname: "EstateOS · Demo Realty"};
+  const account = {externalAccountId: "agent_abc123"};
+  try {
+    respond(() => ({status: 201, body: {phone_number: "+97141234567"}}));
+    assert.deepEqual(await retellAdapter.connectSipLine!(account, "key_test", request), {created: true});
+    assert.equal(seen.at(-1)?.path, "/import-phone-number");
+    assert.equal(seen.at(-1)?.body?.sip_trunk_auth_password, "Secr3t!");
+
+    // Already on this Retell account: the line's server, login and agent are updated instead.
+    seen.length = 0;
+    respond((method, path) => path === "/import-phone-number" ? {status: 400, body: {message: "Phone number already exists."}} : {status: 200, body: {phone_number: "+97141234567"}});
+    assert.deepEqual(await retellAdapter.connectSipLine!(account, "key_test", request), {created: false});
+    const update = seen.find(item => item.method === "PATCH");
+    assert.ok(update && update.path.startsWith("/update-phone-number/"), JSON.stringify(seen.map(item => item.path)));
+    assert.equal(update.body?.auth_password, "Secr3t!");
+    assert.deepEqual(update.body?.outbound_agents, [{agent_id: "agent_abc123", weight: 1}]);
+
+    // Held by another Retell account or workspace: the first refusal is reported, without the password.
+    respond((method, path) => path === "/import-phone-number" ? {status: 400, body: {message: "Phone number already exists."}} : {status: 404, body: {message: "Not found"}});
+    await assert.rejects(retellAdapter.connectSipLine!(account, "key_test", request), (error: unknown) =>
+      error instanceof ProviderRequestError && error.status === 400 && /already exists/.test(error.message) && !error.message.includes("Secr3t!"));
+    await assert.rejects(retellAdapter.connectSipLine!({externalAccountId: null}, "key_test", request), /agent ID/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("a Twilio SIP address is refused for a UAE line, with the reason", async () => {
+  const { isTwilioSipServer, sipLineSchema, TWILIO_SIP_MESSAGE } = await import("../src/modules/ai-calls/sip-line");
+  for (const server of ["retell-faza-ai-connection.pstn.twilio.com", "sip:example.pstn.twilio.com:5060", "EXAMPLE.SIP.TWILIO.COM"]) assert.equal(isTwilioSipServer(server), true, server);
+  for (const server of ["sip.du.ae", "trunk.etisalat.ae:5060", "twilio.com.example.ae", "185.12.34.56"]) assert.equal(isTwilioSipServer(server), false, server);
+  const result = sipLineSchema.safeParse({phoneNumber: "+971503324868", sipServer: "retell-faza-ai-connection.pstn.twilio.com", username: "u", password: "p", registered: true});
+  assert.equal(result.success, false);
+  assert.ok(!result.success && result.error.issues.some(issue => issue.message === TWILIO_SIP_MESSAGE && issue.path[0] === "sipServer"));
 });

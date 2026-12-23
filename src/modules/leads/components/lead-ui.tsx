@@ -22,8 +22,8 @@ export function LeadStatusBadge({ status }: { status: keyof typeof leadStatusLab
   return <Badge variant="outline" className={cn("gap-1.5 px-2.5 py-1 text-[11px] font-medium", statusClasses[status])}><span className="size-1.5 rounded-full bg-current" aria-hidden="true" />{leadStatusLabels[status]}</Badge>;
 }
 
-export const selectClassName = "h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-destructive";
-export const textareaClassName = "min-h-24 w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-destructive";
+export const selectClassName = "h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-base shadow-xs md:text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-destructive";
+export const textareaClassName = "min-h-24 w-full rounded-lg border border-input bg-background px-3 py-2.5 text-base shadow-xs md:text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-destructive";
 
 export function LeadField({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: ReactNode }) {
   return <div className="space-y-2"><Label htmlFor={id} className="text-xs font-medium">{label}</Label>{children}{error ? <p id={`${id}-message`} className="text-xs text-destructive">{error}</p> : hint ? <p id={`${id}-message`} className="text-xs leading-5 text-muted-foreground">{hint}</p> : null}</div>;

@@ -3,6 +3,7 @@ import "server-only";
 import { read, write } from "@/modules/communications/server/http";
 import { decideRequirementSuggestion, getLeadAiCall, markLeadHandling, simulateAiCallResult, startSimulatedCallNow } from "./lead";
 import { getAiCallSettingsView, saveAiCallSettings, setAiCallLiveAttestation } from "./settings";
+import { connectSipLine } from "./sip-line";
 import { checkRetellCall, placeAiTestCall } from "./test-call";
 
 /*
@@ -21,3 +22,4 @@ export const leadSimulateResponse = (request: Request, leadId: string) => write(
 export const leadSimulateStartResponse = (request: Request, leadId: string) => write(request, "ai_calls.lead.simulate_start", context => startSimulatedCallNow(context, leadId));
 export const aiTestCallResponse = (request: Request) => write(request, "ai_calls.test_call", placeAiTestCall);
 export const aiCheckCallResponse = (request: Request) => write(request, "ai_calls.check_call", checkRetellCall);
+export const aiSipLineResponse = (request: Request) => write(request, "ai_calls.sip_line", connectSipLine);

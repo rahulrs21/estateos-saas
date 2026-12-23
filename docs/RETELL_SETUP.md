@@ -57,10 +57,15 @@ Create an agent with **Retell LLM** (single prompt).
 | --- | --- |
 | Voice | A natural English voice (ElevenLabs or Cartesia). Listen to a few and choose a calm, professional one. |
 | Language | English |
-| Begin message | `{{disclosure}}` (EstateOS sends the company's opening line, which must say it is an AI) |
+| Begin message | `{{disclosure}}` (EstateOS sends the company's opening line, already filled in, for example "Good afternoon Rahul, this is the virtual assistant, an AI, calling from Demo Realty about the property enquiry you sent us." It must say it is an AI.) |
 | Who speaks first | The agent |
 | Backchannel | On (short "mm-hm" sounds make it sound natural) |
-| Interruption sensitivity | Default; lower it if the AI stops talking at background noise |
+| Interruption sensitivity | 0.6, so background noise does not cut the AI off |
+| Response wait time | Turn on **Dynamically adjust based on user input**, so the AI waits while the caller is still talking |
+| Transcription mode | Optimize for speed (accuracy adds about 1 second of delay per answer; boosted keywords and the prompt handle the mishearings) |
+| Denoising | Remove noise |
+| Boosted keywords | `BHK, bedroom, studio, apartment, villa, townhouse, penthouse, Dubai Marina, JVC, JLT, Downtown, Business Bay, Palm Jumeirah, Dubai Hills, Arabian Ranches, Damac Hills, AED, million, mortgage, off-plan` |
+| `end_call` function description | The text of `RETELL_END_CALL_DESCRIPTION` in `src/modules/ai-calls/retell-prompt.ts` (end only after goodbye, never while waiting for an answer) |
 | Voicemail detection | On, action **hang up** (no voicemail message in v1) |
 | End call after silence | 20 seconds |
 | Maximum call duration | 3 minutes |
@@ -71,34 +76,14 @@ Create an agent with **Retell LLM** (single prompt).
 
 The call is kept short: only buy, rent or invest; area; bedrooms; budget; or a callback time. It lasts under three minutes. The same text is in EstateOS under **Calling settings → AI calling agent → Retell agent setup**, with a **Copy prompt** button. The source is `src/modules/ai-calls/retell-prompt.ts`.
 
-Paste it, then adjust the wording if you want (keep the rules):
+Copy it from EstateOS (**Copy prompt**) or from the source file, and paste it as the agent's prompt. Keep the rules. The text is not repeated here so the two never drift apart.
 
-```
-You are a polite virtual assistant (an AI) calling on behalf of {{agency_name}}, a real estate agency in the UAE.
-You are calling {{first_name}} about the property enquiry they sent (project, if any: "{{project_name}}"). Their agent is {{agent_name}}.
-The local time now is {{current_time_local}}. Calls may be scheduled between {{calling_hours}}.
-
-Rules:
-- You already said you are an AI. If asked again, say yes, you are an AI assistant.
-- Never quote prices, availability, payment plans, or any facts about a property. Say the agent will cover those.
-- If they ask not to be called, say you will make sure nobody calls again, thank them and end the call.
-- If they want to speak to a person now, say {{agent_name}} will call them as soon as possible and end the call.
-- If they are not the person you asked for, apologise and end the call.
-- Keep the whole call under three minutes. Never push. Ask one short question at a time.
-
-Flow:
-1. Ask if now is a good time for one minute.
-2. If they are busy: ask what day and time suits them for a call from {{agent_name}}. Confirm it back, thank them and end the call.
-3. If now is fine, ask only what you do not know yet. Already known: location "{{known_location}}", bedrooms "{{known_bedrooms}}",
-   budget "{{known_budget}}", interest "{{property_interest}}".
-   - buying, renting or investing
-   - which area or community
-   - number of bedrooms
-   - budget
-   If they mention the property type (apartment, villa, townhouse...), note it, but do not ask.
-4. Say back what you heard in one sentence, say {{agent_name}} will call them with options, and ask when is a good time for that call.
-5. Thank them and end the call.
-```
+It covers, besides the short flow and the safety rules:
+- **Listening:** "BHK" means bedrooms, and speech recognition may write it as "PSK", "BSK" or "PHK" (the first UAE test call on 2026-12-21 lost "2 BHK" this way). Common Dubai areas are listed. Several answers in one sentence are all taken.
+- **Confirming:** when the AI is not sure what it heard, it says its best guess and asks the caller to confirm.
+- **Handing over:** if it cannot follow the caller, it says the agent will call them in a moment and ends the call with outcome `wants_person`. EstateOS then gives the agent an urgent follow-up.
+- **Ending:** never because an answer was unclear, and never while waiting for an answer.
+- **Names:** the agency and the agent are said clearly, always as `{{agent_reference}}` ("Our agent Sara from Demo Realty will contact you shortly"). The greeting and the client's name come first, in the opening line.
 
 ### Post-call analysis fields
 
@@ -106,20 +91,20 @@ Add these under **Post-Call Analysis**. The names must match exactly; EstateOS v
 
 | Name | Type | Description to give Retell |
 | --- | --- | --- |
-| `outcome` | Selector: `requirements_captured`, `callback_requested`, `not_interested`, `opted_out`, `wrong_number`, `wants_person` | The main result of the call |
+| `outcome` | Selector: `requirements_captured`, `callback_requested`, `not_interested`, `opted_out`, `wrong_number`, `wants_person` | The main result of the call. `wants_person` also when the AI could not follow the caller and promised a call from the agent. |
 | `callback_time` | Text | The callback date and time the lead agreed, in ISO 8601 with the UAE offset, for example 2026-12-02T16:30:00+04:00. Empty if none or unclear. |
 | `callback_time_text` | Text | The lead's own words for the callback time |
 | `transaction_type` | Selector: `buy`, `rent`, `invest` | |
 | `purpose` *(optional)* | Selector: `live`, `invest` | |
 | `preferred_location` | Text | The area or community they want |
 | `property_type` *(optional)* | Text | apartment, villa, townhouse, penthouse, plot, office, retail, warehouse or commercial |
-| `bedrooms` | Text | For example "studio", "2" or "2 or 3" |
+| `bedrooms` | Text | For example "studio", "2" or "2 or 3". "2 BHK" is 2; speech recognition may write BHK as PSK, BSK or PHK. |
 | `budget_text` | Text | The budget as they said it, for example "2 to 3 million" |
 | `budget_min`, `budget_max` | Number | The budget in AED, if clear |
 | `timeline` *(optional)* | Text | When they want to move or buy |
 | `financing` *(optional)* | Selector: `cash`, `mortgage` | |
-| `project_mentioned` *(optional)* | Text | A project or listing they named |
-| `summary` | Text | Two or three plain sentences for the agent |
+| `project_mentioned` *(optional)* | Text | Only a project or building name the caller clearly said. Never bedroom words such as BHK, PSK or BSK. |
+| `summary` | Text | Two or three plain sentences for the agent, including anything the AI could not understand |
 
 ## 4. In EstateOS
 
@@ -135,7 +120,7 @@ Add these under **Post-Call Analysis**. The names must match exactly; EstateOS v
 
 `from_number`, `to_number`, the agent ID, and:
 - `metadata`: the company, the job and the call record IDs. It is echoed back on webhooks but never trusted; EstateOS matches calls by its own records.
-- `retell_llm_dynamic_variables`: `first_name`, `agency_name`, `agent_name`, `project_name`, `property_interest`, `disclosure`, `current_time_local`, `calling_hours`, `known_location`, `known_property_type`, `known_bedrooms`, `known_budget`.
+- `retell_llm_dynamic_variables`: `first_name`, `agency_name` (spoken form, without bracketed notes), `agent_name`, `agent_reference` ("our agent Sara from Demo Realty"), `greeting` ("Good afternoon", by the company's local time), `project_name`, `property_interest`, `disclosure` (the company's opening line with `{{greeting}}`, `{{first_name}}`, `{{agency_name}}` and `{{agent_name}}` already filled), `current_time_local`, `calling_hours`, `known_location`, `known_property_type`, `known_bedrooms`, `known_budget`.
 
 No email address, notes or other customer data is sent.
 

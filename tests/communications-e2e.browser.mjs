@@ -317,6 +317,16 @@ try {
   assert.match(steps[0], /Add it under Providers/, "an open step says what to do");
   assert.match(await evaluate("document.body.innerText"), /Retell agent setup/);
   assert.ok(await evaluate("[...document.querySelectorAll('pre')].some(pre => pre.textContent.includes('under three minutes'))"), "the short prompt is on the page");
+  assert.match(await evaluate("document.body.innerText"), /No response in 30 minutes/, "the AI section explains when the call happens");
+  assert.match(await evaluate("document.body.innerText"), /Your calling line[\s\S]*AI calling is not set up for your company yet/, "without a verified AI connection the line card says to contact support");
+  assert.equal(await evaluate("[...document.querySelectorAll('button')].some(b => b.textContent.includes('Connect your UAE line'))"), false, "and offers no connect button");
+  await screenshot("ai-follow-up-calls");
+  await load("/communications/settings?section=ai-calls", "document.body.innerText.includes('No response in 30 minutes')", {width: 390, height: 844, mobile: true});
+  assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "the AI calling settings fit a phone screen without sideways scrolling");
+  await screenshot("ai-follow-up-calls-mobile");
+  await load("/communications/settings?section=rules", "!!document.querySelector('input[name=recordingEnabled]')");
+  await screenshot("calling-rules");
+  await load("/communications/settings", "Boolean(document.querySelector('[data-testid=ai-call-setup-steps]'))");
   await evaluate("document.querySelector('[data-testid=ai-call-setup-steps]').scrollIntoView({block: 'center'})");
   await screenshot("ai-call-setup-checklist");
   pass("AI calling settings show the six-step setup checklist and the short Retell prompt to copy");
@@ -451,7 +461,7 @@ try {
 
   // ------------------------------------------------------------ 6F.2: provider connection, line, signed webhooks, live-call gate, hub
   const ACCOUNT = "AC" + "e".repeat(32);
-  await load("/communications/settings", "document.body.innerText.includes('Calling providers') && document.body.innerText.includes('No provider is connected')");
+  await load("/communications/settings?section=providers", "document.body.innerText.includes('Calling providers') && document.body.innerText.includes('No provider is connected')");
   await clickText("Add connection", "button");
   await waitFor("document.querySelector('[role=dialog]')?.innerText.includes('Add a provider connection')", "the connection dialog");
   await setField("providerType", "TWILIO");
@@ -583,7 +593,7 @@ try {
   pass("The dashboard counts missed and answered calls from stored records; the list filters by direction; the call page shows the provider's events");
 
   // ------------------------------------------------------------ 6F.3: consent, recordings and transcripts
-  await load("/communications/settings", "!!document.querySelector('input[name=recordingEnabled]')");
+  await load("/communications/settings?section=rules", "!!document.querySelector('input[name=recordingEnabled]')");
   await evaluate(`(()=>{const set=(name,value)=>{const e=document.querySelector('[name='+name+']');if(e.type==='checkbox'){if(e.checked!==value)e.click();return;}
     const proto=e instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(e,value);e.dispatchEvent(new Event('input',{bubbles:true}));};
     set('recordingEnabled',true);set('recordingNoticeText','This call may be recorded and transcribed for quality and record keeping (synthetic).');set('recordingLegalBasis','Customer consent (synthetic test)');})()`);
@@ -677,7 +687,7 @@ try {
   const offRequest = await post(`/api/communications/calls/${recordedCall}/summaries`, {source: "NOTES"});
   assert.equal(offRequest.status, 409, "summaries are off until the company enables them");
   await signIn("owner-a");
-  await load("/communications/settings", "!!document.querySelector('input[name=aiAnalysisEnabled]')");
+  await load("/communications/settings?section=rules", "!!document.querySelector('input[name=aiAnalysisEnabled]')");
   await evaluate("(()=>{const e=document.querySelector('input[name=aiAnalysisEnabled]');if(!e.checked)e.click();})()");
   await clickText("Save calling rules", "button");
   await waitFor("fetch('/api/communications/settings').then(r=>r.json()).then(b=>b.data.rules.aiAnalysisEnabled === true)", "Claude summaries enabled");

@@ -2,6 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { getFirebaseAdminAuth } from "@/lib/firebase/admin";
+import { forgetDevicesOfUser } from "@/modules/push/server/service";
 import { recordAuthEvent } from "./audit";
 import { authCookies, getAppOrigin } from "./config";
 import { authErrorResponse, authJson } from "./http";
@@ -16,6 +17,7 @@ export async function logoutResponse(request: Request) {
     validateMutationRequest(request, { origin: getAppOrigin(), csrfToken: cookieStore.get(config.csrf.name)?.value, cookieSessionOnly: true });
     const cookie = cookieStore.get(config.session.name)?.value;
     const user = cookie ? await revokeAuthenticationSession(cookie, getFirebaseAdminAuth()) : null;
+    if (user) await forgetDevicesOfUser(user.uid);
     const response = authJson({ success: true });
     response.cookies.set(config.session.name, "", { ...config.session.options, maxAge: 0 });
     response.cookies.set(config.csrf.name, "", { ...config.csrf.options, maxAge: 0 });

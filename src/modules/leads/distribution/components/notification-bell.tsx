@@ -7,6 +7,7 @@ import { Bell, CheckCheck, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { formatLeadDate } from "@/modules/leads/components/lead-ui";
+import { CallAlerts } from "@/modules/push/components/call-alerts";
 import { leadRequest } from "@/modules/leads/client";
 import { alertPlan, badgeLabel, freshNotifications, NOTIFICATION_POLL_MS } from "../notification-alerts";
 import type { InAppNotification } from "../types";
@@ -120,9 +121,12 @@ export function NotificationBell({ organizationId }: { organizationId: string })
       </div>
       {error && <p role="alert" className="mt-3 text-xs text-destructive">{error}</p>}
       {loading && items.length === 0 ? <p role="status" className="py-5 text-center text-sm text-muted-foreground">Loading notifications…</p> : items.length === 0 ? <p className="py-5 text-center text-sm text-muted-foreground">You’re all caught up.</p> : <ul className="max-h-[min(20rem,60dvh)] divide-y overflow-y-auto">{items.map(item => {
-        const content = <span className="block min-w-0"><span className="flex items-center gap-2 text-sm font-medium"><span className={`size-1.5 shrink-0 rounded-full ${item.readAt ? "bg-transparent" : "bg-primary"}`} aria-hidden="true" />{item.title}</span><span className="mt-1 block truncate pl-3.5 text-xs text-muted-foreground">{item.body}</span><time className="mt-1 block pl-3.5 text-[10px] text-muted-foreground" dateTime={item.createdAt}>{formatLeadDate(item.createdAt, true)}</time></span>;
-        return <li key={item.id} className="py-1">{item.lead ? <Link href={`/leads/${item.lead.id}`} onClick={() => { void markRead(item); setOpen(false); }} className="block rounded-lg p-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{content}</Link> : <button type="button" onClick={() => void markRead(item)} className="w-full rounded-lg p-2 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{content}</button>}</li>;
+        const content = <span className="block min-w-0"><span className="flex items-center gap-2 text-sm font-medium"><span className={`size-1.5 shrink-0 rounded-full ${item.readAt ? "bg-transparent" : "bg-primary"}`} aria-hidden="true" />{item.title}</span><span className="mt-1 line-clamp-2 pl-3.5 text-xs leading-5 text-muted-foreground">{item.body}</span><time className="mt-1 block pl-3.5 text-[10px] text-muted-foreground" dateTime={item.createdAt}>{formatLeadDate(item.createdAt, true)}</time></span>;
+        // A test call has no lead: its notification opens the AI follow-up calls settings, where the result is shown.
+        const href = item.lead ? `/leads/${item.lead.id}` : item.type === "AI_CALL" ? "/communications/settings?section=ai-calls" : item.type === "VIDEO_CALL" ? "/video" : null;
+        return <li key={item.id} className="py-1">{href ? <Link href={href} onClick={() => { void markRead(item); setOpen(false); }} className="block rounded-lg p-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{content}</Link> : <button type="button" onClick={() => void markRead(item)} className="w-full rounded-lg p-2 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{content}</button>}</li>;
       })}</ul>}
+      <CallAlerts organizationId={organizationId} compact />
     </section>}
   </div>;
 }

@@ -146,6 +146,11 @@ export enum ActivityKind {
   AI_CALL_COMPLETED = "AI_CALL_COMPLETED",
   AI_CALL_SKIPPED = "AI_CALL_SKIPPED",
   LEAD_REQUIREMENT_SUGGESTION_DECIDED = "LEAD_REQUIREMENT_SUGGESTION_DECIDED",
+  VIDEO_CALL_CREATED = "VIDEO_CALL_CREATED",
+  VIDEO_CALL_STARTED = "VIDEO_CALL_STARTED",
+  VIDEO_CALL_ENDED = "VIDEO_CALL_ENDED",
+  VIDEO_CALL_UPDATED = "VIDEO_CALL_UPDATED",
+  VIDEO_CALL_GUEST_DECIDED = "VIDEO_CALL_GUEST_DECIDED",
 }
 export enum AdPlatform {
   GOOGLE = "GOOGLE",
@@ -292,6 +297,7 @@ export enum AuditTargetType {
   AD_PLATFORM_ACCOUNT = "AD_PLATFORM_ACCOUNT",
   AI_CALL_SETTINGS = "AI_CALL_SETTINGS",
   AI_CALL_JOB = "AI_CALL_JOB",
+  VIDEO_CALL = "VIDEO_CALL",
 }
 export enum AutomationApprovalStatus {
   PENDING = "PENDING",
@@ -388,12 +394,6 @@ export enum CallType {
   MARKETING = "MARKETING",
   INBOUND_ENQUIRY = "INBOUND_ENQUIRY",
 }
-export enum CampaignSpendSource {
-  MANUAL = "MANUAL",
-  META = "META",
-  GOOGLE = "GOOGLE",
-  TIKTOK = "TIKTOK",
-}
 export enum CampaignStatus {
   ACTIVE = "ACTIVE",
   PAUSED = "PAUSED",
@@ -461,6 +461,7 @@ export enum InAppNotificationType {
   INBOX_MESSAGE = "INBOX_MESSAGE",
   INBOX_ASSIGNED = "INBOX_ASSIGNED",
   AI_CALL = "AI_CALL",
+  VIDEO_CALL = "VIDEO_CALL",
 }
 export enum InboxChannel {
   WHATSAPP = "WHATSAPP",
@@ -727,11 +728,6 @@ export enum PendingEnquiryStatus {
   RECOVERED = "RECOVERED",
   DISMISSED = "DISMISSED",
 }
-export enum PipelineStageType {
-  OPEN = "OPEN",
-  WON = "WON",
-  LOST = "LOST",
-}
 export enum PortalConnectionStatus {
   NOT_CONFIGURED = "NOT_CONFIGURED",
   PENDING_APPROVAL = "PENDING_APPROVAL",
@@ -766,17 +762,6 @@ export enum PropertyType {
   OFFICE = "OFFICE",
   RETAIL = "RETAIL",
   WAREHOUSE = "WAREHOUSE",
-}
-export enum PublicationAction {
-  VALIDATE = "VALIDATE",
-  PUBLISH = "PUBLISH",
-  UPDATE = "UPDATE",
-  REMOVE = "REMOVE",
-}
-export enum PublicationOutcome {
-  SUCCEEDED = "SUCCEEDED",
-  FAILED = "FAILED",
-  SKIPPED = "SKIPPED",
 }
 export enum RentalPeriod {
   MONTHLY = "MONTHLY",
@@ -10909,6 +10894,25 @@ export interface UserProfile_Key {
   __typename?: 'UserProfile_Key';
 }
 
+export interface VideoCallGuest_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'VideoCallGuest_Key';
+}
+
+export interface VideoCallInvitee_Key {
+  organizationId: UUIDString;
+  callId: UUIDString;
+  membershipId: UUIDString;
+  __typename?: 'VideoCallInvitee_Key';
+}
+
+export interface VideoCall_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'VideoCall_Key';
+}
+
 export interface VoiceAssistantConfig_Key {
   organizationId: UUIDString;
   __typename?: 'VoiceAssistantConfig_Key';
@@ -10918,6 +10922,12 @@ export interface VoiceAssistantTestSession_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'VoiceAssistantTestSession_Key';
+}
+
+export interface WebPushDevice_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'WebPushDevice_Key';
 }
 
 export interface WebsiteMedia_Key {

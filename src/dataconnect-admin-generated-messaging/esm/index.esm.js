@@ -1,146 +1,5 @@
 import { validateAdminArgs } from 'firebase-admin/data-connect';
 
-export const ActivityKind = {
-  ORGANIZATION_CREATED: "ORGANIZATION_CREATED",
-  ORGANIZATION_SWITCHED: "ORGANIZATION_SWITCHED",
-  ORGANIZATION_UPDATED: "ORGANIZATION_UPDATED",
-  BRANCH_CREATED: "BRANCH_CREATED",
-  MEMBERSHIP_INVITED: "MEMBERSHIP_INVITED",
-  INVITATION_ACCEPTED: "INVITATION_ACCEPTED",
-  MEMBERSHIP_APPROVED: "MEMBERSHIP_APPROVED",
-  MEMBERSHIP_SUSPENDED: "MEMBERSHIP_SUSPENDED",
-  MEMBERSHIP_REVOKED: "MEMBERSHIP_REVOKED",
-  MEMBERSHIP_REMOVED: "MEMBERSHIP_REMOVED",
-  MEMBERSHIP_ROLE_CHANGED: "MEMBERSHIP_ROLE_CHANGED",
-  INVITATION_REVOKED: "INVITATION_REVOKED",
-  INVITATION_REISSUED: "INVITATION_REISSUED",
-  INVITATION_DELIVERY_PREVIEW: "INVITATION_DELIVERY_PREVIEW",
-  INVITATION_DELIVERY_ACCEPTED: "INVITATION_DELIVERY_ACCEPTED",
-  INVITATION_DELIVERY_FAILED: "INVITATION_DELIVERY_FAILED",
-  LEAD_CREATED: "LEAD_CREATED",
-  LEAD_UPDATED: "LEAD_UPDATED",
-  LEAD_DISTRIBUTION_RULE_UPDATED: "LEAD_DISTRIBUTION_RULE_UPDATED",
-  AGENT_AVAILABILITY_UPDATED: "AGENT_AVAILABILITY_UPDATED",
-  LEAD_NOTE_ADDED: "LEAD_NOTE_ADDED",
-  LEAD_STATUS_CHANGED: "LEAD_STATUS_CHANGED",
-  LEAD_ASSIGNED: "LEAD_ASSIGNED",
-  FOLLOW_UP_SCHEDULED: "FOLLOW_UP_SCHEDULED",
-  FOLLOW_UP_COMPLETED: "FOLLOW_UP_COMPLETED",
-  CONTACT_CREATED: "CONTACT_CREATED",
-  CONTACT_UPDATED: "CONTACT_UPDATED",
-  PIPELINE_INITIALIZED: "PIPELINE_INITIALIZED",
-  LEAD_ARCHIVED: "LEAD_ARCHIVED",
-  LEAD_FORM_CREATED: "LEAD_FORM_CREATED",
-  LEAD_FORM_UPDATED: "LEAD_FORM_UPDATED",
-  WEBSITE_LEAD_CAPTURED: "WEBSITE_LEAD_CAPTURED",
-  DEVELOPER_CREATED: "DEVELOPER_CREATED",
-  DEVELOPER_UPDATED: "DEVELOPER_UPDATED",
-  DEVELOPER_ARCHIVED: "DEVELOPER_ARCHIVED",
-  PROJECT_CREATED: "PROJECT_CREATED",
-  PROJECT_UPDATED: "PROJECT_UPDATED",
-  PROJECT_ARCHIVED: "PROJECT_ARCHIVED",
-  BUILDING_CREATED: "BUILDING_CREATED",
-  BUILDING_UPDATED: "BUILDING_UPDATED",
-  BUILDING_ARCHIVED: "BUILDING_ARCHIVED",
-  PROPERTY_CREATED: "PROPERTY_CREATED",
-  PROPERTY_UPDATED: "PROPERTY_UPDATED",
-  PROPERTY_ARCHIVED: "PROPERTY_ARCHIVED",
-  PROPERTY_LISTING_CREATED: "PROPERTY_LISTING_CREATED",
-  PROPERTY_LISTING_UPDATED: "PROPERTY_LISTING_UPDATED",
-  PROPERTY_LISTING_ARCHIVED: "PROPERTY_LISTING_ARCHIVED",
-  FLOOR_PLAN_CREATED: "FLOOR_PLAN_CREATED",
-  FLOOR_PLAN_UPDATED: "FLOOR_PLAN_UPDATED",
-  FLOOR_PLAN_ARCHIVED: "FLOOR_PLAN_ARCHIVED",
-  PAYMENT_PLAN_CREATED: "PAYMENT_PLAN_CREATED",
-  PAYMENT_PLAN_UPDATED: "PAYMENT_PLAN_UPDATED",
-  PAYMENT_PLAN_ARCHIVED: "PAYMENT_PLAN_ARCHIVED",
-  PROPERTY_AMENITY_CHANGED: "PROPERTY_AMENITY_CHANGED",
-  PROPERTY_FEATURE_CREATED: "PROPERTY_FEATURE_CREATED",
-  PROPERTY_FEATURE_UPDATED: "PROPERTY_FEATURE_UPDATED",
-  PROPERTY_FEATURE_ARCHIVED: "PROPERTY_FEATURE_ARCHIVED",
-  LEAD_PROPERTY_INTEREST_CHANGED: "LEAD_PROPERTY_INTEREST_CHANGED",
-  LEAD_PRIMARY_INTEREST_CHANGED: "LEAD_PRIMARY_INTEREST_CHANGED",
-  LEAD_PROPERTY_VIEWING_SCHEDULED: "LEAD_PROPERTY_VIEWING_SCHEDULED",
-  LEAD_PROPERTY_VIEWING_UPDATED: "LEAD_PROPERTY_VIEWING_UPDATED",
-  PORTAL_CONNECTION_UPDATED: "PORTAL_CONNECTION_UPDATED",
-  PORTAL_FIELD_MAPPING_CHANGED: "PORTAL_FIELD_MAPPING_CHANGED",
-  LISTING_PUBLICATION_VALIDATED: "LISTING_PUBLICATION_VALIDATED",
-  FEED_GENERATION_RECORDED: "FEED_GENERATION_RECORDED",
-  AI_CONVERSATION_DELETED: "AI_CONVERSATION_DELETED",
-  AI_CONTENT_DRAFT_CREATED: "AI_CONTENT_DRAFT_CREATED",
-  AI_CONTENT_DRAFT_STATUS_CHANGED: "AI_CONTENT_DRAFT_STATUS_CHANGED",
-  AI_CONTENT_DRAFT_DELETED: "AI_CONTENT_DRAFT_DELETED",
-  AI_CONTENT_TEMPLATE_CHANGED: "AI_CONTENT_TEMPLATE_CHANGED",
-  AI_BRAND_PROFILE_UPDATED: "AI_BRAND_PROFILE_UPDATED",
-  LEAD_QUALIFICATION_UPDATED: "LEAD_QUALIFICATION_UPDATED",
-  AI_LEAD_PRIORITY_REVIEWED: "AI_LEAD_PRIORITY_REVIEWED",
-  WEBSITE_UPDATED: "WEBSITE_UPDATED",
-  WEBSITE_PAGE_CREATED: "WEBSITE_PAGE_CREATED",
-  WEBSITE_PAGE_STATUS_CHANGED: "WEBSITE_PAGE_STATUS_CHANGED",
-  WEBSITE_PAGE_PUBLISHED: "WEBSITE_PAGE_PUBLISHED",
-  WEBSITE_PAGE_UNPUBLISHED: "WEBSITE_PAGE_UNPUBLISHED",
-  WEBSITE_PAGE_FORM_CHANGED: "WEBSITE_PAGE_FORM_CHANGED",
-  WEBSITE_PAGE_ARCHIVED: "WEBSITE_PAGE_ARCHIVED",
-  WEBSITE_ENQUIRY_RECOVERED: "WEBSITE_ENQUIRY_RECOVERED",
-  WEBSITE_ENQUIRY_DISMISSED: "WEBSITE_ENQUIRY_DISMISSED",
-  WEBSITE_AGENT_CARD_UPDATED: "WEBSITE_AGENT_CARD_UPDATED",
-  WEBSITE_MEDIA_UPLOADED: "WEBSITE_MEDIA_UPLOADED",
-  WEBSITE_MEDIA_UPDATED: "WEBSITE_MEDIA_UPDATED",
-  WEBSITE_MEDIA_ARCHIVED: "WEBSITE_MEDIA_ARCHIVED",
-  WEBSITE_SECTION_TEMPLATE_SAVED: "WEBSITE_SECTION_TEMPLATE_SAVED",
-  WEBSITE_SECTION_TEMPLATE_DELETED: "WEBSITE_SECTION_TEMPLATE_DELETED",
-  AUTOMATION_WORKFLOW_CHANGED: "AUTOMATION_WORKFLOW_CHANGED",
-  AUTOMATION_EXECUTION_CHANGED: "AUTOMATION_EXECUTION_CHANGED",
-  AUTOMATION_APPROVAL_CHANGED: "AUTOMATION_APPROVAL_CHANGED",
-  WORK_TASK_CHANGED: "WORK_TASK_CHANGED",
-  CALL_LOGGED: "CALL_LOGGED",
-  CALL_UPDATED: "CALL_UPDATED",
-  COMMUNICATION_SETTINGS_UPDATED: "COMMUNICATION_SETTINGS_UPDATED",
-  COMMUNICATION_SUPPRESSION_CHANGED: "COMMUNICATION_SUPPRESSION_CHANGED",
-  COMMUNICATION_PROVIDER_CHANGED: "COMMUNICATION_PROVIDER_CHANGED",
-  PHONE_LINE_CHANGED: "PHONE_LINE_CHANGED",
-  LIVE_CALLING_ATTESTATION_CHANGED: "LIVE_CALLING_ATTESTATION_CHANGED",
-  CALL_STARTED: "CALL_STARTED",
-  CALL_CONSENT_CHANGED: "CALL_CONSENT_CHANGED",
-  CALL_RECORDING_CHANGED: "CALL_RECORDING_CHANGED",
-  CALL_TRANSCRIPT_CHANGED: "CALL_TRANSCRIPT_CHANGED",
-  CALL_MEDIA_ACCESSED: "CALL_MEDIA_ACCESSED",
-  CALL_AI_SUMMARY_CHANGED: "CALL_AI_SUMMARY_CHANGED",
-  VOICE_ASSISTANT_UPDATED: "VOICE_ASSISTANT_UPDATED",
-  VOICE_ASSISTANT_TEST_STARTED: "VOICE_ASSISTANT_TEST_STARTED",
-  MEETING_SCHEDULED: "MEETING_SCHEDULED",
-  MEETING_UPDATED: "MEETING_UPDATED",
-  MEETING_COMPLETED: "MEETING_COMPLETED",
-  MEETING_SUMMARY_CHANGED: "MEETING_SUMMARY_CHANGED",
-  COMMUNICATION_SIMULATION_CHANGED: "COMMUNICATION_SIMULATION_CHANGED",
-  INBOX_CONVERSATION_CHANGED: "INBOX_CONVERSATION_CHANGED",
-  INBOX_ASSIGNED: "INBOX_ASSIGNED",
-  INBOX_NOTE_ADDED: "INBOX_NOTE_ADDED",
-  INBOX_LINKED: "INBOX_LINKED",
-  CHANNEL_CONNECTION_CHANGED: "CHANNEL_CONNECTION_CHANGED",
-  INBOX_OUTBOUND_CHANGED: "INBOX_OUTBOUND_CHANGED",
-  INBOX_SETTINGS_UPDATED: "INBOX_SETTINGS_UPDATED",
-  INBOX_ATTACHMENT_ACCESSED: "INBOX_ATTACHMENT_ACCESSED",
-  INBOX_AI_GENERATED: "INBOX_AI_GENERATED",
-  AD_LEAD_CAPTURED: "AD_LEAD_CAPTURED",
-  META_LEAD_PAGE_CONNECTED: "META_LEAD_PAGE_CONNECTED",
-  META_LEAD_PAGE_DISCONNECTED: "META_LEAD_PAGE_DISCONNECTED",
-  META_LEAD_FORM_UPDATED: "META_LEAD_FORM_UPDATED",
-  LEAD_SOURCES_FILLED: "LEAD_SOURCES_FILLED",
-  CAMPAIGN_CHANGED: "CAMPAIGN_CHANGED",
-  CAMPAIGN_SPEND_CHANGED: "CAMPAIGN_SPEND_CHANGED",
-  META_AD_ACCOUNT_CONNECTED: "META_AD_ACCOUNT_CONNECTED",
-  META_AD_ACCOUNT_DISCONNECTED: "META_AD_ACCOUNT_DISCONNECTED",
-  AD_PLATFORM_ACCOUNT_CONNECTED: "AD_PLATFORM_ACCOUNT_CONNECTED",
-  AD_PLATFORM_ACCOUNT_DISCONNECTED: "AD_PLATFORM_ACCOUNT_DISCONNECTED",
-  LEAD_RESPONSE_MARKED: "LEAD_RESPONSE_MARKED",
-  AI_CALL_SETTINGS_UPDATED: "AI_CALL_SETTINGS_UPDATED",
-  AI_CALL_STARTED: "AI_CALL_STARTED",
-  AI_CALL_COMPLETED: "AI_CALL_COMPLETED",
-  AI_CALL_SKIPPED: "AI_CALL_SKIPPED",
-  LEAD_REQUIREMENT_SUGGESTION_DECIDED: "LEAD_REQUIREMENT_SUGGESTION_DECIDED",
-}
-
 export const AiCallJobStatus = {
   SCHEDULED: "SCHEDULED",
   CLAIMED: "CLAIMED",
@@ -229,6 +88,7 @@ export const AuditTargetType = {
   AD_PLATFORM_ACCOUNT: "AD_PLATFORM_ACCOUNT",
   AI_CALL_SETTINGS: "AI_CALL_SETTINGS",
   AI_CALL_JOB: "AI_CALL_JOB",
+  VIDEO_CALL: "VIDEO_CALL",
 }
 
 export const CallConsentStatus = {
@@ -349,6 +209,7 @@ export const InAppNotificationType = {
   INBOX_MESSAGE: "INBOX_MESSAGE",
   INBOX_ASSIGNED: "INBOX_ASSIGNED",
   AI_CALL: "AI_CALL",
+  VIDEO_CALL: "VIDEO_CALL",
 }
 
 export const InboxAttachmentScan = {
@@ -430,36 +291,11 @@ export const InventoryMediaKind = {
   DOCUMENT: "DOCUMENT",
 }
 
-export const LeadChannel = {
-  MANUAL: "MANUAL",
-  WEBSITE_FORM: "WEBSITE_FORM",
-  LANDING_PAGE: "LANDING_PAGE",
-  META_LEAD_AD: "META_LEAD_AD",
-  WHATSAPP_AD: "WHATSAPP_AD",
-  WHATSAPP: "WHATSAPP",
-  EMAIL: "EMAIL",
-  PORTAL: "PORTAL",
-  OTHER: "OTHER",
-}
-
-export const LeadFollowUpStatus = {
-  PENDING: "PENDING",
-  COMPLETED: "COMPLETED",
-  CANCELLED: "CANCELLED",
-}
-
 export const LeadPriority = {
   LOW: "LOW",
   NORMAL: "NORMAL",
   HIGH: "HIGH",
   URGENT: "URGENT",
-}
-
-export const LeadPropertyInterestStatus = {
-  SAVED: "SAVED",
-  INTERESTED: "INTERESTED",
-  NOT_INTERESTED: "NOT_INTERESTED",
-  REMOVED: "REMOVED",
 }
 
 export const LeadPropertyViewingStatus = {
@@ -502,15 +338,6 @@ export const MembershipRole = {
   ADMIN: "ADMIN",
   MANAGER: "MANAGER",
   AGENT: "AGENT",
-}
-
-export const MembershipStatus = {
-  INVITED: "INVITED",
-  PENDING: "PENDING",
-  ACTIVE: "ACTIVE",
-  SUSPENDED: "SUSPENDED",
-  REVOKED: "REVOKED",
-  REMOVED: "REMOVED",
 }
 
 export const MobilePlatform = {
@@ -556,6 +383,25 @@ export const TransactionType = {
 export const TranscriptSource = {
   UPLOAD: "UPLOAD",
   PROVIDER: "PROVIDER",
+}
+
+export const VideoCallGuestStatus = {
+  WAITING: "WAITING",
+  ADMITTED: "ADMITTED",
+  DENIED: "DENIED",
+  REMOVED: "REMOVED",
+}
+
+export const VideoCallKind = {
+  TEAM: "TEAM",
+  CLIENT: "CLIENT",
+}
+
+export const VideoCallStatus = {
+  SCHEDULED: "SCHEDULED",
+  LIVE: "LIVE",
+  ENDED: "ENDED",
+  CANCELLED: "CANCELLED",
 }
 
 export const VoiceAssistantStatus = {
@@ -706,6 +552,12 @@ export function completeAiCallTestCall(dcOrVarsOrOptions, varsOrOptions, options
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
   dcInstance.useGen(true);
   return dcInstance.executeMutation('CompleteAiCallTestCall', inputVars, inputOpts);
+}
+
+export function notifyAiCallTestResult(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('NotifyAiCallTestResult', inputVars, inputOpts);
 }
 
 export function expediteAiCallJob(dcOrVarsOrOptions, varsOrOptions, options) {
@@ -1798,5 +1650,179 @@ export function removeMobileDevices(dcOrVarsOrOptions, varsOrOptions, options) {
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
   dcInstance.useGen(true);
   return dcInstance.executeMutation('RemoveMobileDevices', inputVars, inputOpts);
+}
+
+export function listVideoCalls(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('ListVideoCalls', inputVars, inputOpts);
+}
+
+export function listSubjectVideoCalls(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('ListSubjectVideoCalls', inputVars, inputOpts);
+}
+
+export function getVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('GetVideoCall', inputVars, inputOpts);
+}
+
+export function listRingingVideoCalls(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('ListRingingVideoCalls', inputVars, inputOpts);
+}
+
+export function createVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CreateVideoCall', inputVars, inputOpts);
+}
+
+export function inviteToVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('InviteToVideoCall', inputVars, inputOpts);
+}
+
+export function declineVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('DeclineVideoCall', inputVars, inputOpts);
+}
+
+export function startVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('StartVideoCall', inputVars, inputOpts);
+}
+
+export function joinVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('JoinVideoCall', inputVars, inputOpts);
+}
+
+export function updateVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('UpdateVideoCall', inputVars, inputOpts);
+}
+
+export function saveVideoCallNotes(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SaveVideoCallNotes', inputVars, inputOpts);
+}
+
+export function setVideoCallGuestLink(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SetVideoCallGuestLink', inputVars, inputOpts);
+}
+
+export function decideVideoCallGuest(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('DecideVideoCallGuest', inputVars, inputOpts);
+}
+
+export function removeVideoCallGuest(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('RemoveVideoCallGuest', inputVars, inputOpts);
+}
+
+export function endVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('EndVideoCall', inputVars, inputOpts);
+}
+
+export function cancelVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CancelVideoCall', inputVars, inputOpts);
+}
+
+export function videoCallForServer(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('VideoCallForServer', inputVars, inputOpts);
+}
+
+export function videoCallGuestForServer(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('VideoCallGuestForServer', inputVars, inputOpts);
+}
+
+export function createVideoCallGuest(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CreateVideoCallGuest', inputVars, inputOpts);
+}
+
+export function touchVideoCallGuest(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('TouchVideoCallGuest', inputVars, inputOpts);
+}
+
+export function setVideoCallGuestPresence(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SetVideoCallGuestPresence', inputVars, inputOpts);
+}
+
+export function setVideoCallMemberLeft(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SetVideoCallMemberLeft', inputVars, inputOpts);
+}
+
+export function reopenVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('ReopenVideoCall', inputVars, inputOpts);
+}
+
+export function finishVideoCall(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('FinishVideoCall', inputVars, inputOpts);
+}
+
+export function registerWebPushDevice(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('RegisterWebPushDevice', inputVars, inputOpts);
+}
+
+export function unregisterWebPushDevice(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('UnregisterWebPushDevice', inputVars, inputOpts);
+}
+
+export function webPushDevicesForMembers(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('WebPushDevicesForMembers', inputVars, inputOpts);
+}
+
+export function removeWebPushDevices(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('RemoveWebPushDevices', inputVars, inputOpts);
+}
+
+export function removeWebPushDevicesOfUser(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('RemoveWebPushDevicesOfUser', inputVars, inputOpts);
 }
 

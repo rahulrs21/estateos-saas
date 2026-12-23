@@ -57,16 +57,16 @@ async function load(width) {
   await pause(400);
 }
 async function assertOpen(mobile) {
-  // The panel widens over a 300ms transition; measure once it has finished (up to 1.5s).
+  // The panel widens over a 300ms transition; measure once it is open and has finished (up to 1.5s).
   let current = await state();
-  for (let attempt = 0; attempt < 30 && (mobile ? current.mobile : current.desktop)?.width <= 200; attempt++) {
+  for (let attempt = 0; attempt < 30 && !(current.open && (mobile ? current.mobile : current.desktop)?.width > 200); attempt++) {
     await pause(50);
     current = await state();
   }
   assert.equal(current.open, true);
   assert.equal(current.targetExists, true, "aria-controls points to visible navigation");
   // One link per workspace navigation item in src/config/navigation.ts; Settings is pinned in the sidebar footer instead.
-  assert.equal(current.links, 21);
+  assert.equal(current.links, 22);
   assert.equal(await evaluate(`[...document.querySelectorAll('[data-sidebar="footer"] a[href="/settings/company"]')].some(e=>e.getBoundingClientRect().width>0)`), true, "Settings is pinned in the sidebar footer");
   assert.ok((mobile ? current.mobile : current.desktop).width > 200, "Full labelled navigation is visible");
 }
@@ -179,13 +179,13 @@ try {
       await command("Input.dispatchMouseEvent", { type: "mouseReleased", x: frame.x, y: frame.y, button: "left", clickCount: 1 });
       await pause(250);
     }
-    assert.equal(await evaluate(`(()=>{const d=document.querySelector('#fractional-test').contentDocument,b=d.querySelector('${header}');return b.getAttribute('aria-expanded')==='true'&&[...d.querySelectorAll('nav[aria-label="Workspace navigation"] a')].filter(e=>e.getBoundingClientRect().width>0).length===21})()`), true);
+    assert.equal(await evaluate(`(()=>{const d=document.querySelector('#fractional-test').contentDocument,b=d.querySelector('${header}');return b.getAttribute('aria-expanded')==='true'&&[...d.querySelectorAll('nav[aria-label="Workspace navigation"] a')].filter(e=>e.getBoundingClientRect().width>0).length===22})()`), true);
     await evaluate("document.querySelector('#fractional-test').remove()");
     cases++;
   }
   assert.deepEqual(errors, [], "No browser exceptions");
-  // The sidebar's Approvals badge reads its pending count (unanswered here: the fixture has no API). Nothing else may call an API.
-  assert.deepEqual(apiRequests.filter(url => new URL(url).pathname + new URL(url).search !== "/api/approvals?view=pending"), [], "UI checks must not access authentication or database APIs");
+  // The shell reads the Approvals count and new notifications, and checks for an incoming video call (unanswered here: the fixture has no API). Nothing else may call an API.
+  assert.deepEqual(apiRequests.filter(url => !["/api/approvals?view=pending", "/api/lead-distribution/notifications?limit=20", "/api/video/ringing"].includes(new URL(url).pathname + new URL(url).search)), [], "UI checks must not access authentication or database APIs");
   console.log(`${basename(executable)}: ${cases} sidebar checks passed (real pointer, two companies, mobile, fractional widths, rapid toggles, keyboard, blocked preference cookies).`);
 } finally {
   if (socket?.readyState === WebSocket.OPEN) await command("Browser.close").catch(() => {});

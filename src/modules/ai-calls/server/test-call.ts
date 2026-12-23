@@ -16,6 +16,7 @@ import { randomUUID } from "node:crypto";
 import { settingsFrom } from "../model";
 import { worker } from "./data";
 import { testResultJson, testResultView } from "./test-result";
+import { namingVariables } from "../opening";
 
 /*
  * "Test call to my phone" (docs/RETELL_SETUP.md): an OWNER or ADMIN hears the real Retell agent on a
@@ -68,8 +69,9 @@ export async function placeAiTestCall(context: Context, body: unknown) {
       from: line.phoneNumber, to: number,
       metadata: {organizationId, jobId: id, callRecordId: ""},
       dynamicVariables: {
-        first_name: name, agency_name: context.organization?.name?.slice(0, 120) ?? "", agent_name: name, project_name: "", property_interest: "",
-        disclosure: settings.disclosureText, current_time_local: localNowLabel(now, rules.timeZone), calling_hours: `${rules.callingWindowStart}-${rules.callingWindowEnd}`,
+        first_name: name, project_name: "", property_interest: "",
+        ...namingVariables({now, timeZone: rules.timeZone, organizationName: context.organization?.name, clientFirstName: name, agentFirstName: name, openingLine: settings.disclosureText}),
+        current_time_local: localNowLabel(now, rules.timeZone), calling_hours: `${rules.callingWindowStart}-${rules.callingWindowEnd}`,
         known_location: "", known_property_type: "", known_bedrooms: "", known_budget: "",
       },
     });

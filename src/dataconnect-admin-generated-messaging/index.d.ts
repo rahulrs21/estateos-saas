@@ -7,146 +7,6 @@ export type UUIDString = string;
 export type Int64String = string;
 export type DateString = string;
 
-export enum ActivityKind {
-  ORGANIZATION_CREATED = "ORGANIZATION_CREATED",
-  ORGANIZATION_SWITCHED = "ORGANIZATION_SWITCHED",
-  ORGANIZATION_UPDATED = "ORGANIZATION_UPDATED",
-  BRANCH_CREATED = "BRANCH_CREATED",
-  MEMBERSHIP_INVITED = "MEMBERSHIP_INVITED",
-  INVITATION_ACCEPTED = "INVITATION_ACCEPTED",
-  MEMBERSHIP_APPROVED = "MEMBERSHIP_APPROVED",
-  MEMBERSHIP_SUSPENDED = "MEMBERSHIP_SUSPENDED",
-  MEMBERSHIP_REVOKED = "MEMBERSHIP_REVOKED",
-  MEMBERSHIP_REMOVED = "MEMBERSHIP_REMOVED",
-  MEMBERSHIP_ROLE_CHANGED = "MEMBERSHIP_ROLE_CHANGED",
-  INVITATION_REVOKED = "INVITATION_REVOKED",
-  INVITATION_REISSUED = "INVITATION_REISSUED",
-  INVITATION_DELIVERY_PREVIEW = "INVITATION_DELIVERY_PREVIEW",
-  INVITATION_DELIVERY_ACCEPTED = "INVITATION_DELIVERY_ACCEPTED",
-  INVITATION_DELIVERY_FAILED = "INVITATION_DELIVERY_FAILED",
-  LEAD_CREATED = "LEAD_CREATED",
-  LEAD_UPDATED = "LEAD_UPDATED",
-  LEAD_DISTRIBUTION_RULE_UPDATED = "LEAD_DISTRIBUTION_RULE_UPDATED",
-  AGENT_AVAILABILITY_UPDATED = "AGENT_AVAILABILITY_UPDATED",
-  LEAD_NOTE_ADDED = "LEAD_NOTE_ADDED",
-  LEAD_STATUS_CHANGED = "LEAD_STATUS_CHANGED",
-  LEAD_ASSIGNED = "LEAD_ASSIGNED",
-  FOLLOW_UP_SCHEDULED = "FOLLOW_UP_SCHEDULED",
-  FOLLOW_UP_COMPLETED = "FOLLOW_UP_COMPLETED",
-  CONTACT_CREATED = "CONTACT_CREATED",
-  CONTACT_UPDATED = "CONTACT_UPDATED",
-  PIPELINE_INITIALIZED = "PIPELINE_INITIALIZED",
-  LEAD_ARCHIVED = "LEAD_ARCHIVED",
-  LEAD_FORM_CREATED = "LEAD_FORM_CREATED",
-  LEAD_FORM_UPDATED = "LEAD_FORM_UPDATED",
-  WEBSITE_LEAD_CAPTURED = "WEBSITE_LEAD_CAPTURED",
-  DEVELOPER_CREATED = "DEVELOPER_CREATED",
-  DEVELOPER_UPDATED = "DEVELOPER_UPDATED",
-  DEVELOPER_ARCHIVED = "DEVELOPER_ARCHIVED",
-  PROJECT_CREATED = "PROJECT_CREATED",
-  PROJECT_UPDATED = "PROJECT_UPDATED",
-  PROJECT_ARCHIVED = "PROJECT_ARCHIVED",
-  BUILDING_CREATED = "BUILDING_CREATED",
-  BUILDING_UPDATED = "BUILDING_UPDATED",
-  BUILDING_ARCHIVED = "BUILDING_ARCHIVED",
-  PROPERTY_CREATED = "PROPERTY_CREATED",
-  PROPERTY_UPDATED = "PROPERTY_UPDATED",
-  PROPERTY_ARCHIVED = "PROPERTY_ARCHIVED",
-  PROPERTY_LISTING_CREATED = "PROPERTY_LISTING_CREATED",
-  PROPERTY_LISTING_UPDATED = "PROPERTY_LISTING_UPDATED",
-  PROPERTY_LISTING_ARCHIVED = "PROPERTY_LISTING_ARCHIVED",
-  FLOOR_PLAN_CREATED = "FLOOR_PLAN_CREATED",
-  FLOOR_PLAN_UPDATED = "FLOOR_PLAN_UPDATED",
-  FLOOR_PLAN_ARCHIVED = "FLOOR_PLAN_ARCHIVED",
-  PAYMENT_PLAN_CREATED = "PAYMENT_PLAN_CREATED",
-  PAYMENT_PLAN_UPDATED = "PAYMENT_PLAN_UPDATED",
-  PAYMENT_PLAN_ARCHIVED = "PAYMENT_PLAN_ARCHIVED",
-  PROPERTY_AMENITY_CHANGED = "PROPERTY_AMENITY_CHANGED",
-  PROPERTY_FEATURE_CREATED = "PROPERTY_FEATURE_CREATED",
-  PROPERTY_FEATURE_UPDATED = "PROPERTY_FEATURE_UPDATED",
-  PROPERTY_FEATURE_ARCHIVED = "PROPERTY_FEATURE_ARCHIVED",
-  LEAD_PROPERTY_INTEREST_CHANGED = "LEAD_PROPERTY_INTEREST_CHANGED",
-  LEAD_PRIMARY_INTEREST_CHANGED = "LEAD_PRIMARY_INTEREST_CHANGED",
-  LEAD_PROPERTY_VIEWING_SCHEDULED = "LEAD_PROPERTY_VIEWING_SCHEDULED",
-  LEAD_PROPERTY_VIEWING_UPDATED = "LEAD_PROPERTY_VIEWING_UPDATED",
-  PORTAL_CONNECTION_UPDATED = "PORTAL_CONNECTION_UPDATED",
-  PORTAL_FIELD_MAPPING_CHANGED = "PORTAL_FIELD_MAPPING_CHANGED",
-  LISTING_PUBLICATION_VALIDATED = "LISTING_PUBLICATION_VALIDATED",
-  FEED_GENERATION_RECORDED = "FEED_GENERATION_RECORDED",
-  AI_CONVERSATION_DELETED = "AI_CONVERSATION_DELETED",
-  AI_CONTENT_DRAFT_CREATED = "AI_CONTENT_DRAFT_CREATED",
-  AI_CONTENT_DRAFT_STATUS_CHANGED = "AI_CONTENT_DRAFT_STATUS_CHANGED",
-  AI_CONTENT_DRAFT_DELETED = "AI_CONTENT_DRAFT_DELETED",
-  AI_CONTENT_TEMPLATE_CHANGED = "AI_CONTENT_TEMPLATE_CHANGED",
-  AI_BRAND_PROFILE_UPDATED = "AI_BRAND_PROFILE_UPDATED",
-  LEAD_QUALIFICATION_UPDATED = "LEAD_QUALIFICATION_UPDATED",
-  AI_LEAD_PRIORITY_REVIEWED = "AI_LEAD_PRIORITY_REVIEWED",
-  WEBSITE_UPDATED = "WEBSITE_UPDATED",
-  WEBSITE_PAGE_CREATED = "WEBSITE_PAGE_CREATED",
-  WEBSITE_PAGE_STATUS_CHANGED = "WEBSITE_PAGE_STATUS_CHANGED",
-  WEBSITE_PAGE_PUBLISHED = "WEBSITE_PAGE_PUBLISHED",
-  WEBSITE_PAGE_UNPUBLISHED = "WEBSITE_PAGE_UNPUBLISHED",
-  WEBSITE_PAGE_FORM_CHANGED = "WEBSITE_PAGE_FORM_CHANGED",
-  WEBSITE_PAGE_ARCHIVED = "WEBSITE_PAGE_ARCHIVED",
-  WEBSITE_ENQUIRY_RECOVERED = "WEBSITE_ENQUIRY_RECOVERED",
-  WEBSITE_ENQUIRY_DISMISSED = "WEBSITE_ENQUIRY_DISMISSED",
-  WEBSITE_AGENT_CARD_UPDATED = "WEBSITE_AGENT_CARD_UPDATED",
-  WEBSITE_MEDIA_UPLOADED = "WEBSITE_MEDIA_UPLOADED",
-  WEBSITE_MEDIA_UPDATED = "WEBSITE_MEDIA_UPDATED",
-  WEBSITE_MEDIA_ARCHIVED = "WEBSITE_MEDIA_ARCHIVED",
-  WEBSITE_SECTION_TEMPLATE_SAVED = "WEBSITE_SECTION_TEMPLATE_SAVED",
-  WEBSITE_SECTION_TEMPLATE_DELETED = "WEBSITE_SECTION_TEMPLATE_DELETED",
-  AUTOMATION_WORKFLOW_CHANGED = "AUTOMATION_WORKFLOW_CHANGED",
-  AUTOMATION_EXECUTION_CHANGED = "AUTOMATION_EXECUTION_CHANGED",
-  AUTOMATION_APPROVAL_CHANGED = "AUTOMATION_APPROVAL_CHANGED",
-  WORK_TASK_CHANGED = "WORK_TASK_CHANGED",
-  CALL_LOGGED = "CALL_LOGGED",
-  CALL_UPDATED = "CALL_UPDATED",
-  COMMUNICATION_SETTINGS_UPDATED = "COMMUNICATION_SETTINGS_UPDATED",
-  COMMUNICATION_SUPPRESSION_CHANGED = "COMMUNICATION_SUPPRESSION_CHANGED",
-  COMMUNICATION_PROVIDER_CHANGED = "COMMUNICATION_PROVIDER_CHANGED",
-  PHONE_LINE_CHANGED = "PHONE_LINE_CHANGED",
-  LIVE_CALLING_ATTESTATION_CHANGED = "LIVE_CALLING_ATTESTATION_CHANGED",
-  CALL_STARTED = "CALL_STARTED",
-  CALL_CONSENT_CHANGED = "CALL_CONSENT_CHANGED",
-  CALL_RECORDING_CHANGED = "CALL_RECORDING_CHANGED",
-  CALL_TRANSCRIPT_CHANGED = "CALL_TRANSCRIPT_CHANGED",
-  CALL_MEDIA_ACCESSED = "CALL_MEDIA_ACCESSED",
-  CALL_AI_SUMMARY_CHANGED = "CALL_AI_SUMMARY_CHANGED",
-  VOICE_ASSISTANT_UPDATED = "VOICE_ASSISTANT_UPDATED",
-  VOICE_ASSISTANT_TEST_STARTED = "VOICE_ASSISTANT_TEST_STARTED",
-  MEETING_SCHEDULED = "MEETING_SCHEDULED",
-  MEETING_UPDATED = "MEETING_UPDATED",
-  MEETING_COMPLETED = "MEETING_COMPLETED",
-  MEETING_SUMMARY_CHANGED = "MEETING_SUMMARY_CHANGED",
-  COMMUNICATION_SIMULATION_CHANGED = "COMMUNICATION_SIMULATION_CHANGED",
-  INBOX_CONVERSATION_CHANGED = "INBOX_CONVERSATION_CHANGED",
-  INBOX_ASSIGNED = "INBOX_ASSIGNED",
-  INBOX_NOTE_ADDED = "INBOX_NOTE_ADDED",
-  INBOX_LINKED = "INBOX_LINKED",
-  CHANNEL_CONNECTION_CHANGED = "CHANNEL_CONNECTION_CHANGED",
-  INBOX_OUTBOUND_CHANGED = "INBOX_OUTBOUND_CHANGED",
-  INBOX_SETTINGS_UPDATED = "INBOX_SETTINGS_UPDATED",
-  INBOX_ATTACHMENT_ACCESSED = "INBOX_ATTACHMENT_ACCESSED",
-  INBOX_AI_GENERATED = "INBOX_AI_GENERATED",
-  AD_LEAD_CAPTURED = "AD_LEAD_CAPTURED",
-  META_LEAD_PAGE_CONNECTED = "META_LEAD_PAGE_CONNECTED",
-  META_LEAD_PAGE_DISCONNECTED = "META_LEAD_PAGE_DISCONNECTED",
-  META_LEAD_FORM_UPDATED = "META_LEAD_FORM_UPDATED",
-  LEAD_SOURCES_FILLED = "LEAD_SOURCES_FILLED",
-  CAMPAIGN_CHANGED = "CAMPAIGN_CHANGED",
-  CAMPAIGN_SPEND_CHANGED = "CAMPAIGN_SPEND_CHANGED",
-  META_AD_ACCOUNT_CONNECTED = "META_AD_ACCOUNT_CONNECTED",
-  META_AD_ACCOUNT_DISCONNECTED = "META_AD_ACCOUNT_DISCONNECTED",
-  AD_PLATFORM_ACCOUNT_CONNECTED = "AD_PLATFORM_ACCOUNT_CONNECTED",
-  AD_PLATFORM_ACCOUNT_DISCONNECTED = "AD_PLATFORM_ACCOUNT_DISCONNECTED",
-  LEAD_RESPONSE_MARKED = "LEAD_RESPONSE_MARKED",
-  AI_CALL_SETTINGS_UPDATED = "AI_CALL_SETTINGS_UPDATED",
-  AI_CALL_STARTED = "AI_CALL_STARTED",
-  AI_CALL_COMPLETED = "AI_CALL_COMPLETED",
-  AI_CALL_SKIPPED = "AI_CALL_SKIPPED",
-  LEAD_REQUIREMENT_SUGGESTION_DECIDED = "LEAD_REQUIREMENT_SUGGESTION_DECIDED",
-}
 export enum AiCallJobStatus {
   SCHEDULED = "SCHEDULED",
   CLAIMED = "CLAIMED",
@@ -233,6 +93,7 @@ export enum AuditTargetType {
   AD_PLATFORM_ACCOUNT = "AD_PLATFORM_ACCOUNT",
   AI_CALL_SETTINGS = "AI_CALL_SETTINGS",
   AI_CALL_JOB = "AI_CALL_JOB",
+  VIDEO_CALL = "VIDEO_CALL",
 }
 export enum CallConsentStatus {
   NOTICE_GIVEN = "NOTICE_GIVEN",
@@ -337,6 +198,7 @@ export enum InAppNotificationType {
   INBOX_MESSAGE = "INBOX_MESSAGE",
   INBOX_ASSIGNED = "INBOX_ASSIGNED",
   AI_CALL = "AI_CALL",
+  VIDEO_CALL = "VIDEO_CALL",
 }
 export enum InboxAttachmentScan {
   PENDING = "PENDING",
@@ -407,33 +269,11 @@ export enum InventoryMediaKind {
   BROCHURE = "BROCHURE",
   DOCUMENT = "DOCUMENT",
 }
-export enum LeadChannel {
-  MANUAL = "MANUAL",
-  WEBSITE_FORM = "WEBSITE_FORM",
-  LANDING_PAGE = "LANDING_PAGE",
-  META_LEAD_AD = "META_LEAD_AD",
-  WHATSAPP_AD = "WHATSAPP_AD",
-  WHATSAPP = "WHATSAPP",
-  EMAIL = "EMAIL",
-  PORTAL = "PORTAL",
-  OTHER = "OTHER",
-}
-export enum LeadFollowUpStatus {
-  PENDING = "PENDING",
-  COMPLETED = "COMPLETED",
-  CANCELLED = "CANCELLED",
-}
 export enum LeadPriority {
   LOW = "LOW",
   NORMAL = "NORMAL",
   HIGH = "HIGH",
   URGENT = "URGENT",
-}
-export enum LeadPropertyInterestStatus {
-  SAVED = "SAVED",
-  INTERESTED = "INTERESTED",
-  NOT_INTERESTED = "NOT_INTERESTED",
-  REMOVED = "REMOVED",
 }
 export enum LeadPropertyViewingStatus {
   SCHEDULED = "SCHEDULED",
@@ -472,14 +312,6 @@ export enum MembershipRole {
   MANAGER = "MANAGER",
   AGENT = "AGENT",
 }
-export enum MembershipStatus {
-  INVITED = "INVITED",
-  PENDING = "PENDING",
-  ACTIVE = "ACTIVE",
-  SUSPENDED = "SUSPENDED",
-  REVOKED = "REVOKED",
-  REMOVED = "REMOVED",
-}
 export enum MobilePlatform {
   ANDROID = "ANDROID",
   IOS = "IOS",
@@ -517,6 +349,22 @@ export enum TransactionType {
 export enum TranscriptSource {
   UPLOAD = "UPLOAD",
   PROVIDER = "PROVIDER",
+}
+export enum VideoCallGuestStatus {
+  WAITING = "WAITING",
+  ADMITTED = "ADMITTED",
+  DENIED = "DENIED",
+  REMOVED = "REMOVED",
+}
+export enum VideoCallKind {
+  TEAM = "TEAM",
+  CLIENT = "CLIENT",
+}
+export enum VideoCallStatus {
+  SCHEDULED = "SCHEDULED",
+  LIVE = "LIVE",
+  ENDED = "ENDED",
+  CANCELLED = "CANCELLED",
 }
 export enum VoiceAssistantStatus {
   DRAFT = "DRAFT",
@@ -1240,6 +1088,16 @@ export interface CancelInboxReplyVariables {
   organizationId: UUIDString;
   id: UUIDString;
   expectedRevision: number;
+}
+
+export interface CancelVideoCallData {
+  videoCall_update?: VideoCall_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface CancelVideoCallVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
 }
 
 export interface ChannelAccessTokenData {
@@ -2055,6 +1913,45 @@ export interface CreateSimulatedCallVariables {
   startedAt: TimestampString;
 }
 
+export interface CreateVideoCallData {
+  videoCall_insert: VideoCall_Key;
+  firstResponse: number;
+  created: Activity_Key;
+  started: Activity_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface CreateVideoCallGuestData {
+  videoCallGuest_insert: VideoCallGuest_Key;
+}
+
+export interface CreateVideoCallGuestVariables {
+  organizationId: UUIDString;
+  callId: UUIDString;
+  id: UUIDString;
+  displayName: string;
+  status: VideoCallGuestStatus;
+}
+
+export interface CreateVideoCallVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  kind: VideoCallKind;
+  title: string;
+  hasLead: boolean;
+  leadId?: UUIDString | null;
+  hasContact: boolean;
+  contactId?: UUIDString | null;
+  scheduled: boolean;
+  status: VideoCallStatus;
+  startsAt: TimestampString;
+  startedAt?: TimestampString | null;
+  durationMinutes: number;
+  agenda?: string | null;
+  waitingRoom: boolean;
+  recordStart: boolean;
+}
+
 export interface CreateVoiceAssistantConfigData {
   config: VoiceAssistantConfig_Key;
   auditLog_insert: AuditLog_Key;
@@ -2140,6 +2037,27 @@ export interface DecideMeetingSuggestionVariables {
   id: UUIDString;
   expectedRevision: number;
   suggestionDecisionsJson: string;
+}
+
+export interface DecideVideoCallGuestData {
+  videoCallGuest_update?: VideoCallGuest_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface DecideVideoCallGuestVariables {
+  organizationId: UUIDString;
+  callId: UUIDString;
+  guestId: UUIDString;
+  status: VideoCallGuestStatus;
+}
+
+export interface DeclineVideoCallData {
+  videoCallInvitee_updateMany: number;
+}
+
+export interface DeclineVideoCallVariables {
+  organizationId: UUIDString;
+  callId: UUIDString;
 }
 
 export interface DeferAiCallJobData {
@@ -2307,6 +2225,20 @@ export interface EmailReplyThreadVariables {
   conversationId: UUIDString;
 }
 
+export interface EndVideoCallData {
+  videoCall_update?: VideoCall_Key | null;
+  ended: Activity_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface EndVideoCallVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  hasLead: boolean;
+  leadId?: UUIDString | null;
+  minutes: number;
+}
+
 export interface ExpediteAiCallJobData {
   aiCallJob_update?: AiCallJob_Key | null;
 }
@@ -2449,6 +2381,21 @@ export interface FinishMailboxSyncVariables {
   backfilled: boolean;
   nextSyncAt: TimestampString;
   imported: boolean;
+}
+
+export interface FinishVideoCallData {
+  videoCall_update?: VideoCall_Key | null;
+  ended: Activity_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface FinishVideoCallVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  actorUid: string;
+  hasLead: boolean;
+  leadId?: UUIDString | null;
+  minutes: number;
 }
 
 export interface FloorPlan_Key {
@@ -3052,6 +2999,75 @@ export interface GetMeetingData {
 }
 
 export interface GetMeetingVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+}
+
+export interface GetVideoCallData {
+  me?: {
+    id: UUIDString;
+    role: MembershipRole;
+    userProfile?: {
+      displayName: string;
+    };
+  };
+  call?: {
+    id: UUIDString;
+    kind: VideoCallKind;
+    title: string;
+    status: VideoCallStatus;
+    scheduled: boolean;
+    startsAt: TimestampString;
+    durationMinutes: number;
+    agenda?: string | null;
+    notes?: string | null;
+    guestAccess: boolean;
+    guestLinkVersion: number;
+    waitingRoom: boolean;
+    startedAt?: TimestampString | null;
+    endedAt?: TimestampString | null;
+    revision: number;
+    leadId?: UUIDString | null;
+    contactId?: UUIDString | null;
+    hostMembershipId: UUIDString;
+    lead?: {
+      id: UUIDString;
+      fullName: string;
+    };
+    contact?: {
+      id: UUIDString;
+      fullName: string;
+    };
+    hostMembership: {
+      userProfile?: {
+        displayName: string;
+      };
+    };
+    invitees: ({
+      membershipId: UUIDString;
+      status: VideoCallInviteStatus;
+      ringUntil?: TimestampString | null;
+      joinedAt?: TimestampString | null;
+      leftAt?: TimestampString | null;
+      membership: {
+        userProfile?: {
+          displayName: string;
+        };
+      };
+    })[];
+    guests: ({
+      id: UUIDString;
+      displayName: string;
+      status: VideoCallGuestStatus;
+      lastSeenAt: TimestampString;
+      joinedAt?: TimestampString | null;
+      leftAt?: TimestampString | null;
+      createdAt: TimestampString;
+    })[];
+  };
+}
+
+export interface GetVideoCallVariables {
   organizationId: UUIDString;
   id: UUIDString;
 }
@@ -3663,6 +3679,31 @@ export interface Invitation_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'Invitation_Key';
+}
+
+export interface InviteToVideoCallData {
+  videoCallInvitee_upsert: VideoCallInvitee_Key;
+  inAppNotification_insert: InAppNotification_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface InviteToVideoCallVariables {
+  organizationId: UUIDString;
+  callId: UUIDString;
+  membershipId: UUIDString;
+  ringUntil?: TimestampString | null;
+  notificationId: UUIDString;
+  notificationTitle: string;
+  notificationBody: string;
+}
+
+export interface JoinVideoCallData {
+  videoCallInvitee_upsert: VideoCallInvitee_Key;
+}
+
+export interface JoinVideoCallVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
 }
 
 export interface KnownMailboxMessagesData {
@@ -4457,6 +4498,208 @@ export interface ListMeetingsVariables {
   offset?: number;
 }
 
+export interface ListRingingVideoCallsData {
+  me?: {
+    id: UUIDString;
+  };
+  ringing: ({
+    ringUntil?: TimestampString | null;
+    call: {
+      id: UUIDString;
+      title: string;
+      kind: VideoCallKind;
+      lead?: {
+        fullName: string;
+      };
+      contact?: {
+        fullName: string;
+      };
+      hostMembership: {
+        userProfile?: {
+          displayName: string;
+        };
+      };
+    };
+  })[];
+}
+
+export interface ListRingingVideoCallsVariables {
+  organizationId: UUIDString;
+}
+
+export interface ListSubjectVideoCallsData {
+  me?: {
+    id: UUIDString;
+  };
+  calls: ({
+    id: UUIDString;
+    kind: VideoCallKind;
+    title: string;
+    status: VideoCallStatus;
+    scheduled: boolean;
+    startsAt: TimestampString;
+    durationMinutes: number;
+    startedAt?: TimestampString | null;
+    endedAt?: TimestampString | null;
+    lead?: {
+      id: UUIDString;
+      fullName: string;
+    };
+    contact?: {
+      id: UUIDString;
+      fullName: string;
+    };
+    hostMembershipId: UUIDString;
+    hostMembership: {
+      userProfile?: {
+        displayName: string;
+      };
+    };
+    invitees: ({
+      membershipId: UUIDString;
+      status: VideoCallInviteStatus;
+      membership: {
+        userProfile?: {
+          displayName: string;
+        };
+      };
+    })[];
+    guests: ({
+      displayName: string;
+    })[];
+  })[];
+}
+
+export interface ListSubjectVideoCallsVariables {
+  organizationId: UUIDString;
+  leadId?: UUIDString | null;
+  contactId?: UUIDString | null;
+}
+
+export interface ListVideoCallsData {
+  me?: {
+    id: UUIDString;
+  };
+  live: ({
+    id: UUIDString;
+    kind: VideoCallKind;
+    title: string;
+    status: VideoCallStatus;
+    scheduled: boolean;
+    startsAt: TimestampString;
+    durationMinutes: number;
+    startedAt?: TimestampString | null;
+    endedAt?: TimestampString | null;
+    lead?: {
+      id: UUIDString;
+      fullName: string;
+    };
+    contact?: {
+      id: UUIDString;
+      fullName: string;
+    };
+    hostMembershipId: UUIDString;
+    hostMembership: {
+      userProfile?: {
+        displayName: string;
+      };
+    };
+    invitees: ({
+      membershipId: UUIDString;
+      status: VideoCallInviteStatus;
+      membership: {
+        userProfile?: {
+          displayName: string;
+        };
+      };
+    })[];
+    guests: ({
+      displayName: string;
+    })[];
+  })[];
+  upcoming: ({
+    id: UUIDString;
+    kind: VideoCallKind;
+    title: string;
+    status: VideoCallStatus;
+    scheduled: boolean;
+    startsAt: TimestampString;
+    durationMinutes: number;
+    startedAt?: TimestampString | null;
+    endedAt?: TimestampString | null;
+    lead?: {
+      id: UUIDString;
+      fullName: string;
+    };
+    contact?: {
+      id: UUIDString;
+      fullName: string;
+    };
+    hostMembershipId: UUIDString;
+    hostMembership: {
+      userProfile?: {
+        displayName: string;
+      };
+    };
+    invitees: ({
+      membershipId: UUIDString;
+      status: VideoCallInviteStatus;
+      membership: {
+        userProfile?: {
+          displayName: string;
+        };
+      };
+    })[];
+    guests: ({
+      displayName: string;
+    })[];
+  })[];
+  past: ({
+    id: UUIDString;
+    kind: VideoCallKind;
+    title: string;
+    status: VideoCallStatus;
+    scheduled: boolean;
+    startsAt: TimestampString;
+    durationMinutes: number;
+    startedAt?: TimestampString | null;
+    endedAt?: TimestampString | null;
+    lead?: {
+      id: UUIDString;
+      fullName: string;
+    };
+    contact?: {
+      id: UUIDString;
+      fullName: string;
+    };
+    hostMembershipId: UUIDString;
+    hostMembership: {
+      userProfile?: {
+        displayName: string;
+      };
+    };
+    invitees: ({
+      membershipId: UUIDString;
+      status: VideoCallInviteStatus;
+      membership: {
+        userProfile?: {
+          displayName: string;
+        };
+      };
+    })[];
+    guests: ({
+      displayName: string;
+    })[];
+  })[];
+}
+
+export interface ListVideoCallsVariables {
+  organizationId: UUIDString;
+  staleBefore: TimestampString;
+  limit?: number;
+  offset?: number;
+}
+
 export interface ListingPublication_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -4804,6 +5047,18 @@ export interface MobileDevice_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'MobileDevice_Key';
+}
+
+export interface NotifyAiCallTestResultData {
+  notification: InAppNotification_Key;
+}
+
+export interface NotifyAiCallTestResultVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  notificationId: UUIDString;
+  title: string;
+  body: string;
 }
 
 export interface OpenInboxAttachmentData {
@@ -5206,6 +5461,17 @@ export interface RegisterSimulationLeadVariables {
   label: string;
 }
 
+export interface RegisterWebPushDeviceData {
+  webPushDevice_deleteMany: number;
+  webPushDevice_insert: WebPushDevice_Key;
+}
+
+export interface RegisterWebPushDeviceVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  token: string;
+}
+
 export interface RemoveMeetingAttendeeData {
   communicationMeetingAttendee_deleteMany: number;
 }
@@ -5223,6 +5489,43 @@ export interface RemoveMobileDevicesData {
 export interface RemoveMobileDevicesVariables {
   organizationId: UUIDString;
   ids: UUIDString[];
+}
+
+export interface RemoveVideoCallGuestData {
+  videoCallGuest_update?: VideoCallGuest_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface RemoveVideoCallGuestVariables {
+  organizationId: UUIDString;
+  callId: UUIDString;
+  guestId: UUIDString;
+}
+
+export interface RemoveWebPushDevicesData {
+  webPushDevice_deleteMany: number;
+}
+
+export interface RemoveWebPushDevicesOfUserData {
+  webPushDevice_deleteMany: number;
+}
+
+export interface RemoveWebPushDevicesOfUserVariables {
+  uid: string;
+}
+
+export interface RemoveWebPushDevicesVariables {
+  organizationId: UUIDString;
+  ids: UUIDString[];
+}
+
+export interface ReopenVideoCallData {
+  videoCall_updateMany: number;
+}
+
+export interface ReopenVideoCallVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
 }
 
 export interface RequestMailboxSyncData {
@@ -5449,6 +5752,17 @@ export interface SaveMeetingSummaryVariables {
   model: string;
 }
 
+export interface SaveVideoCallNotesData {
+  videoCall_update?: VideoCall_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface SaveVideoCallNotesVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  notes?: string | null;
+}
+
 export interface SaveVoiceTestSessionData {
   session?: VoiceAssistantTestSession_Key | null;
 }
@@ -5621,6 +5935,40 @@ export interface SetProviderCallIdVariables {
   providerCallId: string;
 }
 
+export interface SetVideoCallGuestLinkData {
+  videoCall_update?: VideoCall_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface SetVideoCallGuestLinkVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  guestAccess: boolean;
+  waitingRoom: boolean;
+  replaceBy: number;
+}
+
+export interface SetVideoCallGuestPresenceData {
+  videoCallGuest_updateMany: number;
+}
+
+export interface SetVideoCallGuestPresenceVariables {
+  organizationId: UUIDString;
+  guestId: UUIDString;
+  joinedAt?: TimestampString | null;
+  leftAt?: TimestampString | null;
+}
+
+export interface SetVideoCallMemberLeftData {
+  videoCallInvitee_updateMany: number;
+}
+
+export interface SetVideoCallMemberLeftVariables {
+  organizationId: UUIDString;
+  callId: UUIDString;
+  membershipId: UUIDString;
+}
+
 export interface SimulatedCallFilesData {
   admin?: {
     id: UUIDString;
@@ -5689,6 +6037,19 @@ export interface StartLeadCallVariables {
   attestationVersion: string;
 }
 
+export interface StartVideoCallData {
+  videoCall_update?: VideoCall_Key | null;
+  started: Activity_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface StartVideoCallVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  hasLead: boolean;
+  leadId?: UUIDString | null;
+}
+
 export interface StartVoiceTestSessionData {
   session: VoiceAssistantTestSession_Key;
   auditLog_insert: AuditLog_Key;
@@ -5747,6 +6108,15 @@ export interface SubmitInboxReplyVariables {
   notificationId: UUIDString;
 }
 
+export interface TouchVideoCallGuestData {
+  videoCallGuest_updateMany: number;
+}
+
+export interface TouchVideoCallGuestVariables {
+  organizationId: UUIDString;
+  guestId: UUIDString;
+}
+
 export interface UnansweredInboxCandidatesData {
   conversations: ({
     id: UUIDString;
@@ -5769,6 +6139,15 @@ export interface UnregisterMobileDeviceData {
 }
 
 export interface UnregisterMobileDeviceVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+}
+
+export interface UnregisterWebPushDeviceData {
+  webPushDevice_deleteMany: number;
+}
+
+export interface UnregisterWebPushDeviceVariables {
   organizationId: UUIDString;
   id: UUIDString;
 }
@@ -5910,6 +6289,22 @@ export interface UpdateMeetingVariables {
   notes?: string | null;
 }
 
+export interface UpdateVideoCallData {
+  videoCall_update?: VideoCall_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface UpdateVideoCallVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  expectedRevision: number;
+  title: string;
+  startsAt: TimestampString;
+  durationMinutes: number;
+  agenda?: string | null;
+  waitingRoom: boolean;
+}
+
 export interface UpdateVoiceAssistantConfigData {
   config?: VoiceAssistantConfig_Key | null;
   auditLog_insert: AuditLog_Key;
@@ -5936,6 +6331,75 @@ export interface UserProfile_Key {
   __typename?: 'UserProfile_Key';
 }
 
+export interface VideoCallForServerData {
+  calls: ({
+    organizationId: UUIDString;
+    id: UUIDString;
+    title: string;
+    kind: VideoCallKind;
+    status: VideoCallStatus;
+    scheduled: boolean;
+    startsAt: TimestampString;
+    durationMinutes: number;
+    startedAt?: TimestampString | null;
+    leadId?: UUIDString | null;
+    guestAccess: boolean;
+    guestLinkVersion: number;
+    waitingRoom: boolean;
+    createdByUid: string;
+    organization: {
+      name: string;
+    };
+    hostMembership: {
+      status: MembershipStatus;
+      userProfile?: {
+        displayName: string;
+      };
+    };
+    guestCount: ({
+      count: number;
+    })[];
+  } & VideoCall_Key)[];
+}
+
+export interface VideoCallForServerVariables {
+  id: UUIDString;
+}
+
+export interface VideoCallGuestForServerData {
+  guest?: {
+    id: UUIDString;
+    displayName: string;
+    status: VideoCallGuestStatus;
+    lastSeenAt: TimestampString;
+  };
+}
+
+export interface VideoCallGuestForServerVariables {
+  organizationId: UUIDString;
+  callId: UUIDString;
+  guestId: UUIDString;
+}
+
+export interface VideoCallGuest_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'VideoCallGuest_Key';
+}
+
+export interface VideoCallInvitee_Key {
+  organizationId: UUIDString;
+  callId: UUIDString;
+  membershipId: UUIDString;
+  __typename?: 'VideoCallInvitee_Key';
+}
+
+export interface VideoCall_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'VideoCall_Key';
+}
+
 export interface VoiceAssistantConfig_Key {
   organizationId: UUIDString;
   __typename?: 'VoiceAssistantConfig_Key';
@@ -5945,6 +6409,25 @@ export interface VoiceAssistantTestSession_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'VoiceAssistantTestSession_Key';
+}
+
+export interface WebPushDevice_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'WebPushDevice_Key';
+}
+
+export interface WebPushDevicesForMembersData {
+  webPushDevices: ({
+    id: UUIDString;
+    membershipId: UUIDString;
+    token: string;
+  })[];
+}
+
+export interface WebPushDevicesForMembersVariables {
+  organizationId: UUIDString;
+  membershipIds: UUIDString[];
 }
 
 export interface WebsiteMedia_Key {
@@ -6135,6 +6618,11 @@ export function aiCallTestForProviderCall(vars: AiCallTestForProviderCallVariabl
 export function completeAiCallTestCall(dc: DataConnect, vars: CompleteAiCallTestCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CompleteAiCallTestCallData>>;
 /** Generated Node Admin SDK operation action function for the 'CompleteAiCallTestCall' Mutation. Allow users to pass in custom DataConnect instances. */
 export function completeAiCallTestCall(vars: CompleteAiCallTestCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CompleteAiCallTestCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'NotifyAiCallTestResult' Mutation. Allow users to execute without passing in DataConnect. */
+export function notifyAiCallTestResult(dc: DataConnect, vars: NotifyAiCallTestResultVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<NotifyAiCallTestResultData>>;
+/** Generated Node Admin SDK operation action function for the 'NotifyAiCallTestResult' Mutation. Allow users to pass in custom DataConnect instances. */
+export function notifyAiCallTestResult(vars: NotifyAiCallTestResultVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<NotifyAiCallTestResultData>>;
 
 /** Generated Node Admin SDK operation action function for the 'ExpediteAiCallJob' Mutation. Allow users to execute without passing in DataConnect. */
 export function expediteAiCallJob(dc: DataConnect, vars: ExpediteAiCallJobVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ExpediteAiCallJobData>>;
@@ -7045,4 +7533,149 @@ export function markNotificationsPushed(vars: MarkNotificationsPushedVariables, 
 export function removeMobileDevices(dc: DataConnect, vars: RemoveMobileDevicesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveMobileDevicesData>>;
 /** Generated Node Admin SDK operation action function for the 'RemoveMobileDevices' Mutation. Allow users to pass in custom DataConnect instances. */
 export function removeMobileDevices(vars: RemoveMobileDevicesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveMobileDevicesData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ListVideoCalls' Query. Allow users to execute without passing in DataConnect. */
+export function listVideoCalls(dc: DataConnect, vars: ListVideoCallsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ListVideoCallsData>>;
+/** Generated Node Admin SDK operation action function for the 'ListVideoCalls' Query. Allow users to pass in custom DataConnect instances. */
+export function listVideoCalls(vars: ListVideoCallsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ListVideoCallsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ListSubjectVideoCalls' Query. Allow users to execute without passing in DataConnect. */
+export function listSubjectVideoCalls(dc: DataConnect, vars: ListSubjectVideoCallsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ListSubjectVideoCallsData>>;
+/** Generated Node Admin SDK operation action function for the 'ListSubjectVideoCalls' Query. Allow users to pass in custom DataConnect instances. */
+export function listSubjectVideoCalls(vars: ListSubjectVideoCallsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ListSubjectVideoCallsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'GetVideoCall' Query. Allow users to execute without passing in DataConnect. */
+export function getVideoCall(dc: DataConnect, vars: GetVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<GetVideoCallData>>;
+/** Generated Node Admin SDK operation action function for the 'GetVideoCall' Query. Allow users to pass in custom DataConnect instances. */
+export function getVideoCall(vars: GetVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<GetVideoCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ListRingingVideoCalls' Query. Allow users to execute without passing in DataConnect. */
+export function listRingingVideoCalls(dc: DataConnect, vars: ListRingingVideoCallsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ListRingingVideoCallsData>>;
+/** Generated Node Admin SDK operation action function for the 'ListRingingVideoCalls' Query. Allow users to pass in custom DataConnect instances. */
+export function listRingingVideoCalls(vars: ListRingingVideoCallsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ListRingingVideoCallsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'CreateVideoCall' Mutation. Allow users to execute without passing in DataConnect. */
+export function createVideoCall(dc: DataConnect, vars: CreateVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateVideoCallData>>;
+/** Generated Node Admin SDK operation action function for the 'CreateVideoCall' Mutation. Allow users to pass in custom DataConnect instances. */
+export function createVideoCall(vars: CreateVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateVideoCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'InviteToVideoCall' Mutation. Allow users to execute without passing in DataConnect. */
+export function inviteToVideoCall(dc: DataConnect, vars: InviteToVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<InviteToVideoCallData>>;
+/** Generated Node Admin SDK operation action function for the 'InviteToVideoCall' Mutation. Allow users to pass in custom DataConnect instances. */
+export function inviteToVideoCall(vars: InviteToVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<InviteToVideoCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'DeclineVideoCall' Mutation. Allow users to execute without passing in DataConnect. */
+export function declineVideoCall(dc: DataConnect, vars: DeclineVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DeclineVideoCallData>>;
+/** Generated Node Admin SDK operation action function for the 'DeclineVideoCall' Mutation. Allow users to pass in custom DataConnect instances. */
+export function declineVideoCall(vars: DeclineVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DeclineVideoCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'StartVideoCall' Mutation. Allow users to execute without passing in DataConnect. */
+export function startVideoCall(dc: DataConnect, vars: StartVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<StartVideoCallData>>;
+/** Generated Node Admin SDK operation action function for the 'StartVideoCall' Mutation. Allow users to pass in custom DataConnect instances. */
+export function startVideoCall(vars: StartVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<StartVideoCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'JoinVideoCall' Mutation. Allow users to execute without passing in DataConnect. */
+export function joinVideoCall(dc: DataConnect, vars: JoinVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<JoinVideoCallData>>;
+/** Generated Node Admin SDK operation action function for the 'JoinVideoCall' Mutation. Allow users to pass in custom DataConnect instances. */
+export function joinVideoCall(vars: JoinVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<JoinVideoCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'UpdateVideoCall' Mutation. Allow users to execute without passing in DataConnect. */
+export function updateVideoCall(dc: DataConnect, vars: UpdateVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<UpdateVideoCallData>>;
+/** Generated Node Admin SDK operation action function for the 'UpdateVideoCall' Mutation. Allow users to pass in custom DataConnect instances. */
+export function updateVideoCall(vars: UpdateVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<UpdateVideoCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SaveVideoCallNotes' Mutation. Allow users to execute without passing in DataConnect. */
+export function saveVideoCallNotes(dc: DataConnect, vars: SaveVideoCallNotesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveVideoCallNotesData>>;
+/** Generated Node Admin SDK operation action function for the 'SaveVideoCallNotes' Mutation. Allow users to pass in custom DataConnect instances. */
+export function saveVideoCallNotes(vars: SaveVideoCallNotesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveVideoCallNotesData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SetVideoCallGuestLink' Mutation. Allow users to execute without passing in DataConnect. */
+export function setVideoCallGuestLink(dc: DataConnect, vars: SetVideoCallGuestLinkVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetVideoCallGuestLinkData>>;
+/** Generated Node Admin SDK operation action function for the 'SetVideoCallGuestLink' Mutation. Allow users to pass in custom DataConnect instances. */
+export function setVideoCallGuestLink(vars: SetVideoCallGuestLinkVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetVideoCallGuestLinkData>>;
+
+/** Generated Node Admin SDK operation action function for the 'DecideVideoCallGuest' Mutation. Allow users to execute without passing in DataConnect. */
+export function decideVideoCallGuest(dc: DataConnect, vars: DecideVideoCallGuestVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DecideVideoCallGuestData>>;
+/** Generated Node Admin SDK operation action function for the 'DecideVideoCallGuest' Mutation. Allow users to pass in custom DataConnect instances. */
+export function decideVideoCallGuest(vars: DecideVideoCallGuestVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DecideVideoCallGuestData>>;
+
+/** Generated Node Admin SDK operation action function for the 'RemoveVideoCallGuest' Mutation. Allow users to execute without passing in DataConnect. */
+export function removeVideoCallGuest(dc: DataConnect, vars: RemoveVideoCallGuestVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveVideoCallGuestData>>;
+/** Generated Node Admin SDK operation action function for the 'RemoveVideoCallGuest' Mutation. Allow users to pass in custom DataConnect instances. */
+export function removeVideoCallGuest(vars: RemoveVideoCallGuestVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveVideoCallGuestData>>;
+
+/** Generated Node Admin SDK operation action function for the 'EndVideoCall' Mutation. Allow users to execute without passing in DataConnect. */
+export function endVideoCall(dc: DataConnect, vars: EndVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<EndVideoCallData>>;
+/** Generated Node Admin SDK operation action function for the 'EndVideoCall' Mutation. Allow users to pass in custom DataConnect instances. */
+export function endVideoCall(vars: EndVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<EndVideoCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'CancelVideoCall' Mutation. Allow users to execute without passing in DataConnect. */
+export function cancelVideoCall(dc: DataConnect, vars: CancelVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CancelVideoCallData>>;
+/** Generated Node Admin SDK operation action function for the 'CancelVideoCall' Mutation. Allow users to pass in custom DataConnect instances. */
+export function cancelVideoCall(vars: CancelVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CancelVideoCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'VideoCallForServer' Query. Allow users to execute without passing in DataConnect. */
+export function videoCallForServer(dc: DataConnect, vars: VideoCallForServerVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<VideoCallForServerData>>;
+/** Generated Node Admin SDK operation action function for the 'VideoCallForServer' Query. Allow users to pass in custom DataConnect instances. */
+export function videoCallForServer(vars: VideoCallForServerVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<VideoCallForServerData>>;
+
+/** Generated Node Admin SDK operation action function for the 'VideoCallGuestForServer' Query. Allow users to execute without passing in DataConnect. */
+export function videoCallGuestForServer(dc: DataConnect, vars: VideoCallGuestForServerVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<VideoCallGuestForServerData>>;
+/** Generated Node Admin SDK operation action function for the 'VideoCallGuestForServer' Query. Allow users to pass in custom DataConnect instances. */
+export function videoCallGuestForServer(vars: VideoCallGuestForServerVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<VideoCallGuestForServerData>>;
+
+/** Generated Node Admin SDK operation action function for the 'CreateVideoCallGuest' Mutation. Allow users to execute without passing in DataConnect. */
+export function createVideoCallGuest(dc: DataConnect, vars: CreateVideoCallGuestVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateVideoCallGuestData>>;
+/** Generated Node Admin SDK operation action function for the 'CreateVideoCallGuest' Mutation. Allow users to pass in custom DataConnect instances. */
+export function createVideoCallGuest(vars: CreateVideoCallGuestVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateVideoCallGuestData>>;
+
+/** Generated Node Admin SDK operation action function for the 'TouchVideoCallGuest' Mutation. Allow users to execute without passing in DataConnect. */
+export function touchVideoCallGuest(dc: DataConnect, vars: TouchVideoCallGuestVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<TouchVideoCallGuestData>>;
+/** Generated Node Admin SDK operation action function for the 'TouchVideoCallGuest' Mutation. Allow users to pass in custom DataConnect instances. */
+export function touchVideoCallGuest(vars: TouchVideoCallGuestVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<TouchVideoCallGuestData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SetVideoCallGuestPresence' Mutation. Allow users to execute without passing in DataConnect. */
+export function setVideoCallGuestPresence(dc: DataConnect, vars: SetVideoCallGuestPresenceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetVideoCallGuestPresenceData>>;
+/** Generated Node Admin SDK operation action function for the 'SetVideoCallGuestPresence' Mutation. Allow users to pass in custom DataConnect instances. */
+export function setVideoCallGuestPresence(vars: SetVideoCallGuestPresenceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetVideoCallGuestPresenceData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SetVideoCallMemberLeft' Mutation. Allow users to execute without passing in DataConnect. */
+export function setVideoCallMemberLeft(dc: DataConnect, vars: SetVideoCallMemberLeftVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetVideoCallMemberLeftData>>;
+/** Generated Node Admin SDK operation action function for the 'SetVideoCallMemberLeft' Mutation. Allow users to pass in custom DataConnect instances. */
+export function setVideoCallMemberLeft(vars: SetVideoCallMemberLeftVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetVideoCallMemberLeftData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ReopenVideoCall' Mutation. Allow users to execute without passing in DataConnect. */
+export function reopenVideoCall(dc: DataConnect, vars: ReopenVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ReopenVideoCallData>>;
+/** Generated Node Admin SDK operation action function for the 'ReopenVideoCall' Mutation. Allow users to pass in custom DataConnect instances. */
+export function reopenVideoCall(vars: ReopenVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ReopenVideoCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'FinishVideoCall' Mutation. Allow users to execute without passing in DataConnect. */
+export function finishVideoCall(dc: DataConnect, vars: FinishVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<FinishVideoCallData>>;
+/** Generated Node Admin SDK operation action function for the 'FinishVideoCall' Mutation. Allow users to pass in custom DataConnect instances. */
+export function finishVideoCall(vars: FinishVideoCallVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<FinishVideoCallData>>;
+
+/** Generated Node Admin SDK operation action function for the 'RegisterWebPushDevice' Mutation. Allow users to execute without passing in DataConnect. */
+export function registerWebPushDevice(dc: DataConnect, vars: RegisterWebPushDeviceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RegisterWebPushDeviceData>>;
+/** Generated Node Admin SDK operation action function for the 'RegisterWebPushDevice' Mutation. Allow users to pass in custom DataConnect instances. */
+export function registerWebPushDevice(vars: RegisterWebPushDeviceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RegisterWebPushDeviceData>>;
+
+/** Generated Node Admin SDK operation action function for the 'UnregisterWebPushDevice' Mutation. Allow users to execute without passing in DataConnect. */
+export function unregisterWebPushDevice(dc: DataConnect, vars: UnregisterWebPushDeviceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<UnregisterWebPushDeviceData>>;
+/** Generated Node Admin SDK operation action function for the 'UnregisterWebPushDevice' Mutation. Allow users to pass in custom DataConnect instances. */
+export function unregisterWebPushDevice(vars: UnregisterWebPushDeviceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<UnregisterWebPushDeviceData>>;
+
+/** Generated Node Admin SDK operation action function for the 'WebPushDevicesForMembers' Query. Allow users to execute without passing in DataConnect. */
+export function webPushDevicesForMembers(dc: DataConnect, vars: WebPushDevicesForMembersVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<WebPushDevicesForMembersData>>;
+/** Generated Node Admin SDK operation action function for the 'WebPushDevicesForMembers' Query. Allow users to pass in custom DataConnect instances. */
+export function webPushDevicesForMembers(vars: WebPushDevicesForMembersVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<WebPushDevicesForMembersData>>;
+
+/** Generated Node Admin SDK operation action function for the 'RemoveWebPushDevices' Mutation. Allow users to execute without passing in DataConnect. */
+export function removeWebPushDevices(dc: DataConnect, vars: RemoveWebPushDevicesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveWebPushDevicesData>>;
+/** Generated Node Admin SDK operation action function for the 'RemoveWebPushDevices' Mutation. Allow users to pass in custom DataConnect instances. */
+export function removeWebPushDevices(vars: RemoveWebPushDevicesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveWebPushDevicesData>>;
+
+/** Generated Node Admin SDK operation action function for the 'RemoveWebPushDevicesOfUser' Mutation. Allow users to execute without passing in DataConnect. */
+export function removeWebPushDevicesOfUser(dc: DataConnect, vars: RemoveWebPushDevicesOfUserVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveWebPushDevicesOfUserData>>;
+/** Generated Node Admin SDK operation action function for the 'RemoveWebPushDevicesOfUser' Mutation. Allow users to pass in custom DataConnect instances. */
+export function removeWebPushDevicesOfUser(vars: RemoveWebPushDevicesOfUserVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveWebPushDevicesOfUserData>>;
 

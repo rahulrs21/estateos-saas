@@ -139,9 +139,36 @@ export function requirementsFromAnalysis(data: Record<string, unknown>): Require
   put("timeline", clean(data.timeline, 120));
   const financing = clean(data.financing, 20)?.toUpperCase();
   put("financing", financing && /MORTGAGE|LOAN|FINANC/.test(financing) ? "MORTGAGE" : financing && /CASH/.test(financing) ? "CASH" : undefined);
-  put("projectMentioned", clean(data.project_mentioned));
+  // "2 BHK" misheard as "two PSK" is bedrooms, never a project (2026-12-21 test call).
+  const project = clean(data.project_mentioned);
+  if (project && BEDROOM_WORD.test(project)) {
+    if (result.bedroomPreference === undefined) put("bedroomPreference", normalizeBedrooms(project));
+  } else put("projectMentioned", project);
   return requirementsSchema.parse(result);
 }
+
+const TRANSACTION_WORDS: Record<RequirementTransactionType, string> = {BUY: "Buy", RENT: "Rent", INVEST: "Invest"};
+const aed = (value: number) => value >= 1_000_000 ? `${Number((value / 1_000_000).toFixed(2))}M` : value >= 1_000 ? `${Number((value / 1_000).toFixed(1))}K` : String(value);
+
+/** What the client said, in one short line for a notification: "Buy · Dubai Marina · 2 bedrooms · Apartment · AED 2M-2.5M". */
+export function describeRequirements(requirements: Requirements): string {
+  const parts: string[] = [];
+  if (requirements.transactionType) parts.push(TRANSACTION_WORDS[requirements.transactionType]);
+  if (requirements.preferredLocation) parts.push(requirements.preferredLocation);
+  const bedrooms = requirements.bedroomPreference;
+  if (bedrooms) parts.push(bedrooms === "Studio" ? "Studio" : `${bedrooms} ${bedrooms === "1" ? "bedroom" : "bedrooms"}`);
+  if (requirements.propertyType) parts.push(requirements.propertyType.charAt(0) + requirements.propertyType.slice(1).toLowerCase());
+  const {budgetMin: min, budgetMax: max} = requirements;
+  if (min !== undefined || max !== undefined) parts.push(min !== undefined && max !== undefined && min !== max ? `AED ${aed(min)}-${aed(max)}`
+    : min !== undefined && max !== undefined ? `AED ${aed(min)}` : min !== undefined ? `AED ${aed(min)}+` : `Up to AED ${aed(max!)}`);
+  if (requirements.timeline) parts.push(`Timeline: ${requirements.timeline}`);
+  if (requirements.financing) parts.push(requirements.financing === "CASH" ? "Cash" : "Mortgage");
+  if (requirements.projectMentioned) parts.push(`Project: ${requirements.projectMentioned}`);
+  return parts.join(" · ");
+}
+
+/** "BHK" and how speech recognition mishears it ("PSK", "BSK", "PHK", "B H K"). */
+const BEDROOM_WORD = /\b(?:[bp]\.?\s?[hs]\.?\s?k|b\.?\s?k|bhks?|psks?|bsks?|bedroom hall kitchen)\b/i;
 
 export const REQUIREMENT_FIELD_LABELS = {
   transactionType: "Buy, rent or invest", preferredLocation: "Preferred location", propertyType: "Property type",

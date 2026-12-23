@@ -3,7 +3,7 @@ import { localMoment } from "../communications/compliance";
 import type { SuppressionReason, SuppressionScope } from "../communications/model";
 import type { AiCallAnalysis } from "./analysis";
 import { AI_CALL_OUTCOME_LABELS, isUnreached, type AiCallOutcome, type AiCallSettings } from "./model";
-import { planRequirementWrites, REQUIREMENT_FIELD_LABELS, type LeadRequirementValues, type RequirementPlan } from "./requirements";
+import { describeRequirements, planRequirementWrites, REQUIREMENT_FIELD_LABELS, type LeadRequirementValues, type RequirementPlan } from "./requirements";
 import { checkCallbackTime, nextAiCallTime } from "./schedule";
 
 /*
@@ -96,10 +96,18 @@ export function planOutcome(input: OutcomeInput): OutcomePlan {
     // REQUIREMENTS_CAPTURED or WANTS_PERSON: the agent calls next, with what the AI learned.
     plan.urgent = outcome === "WANTS_PERSON";
     plan.followUp = {dueAt: soon, title: outcome === "WANTS_PERSON" ? "AI call: the lead wants to talk to an agent" : "AI call: requirements captured, call the lead"};
-    plan.notification.body = requirements && Object.keys(requirements.fill).length
-      ? `Filled: ${Object.keys(requirements.fill).map(field => REQUIREMENT_FIELD_LABELS[field as keyof typeof REQUIREMENT_FIELD_LABELS]).join(", ")}.`
-      : "Open the lead for the details.";
+    // What the client said, so the agent sees it in the notification without opening the lead.
+    const said = requirements ? describeRequirements(analysis.requirements) : "";
+    const differs = requirements?.suggestions.length ? " Some answers differ from the lead: review them on the lead." : "";
+    plan.notification.body = said ? `The client said: ${said}.${differs}`
+      : outcome === "WANTS_PERSON" ? "Call the lead now. The AI promised a call from you." : "Open the lead for the details.";
   }
+  // Anything else the client told the AI (a callback, a "not interested") still shows what was captured.
+  if (outcome === "CALLBACK_REQUESTED" || outcome === "NOT_INTERESTED") {
+    const said = requirements ? describeRequirements(analysis.requirements) : "";
+    if (said) plan.notification.body = `${plan.notification.body} The client said: ${said}.`;
+  }
+  plan.notification.body = plan.notification.body.slice(0, 500);
 
   const lines = [`AI call: ${label}.`];
   if (plan.callbackAt) lines.push(`Callback: ${formatLocal(plan.callbackAt, rules.timeZone)} (${rules.timeZone}).`);

@@ -89,9 +89,11 @@ export function AutomationSection() {
   const board = useRef<HTMLDivElement>(null);
   const [steps, setSteps] = useState<string[]>(["New lead arrives", "Assign by round robin"]);
   const add = (chip: string) => setSteps(current => current.length >= SLOTS || current.includes(chip) ? current : [...current, chip]);
+  // Motion reports the drop point in page coordinates (scroll included); the board's box is in window coordinates.
   const droppedOnBoard = (point: {x: number; y: number}) => {
     const rect = board.current?.getBoundingClientRect();
-    return !!rect && point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom;
+    const x = point.x - window.scrollX, y = point.y - window.scrollY;
+    return !!rect && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
   };
 
   return <section id="automation" className="scroll-mt-24 px-3 py-6 sm:px-5 sm:py-10">
@@ -102,7 +104,8 @@ export function AutomationSection() {
           Turn the way your agency already works into workflows: assign, remind, message and escalate, with approval before anything goes live.
         </SectionHeading>
         <div className="mx-auto mt-12 grid max-w-5xl gap-5 lg:grid-cols-2">
-          <Reveal className="rounded-[28px] border border-white/20 bg-white/10 p-5 backdrop-blur sm:p-6">
+          {/* Above the board, so a step dragged over it (below, on phones) stays visible until it is dropped. */}
+          <Reveal className="relative z-10 rounded-[28px] border border-white/20 bg-white/10 p-5 backdrop-blur sm:p-6">
             <p className="flex items-center gap-2 text-[13px] font-medium text-white/85"><GripVertical className="size-4" aria-hidden="true" />Click or drag a step onto the workflow</p>
             <div className="mt-4 flex flex-wrap gap-2">{STEP_CHIPS.map(chip => {
               const used = steps.includes(chip);

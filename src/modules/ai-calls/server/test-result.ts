@@ -1,11 +1,13 @@
 import { analysisFromProvider, type AiCallAnalysis } from "../analysis";
+import { AI_CALL_OUTCOME_LABELS } from "../model";
+import { describeRequirements } from "../requirements";
 
 /*
  * A test call's stored result: only the post-call fields EstateOS reads (the same ones a real AI call
  * uses), never the transcript or the recording address. Parsed again when shown.
  */
 
-const KEPT = ["call_status", "disconnection_reason", "duration_ms", "call_summary", "in_voicemail"] as const;
+const KEPT = ["call_status", "disconnection_reason", "duration_ms", "call_summary", "in_voicemail", "caller_spoke"] as const;
 
 export function testResultJson(analysis: Record<string, unknown>): string {
   const kept: Record<string, unknown> = {};
@@ -26,4 +28,12 @@ export function testResultView(resultJson: string | null | undefined): (AiCallAn
     const custom = (payload.custom_analysis_data ?? {}) as Record<string, unknown>;
     return {...analysisFromProvider(payload), raw: custom};
   } catch { return null; }
+}
+
+/** The notification for the member who placed a test call: what the AI captured, in one line. */
+export function testNotification(analysis: Record<string, unknown>): {title: string; body: string} {
+  const result = analysisFromProvider(analysis);
+  const said = describeRequirements(result.requirements);
+  const body = said ? `The client said: ${said}.` : result.callbackText ? `Callback: "${result.callbackText}".` : result.summary ?? "Open the AI follow-up calls settings for the result.";
+  return {title: `AI test call: ${AI_CALL_OUTCOME_LABELS[result.outcome].toLowerCase()}`.slice(0, 160), body: body.slice(0, 500)};
 }

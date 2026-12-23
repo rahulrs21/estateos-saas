@@ -8,6 +8,7 @@ import {
 } from "./local-db-lib.mjs";
 import { envValue, startAutomationWorker } from "./automation-worker.mjs";
 import { repairAutomationDraft } from "./repair-automation-draft.mjs";
+import "./copy-video-effects.mjs";
 
 /*
  * Local development: persistent SQL Connect (PGlite) + Storage emulators and Next.js.
