@@ -17,6 +17,10 @@ The external Zoom, Google Meet and Teams links under Communications > Meetings a
 - Sound: voices are lifted and evened out in the browser's audio mixer, with a limiter against distortion
   (`components/sound.ts`). "Call volume" in the call's settings goes from 0 to 200% and is remembered on the device.
   A speaker can be chosen only where the mixer supports it (Chrome and Edge).
+- Ringing: an invited colleague hears a ringtone for up to a minute (`components/ringtone.ts`), also when EstateOS is in
+  a background tab, and Android phones vibrate. Browsers allow the sound once the person has clicked or tapped in
+  EstateOS since opening it; until then the card says so and the ring starts at the first tap. A phone that is locked, or
+  a browser that is closed, cannot ring: that needs push notifications or the native app.
 - Phones: no phone browser lets a website share the screen. On a phone the Share button offers a photo (shown to the
   others as a shared screen) or the back camera. The back camera never has a background.
 - The client link card shown while the host is alone can be minimised to a small bar and maximised again.
@@ -84,8 +88,8 @@ Scheduled; any other call ends.
 ## Testing
 
 - `npm run test:video`: rules, links and configuration. The database permissions run with `npm run test:dataconnect`.
-- `VIDEO_E2E_PART=extras`, `=sound`, `=mobile` or `=calls` runs a part of the browser suite: client link, backgrounds
-  and phone sharing; how loud a call plays; phone widths (nothing scrolls sideways) and past-call pages; or everything else.
+- `VIDEO_E2E_PART=extras`, `=sound`, `=ring`, `=mobile` or `=calls` runs a part of the browser suite: client link, backgrounds
+  and phone sharing; how loud a call plays; the ringtone; phone widths (nothing scrolls sideways) and past-call pages; or everything else.
 - `npm run test:video:e2e`: three browsers in real calls on a local LiveKit server. Put `livekit-server` from the
   [official releases](https://github.com/livekit/livekit/releases) in `.tmp/livekit`, or set `LIVEKIT_SERVER_BIN`.
   `VIDEO_E2E_UNCONFIGURED=1` checks the "not set up" state instead.

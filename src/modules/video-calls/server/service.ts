@@ -6,6 +6,7 @@ import { getAppOrigin } from "@/modules/auth/server/config";
 import { stableUuid } from "@/modules/automations/ids";
 import { asMember, asServer, isDuplicate, sdk, type Context } from "@/modules/communications/server/data";
 import { idSchema, parseInput } from "@/modules/communications/server/validation";
+import { RINGING_CALL_TITLE } from "@/modules/leads/distribution/notification-alerts";
 import { formatLeadDate } from "@/modules/leads/format-date";
 import { mapWorkspaceDataError, WorkspaceError } from "@/modules/organizations/server/errors";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
@@ -149,7 +150,7 @@ async function invite(context: Context, call: {id: string; title: string; starts
     try {
       await asMember(context, "InviteToVideoCall", (dc, options) => sdk.inviteToVideoCall(dc, {
         organizationId: context.organizationId, callId: call.id, membershipId, ringUntil: call.startsAt ? null : new Date(Date.now() + RING_SECONDS * 1000).toISOString(), notificationId: randomUUID(),
-        notificationTitle: call.startsAt ? "Invited to a video call" : "Video call now", notificationBody: `${me}: ${call.title}${call.startsAt ? `, ${formatLeadDate(call.startsAt, true)} (Dubai time)` : ""}`.slice(0, 500),
+        notificationTitle: call.startsAt ? "Invited to a video call" : RINGING_CALL_TITLE, notificationBody: `${me}: ${call.title}${call.startsAt ? `, ${formatLeadDate(call.startsAt, true)} (Dubai time)` : ""}`.slice(0, 500),
       }, options));
     } catch (error) { failed++; if (!(error instanceof WorkspaceError) || error.status >= 500) console.warn(JSON.stringify({event: "video.invite_failed", code: error instanceof WorkspaceError ? error.code : "UNKNOWN"})); }
   }

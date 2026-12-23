@@ -6,6 +6,7 @@ import {
 import { videoConfig } from "../src/modules/video-calls/server/config";
 import { guestLinkKey, guestLinkValid, guestToken, guestTokenValid, readGuestLinkKey } from "../src/modules/video-calls/server/guest-link";
 import { cleanVolume } from "../src/modules/video-calls/components/sound";
+import { ringSamples } from "../src/modules/video-calls/components/ringtone";
 
 const CALL = "3f2b8c1a-0d4e-4f6a-9b7c-112233445566", OTHER = "3f2b8c1a-0d4e-4f6a-9b7c-112233445567", REQUEST = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const SECRET = "unit-test-secret-that-is-long-enough-000", minutes = (value: number) => new Date(Date.now() + value * 60_000).toISOString();
@@ -109,4 +110,14 @@ test("the invitation has the company, title, time and link", () => {
 
 test("a saved call volume is always a usable percentage", () => {
   for (const [value, expected] of [[0, 0], [100, 100], [200, 200], [250, 200], [-5, 0], [99.6, 100], [NaN, 100], [Infinity, 100], ["50", 100], [null, 100]] as const) assert.equal(cleanVolume(value), expected, String(value));
+});
+
+test("the ringtone is loud, does not distort, and loops without a click", () => {
+  for (const rate of [44_100, 48_000]) {
+    const samples = ringSamples(rate), peak = samples.reduce((most, value) => Math.max(most, Math.abs(value)), 0);
+    assert.equal(samples.length, rate * 3);
+    assert.ok(peak > 0.8 && peak < 0.9, `peak ${peak}`);
+    assert.equal(samples[0], 0);
+    assert.ok(samples.slice(-rate / 4).every(value => value === 0), "it ends in silence");
+  }
 });

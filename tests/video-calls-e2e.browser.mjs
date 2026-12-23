@@ -14,7 +14,7 @@ import { fixture as f } from "./fixtures/sql-connect-fixtures.mjs";
 // server on this computer. Run through `npm run test:video:e2e` with livekit-server in .tmp/livekit
 // (docs/VIDEO_CALLS.md#testing) or LIVEKIT_SERVER_BIN. Three browsers with Chrome's test camera and
 // microphone: a host, a colleague and a client without an account. Nothing leaves this computer.
-// VIDEO_E2E_PART=calls, =extras, =sound or =mobile runs one part on its own.
+// VIDEO_E2E_PART=calls, =extras, =sound, =ring or =mobile runs one part on its own.
 // VIDEO_E2E_UNCONFIGURED=1 checks only what people see before LiveKit is connected.
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const workspace = process.env.ESTATEOS_E2E_WORKSPACE, executable = process.env.ESTATEOS_TEST_BROWSER, authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -75,7 +75,7 @@ function stop(child) {
 const profile = join(workspace, "browser-profile");
 mkdirSync(profile, {recursive: true});
 const browser = spawn(executable, ["--headless=new", "--disable-gpu", "--no-proxy-server", "--no-first-run", "--disable-default-apps", "--disable-background-networking", "--disable-component-update", "--allow-loopback-in-peer-connection", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
-  "--autoplay-policy=no-user-gesture-required", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank"], {windowsHide: true, stdio: "ignore"});
+  `--autoplay-policy=${part === "ring" ? "document-user-activation-required" : "no-user-gesture-required"}`, "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank"], {windowsHide: true, stdio: "ignore"});
 const exceptions = [];
 
 function connect(url, onEvent) {
@@ -118,7 +118,7 @@ async function person(control, devtools, name) {
     throw new Error(`${name} timed out waiting for ${description}: ${text.slice(0, 1200)}\n--- browser ---\n${exceptions.slice(-5).join("\n").slice(0, 2500)}\n--- server ---\n${serverLog.slice(-2500)}\n--- livekit ---\n${liveLog.slice(-2500)}`);
   };
   const viewport = (width, height, mobile = false) => command("Emulation.setDeviceMetricsOverride", {width, height, deviceScaleFactor: 1, mobile});
-  const load = async (path, ready) => { await command("Page.navigate", {url: origin + path}); await waitFor("document.readyState === 'complete'", `navigation to ${path}`, 240); if (ready) await waitFor(ready, `${path} content`, 240); };
+  const load = async (path, ready) => { await command("Page.navigate", {url: origin + path}, 240000); await waitFor("document.readyState === 'complete'", `navigation to ${path}`, 240); if (ready) await waitFor(ready, `${path} content`, 240); };
   const screenshot = async label => { await pause(400); const image = await command("Page.captureScreenshot", {format: "png"}); writeFileSync(join(screens, `${label}.png`), Buffer.from(image.data, "base64")); };
   const click = async (label, scope = "document") => evaluate(`(()=>{const root=${scope};const e=[...root.querySelectorAll('button,a,[role=menuitem]')].find(e=>(e.getAttribute('aria-label')??'').startsWith(${JSON.stringify(label)})||e.textContent.trim().startsWith(${JSON.stringify(label)}));if(!e)throw Error('Missing control: '+${JSON.stringify(label)});if(e.disabled)throw Error('Disabled: '+${JSON.stringify(label)});e.click();})()`);
   const type = async (selector, value) => { await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)throw Error('Missing field: '+${JSON.stringify(selector)});const p=e instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(p,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`); await pause(100); };
@@ -453,6 +453,49 @@ try {
     await visitor.click("Leave"); await owner.click("Leave");
     await until(async () => (await statusOf(plannedId)).status === "SCHEDULED", "the planned call to wait for its time again", 100);
     pass("an empty call ends by itself, and a planned one left early waits for its time again");
+  }
+  if (part === "all" || part === "ring") {
+    // ------------------------------------------------ the ringtone: heard, also in a background tab, and one alert per call
+    const callee = await person(control, devtools, "callee");
+    // Measure what goes to the speaker, and let the test put the tab in the background.
+    await callee.command("Page.addScriptToEvaluateOnNewDocument", {source: `(()=>{const connect=AudioNode.prototype.connect,taps=[];AudioNode.prototype.connect=function(to,...rest){if(to instanceof AudioDestinationNode){const a=this.context.createAnalyser();a.fftSize=32768;connect.call(this,a);taps.push(a);}return connect.call(this,to,...rest);};window.__peak=()=>{let peak=0;for(const a of taps){if(a.context.state!=='running')continue;const d=new Float32Array(a.fftSize);a.getFloatTimeDomainData(d);for(const v of d)peak=Math.max(peak,Math.abs(v));}return peak;};window.__hidden=false;Object.defineProperty(document,'visibilityState',{get:()=>window.__hidden?'hidden':'visible'});window.__first=new AudioContext().state;})()`});
+    await callee.signIn("agent-a"); await callee.load("/video", "Boolean(document.querySelector('[data-testid=notification-bell]'))");
+    console.log("  a new audio context starts as:", await callee.evaluate("window.__first"));
+    await callee.waitFor("performance.getEntriesByType('resource').some(e=>e.name.includes('/notifications?'))", "the first notification check");
+    await pause(1500);
+    const ring = async title => { const made = await owner.api("/api/video/calls", {requestId: randomUUID(), kind: "TEAM", title, inviteeIds: [f.memberAgentA]}); assert.ok(made.status < 300, JSON.stringify(made.body)); return made.body.data.id; };
+    const loudest = async () => { let peak = 0; for (let turn = 0; turn < 14; turn++) { peak = Math.max(peak, await callee.evaluate("window.__peak()")); await pause(250); } return peak; };
+    const ringing = "Boolean(document.querySelector('[data-testid=incoming-call]'))";
+    const firstCall = await ring("Ring in front");
+    await callee.waitFor(ringing, "the ringing card", 20);
+    if (part === "ring") {
+      // Chrome's own rule applies in this part: a page is silent until its first real click.
+      await callee.waitFor(`${ringing}&&document.querySelector('[data-testid=incoming-call]').innerText.includes('Tap or click anywhere')`, "the hint that sound is blocked", 10);
+      assert.ok(await loudest() < 0.01, "the browser keeps the page silent");
+      for (const type of ["mousePressed", "mouseReleased"]) await callee.command("Input.dispatchMouseEvent", {type, x: 700, y: 500, button: "left", clickCount: 1});
+      await callee.waitFor("window.__peak()>0.3", "the ring after the first click", 10);
+      await callee.waitFor("!document.querySelector('[data-testid=incoming-call]').innerText.includes('Tap or click anywhere')", "the hint to go", 5);
+    }
+    const front = await loudest();
+    assert.ok(front > 0.5, `the ringtone is loud (${front})`);
+    assert.match(await callee.evaluate("document.title"), /is calling/);
+    await callee.evaluate("window.dispatchEvent(new Event('focus'))");
+    await callee.waitFor("Boolean(document.querySelector('[data-testid=notification-count]'))", "the bell's count", 20); await pause(800);
+    assert.equal(await callee.evaluate("[...document.querySelectorAll('[data-sonner-toast]')].some(t=>t.textContent.includes('Video call now'))"), false, "no second alert for the same call");
+    await callee.viewport(390, 740, true); await pause(400); await callee.screenshot("ring-phone"); await callee.viewport(1280, 800, false);
+    await callee.click("Decline"); await callee.waitFor(`!${ringing}`, "the card gone", 10); await pause(1200);
+    assert.ok(await callee.evaluate("window.__peak()") < 0.01, "declining stops the ringtone");
+    assert.doesNotMatch(await callee.evaluate("document.title"), /is calling/);
+    await owner.api(`/api/video/calls/${firstCall}/end`, {});
+    await callee.evaluate("window.__hidden=true;document.dispatchEvent(new Event('visibilitychange'))");
+    const secondCall = await ring("Ring in the background");
+    await callee.waitFor(ringing, "the ring in a background tab", 25);
+    const behind = await loudest();
+    assert.ok(behind > 0.5, `it rings in a background tab (${behind})`);
+    await owner.api(`/api/video/calls/${secondCall}/end`, {});
+    await callee.waitFor(`!${ringing}`, "the ring to stop when the caller hangs up", 25); await pause(1200);
+    assert.ok(await callee.evaluate("window.__peak()") < 0.01, "the caller hanging up stops the ringtone");
+    pass(`a call rings aloud in front (${front.toFixed(2)}) and in a background tab (${behind.toFixed(2)}), with one alert, and stops when declined or hung up`);
   }
   if (part === "all" || part === "mobile") {
     // ------------------------------------------------ phones: nothing scrolls sideways; pages of past calls; the link card

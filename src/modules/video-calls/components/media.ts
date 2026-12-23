@@ -47,23 +47,3 @@ export async function photoTrack(file: Blob): Promise<MediaStreamTrack> {
   draw();
   return track;
 }
-
-/** A short, quiet two-note tone. Browsers may refuse sound before the first click; that is not an error. */
-export function playTone(notes: readonly number[]) {
-  try {
-    const context = new AudioContext();
-    if (context.state === "suspended") { void context.close(); return; }
-    notes.forEach((frequency, index) => {
-      const at = context.currentTime + index * 0.22, oscillator = context.createOscillator(), gain = context.createGain();
-      oscillator.frequency.value = frequency;
-      gain.gain.setValueAtTime(0, at);
-      gain.gain.linearRampToValueAtTime(0.08, at + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.start(at); oscillator.stop(at + 0.21);
-    });
-    setTimeout(() => void context.close().catch(() => undefined), notes.length * 220 + 300);
-  } catch { /* no audio output */ }
-}
-export const RING_TONE = [659, 784, 659, 784] as const;
-export const KNOCK_TONE = [587, 784] as const;

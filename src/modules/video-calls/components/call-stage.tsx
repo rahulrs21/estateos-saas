@@ -11,7 +11,8 @@ import { LeadField, selectClassName } from "@/modules/leads/components/lead-ui";
 import { BackgroundPicker } from "./background-picker";
 import { ChatPanel, PeoplePanel, WaitingGuests, type StaffTools } from "./call-panels";
 import { copyText } from "./client-link";
-import { canChooseSpeaker, canShareScreen, KNOCK_TONE, playTone, type MediaChoice } from "./media";
+import { canChooseSpeaker, canShareScreen, type MediaChoice } from "./media";
+import { KNOCK_TONE, playTone } from "./ringtone";
 import { useRoom, type LeaveReason, type RoomState } from "./use-room";
 import { MAX_VOLUME } from "./sound";
 import { RoomAudio, VideoTile, type Tile } from "./video-tile";
@@ -98,7 +99,7 @@ export function CallStage({title, subtitle, startedAt, connection, media, onLeav
   const waiting = staff?.call.waiting.length ?? 0;
 
   const lastWaiting = useRef(0);
-  useEffect(() => { if (waiting > lastWaiting.current) playTone(KNOCK_TONE); lastWaiting.current = waiting; }, [waiting]);
+  useEffect(() => { if (waiting > lastWaiting.current) void playTone(KNOCK_TONE); lastWaiting.current = waiting; }, [waiting]);
 
   // Leaving the page would drop the call, so the browser asks first.
   useEffect(() => {

@@ -9,12 +9,15 @@ export const NOTIFICATION_POLL_MS = 30_000;
 /** More new notifications than this at once become one summary pop-up. */
 export const MAX_SEPARATE_ALERTS = 3;
 
-type Item = {id: string; readAt: string | null};
+/** The notification saved for a call that is ringing now. The ringing card is its alert, so it does not pop up as well. */
+export const RINGING_CALL_TITLE = "Video call now";
 
-/** Unread items not seen at the previous check; none on the first check (`previous` null). */
+type Item = {id: string; readAt: string | null; type?: string; title?: string};
+
+/** Unread items not seen at the previous check, without ringing calls; none on the first check (`previous` null). */
 export function freshNotifications<T extends Item>(previous: ReadonlySet<string> | null, items: readonly T[]): T[] {
   if (!previous) return [];
-  return items.filter(item => !item.readAt && !previous.has(item.id));
+  return items.filter(item => !item.readAt && !previous.has(item.id) && !(item.type === "VIDEO_CALL" && item.title === RINGING_CALL_TITLE));
 }
 
 /** What to show for the fresh items: each one separately, or one summary when there are many. */
