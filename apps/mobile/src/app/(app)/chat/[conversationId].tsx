@@ -2,7 +2,7 @@ import { CHANNEL_LABELS, MAX_CAPTION_CHARS } from "@estateos/shared/inbox";
 import { sendNowMessage, type MobileConversation, type MobileMessage, type SendNowOutcome } from "@estateos/shared/mobile";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
@@ -120,7 +120,7 @@ function Thread({ data }: { data: MobileConversation }) {
     )), [colors.circleFill, conversation.channel, conversation.id, openFile, openPhoto]);
 
   return (
-    <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.groupedBackground }]} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.groupedBackground }]} behavior="padding">
       <ChatHeader
         title={conversation.title}
         subtitle={CHANNEL_LABELS[conversation.channel]}

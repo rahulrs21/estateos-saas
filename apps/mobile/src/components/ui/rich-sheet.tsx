@@ -34,7 +34,7 @@ export function RichSheet({ title, subtitle, onClose, message, action, fullScree
   const colors = useColors();
   const insets = useSafeAreaInsets();
   return (
-    <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.groupedBackground }]} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.groupedBackground }]} behavior="padding">
       <SheetHero title={title} subtitle={subtitle} onClose={onClose} topInset={fullScreen && Platform.OS === "android" ? insets.top : 0} />
       <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
         <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, action ? null : { paddingBottom: 24 + insets.bottom }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">

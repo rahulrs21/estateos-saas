@@ -63,7 +63,12 @@ export default function BookViewingSheet() {
   };
 
   return (
-    <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.groupedBackground }]} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView
+      style={[styles.fill, { backgroundColor: colors.groupedBackground }]}
+      behavior="padding"
+      // On Android this sheet starts below the status bar, which the keyboard's position does not know.
+      keyboardVerticalOffset={Platform.OS === "android" ? insets.top : 0}
+    >
       <SheetHero title="Book Viewing" subtitle={title || "Pick the time and the lead."} onClose={() => router.back()} />
       <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">

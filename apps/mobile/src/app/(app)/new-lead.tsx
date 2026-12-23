@@ -119,7 +119,7 @@ function NewLeadForm({ form }: { form: MobileLeadForm }) {
   const pick = (title: string, actions: { label: string; onPress: () => void }[]) => show({ title, actions });
 
   return (
-    <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.groupedBackground }]} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.groupedBackground }]} behavior="padding">
       {/* While there is unsaved work the sheet cannot be dragged away: a drag closes the native
       sheet before the discard question can stop it, and "Keep Editing" then has no screen. */}
       <Stack.Screen options={{ gestureEnabled: !guard.guarding }} />
