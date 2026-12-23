@@ -25,8 +25,9 @@ export function SkeletonGroup({ label, children, style }: { label: string; child
   }, [pulse, reduceMotion]);
   return (
     <Pulse.Provider value={pulse}>
-      <View accessible accessibilityRole="progressbar" accessibilityLabel={label} style={style}>
-        <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>{children}</View>
+      <View accessible accessibilityRole="progressbar" accessibilityLabel={label}>
+        {/* The layout (gap, padding) belongs on the view that holds the blocks. */}
+        <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={style}>{children}</View>
       </View>
     </Pulse.Provider>
   );
