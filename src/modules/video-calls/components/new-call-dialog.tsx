@@ -92,7 +92,7 @@ function NewCallForm({organizationId, me, subject, initialKind, initialWhen, onD
     {kind === "CLIENT" && !subject && <ClientSearch value={client} onChange={setClient} />}
     <LeadField id={`${id}-title`} label="Title"><Input id={`${id}-title`} value={title} maxLength={160} placeholder={defaultTitle} onChange={event => setTitle(event.target.value)} className="h-10" /></LeadField>
     {when === "LATER" && <><div className="grid gap-3 sm:grid-cols-2">
-      <LeadField id={`${id}-start`} label="Date and time (Dubai)"><Input id={`${id}-start`} type="datetime-local" required value={startsAt} onChange={event => setStartsAt(event.target.value)} className="h-10" /></LeadField>
+      <LeadField id={`${id}-start`} label="Date and time (Dubai)"><Input id={`${id}-start`} type="datetime-local" required value={startsAt} onChange={event => setStartsAt(event.target.value)} className="h-10 appearance-none" /></LeadField>
       <LeadField id={`${id}-length`} label="Length"><select id={`${id}-length`} className={selectClassName} value={duration} onChange={event => setDuration(Number(event.target.value))}>{DURATIONS.map(minutes => <option key={minutes} value={minutes}>{minutes} minutes</option>)}</select></LeadField>
     </div><LeadField id={`${id}-agenda`} label="Agenda (optional)"><textarea id={`${id}-agenda`} className={textareaClassName} maxLength={2000} value={agenda} onChange={event => setAgenda(event.target.value)} /></LeadField></>}
     <div className="space-y-2"><p className="text-xs font-medium">Colleagues{invitees.length > 0 && ` (${invitees.length})`}</p><ColleaguePicker selected={invitees} onChange={setInvitees} exclude={[me]} max={MAX_INVITEES} />
@@ -100,7 +100,7 @@ function NewCallForm({organizationId, me, subject, initialKind, initialWhen, onD
     {kind === "CLIENT" && <label className="flex items-center justify-between gap-4 rounded-lg border px-3 py-2.5 text-sm"><span>Guests wait until you let them in</span><Switch aria-label="Guests wait until you let them in" checked={waitingRoom} onCheckedChange={setWaitingRoom} /></label>}
     {kind === "CLIENT" && !subject && <p className="text-xs leading-5 text-muted-foreground">{when === "NOW" ? "The link for your client appears as soon as the call starts." : "The link for your client is on the call page once it is scheduled."}</p>}
     <LeadFormMessage message={error} />
-    <div className="flex justify-end gap-2 border-t pt-4"><Button type="button" size="lg" variant="ghost" onClick={onDone}>Cancel</Button>
+    <div className="sticky -bottom-4 -mx-4 -mb-4 flex gap-2 border-t bg-popover px-4 py-3 *:flex-1 sm:-bottom-5 sm:-mx-5 sm:-mb-5 sm:justify-end sm:px-5 sm:*:flex-none"><Button type="button" size="lg" variant="ghost" onClick={onDone}>Cancel</Button>
       <Button type="submit" size="lg" disabled={busy}>{busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : when === "NOW" ? <Video aria-hidden="true" /> : <CalendarClock aria-hidden="true" />}{when === "NOW" ? "Start call" : "Schedule call"}</Button></div>
   </form>;
 }
@@ -109,8 +109,8 @@ export function NewCallDialog({organizationId, me, subject, kind = subject ? "CL
   const [open, setOpen] = useState(false);
   return <Dialog open={open} onOpenChange={setOpen}>
     <DialogTrigger render={trigger} />
-    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:max-w-lg">
-      <DialogHeader><DialogTitle>{subject ? `Video call with ${subject.name}` : "New video call"}</DialogTitle><DialogDescription>{kind === "CLIENT" || subject ? "You get a link to share. Clients join from their browser." : "Talk face to face with your team or a client."}</DialogDescription></DialogHeader>
+    <DialogContent className="max-h-[calc(100dvh-2rem)] scroll-pb-20 overflow-y-auto overscroll-contain p-4 sm:max-w-lg sm:p-5">
+      <DialogHeader><DialogTitle className="pr-8 leading-snug wrap-anywhere">{subject ? `Video call with ${subject.name}` : "New video call"}</DialogTitle><DialogDescription>{kind === "CLIENT" || subject ? "You get a link to share. Clients join from their browser." : "Talk face to face with your team or a client."}</DialogDescription></DialogHeader>
       {open && <NewCallForm organizationId={organizationId} me={me} subject={subject} initialKind={kind} initialWhen={when} onDone={() => setOpen(false)} />}
     </DialogContent>
   </Dialog>;

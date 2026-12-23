@@ -39,7 +39,7 @@ export function PeoplePanel({people, hands, staff}: {people: Person[]; hands: re
   const [chosen, setChosen] = useState<string[]>([]);
   const here = new Set(people.map(person => person.identity));
   const away = staff?.call.invitees.filter(row => !here.has(memberIdentity(row.membershipId))) ?? [];
-  return <div className="flex-1 space-y-5 overflow-y-auto p-4">
+  return <div className="min-w-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4">
     {staff && staff.call.waiting.length > 0 && <section className="space-y-2.5"><h3 className={heading}>Waiting to join</h3><WaitingGuests staff={staff} /></section>}
     <section className="space-y-2.5"><h3 className={heading}>In the call ({people.length})</h3>
       <ul className="space-y-1">{people.map(person => <li key={person.identity} className="flex min-h-9 items-center gap-2.5">
@@ -81,11 +81,11 @@ export function ChatPanel({lines, onSend}: {lines: ChatLine[]; onSend: (text: st
     if (!await onSend(message)) setText(current => current || message);
   }
   return <>
-    <div className="flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-label="Chat messages">
+    <div className="min-w-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4" role="log" aria-label="Chat messages">
       {!lines.length && <p className="py-8 text-center text-sm text-muted-foreground">Messages are seen by everyone in the call and are not saved.</p>}
       {lines.map(line => <div key={line.id} className={cn("flex flex-col gap-1", line.mine && "items-end")}>
         <p className="text-[11px] text-muted-foreground">{line.mine ? "You" : line.name}{line.role === "GUEST" && !line.mine && " (guest)"} · {formatDubaiTime(new Date(line.at).toISOString())}</p>
-        <p dir="auto" className={cn("max-w-[85%] rounded-lg px-3 py-2 text-sm break-words whitespace-pre-wrap", line.mine ? "bg-primary text-primary-foreground" : "bg-muted")}>{line.text}</p>
+        <p dir="auto" className={cn("max-w-[85%] rounded-lg px-3 py-2 text-sm wrap-anywhere whitespace-pre-wrap", line.mine ? "bg-primary text-primary-foreground" : "bg-muted")}>{line.text}</p>
       </div>)}
       <div ref={end} />
     </div>

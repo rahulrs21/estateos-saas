@@ -112,6 +112,9 @@ export const guestLinkSchema = z.strictObject({guestAccess: z.boolean(), waiting
 export const decideGuestSchema = z.strictObject({decision: z.enum(["ADMIT", "DENY", "REMOVE"])});
 export const moderateSchema = z.strictObject({identity: z.string().max(60), action: z.enum(["MUTE", "REMOVE"])});
 
+/** Past calls shown on one page of the list. */
+export const PAST_PAGE = 20;
+
 /** The message staff paste to a client. Nothing is sent by EstateOS. */
 export function inviteText(input: {company: string; title: string; when: string | null; link: string}) {
   return `${input.company} invites you to a video call: ${input.title}${input.when ? `\n${input.when} (Dubai time)` : ""}\nJoin from your browser, no app or account needed:\n${input.link}`;

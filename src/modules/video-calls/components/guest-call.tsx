@@ -104,7 +104,7 @@ export function GuestCall({callKey, call}: {callKey: string; call: PublicVideoCa
         <p className="text-sm text-muted-foreground">{notStarted ? `${call.scheduled ? `Planned for ${formatLeadDate(call.startsAt, true)} (Dubai time). ` : ""}Keep this page open; you join when ${call.host} starts it.` : "Keep this page open."}</p>
         {offline && <p className="text-sm text-destructive">You seem to be offline. Trying again…</p>}</div></div></Shell>;
   }
-  return <Shell company={call.company}><div className="space-y-5"><div className="space-y-1"><h1 className="text-xl font-semibold tracking-tight">{call.title}</h1><p className="text-sm text-muted-foreground">With {call.host}</p>
+  return <Shell company={call.company}><div className="space-y-5"><div className="space-y-1"><h1 className="text-xl font-semibold tracking-tight wrap-anywhere">{call.title}</h1><p className="text-sm text-muted-foreground">With {call.host}</p>
     {call.scheduled && <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><CalendarClock className="size-4" aria-hidden="true" />{formatLeadDate(call.startsAt, true)} (Dubai time), {call.durationMinutes} min</p>}</div>
     <DeviceSetup joinLabel={call.waitingRoom ? "Ask to join" : "Join the call"} busy={busy} onJoin={choice => void knock(choice)}>
       <LeadField id="guest-name" label="Your name"><Input id="guest-name" ref={nameField} maxLength={60} autoComplete="name" className="h-11 text-base sm:text-sm" /></LeadField>

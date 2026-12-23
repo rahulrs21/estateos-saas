@@ -21,10 +21,11 @@ export function peopleLine(call: Pick<VideoCallListItem, "people" | "guests" | "
 /** One call in any list. The whole row opens it. */
 export function CallRow({call}: {call: VideoCallListItem}) {
   const live = call.status === "LIVE", Icon = call.kind === "TEAM" ? UsersRound : UserRound;
+  const length = call.status === "ENDED" ? `${call.minutes} min` : call.status === "SCHEDULED" ? `${call.durationMinutes} min planned` : "";
   return <li><Link href={`/video/${call.id}`} data-testid="video-row" className="flex items-center gap-3 px-4 py-3 transition-colors outline-none hover:bg-muted/50 focus-visible:bg-muted">
     <span className={cn("grid size-9 shrink-0 place-items-center rounded-full", live ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-muted text-muted-foreground")} aria-hidden="true">{live ? <Video className="size-4" /> : <Icon className="size-4" />}</span>
-    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{call.title}</span><span className="block truncate text-xs text-muted-foreground">{call.kind === "TEAM" ? "Team" : "Client"} · {peopleLine(call)}</span></span>
-    <span className="hidden shrink-0 text-right text-xs text-muted-foreground tabular-nums sm:block"><span className="block">{formatDubaiShort(call.startsAt)}</span><span className="block">{call.status === "ENDED" ? `${call.minutes} min` : call.status === "SCHEDULED" ? `${call.durationMinutes} min planned` : ""}</span></span>
+    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{call.title}</span><span className="block truncate text-xs text-muted-foreground tabular-nums sm:hidden">{formatDubaiShort(call.startsAt)}{length && ` · ${length}`}</span><span className="block truncate text-xs text-muted-foreground">{call.kind === "TEAM" ? "Team" : "Client"} · {peopleLine(call)}</span></span>
+    <span className="hidden shrink-0 text-right text-xs text-muted-foreground tabular-nums sm:block"><span className="block">{formatDubaiShort(call.startsAt)}</span><span className="block">{length}</span></span>
     {live ? <span className={buttonVariants({size: "sm"})}>Join</span> : call.status !== "ENDED" && <VideoStatus status={call.status} />}
   </Link></li>;
 }

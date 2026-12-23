@@ -19,6 +19,8 @@ The external Zoom, Google Meet and Teams links under Communications > Meetings a
   A speaker can be chosen only where the mixer supports it (Chrome and Edge).
 - Phones: no phone browser lets a website share the screen. On a phone the Share button offers a photo (shown to the
   others as a shared screen) or the back camera. The back camera never has a background.
+- The client link card shown while the host is alone can be minimised to a small bar and maximised again.
+- Past calls come 20 to a page. The page is in the address (`/video?page=2`), so going back from a call keeps the place.
 - The call continues in a small floating window while staff work on other pages.
 - Start a call from a lead or contact. A lead's timeline records it, and it counts as the first response.
 - Afterwards: who joined and when, the length, and notes.
@@ -82,8 +84,8 @@ Scheduled; any other call ends.
 ## Testing
 
 - `npm run test:video`: rules, links and configuration. The database permissions run with `npm run test:dataconnect`.
-- `VIDEO_E2E_PART=extras`, `=sound` or `=calls` runs a part of the browser suite: client link, backgrounds and phone
-  sharing; how loud a call plays; or everything else.
+- `VIDEO_E2E_PART=extras`, `=sound`, `=mobile` or `=calls` runs a part of the browser suite: client link, backgrounds
+  and phone sharing; how loud a call plays; phone widths (nothing scrolls sideways) and past-call pages; or everything else.
 - `npm run test:video:e2e`: three browsers in real calls on a local LiveKit server. Put `livekit-server` from the
   [official releases](https://github.com/livekit/livekit/releases) in `.tmp/livekit`, or set `LIVEKIT_SERVER_BIN`.
   `VIDEO_E2E_UNCONFIGURED=1` checks the "not set up" state instead.

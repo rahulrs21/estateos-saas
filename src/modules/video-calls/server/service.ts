@@ -11,7 +11,7 @@ import { mapWorkspaceDataError, WorkspaceError } from "@/modules/organizations/s
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import {
   afterEmpty, callMinutes, createCallSchema, decideGuestSchema, guestIdentity, guestLinkSchema, inviteSchema, inviteText, memberIdentity, moderateSchema, notesSchema,
-  parseIdentity, RING_SECONDS, roomName, updateCallSchema, UPCOMING_GRACE_MS, waitingGuests,
+  parseIdentity, PAST_PAGE, RING_SECONDS, roomName, updateCallSchema, UPCOMING_GRACE_MS, waitingGuests,
 } from "../model";
 import { videoConfig } from "./config";
 import { guestLinkKey } from "./guest-link";
@@ -23,12 +23,11 @@ import { closeRoom, connectionFor, muteInRoom, openRoom, openRooms, removeFromRo
  * agreed that this member may join this live call.
  */
 
-const PAGE = 20;
 type ListRow = Awaited<ReturnType<typeof loadList>>["live"][number];
 
 function loadList(context: Context, page: number) {
   return asMember(context, "ListVideoCalls", (dc, options) => sdk.listVideoCalls(dc, {
-    organizationId: context.organizationId, staleBefore: new Date(Date.now() - UPCOMING_GRACE_MS).toISOString(), limit: PAGE + 1, offset: (page - 1) * PAGE,
+    organizationId: context.organizationId, staleBefore: new Date(Date.now() - UPCOMING_GRACE_MS).toISOString(), limit: PAST_PAGE + 1, offset: (page - 1) * PAST_PAGE,
   }, options));
 }
 
@@ -49,8 +48,8 @@ export async function listCalls(context: Context, query: Record<string, string>)
   let data = await loadList(context, page);
   if (await reconcile(context.organizationId, data.live)) data = await loadList(context, page);
   return {
-    configured: videoConfig().config !== null, me: canonicalUuid(context.membership.id), page, hasMore: data.past.length > PAGE,
-    live: data.live.map(row => listItem(context, row)), upcoming: data.upcoming.map(row => listItem(context, row)), past: data.past.slice(0, PAGE).map(row => listItem(context, row)),
+    configured: videoConfig().config !== null, me: canonicalUuid(context.membership.id), page, hasMore: data.past.length > PAST_PAGE,
+    live: data.live.map(row => listItem(context, row)), upcoming: data.upcoming.map(row => listItem(context, row)), past: data.past.slice(0, PAST_PAGE).map(row => listItem(context, row)),
   };
 }
 export type VideoCallsView = Awaited<ReturnType<typeof listCalls>>;

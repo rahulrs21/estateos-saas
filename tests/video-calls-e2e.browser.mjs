@@ -14,7 +14,7 @@ import { fixture as f } from "./fixtures/sql-connect-fixtures.mjs";
 // server on this computer. Run through `npm run test:video:e2e` with livekit-server in .tmp/livekit
 // (docs/VIDEO_CALLS.md#testing) or LIVEKIT_SERVER_BIN. Three browsers with Chrome's test camera and
 // microphone: a host, a colleague and a client without an account. Nothing leaves this computer.
-// VIDEO_E2E_PART=calls, =extras or =sound runs one part on its own.
+// VIDEO_E2E_PART=calls, =extras, =sound or =mobile runs one part on its own.
 // VIDEO_E2E_UNCONFIGURED=1 checks only what people see before LiveKit is connected.
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const workspace = process.env.ESTATEOS_E2E_WORKSPACE, executable = process.env.ESTATEOS_TEST_BROWSER, authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -453,6 +453,95 @@ try {
     await visitor.click("Leave"); await owner.click("Leave");
     await until(async () => (await statusOf(plannedId)).status === "SCHEDULED", "the planned call to wait for its time again", 100);
     pass("an empty call ends by itself, and a planned one left early waits for its time again");
+  }
+  if (part === "all" || part === "mobile") {
+    // ------------------------------------------------ phones: nothing scrolls sideways; pages of past calls; the link card
+    const wide = "Q3-portfolio-review-with-Al-Marjan-Island-and-Jumeirah-Village-Circle-investors-" + "x".repeat(60), day = 86400_000;
+    const old = Array.from({length: 45}, (_, index) => ({organizationId: f.orgA, id: randomUUID(), kind: index % 2 ? "TEAM" : "CLIENT", title: index === 3 ? wide : `Past call ${index + 1}`, hostMembershipId: f.memberOwnerA, status: index === 5 ? "CANCELLED" : "ENDED", scheduled: true, startsAt: new Date(Date.now() - (index + 1) * day).toISOString(), startedAt: new Date(Date.now() - (index + 1) * day).toISOString(), endedAt: new Date(Date.now() - (index + 1) * day + 1500_000).toISOString(), createdByUid: "owner-a"}));
+    await sql("mutation ($rows: [VideoCall_Data!]!) { videoCall_insertMany(data: $rows) }", {rows: old});
+    const planned = randomUUID(), contactId = randomUUID();
+    await sql("mutation ($rows: [VideoCall_Data!]!) { videoCall_insertMany(data: $rows) }", {rows: [{organizationId: f.orgA, id: planned, kind: "CLIENT", title: wide, hostMembershipId: f.memberOwnerA, leadId, status: "SCHEDULED", scheduled: true, startsAt: new Date(Date.now() + day).toISOString(), agenda: `https://example.test/${"a".repeat(140)}`, guestAccess: true, createdByUid: "owner-a"}]});
+    await sql(`mutation ($org: UUID!, $id: UUID!) { contact_insert(data: {organizationId: $org, id: $id, fullName: "Layla Haddad", createdByUid: "owner-a"}) }`, {org: f.orgA, id: contactId});
+
+    const problems = [];
+    /** Every way a page can move sideways: the page itself, a scrolling box inside it, or something past the edge. Strips of tabs that are meant to be swiped hide their scrollbar and are left out. */
+    const sideways = `(()=>{const w=innerWidth,bad=[],name=e=>e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+' "'+(e.getAttribute('aria-label')||e.textContent||'').trim().slice(0,40)+'" ['+String(e.className?.baseVal??e.className).slice(0,90)+']';
+      if(document.scrollingElement.scrollWidth>w)bad.push('page is '+document.scrollingElement.scrollWidth+' wide');
+      for(const e of document.querySelectorAll('body *')){const r=e.getBoundingClientRect(),s=getComputedStyle(e);if(!r.width||!r.height||s.visibility==='hidden')continue;
+        if(/auto|scroll/.test(s.overflowX)&&e.scrollWidth>e.clientWidth+1&&!e.closest('.no-scrollbar')&&s.scrollbarWidth!=='none')bad.push('scrolls: '+name(e)+' '+e.scrollWidth+'>'+e.clientWidth);
+        if((r.right>w+1||r.left<-1)&&!e.closest('svg')){let p=e.parentElement,clipped=false;while(p){if(getComputedStyle(p).overflowX!=='visible'&&p!==document.body&&p!==document.documentElement){clipped=true;break;}p=p.parentElement;}if(!clipped)bad.push('past the edge: '+name(e)+' '+Math.round(r.left)+'..'+Math.round(r.right));}}
+      return bad.slice(0,6);})()`;
+    const audit = async (who, label, shot) => {
+      for (const width of [320, 360, 390]) { await who.viewport(width, 740, true); await pause(350); for (const problem of await who.evaluate(sideways)) problems.push(`${label} at ${width}px: ${problem}`); }
+      if (shot) await who.screenshot(`mobile-${shot}`);
+    };
+    const escape = async who => { await who.command("Input.dispatchKeyEvent", {type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27}); await who.command("Input.dispatchKeyEvent", {type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27}); await who.waitFor("!document.querySelector('[role=dialog][data-slot=dialog-content]')", "the pop-up closed", 10); };
+    const phone = await person(control, devtools, "phone");
+    await phone.command("Emulation.setUserAgentOverride", {userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"});
+    await phone.signIn("owner-a"); await phone.viewport(390, 740, true);
+
+    const rows = "[...document.querySelectorAll('nav[aria-label=\"Past calls pages\"]')].flatMap(n=>[...n.closest('section').querySelectorAll('[data-testid=video-row]')]).map(a=>a.getAttribute('href'))";
+    await phone.load("/video", "Boolean(document.querySelector('nav[aria-label=\"Past calls pages\"]'))");
+    await audit(phone, "video calls page", "home");
+    const first = await phone.evaluate(rows);
+    assert.equal(first.length, 20);
+    assert.ok(await phone.evaluate("document.body.innerText.includes('Calls 1–20')"));
+    assert.equal(await phone.evaluate("document.querySelector('[aria-label=\"Previous page\"]').disabled"), true);
+    await phone.click("Next page");
+    await phone.waitFor("document.body.innerText.includes('Calls 21–40')", "the second page", 30);
+    const second = await phone.evaluate(rows);
+    assert.equal(await phone.evaluate("location.search"), "?page=2");
+    await phone.evaluate("document.querySelector('nav[aria-label=\"Past calls pages\"]').scrollIntoView({block:'center'})"); await phone.screenshot("mobile-pages");
+    await phone.click("Next page");
+    await phone.waitFor("document.body.innerText.includes('Calls 41–')&&Boolean(document.querySelector('[aria-label=\"First page\"]'))", "the last page", 30);
+    const third = await phone.evaluate(rows);
+    assert.equal(await phone.evaluate("document.querySelector('[aria-label=\"Next page\"]').disabled"), true);
+    const seen = [...first, ...second, ...third];
+    assert.equal(new Set(seen).size, seen.length, "no call is on two pages");
+    assert.ok(old.every(call => seen.includes(`/video/${call.id}`)), "every past call is on a page");
+    await phone.evaluate("history.back()");
+    await phone.waitFor("document.body.innerText.includes('Calls 21–40')", "going back a page", 30);
+    await phone.load("/video?page=3", "document.body.innerText.includes('Calls 41–')");
+    pass("past calls come 20 to a page, each call once, and the address keeps the page");
+
+    await phone.load("/video", "[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Start a call'&&!b.disabled)");
+    await phone.click("Start a call"); await phone.waitFor("Boolean(document.querySelector('[role=dialog] [role=checkbox]'))", "the pop-up");
+    await audit(phone, "team call pop-up", "popup-team");
+    await phone.click("Client", "document.querySelector('[role=dialog]')"); await phone.type('input[placeholder="Search by name or phone"]', "Layla"); await phone.waitFor("Boolean(document.querySelector('[aria-label=\"Search results\"] button'))", "results");
+    await audit(phone, "client search pop-up");
+    await phone.click("Schedule", "document.querySelector('[role=dialog]')"); await phone.waitFor("Boolean(document.querySelector('[role=dialog] input[type=datetime-local]'))", "the date");
+    await audit(phone, "schedule pop-up", "popup-schedule");
+    assert.equal(await phone.evaluate("[...document.querySelectorAll('[role=dialog] input:not([type=checkbox]),[role=dialog] select,[role=dialog] textarea')].filter(e=>e.getBoundingClientRect().width>1&&parseFloat(getComputedStyle(e).fontSize)<16).length"), 0, "fields are 16px, so an iPhone does not zoom in on them");
+    assert.equal(await phone.evaluate("(()=>{const r=[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.trim()==='Schedule call').getBoundingClientRect();return r.bottom<=innerHeight&&r.top>0;})()"), true, "the action is always in view");
+    await escape(phone);
+    await phone.load(`/video/${planned}`, "[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Edit')&&Boolean(document.querySelector('[data-testid=client-link]'))");
+    await audit(phone, "planned call page", "call-page");
+    await phone.click("Edit"); await phone.waitFor("Boolean(document.querySelector('[role=dialog] input[type=datetime-local]'))", "the edit pop-up"); await audit(phone, "edit pop-up"); await escape(phone);
+    await phone.click("Cancel call"); await phone.waitFor("document.body.innerText.includes('Cancel this video call?')", "the question"); await audit(phone, "cancel pop-up"); await escape(phone);
+    await phone.load(`/video/${old[3].id}`, "document.body.innerText.includes('Save notes')"); await audit(phone, "past call page");
+    await phone.load(`/leads/${leadId}`, "Boolean(document.querySelector('#video-calls [data-testid=video-row]'))"); await audit(phone, "lead page", "lead");
+    await phone.load(`/contacts/${contactId}`, "Boolean(document.querySelector('#video-calls'))"); await audit(phone, "contact page");
+
+    await phone.load(`/video/${planned}`, "[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Start the call'&&!b.disabled)");
+    await phone.click("Start the call");
+    await phone.waitFor(`${STAGE}?.dataset.status==='connected'&&Boolean(document.querySelector('[data-testid=share-link]'))`, "the call and its link", 120);
+    await audit(phone, "call with the link", "call-link");
+    await phone.click("Minimise the client link");
+    await phone.waitFor("!document.querySelector('[data-testid=share-link]')&&Boolean(document.querySelector('[data-testid=share-link-small]'))", "the small link", 10);
+    await audit(phone, "call with the small link", "call-link-small");
+    await phone.click("Minimise the call"); await phone.waitFor("Boolean(document.querySelector('[data-testid=call-mini]'))", "the floating call"); await audit(phone, "floating call");
+    await phone.click("Return to the call"); await phone.waitFor("Boolean(document.querySelector('[data-testid=share-link-small]'))", "the link is still small", 10);
+    await phone.click("Maximise the client link"); await phone.waitFor("Boolean(document.querySelector('[data-testid=share-link]'))", "the full link", 10);
+    for (const panel of ["People", "Chat", "Camera and sound settings"]) { await phone.click(panel); await phone.waitFor("Boolean(document.querySelector('aside'))", panel, 10); await audit(phone, `${panel} panel`, panel.split(" ")[0].toLowerCase()); await phone.click("Close panel"); }
+    const link = (await phone.api(`/api/video/calls/${planned}`)).body.data.link, client = await person(control, devtools, "mobile-client");
+    await client.viewport(390, 740, true); await client.load(new URL(link).pathname, "Boolean(document.querySelector('#guest-name'))"); await audit(client, "client page", "client");
+    await client.type("#guest-name", "Maximiliana-Alexandrina Featherstonehaugh-Cholmondeley"); await client.click("Ask to join");
+    await phone.waitFor("Boolean(document.querySelector('[data-testid=waiting-card]'))", "the waiting client", 30); await audit(phone, "waiting card", "waiting");
+    await phone.click("Let in"); await phone.waitFor(playing(2), "the client's video", 60); await audit(phone, "call with two people", "call-two"); await audit(client, "the client's call");
+    await phone.click("More ways to leave"); await phone.waitFor("document.body.innerText.includes('End call for everyone')", "the menu"); await phone.click("End call for everyone"); await phone.waitFor("Boolean(document.querySelector('[role=alertdialog]'))", "the question"); await audit(phone, "end pop-up");
+    await phone.click("End call", "document.querySelector('[role=alertdialog]')"); await phone.waitFor(`!${STAGE}`, "the end");
+    assert.deepEqual(problems, [], "nothing scrolls sideways on a phone");
+    pass("on phones no video page, pop-up or panel scrolls sideways, and the client link can be minimised and maximised");
   }
   }
   assert.deepEqual(exceptions.filter(message => !/ResizeObserver/.test(message)), [], "no uncaught browser errors");

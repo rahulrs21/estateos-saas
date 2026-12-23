@@ -62,7 +62,7 @@ function DevicePanel({room}: {room: RoomState}) {
     return <LeadField id={`call-${kind}`} label={label}><select id={`call-${kind}`} className={selectClassName} disabled={!list.length} value={value || list[0]?.deviceId || ""} onChange={event => void room.chooseDevice(kind, event.target.value)}>
       {list.length ? list.map((device, index) => <option key={device.deviceId} value={device.deviceId}>{device.label || `${label} ${index + 1}`}</option>) : <option value="">None found</option>}</select></LeadField>;
   };
-  return <div className="flex-1 space-y-4 overflow-y-auto p-4">
+  return <div className="min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
     {picker("audioinput", "Microphone", room.devices.microphoneId)}{picker("videoinput", "Camera", room.devices.cameraId)}{canChooseSpeaker() && picker("audiooutput", "Speaker", room.devices.speakerId)}
     <div className="space-y-2">
       <div className="flex items-center justify-between text-xs font-medium"><label htmlFor="call-volume">Call volume</label><output htmlFor="call-volume" className="text-muted-foreground tabular-nums">{room.volume}%</output></div>
@@ -90,6 +90,7 @@ export function CallStage({title, subtitle, startedAt, connection, media, onLeav
   const [pinned, setPinned] = useState<string | null>(null);
   const [readCount, setReadCount] = useState(0);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [linkSmall, setLinkSmall] = useState(false);
   const me = room.people.find(person => person.local);
   const chatOpen = panel === "chat" && !minimised;
   if (chatOpen && readCount !== room.chat.length) setReadCount(room.chat.length);
@@ -173,8 +174,13 @@ export function CallStage({title, subtitle, startedAt, connection, media, onLeav
           {room.status === "reconnecting" && <p role="status" className="flex items-center gap-2 rounded-lg bg-amber-400 px-3 py-2 text-sm font-medium text-zinc-950"><Loader2 className="size-4 animate-spin" aria-hidden="true" />Connection lost. Reconnecting…</p>}
           {room.audioBlocked && <Button onClick={room.unlockAudio}><Volume2 aria-hidden="true" />Turn on sound</Button>}
           {staff && waiting > 0 && panel !== "people" && <div role="alert" data-testid="waiting-card" className="w-full max-w-sm space-y-2.5 rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg"><p className="text-xs font-medium text-muted-foreground">Waiting to join</p><WaitingGuests staff={staff} /></div>}
-          {alone && !waiting && panel !== "people" && link && staff && <div data-testid="share-link" className="w-full max-w-md space-y-3 rounded-xl border bg-popover p-4 text-popover-foreground shadow-lg">
-            <div><p className="text-sm font-semibold">Send this link to your client</p><p className="text-xs leading-5 text-muted-foreground">They join from their browser, with no app or account.</p></div>
+          {alone && !waiting && panel !== "people" && link && staff && linkSmall && <div data-testid="share-link-small" className="flex items-center gap-1 rounded-full border bg-popover py-1 pr-1 pl-3 text-popover-foreground shadow-lg">
+            <span className="text-xs font-medium">Client link</span>
+            <Button size="icon" variant="ghost" className="rounded-full" aria-label="Copy the client link" title="Copy link" onClick={() => void copyText(link, "Link copied.")}><Copy aria-hidden="true" /></Button>
+            <Button size="icon" variant="ghost" className="rounded-full" aria-label="Maximise the client link" title="Maximise" aria-expanded={false} onClick={() => setLinkSmall(false)}><Maximize2 aria-hidden="true" /></Button></div>}
+          {alone && !waiting && panel !== "people" && link && staff && !linkSmall && <div data-testid="share-link" className="w-full max-w-md space-y-3 rounded-xl border bg-popover p-4 text-popover-foreground shadow-lg">
+            <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="text-sm font-semibold">Send this link to your client</p><p className="text-xs leading-5 text-muted-foreground">They join from their browser, with no app or account.</p></div>
+              <Button size="icon" variant="ghost" className="-mt-1.5 -mr-1.5 shrink-0" aria-label="Minimise the client link" title="Minimise" aria-expanded={true} onClick={() => setLinkSmall(true)}><Minimize2 aria-hidden="true" /></Button></div>
             <p className="truncate rounded-lg border bg-muted/40 px-3 py-2 text-xs select-all">{link}</p>
             <div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => void copyText(link, "Link copied.")}><Copy aria-hidden="true" />Copy link</Button>
               {staff.call.inviteText && <a className={buttonVariants({size: "sm", variant: "outline"})} href={`https://wa.me/?text=${encodeURIComponent(staff.call.inviteText)}`} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" />WhatsApp</a>}
@@ -188,7 +194,7 @@ export function CallStage({title, subtitle, startedAt, connection, media, onLeav
       </aside>}
     </div>
 
-    <footer className="flex shrink-0 items-start justify-center gap-1.5 px-2 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:gap-4">
+    <footer className="flex shrink-0 items-start justify-center gap-0.5 px-1 pt-3 min-[360px]:gap-1.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:gap-4">
       <Control label={micLabel} danger={!me?.micOn} onClick={() => void toggleMic()}>{me?.micOn ? <Mic /> : <MicOff />}</Control>
       <Control label={cameraLabel} danger={!me?.cameraOn} onClick={() => void toggleCamera()}>{me?.cameraOn ? <Camera /> : <CameraOff />}</Control>
       {!canShareScreen() ? <PhoneShare room={room} sharing={Boolean(me?.screen)} /> : <Control label={me?.screen ? "Stop sharing" : "Share screen"} on={Boolean(me?.screen)} onClick={() => void room.toggleScreen()}><MonitorUp /></Control>}
@@ -197,7 +203,7 @@ export function CallStage({title, subtitle, startedAt, connection, media, onLeav
       <Control label="People" on={panel === "people"} badge={waiting} onClick={() => togglePanel("people")}><Users /></Control>
       <div className="flex items-start gap-1">
         <Control label="Leave" danger onClick={room.leave}><PhoneOff /></Control>
-        {staff?.call.canManage && <DropdownMenu><DropdownMenuTrigger render={<button type="button" aria-label="More ways to leave" className="grid h-11 w-6 place-items-center rounded-md text-zinc-300 outline-none hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-white" />}><ChevronDown className="size-4 rotate-180" aria-hidden="true" /></DropdownMenuTrigger>
+        {staff?.call.canManage && <DropdownMenu><DropdownMenuTrigger render={<button type="button" aria-label="More ways to leave" className="grid h-11 w-5 place-items-center rounded-md text-zinc-300 min-[360px]:w-6 outline-none hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-white" />}><ChevronDown className="size-4 rotate-180" aria-hidden="true" /></DropdownMenuTrigger>
           <DropdownMenuContent align="end" side="top" className="dark w-56"><DropdownMenuItem onClick={room.leave}><PhoneOff aria-hidden="true" />Leave, others continue</DropdownMenuItem><DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={() => setConfirmEnd(true)}><X aria-hidden="true" />End call for everyone</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
       </div>
