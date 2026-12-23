@@ -73,6 +73,11 @@ export function rowLines(item: MobileInventoryItem) {
   return { price: priceOf(item), detail: [item.name, beds(item)].filter(Boolean).join(" · ") };
 }
 
+/** What Share sends from the list: enough to recognise the property. No link: the inventory is private. */
+export function itemShareMessage(item: MobileInventoryItem) {
+  return [[item.name, beds(item)].filter(Boolean).join(" · "), priceOf(item), item.place, `Ref ${item.reference}`].filter(Boolean).join("\n");
+}
+
 export type InventoryListItem =
   | { type: "hero"; key: string; item: MobileInventoryItem }
   | { type: "row"; key: string; item: MobileInventoryItem };

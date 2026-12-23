@@ -6,6 +6,7 @@ import ReanimatedSwipeable, { type SwipeableMethods } from "react-native-gesture
 import Animated, { interpolate, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 
 import { Glyph, type SymbolName } from "@/components/ui/glyph";
+import type { QuickAction } from "@/components/ui/quick-look";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { callUrl, whatsAppUrl } from "@/lib/contact";
@@ -31,6 +32,17 @@ export function leadSwipeActions(lead: MobileLeadSummary): { contact: Action[]; 
   return { contact, work };
 }
 
+/** Quick Look on a lead (a long press): open it, the swipe actions, and add a note. */
+export function leadQuickActions(lead: MobileLeadSummary, open: (leadId: string) => void): QuickAction[] {
+  const { contact, work } = leadSwipeActions(lead);
+  const titles: Record<string, string> = { call: "Call", whatsapp: "WhatsApp", stage: "Change Stage", followUp: "Schedule Follow-up" };
+  return [
+    { label: "Open Lead", symbol: "arrowRight", onPress: () => open(lead.id) },
+    ...[...contact, ...work].map(action => ({ label: titles[action.name] ?? action.label, symbol: action.symbol, onPress: action.run })),
+    ...(lead.archived ? [] : [{ label: "Add Note", symbol: "compose" as const, onPress: () => router.push({ pathname: "/lead-note", params: { leadId: lead.id } }) }]),
+  ];
+}
+
 /** A round action that grows into view as the card is swiped. */
 function SwipeAction({ action, progress, onDone }: { action: Action; progress: SharedValue<number>; onDone: () => void }) {
   const colors = useColors();
@@ -54,7 +66,9 @@ function SwipeAction({ action, progress, onDone }: { action: Action; progress: S
  * A lead card that swipes, as mail apps do: right for call and WhatsApp, left for stage and
  * follow-up. A tap still opens the lead; the actions close the card once used.
  */
-export const SwipeableLeadCard = memo(function SwipeableLeadCard({ lead, now, onPress }: { lead: MobileLeadSummary; now: Date; onPress: (leadId: string) => void }) {
+export const SwipeableLeadCard = memo(function SwipeableLeadCard({ lead, now, onPress, onLongPress }: {
+  lead: MobileLeadSummary; now: Date; onPress: (leadId: string) => void; onLongPress?: (lead: MobileLeadSummary) => void;
+}) {
   const swipeable = useRef<SwipeableMethods>(null);
   const { contact, work } = useMemo(() => leadSwipeActions(lead), [lead]);
   const close = () => swipeable.current?.close();
@@ -71,7 +85,7 @@ export const SwipeableLeadCard = memo(function SwipeableLeadCard({ lead, now, on
       renderLeftActions={contact.length ? progress => <View style={styles.actions}>{contact.map(action => <SwipeAction key={action.name} action={action} progress={progress} onDone={close} />)}</View> : undefined}
       renderRightActions={work.length ? progress => <View style={styles.actions}>{work.map(action => <SwipeAction key={action.name} action={action} progress={progress} onDone={close} />)}</View> : undefined}
     >
-      <LeadCard lead={lead} now={now} onPress={onPress} actions={actions} />
+      <LeadCard lead={lead} now={now} onPress={onPress} onLongPress={onLongPress} actions={actions} />
     </ReanimatedSwipeable>
   );
 });

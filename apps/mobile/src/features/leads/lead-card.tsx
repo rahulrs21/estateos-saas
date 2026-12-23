@@ -24,8 +24,10 @@ export function leadCardNote(lead: MobileLeadSummary, now: Date): { text: string
  * A lead in the rich look: its own soft card with a mint avatar, the name (a red flag when urgent),
  * budget · where, a tinted stage pill, and a follow-up that needs attention, or who has the lead.
  */
-export const LeadCard = memo(function LeadCard({ lead, now, onPress, actions }: {
+export const LeadCard = memo(function LeadCard({ lead, now, onPress, onLongPress, actions }: {
   lead: MobileLeadSummary; now: Date; onPress: (leadId: string) => void;
+  /** A long press: Quick Look (a preview and what can be done). */
+  onLongPress?: (lead: MobileLeadSummary) => void;
   /** The card's swipe actions, offered to screen readers too (they cannot swipe). */
   actions?: { name: string; label: string; run: () => void }[];
 }) {
@@ -41,6 +43,7 @@ export const LeadCard = memo(function LeadCard({ lead, now, onPress, actions }: 
       accessibilityRole="button"
       accessibilityLabel={[lead.name, urgent ? "urgent" : null, subtitle, lead.stage, note.text].filter(Boolean).join(", ")}
       onPress={() => onPress(lead.id)}
+      onLongPress={onLongPress ? () => onLongPress(lead) : undefined}
       accessibilityActions={actions?.map(action => ({ name: action.name, label: action.label }))}
       onAccessibilityAction={event => actions?.find(action => action.name === event.nativeEvent.actionName)?.run()}
       style={[styles.card, { backgroundColor: colors.surface }, dark ? null : styles.shadow]}

@@ -1,5 +1,6 @@
 import { FlashList } from "@shopify/flash-list";
 import { router, useLocalSearchParams } from "expo-router";
+import type { MobileLeadSummary } from "@estateos/shared/mobile";
 import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
@@ -13,9 +14,15 @@ import { HeroButton, HeroHeader, HeroSearch } from "@/components/ui/hero-header"
 import { ListRow } from "@/components/ui/list-row";
 import { FilterPill } from "@/components/ui/pill";
 import { Text } from "@/components/ui/text";
+import { useQuickLook } from "@/components/ui/quick-look";
 import { ListSkeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/states";
+import { TintedButton } from "@/components/ui/buttons";
 import { useActiveCompany } from "@/features/company/active-company";
-import { SwipeableLeadCard } from "@/features/leads/swipeable-lead-card";
+import { RecentSearchChips } from "@/features/search/recent-search-chips";
+import { useRecentSearches } from "@/features/search/recent-searches";
+import { LeadCard } from "@/features/leads/lead-card";
+import { leadQuickActions, SwipeableLeadCard } from "@/features/leads/swipeable-lead-card";
 import { LEAD_QUICK_FILTERS, LEAD_SEGMENTS, leadFilters, leadListItems, quickFilterFrom, type LeadListItem, type LeadQuickFilter } from "@/features/leads/leads-model";
 import { countOf } from "@/lib/count";
 import { useDebounced } from "@/lib/use-debounced";
@@ -31,8 +38,11 @@ export default function LeadsScreen() {
   const tabSpace = useTabBarSpace();
   const onTabBarScroll = useTabBarScroll();
   const { company } = useActiveCompany();
+  const { terms: recentTerms, remember, clear: clearRecent } = useRecentSearches(company.id, "leads");
+  const [searchFocused, setSearchFocused] = useState(false);
   const quick = quickFilterFrom(useLocalSearchParams<{ filter?: string }>().filter);
   const { show, sheet } = useActionSheet();
+  const quickLook = useQuickLook();
   const [segment, setSegment] = useState(0);
   const [searchText, setSearchText] = useState("");
   const search = useDebounced(searchText.trim());
@@ -57,7 +67,12 @@ export default function LeadsScreen() {
     return leadListItems(leads, now);
   }, [list.data, now]);
 
-  const openLead = useCallback((leadId: string) => router.push({ pathname: "/lead/[leadId]", params: { leadId } }), []);
+  const openLead = useCallback((leadId: string) => { if (search) remember(search); router.push({ pathname: "/lead/[leadId]", params: { leadId } }); }, [search, remember]);
+  const { open: openQuickLook } = quickLook;
+  const peekLead = useCallback((lead: MobileLeadSummary) => openQuickLook({
+    preview: <LeadCard lead={lead} now={now} onPress={() => undefined} />,
+    actions: leadQuickActions(lead, openLead),
+  }), [openQuickLook, openLead, now]);
   const setQuick = (value: LeadQuickFilter) => router.setParams({ filter: value ?? "" });
   const pickFilter = () => show({
     title: "Show",
@@ -71,7 +86,7 @@ export default function LeadsScreen() {
 
   const renderItem = useCallback(({ item }: { item: LeadListItem }) => (item.type === "header"
     ? <Text variant="sectionHeader" color="secondaryLabel" accessibilityRole="header" style={styles.month}>{item.title}</Text>
-    : <View style={styles.cardGap}><SwipeableLeadCard lead={item.lead} now={now} onPress={openLead} /></View>), [openLead, now]);
+    : <View style={styles.cardGap}><SwipeableLeadCard lead={item.lead} now={now} onPress={openLead} onLongPress={peekLead} /></View>), [openLead, peekLead, now]);
 
   const metrics = firstPage?.metrics;
   const filtered = Boolean(search || quick || segment > 0);
@@ -91,7 +106,14 @@ export default function LeadsScreen() {
           </>
         )}
       >
-        <HeroSearch value={searchText} onChangeText={setSearchText} placeholder="Search name, phone or email" accessibilityLabel="Search leads" />
+        <HeroSearch
+          value={searchText}
+          onChangeText={setSearchText}
+          placeholder="Search name, phone or email" accessibilityLabel="Search leads"
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
+          onSubmitEditing={() => remember(searchText)}
+        />
       </HeroHeader>
 
       <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
@@ -112,6 +134,7 @@ export default function LeadsScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
           ListHeaderComponent={(
             <View style={styles.header}>
+              {searchFocused && !searchText ? <RecentSearchChips terms={recentTerms} onPick={setSearchText} onClear={clearRecent} /> : null}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillScroll} contentContainerStyle={styles.pills} accessibilityRole="tablist" accessibilityLabel="Stage">
                 {LEAD_SEGMENTS.map((option, index) => (
                   <FilterPill key={option.label} label={option.label} count={metrics?.[option.metric]} selected={segment === index} onPress={() => setSegment(index)} />
@@ -129,17 +152,20 @@ export default function LeadsScreen() {
               </GroupedSection>
             </View>
           ) : (
-            <View style={styles.state}>
-              <Text variant="title3" color="secondaryLabel">{filtered ? "No Results" : "No Leads"}</Text>
-              <Text variant="subhead" color="secondaryLabel" style={styles.center}>
-                {filtered ? "Try another name or number, or another filter." : "New enquiries from your website, ads and team appear here."}
-              </Text>
-            </View>
+            <EmptyState
+              icon={filtered ? "search" : "people"}
+              title={filtered ? "No Matching Leads" : "No Leads Yet"}
+              message={filtered ? "Try another name or number, or show every lead." : "New enquiries from your website, ads and team appear here. You can also add one yourself."}
+              action={filtered
+                ? <TintedButton title="Show All Leads" size="inline" onPress={() => { setSearchText(""); setSegment(0); setQuick(null); }} />
+                : <TintedButton title="New Lead" size="inline" onPress={() => router.push("/new-lead")} />}
+            />
           )}
           ListFooterComponent={list.isFetchingNextPage ? <View style={styles.footer}><ActivityIndicator color={colors.secondaryLabel} /></View> : null}
         />
       </View>
       {sheet}
+      {quickLook.sheet}
     </GlassTarget>
   );
 }
@@ -155,8 +181,6 @@ const styles = StyleSheet.create({
   note: { marginHorizontal: 4 },
   month: { marginTop: 18, marginBottom: 8, marginHorizontal: 4 },
   cardGap: { marginBottom: 10 },
-  state: { alignItems: "center", gap: 6, paddingVertical: 48, paddingHorizontal: 24 },
   errorGroup: { paddingTop: 18 },
-  center: { textAlign: "center" },
   footer: { paddingVertical: 20 },
 });

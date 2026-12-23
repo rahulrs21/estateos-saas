@@ -88,7 +88,7 @@ describe("Inventory screen", () => {
   it("explains an empty inventory, and the server's reason when it is refused", async () => {
     mockList = { ...base, data: { pages: [page([])] } };
     const { rerender } = await renderInventory();
-    expect(screen.getByText("No Properties")).toBeOnTheScreen();
+    expect(screen.getByText("No Properties Yet")).toBeOnTheScreen();
     mockList = { ...base, data: undefined, isError: true, error: new Error("forbidden") };
     await rerender(<SafeAreaProvider initialMetrics={metrics}><InventoryScreen /></SafeAreaProvider>);
     await fireEvent.press(screen.getByRole("button", { name: "Try Again" }));

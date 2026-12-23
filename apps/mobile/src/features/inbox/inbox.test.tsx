@@ -112,7 +112,7 @@ describe("Inbox screen", () => {
   it("says when there is nothing, and offers a retry when the inbox fails", async () => {
     mockList = { ...base, data: { pages: [page([])] } };
     const { rerender } = await renderInbox();
-    expect(screen.getByText("No Conversations")).toBeOnTheScreen();
+    expect(screen.getByText("Inbox Zero")).toBeOnTheScreen();
     mockList = { ...base, data: undefined, isError: true, error: new Error("offline") };
     await rerender(<SafeAreaProvider initialMetrics={metrics}><InboxScreen /></SafeAreaProvider>);
     await fireEvent.press(screen.getByRole("button", { name: "Try Again" }));

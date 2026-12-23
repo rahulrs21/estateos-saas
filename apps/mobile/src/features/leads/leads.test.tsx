@@ -137,7 +137,7 @@ describe("Leads screen", () => {
   it("says when nothing matches, and offers a retry when the list fails", async () => {
     mockList = { ...base, data: { pages: [page([])] } };
     const { rerender } = await renderLeads();
-    expect(screen.getByText("No Leads")).toBeOnTheScreen();
+    expect(screen.getByText("No Leads Yet")).toBeOnTheScreen();
     mockList = { ...base, data: undefined, isError: true, error: new Error("offline") };
     await rerender(<SafeAreaProvider initialMetrics={metrics}><LeadsScreen /></SafeAreaProvider>);
     expect(screen.getByText("The leads did not load.")).toBeOnTheScreen();

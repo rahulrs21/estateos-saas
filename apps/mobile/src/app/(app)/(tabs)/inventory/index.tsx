@@ -1,5 +1,6 @@
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
+import type { MobileInventoryItem } from "@estateos/shared/mobile";
 import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
@@ -13,10 +14,16 @@ import { HeroButton, HeroHeader, HeroSearch } from "@/components/ui/hero-header"
 import { ListRow } from "@/components/ui/list-row";
 import { FilterPill } from "@/components/ui/pill";
 import { Text } from "@/components/ui/text";
+import { useQuickLook } from "@/components/ui/quick-look";
 import { ListSkeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/states";
+import { TintedButton } from "@/components/ui/buttons";
 import { useActiveCompany } from "@/features/company/active-company";
+import { RecentSearchChips } from "@/features/search/recent-search-chips";
+import { useRecentSearches } from "@/features/search/recent-searches";
 import { inventoryFilters, inventoryListItems, STATUS_CHOICES, type InventoryListItem, type StatusChoice } from "@/features/inventory/inventory-model";
 import { InventoryHero, InventoryRow } from "@/features/inventory/inventory-parts";
+import { inventoryQuickActions } from "@/features/inventory/inventory-quick-look";
 import { countOf } from "@/lib/count";
 import { useDebounced } from "@/lib/use-debounced";
 import { useColors } from "@/theme";
@@ -34,7 +41,10 @@ export default function InventoryScreen() {
   const tabSpace = useTabBarSpace();
   const onTabBarScroll = useTabBarScroll();
   const { company } = useActiveCompany();
+  const { terms: recentTerms, remember, clear: clearRecent } = useRecentSearches(company.id, "inventory");
+  const [searchFocused, setSearchFocused] = useState(false);
   const { show, sheet } = useActionSheet();
+  const quickLook = useQuickLook();
   const [segment, setSegment] = useState(0);
   const [status, setStatus] = useState<StatusChoice>("available");
   const [searchText, setSearchText] = useState("");
@@ -49,7 +59,12 @@ export default function InventoryScreen() {
     return inventoryListItems((list.data?.pages.flatMap(page => page.items) ?? []).filter(item => !seen.has(`${item.kind}:${item.id}`) && Boolean(seen.add(`${item.kind}:${item.id}`))));
   }, [list.data]);
 
-  const openProperty = useCallback((propertyId: string) => router.push({ pathname: "/property/[propertyId]", params: { propertyId } }), []);
+  const openProperty = useCallback((propertyId: string) => { if (search) remember(search); router.push({ pathname: "/property/[propertyId]", params: { propertyId } }); }, [search, remember]);
+  const { open: openQuickLook } = quickLook;
+  const peekItem = useCallback((item: MobileInventoryItem) => openQuickLook({
+    preview: <InventoryRow item={item} onPress={() => undefined} />,
+    actions: inventoryQuickActions(item, openProperty),
+  }), [openQuickLook, openProperty]);
   const statusLabel = STATUS_CHOICES.find(option => option.key === status)?.label ?? "Available";
   const pickStatus = () => show({ title: "Show", actions: STATUS_CHOICES.map(option => ({ label: option.label, onPress: () => setStatus(option.key) })) });
 
@@ -59,8 +74,8 @@ export default function InventoryScreen() {
   };
 
   const renderItem = useCallback(({ item }: { item: InventoryListItem }) => (item.type === "hero"
-    ? <View style={styles.heroWrap}><InventoryHero item={item.item} onPress={openProperty} /></View>
-    : <View style={styles.cardGap}><InventoryRow item={item.item} onPress={openProperty} /></View>), [openProperty]);
+    ? <View style={styles.heroWrap}><InventoryHero item={item.item} onPress={openProperty} onLongPress={peekItem} /></View>
+    : <View style={styles.cardGap}><InventoryRow item={item.item} onPress={openProperty} onLongPress={peekItem} /></View>), [openProperty, peekItem]);
 
   return (
     <GlassTarget tab="inventory" style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
@@ -69,7 +84,14 @@ export default function InventoryScreen() {
         subtitle={counts ? `${countOf(counts.properties, "property", "properties")} · ${countOf(counts.listings, "listing")}` : " "}
         actions={<><HeroButton symbol="building" label="Projects and developers" onPress={() => router.push("/projects")} /><HeroButton symbol="filter" label={`Status, ${statusLabel}`} active={status !== "available"} onPress={pickStatus} /></>}
       >
-        <HeroSearch value={searchText} onChangeText={setSearchText} placeholder="Search ref, project or area" accessibilityLabel="Search inventory" />
+        <HeroSearch
+          value={searchText}
+          onChangeText={setSearchText}
+          placeholder="Search ref, project or area" accessibilityLabel="Search inventory"
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
+          onSubmitEditing={() => remember(searchText)}
+        />
       </HeroHeader>
 
       <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
@@ -90,6 +112,7 @@ export default function InventoryScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
           ListHeaderComponent={(
             <View style={styles.header}>
+              {searchFocused && !searchText ? <RecentSearchChips terms={recentTerms} onPick={setSearchText} onClear={clearRecent} /> : null}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillScroll} contentContainerStyle={styles.pills} accessibilityRole="tablist" accessibilityLabel="View">
                 {VIEWS.map((option, index) => (
                   <FilterPill key={option.view} label={option.label} count={counts?.[option.view]} selected={segment === index} onPress={() => setSegment(index)} />
@@ -107,17 +130,18 @@ export default function InventoryScreen() {
               </GroupedSection>
             </View>
           ) : (
-            <View style={styles.state}>
-              <Text variant="title3" color="secondaryLabel">{search || status !== "available" ? "No Results" : segment === 0 ? "No Properties" : "No Listings"}</Text>
-              <Text variant="subhead" color="secondaryLabel" style={styles.center}>
-                {search ? "Try another reference, project or area." : "Properties and listings are added on the EstateOS web app."}
-              </Text>
-            </View>
+            <EmptyState
+              icon={search || status !== "available" ? "search" : "building"}
+              title={search || status !== "available" ? "Nothing Matches" : segment === 0 ? "No Properties Yet" : "No Listings Yet"}
+              message={search || status !== "available" ? "Try another reference, project or area, or show everything available." : "Properties and listings are added on the EstateOS web app."}
+              action={search || status !== "available" ? <TintedButton title="Show Available" size="inline" onPress={() => { setSearchText(""); setStatus("available"); }} /> : undefined}
+            />
           )}
           ListFooterComponent={list.isFetchingNextPage ? <View style={styles.footer}><ActivityIndicator color={colors.secondaryLabel} /></View> : null}
         />
       </View>
       {sheet}
+      {quickLook.sheet}
     </GlassTarget>
   );
 }
@@ -133,8 +157,6 @@ const styles = StyleSheet.create({
   note: { marginHorizontal: 4 },
   heroWrap: { marginTop: 14, marginBottom: 12 },
   cardGap: { marginBottom: 10 },
-  state: { alignItems: "center", gap: 6, paddingVertical: 48, paddingHorizontal: 24 },
   errorGroup: { paddingTop: 18 },
-  center: { textAlign: "center" },
   footer: { paddingVertical: 20 },
 });

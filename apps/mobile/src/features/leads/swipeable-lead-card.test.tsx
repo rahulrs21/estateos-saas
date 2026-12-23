@@ -1,6 +1,6 @@
 import type { MobileLeadSummary } from "@estateos/shared/mobile";
 
-import { leadSwipeActions } from "./swipeable-lead-card";
+import { leadQuickActions, leadSwipeActions } from "./swipeable-lead-card";
 
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({ router: { push: (...args: unknown[]) => mockPush(...args) } }));
@@ -23,5 +23,21 @@ describe("Lead card swipes", () => {
   it("offers no contact actions without a number, and no work actions on an archived lead", () => {
     expect(leadSwipeActions(lead({ phone: null })).contact).toEqual([]);
     expect(leadSwipeActions(lead({ archived: true })).work).toEqual([]);
+  });
+});
+
+describe("Lead Quick Look", () => {
+  it("opens the lead first, then the swipe actions and Add Note", () => {
+    const open = jest.fn();
+    const actions = leadQuickActions(lead(), open);
+    expect(actions.map(action => action.label)).toEqual(["Open Lead", "Call", "WhatsApp", "Change Stage", "Schedule Follow-up", "Add Note"]);
+    actions[0]!.onPress();
+    expect(open).toHaveBeenCalledWith(lead().id);
+    actions[5]!.onPress();
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/lead-note", params: { leadId: lead().id } });
+  });
+
+  it("offers only Open Lead for an archived lead without a number", () => {
+    expect(leadQuickActions(lead({ archived: true, phone: null }), jest.fn()).map(action => action.label)).toEqual(["Open Lead"]);
   });
 });

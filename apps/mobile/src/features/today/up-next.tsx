@@ -47,7 +47,13 @@ export function UpNext({ tasks, loading, error, now }: UpNextProps) {
         </GroupedSection>
       ) : rows.length === 0 ? (
         <GroupedSection>
-          <ListRow title="Nothing due" subtitle="Follow-ups and tasks appear here." subtitleVariant="footnote" />
+          <ListRow
+            leading={<IconTile symbol="checkCircle" color="green" size={30} />}
+            title="All caught up"
+            subtitle="Nothing is due. A good moment to reach out to new leads."
+            subtitleVariant="footnote"
+            onPress={() => router.push("/leads")}
+          />
         </GroupedSection>
       ) : (
         <GroupedSection separatorInset={58}>

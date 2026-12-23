@@ -40,7 +40,7 @@ function StatusPill({ label, color, onPhoto = false }: { label: string; color: C
  * The first result in the rich look: a tall photo card, the eyebrow and status as pills over the
  * photo, and the price and specs in white on a dark fade at the bottom, with a round arrow.
  */
-export const InventoryHero = memo(function InventoryHero({ item, onPress }: { item: MobileInventoryItem; onPress: (propertyId: string) => void }) {
+export const InventoryHero = memo(function InventoryHero({ item, onPress, onLongPress }: { item: MobileInventoryItem; onPress: (propertyId: string) => void; onLongPress?: (item: MobileInventoryItem) => void }) {
   const colors = useColors();
   const lines = heroLines(item);
   const status = statusOf(item);
@@ -50,6 +50,7 @@ export const InventoryHero = memo(function InventoryHero({ item, onPress }: { it
       accessibilityRole="button"
       accessibilityLabel={[lines.price, lines.detail, lines.eyebrow.toLowerCase(), status.label].join(", ")}
       onPress={() => onPress(item.propertyId)}
+      onLongPress={onLongPress ? () => onLongPress(item) : undefined}
       style={styles.hero}
     >
       <InventoryPhoto mediaId={item.coverMediaId} width="100%" height={230} radius={radius.richCard} placeholder="Property photo" />
@@ -70,7 +71,7 @@ export const InventoryHero = memo(function InventoryHero({ item, onPress }: { it
 });
 
 /** The others, each as a soft card: a rounded photo, price, "project · beds", the status pill, a round green arrow. */
-export const InventoryRow = memo(function InventoryRow({ item, onPress }: { item: MobileInventoryItem; onPress: (propertyId: string) => void }) {
+export const InventoryRow = memo(function InventoryRow({ item, onPress, onLongPress }: { item: MobileInventoryItem; onPress: (propertyId: string) => void; onLongPress?: (item: MobileInventoryItem) => void }) {
   const colors = useColors();
   const dark = useScheme() === "dark";
   const lines = rowLines(item);
@@ -81,6 +82,7 @@ export const InventoryRow = memo(function InventoryRow({ item, onPress }: { item
       accessibilityRole="button"
       accessibilityLabel={[lines.price, lines.detail, status.label].filter(Boolean).join(", ")}
       onPress={() => onPress(item.propertyId)}
+      onLongPress={onLongPress ? () => onLongPress(item) : undefined}
       style={[styles.card, { backgroundColor: colors.surface }, dark ? null : styles.shadow]}
     >
       <InventoryPhoto mediaId={item.coverMediaId} width={76} height={76} radius={16} />

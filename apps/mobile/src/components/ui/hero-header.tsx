@@ -60,7 +60,13 @@ export function HeroButton({ symbol, label, onPress, active = false }: { symbol:
 }
 
 /** The white search pill on the hero. */
-export function HeroSearch({ value, onChangeText, placeholder, accessibilityLabel }: { value: string; onChangeText: (text: string) => void; placeholder: string; accessibilityLabel: string }) {
+export function HeroSearch({ value, onChangeText, placeholder, accessibilityLabel, onFocus, onBlur, onSubmitEditing }: {
+  value: string; onChangeText: (text: string) => void; placeholder: string; accessibilityLabel: string;
+  /** For recent searches: shown while the field is focused and empty. */
+  onFocus?: () => void; onBlur?: () => void;
+  /** The search key: the term is worth remembering. */
+  onSubmitEditing?: () => void;
+}) {
   const colors = useColors();
   const dark = useScheme() === "dark";
   const ink = dark ? "#FFFFFF" : "#000000";
@@ -75,6 +81,9 @@ export function HeroSearch({ value, onChangeText, placeholder, accessibilityLabe
         accessibilityLabel={accessibilityLabel}
         returnKeyType="search"
         autoCorrect={false}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onSubmitEditing={onSubmitEditing}
         style={[inputText, styles.input, { color: ink }]}
       />
       {value ? (

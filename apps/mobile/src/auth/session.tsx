@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { createApiClient, type ApiClient } from "@/api/client";
+import { clearAllRecentSearches } from "@/features/search/recent-searches";
 import { appConfig } from "@/lib/app-config";
 
 import { firebaseAuth, type Identity } from "./firebase";
@@ -34,6 +35,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setState({ status: "signedOut", notice });
     // No company data may outlive the session on this device.
     queryClient.clear();
+    clearAllRecentSearches();
     await firebaseAuth.signOut().catch(() => undefined);
   }, [queryClient]);
 

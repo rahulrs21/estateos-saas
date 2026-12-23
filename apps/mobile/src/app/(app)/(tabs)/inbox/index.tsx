@@ -14,9 +14,15 @@ import { HeroButton, HeroHeader, HeroSearch } from "@/components/ui/hero-header"
 import { ListRow } from "@/components/ui/list-row";
 import { FilterPill } from "@/components/ui/pill";
 import { Text } from "@/components/ui/text";
+import { useQuickLook } from "@/components/ui/quick-look";
 import { ListSkeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/states";
+import { TintedButton } from "@/components/ui/buttons";
 import { useActiveCompany } from "@/features/company/active-company";
+import { RecentSearchChips } from "@/features/search/recent-search-chips";
+import { useRecentSearches } from "@/features/search/recent-searches";
 import { ConversationCard } from "@/features/inbox/conversation-card";
+import { conversationQuickActions } from "@/features/inbox/conversation-quick-look";
 import { INBOX_FILTERS, INBOX_SEGMENTS, inboxFilterFrom, inboxRow, inboxView, type InboxFilterView, type InboxRowView } from "@/features/inbox/inbox-model";
 import { useDebounced } from "@/lib/use-debounced";
 import { useColors } from "@/theme";
@@ -34,8 +40,11 @@ export default function InboxScreen() {
   const tabSpace = useTabBarSpace();
   const onTabBarScroll = useTabBarScroll();
   const { company } = useActiveCompany();
+  const { terms: recentTerms, remember, clear: clearRecent } = useRecentSearches(company.id, "inbox");
+  const [searchFocused, setSearchFocused] = useState(false);
   const filter = inboxFilterFrom(useLocalSearchParams<{ filter?: string }>().filter);
   const { show, sheet } = useActionSheet();
+  const quickLook = useQuickLook();
   const [segment, setSegment] = useState(0);
   const [searchText, setSearchText] = useState("");
   const search = useDebounced(searchText.trim());
@@ -52,7 +61,12 @@ export default function InboxScreen() {
       .map(conversation => inboxRow(conversation, now));
   }, [list.data, now]);
 
-  const openChat = useCallback((conversationId: string) => router.push({ pathname: "/chat/[conversationId]", params: { conversationId } }), []);
+  const openChat = useCallback((conversationId: string) => { if (search) remember(search); router.push({ pathname: "/chat/[conversationId]", params: { conversationId } }); }, [search, remember]);
+  const { open: openQuickLook } = quickLook;
+  const peekConversation = useCallback((row: InboxRowView) => openQuickLook({
+    preview: <ConversationCard row={row} onPress={() => undefined} />,
+    actions: conversationQuickActions(row, openChat),
+  }), [openQuickLook, openChat]);
   const setFilter = (value: InboxFilterView | null) => router.setParams({ filter: value ?? "" });
   const pickFilter = () => show({
     title: "Show",
@@ -69,7 +83,7 @@ export default function InboxScreen() {
   };
 
   const renderItem = useCallback(({ item }: { item: InboxRowView }) => (
-    <View style={styles.cardGap}><ConversationCard row={item} onPress={openChat} /></View>
+    <View style={styles.cardGap}><ConversationCard row={item} onPress={openChat} onLongPress={peekConversation} /></View>
   ), [openChat]);
 
   const filterLabel = filter ? INBOX_FILTERS.find(option => option.view === filter)?.label : null;
@@ -82,7 +96,14 @@ export default function InboxScreen() {
         subtitle={counts ? (counts.UNREAD ? `${counts.UNREAD.toLocaleString("en-GB")} unread` : "All caught up") : " "}
         actions={<HeroButton symbol="filter" label={filterLabel ? `Filter, ${filterLabel}` : "Filter"} active={Boolean(filter)} onPress={pickFilter} />}
       >
-        <HeroSearch value={searchText} onChangeText={setSearchText} placeholder="Search name, number or message" accessibilityLabel="Search conversations" />
+        <HeroSearch
+          value={searchText}
+          onChangeText={setSearchText}
+          placeholder="Search name, number or message" accessibilityLabel="Search conversations"
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
+          onSubmitEditing={() => remember(searchText)}
+        />
       </HeroHeader>
 
       <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
@@ -102,6 +123,7 @@ export default function InboxScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
           ListHeaderComponent={(
             <View style={styles.header}>
+              {searchFocused && !searchText ? <RecentSearchChips terms={recentTerms} onPick={setSearchText} onClear={clearRecent} /> : null}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillScroll} contentContainerStyle={styles.pills} accessibilityRole="tablist" accessibilityLabel="Queue">
                 {INBOX_SEGMENTS.map((option, index) => {
                   const key = SEGMENT_COUNT[option.view];
@@ -128,17 +150,18 @@ export default function InboxScreen() {
               </GroupedSection>
             </View>
           ) : (
-            <View style={styles.state}>
-              <Text variant="title3" color="secondaryLabel">{filtered ? "No Results" : "No Conversations"}</Text>
-              <Text variant="subhead" color="secondaryLabel" style={styles.center}>
-                {filtered ? "Try another name, number or filter." : "WhatsApp, email and website enquiries appear here."}
-              </Text>
-            </View>
+            <EmptyState
+              icon={filtered ? "search" : "bubble"}
+              title={filtered ? "No Matching Conversations" : "Inbox Zero"}
+              message={filtered ? "Try another name, number or message, or show every conversation." : "WhatsApp, email and website enquiries appear here as they arrive."}
+              action={filtered ? <TintedButton title="Show All Conversations" size="inline" onPress={() => { setSearchText(""); setSegment(0); setFilter(null); }} /> : undefined}
+            />
           )}
           ListFooterComponent={list.isFetchingNextPage ? <View style={styles.footer}><ActivityIndicator color={colors.secondaryLabel} /></View> : null}
         />
       </View>
       {sheet}
+      {quickLook.sheet}
     </GlassTarget>
   );
 }
@@ -153,8 +176,6 @@ const styles = StyleSheet.create({
   pills: { gap: 8, paddingHorizontal: space.screen },
   note: { marginHorizontal: 4 },
   cardGap: { marginBottom: 10 },
-  state: { alignItems: "center", gap: 6, paddingVertical: 48, paddingHorizontal: 24 },
   errorGroup: { paddingTop: 18 },
-  center: { textAlign: "center" },
   footer: { paddingVertical: 20 },
 });

@@ -13,7 +13,11 @@ import { inboxRowLabel, type InboxRowView } from "./inbox-model";
  * A conversation in the rich look: its own soft card with a mint avatar (a green dot when unread),
  * the name and time, a two-line preview, the channel as a tinted pill, and the unread count.
  */
-export const ConversationCard = memo(function ConversationCard({ row, onPress }: { row: InboxRowView; onPress: (id: string) => void }) {
+export const ConversationCard = memo(function ConversationCard({ row, onPress, onLongPress }: {
+  row: InboxRowView; onPress: (id: string) => void;
+  /** A long press: Quick Look (a preview and what can be done). */
+  onLongPress?: (row: InboxRowView) => void;
+}) {
   const colors = useColors();
   const dark = useScheme() === "dark";
   const channelColor = colors[row.channel.color];
@@ -23,6 +27,7 @@ export const ConversationCard = memo(function ConversationCard({ row, onPress }:
       accessibilityRole="button"
       accessibilityLabel={inboxRowLabel(row)}
       onPress={() => onPress(row.id)}
+      onLongPress={onLongPress ? () => onLongPress(row) : undefined}
       style={[styles.card, { backgroundColor: colors.surface }, dark ? null : styles.shadow]}
     >
       <View>
