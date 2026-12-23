@@ -1,7 +1,7 @@
 import { canChangeLeadStage } from "@estateos/shared/leads";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
@@ -10,6 +10,7 @@ import { isLeadId, useAddLeadNote, useLead, useLeadInsights, useLeadPreview, use
 import { useActionSheet } from "@/components/ui/action-sheet";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
+import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
 import { isUrgent, pipelineView, requirementRows, stageChoiceFor } from "@/features/leads/lead-detail-model";
 import {
@@ -52,7 +53,7 @@ export default function LeadDetailScreen() {
             <GroupedSection footer={reason(detail.error, "This lead did not load.")}>
               <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void detail.refetch(); }} />
             </GroupedSection>
-          ) : <ActivityIndicator style={styles.loading} color={colors.secondaryLabel} accessibilityLabel="Loading lead" />}
+          ) : <DetailSkeleton label="Loading lead" />}
         </View>
       </View>
     );

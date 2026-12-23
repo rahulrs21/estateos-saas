@@ -1,7 +1,7 @@
 import type { MobileNotification, NotificationType } from "@estateos/shared/mobile";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
@@ -11,6 +11,7 @@ import { HeroButton, HeroHeader } from "@/components/ui/hero-header";
 import { PressScale } from "@/components/ui/press-scale";
 import { ChipButton } from "@/components/ui/rich-form";
 import { Text } from "@/components/ui/text";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
 import { compactTime } from "@/lib/dates";
 import { useColors, useScheme } from "@/theme";
@@ -60,7 +61,7 @@ export default function NotificationsScreen() {
       />
       <View style={[styles.sheet, { backgroundColor: colors.groupedBackground }]}>
         {list.isPending ? (
-          <View style={styles.state}><ActivityIndicator color={colors.secondaryLabel} accessibilityLabel="Loading notifications" /></View>
+          <View style={styles.loading}><ListSkeleton label="Loading notifications" /></View>
         ) : list.isError ? (
           <View style={styles.state}>
             <Text variant="subhead" color="secondaryLabel" style={styles.center}>{list.error instanceof ApiError ? list.error.message : "Notifications did not load."}</Text>
@@ -114,6 +115,7 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: space.screen, paddingTop: 18, gap: 10 },
   state: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, paddingVertical: 48, paddingHorizontal: 24 },
   center: { textAlign: "center" },
+  loading: { paddingHorizontal: space.screen, paddingTop: 18 },
   // Unread shows as a bold title, a tinted time and a dot; an outline on every card was too loud.
   card: { flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 14, borderRadius: radius.richCard, borderCurve: "continuous" },
   shadow: { shadowColor: "#102A34", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2 },

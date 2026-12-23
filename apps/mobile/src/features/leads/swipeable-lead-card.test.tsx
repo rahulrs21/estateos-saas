@@ -1,0 +1,27 @@
+import type { MobileLeadSummary } from "@estateos/shared/mobile";
+
+import { leadSwipeActions } from "./swipeable-lead-card";
+
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ router: { push: (...args: unknown[]) => mockPush(...args) } }));
+
+const lead = (overrides: Partial<MobileLeadSummary> = {}): MobileLeadSummary => ({
+  id: "44444444-4444-4444-8444-444444444444", name: "Karim Mansour", phone: "+447700900050", email: null, status: "QUALIFIED", stage: "Qualified",
+  priority: "NORMAL", assignee: null, interest: null, budget: null, location: null, channel: null, campaign: null, followUpAt: null,
+  createdAt: "2026-12-16T06:00:00.000Z", archived: false, contactId: null, topBudget: null, ...overrides,
+});
+
+describe("Lead card swipes", () => {
+  it("offers call and WhatsApp for a number, and stage and follow-up for an open lead", () => {
+    const { contact, work } = leadSwipeActions(lead());
+    expect(contact.map(action => action.name)).toEqual(["call", "whatsapp"]);
+    expect(work.map(action => action.name)).toEqual(["stage", "followUp"]);
+    work[1]!.run();
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/lead-follow-up", params: { leadId: lead().id } });
+  });
+
+  it("offers no contact actions without a number, and no work actions on an archived lead", () => {
+    expect(leadSwipeActions(lead({ phone: null })).contact).toEqual([]);
+    expect(leadSwipeActions(lead({ archived: true })).work).toEqual([]);
+  });
+});

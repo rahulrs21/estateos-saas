@@ -11,6 +11,7 @@ import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroHeader, HeroSearch } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
 import { Text } from "@/components/ui/text";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
 import { ContactRowCard } from "@/features/contacts/contact-parts";
 import { countOf } from "@/lib/count";
@@ -63,7 +64,7 @@ export default function ContactsScreen() {
           }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
           ListEmptyComponent={list.isPending ? (
-            <View style={styles.state} accessible accessibilityLabel="Loading contacts"><ActivityIndicator color={colors.secondaryLabel} /></View>
+            <ListSkeleton label="Loading contacts" />
           ) : list.isError ? (
             <GroupedSection footer={list.error instanceof ApiError ? list.error.message : "Your contacts did not load."}>
               <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void list.refetch(); }} />

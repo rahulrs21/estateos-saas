@@ -14,6 +14,7 @@ import { HeroButton, HeroHeader, HeroSearch } from "@/components/ui/hero-header"
 import { ListRow } from "@/components/ui/list-row";
 import { FilterPill } from "@/components/ui/pill";
 import { Text } from "@/components/ui/text";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
 import { ConversationCard } from "@/features/inbox/conversation-card";
 import { INBOX_FILTERS, INBOX_SEGMENTS, inboxFilterFrom, inboxRow, inboxView, type InboxFilterView, type InboxRowView } from "@/features/inbox/inbox-model";
@@ -119,7 +120,7 @@ export default function InboxScreen() {
             </View>
           )}
           ListEmptyComponent={list.isPending ? (
-            <View style={styles.state} accessible accessibilityLabel="Loading conversations"><ActivityIndicator color={colors.secondaryLabel} /></View>
+            <ListSkeleton label="Loading conversations" />
           ) : list.isError ? (
             <View style={styles.errorGroup}>
               <GroupedSection footer={list.error instanceof ApiError ? list.error.message : "The inbox did not load."}>

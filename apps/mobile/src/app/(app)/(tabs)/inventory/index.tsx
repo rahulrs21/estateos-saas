@@ -13,6 +13,7 @@ import { HeroButton, HeroHeader, HeroSearch } from "@/components/ui/hero-header"
 import { ListRow } from "@/components/ui/list-row";
 import { FilterPill } from "@/components/ui/pill";
 import { Text } from "@/components/ui/text";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
 import { inventoryFilters, inventoryListItems, STATUS_CHOICES, type InventoryListItem, type StatusChoice } from "@/features/inventory/inventory-model";
 import { InventoryHero, InventoryRow } from "@/features/inventory/inventory-parts";
@@ -98,7 +99,7 @@ export default function InventoryScreen() {
             </View>
           )}
           ListEmptyComponent={list.isPending ? (
-            <View style={styles.state} accessible accessibilityLabel="Loading inventory"><ActivityIndicator color={colors.secondaryLabel} /></View>
+            <ListSkeleton label="Loading inventory" kind="photo" count={3} />
           ) : list.isError ? (
             <View style={styles.errorGroup}>
               <GroupedSection footer={list.error instanceof ApiError ? list.error.message : "The inventory did not load."}>

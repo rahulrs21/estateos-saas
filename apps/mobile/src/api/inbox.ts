@@ -206,13 +206,30 @@ export function useInboxAssignees(companyId: string, enabled: boolean) {
  * carries the revision the member saw, so a change made meanwhile by someone else is refused
  * rather than overwritten; the conversation then reloads.
  */
-function useConversationChange<T>(companyId: string, id: string, run: (data: MobileConversation, change: T) => Promise<unknown>, message: (change: T, data: MobileConversation) => string) {
+function useConversationChange<T>(
+  companyId: string,
+  id: string,
+  run: (data: MobileConversation, change: T) => Promise<unknown>,
+  message: (change: T, data: MobileConversation) => string,
+  /** The conversation as it will be, shown at once; put back if the server refuses. */
+  apply: (conversation: MobileConversation["conversation"], change: T) => MobileConversation["conversation"],
+) {
   const queryClient = useQueryClient();
   const toast = useToast();
+  const key = inboxKeys.conversation(companyId, id);
   return useMutation({
     mutationFn: async ({ data, change }: { data: MobileConversation; change: T }) => run(data, change),
+    onMutate: async ({ change }) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<MobileConversation>(key);
+      if (previous) queryClient.setQueryData<MobileConversation>(key, { ...previous, conversation: apply(previous.conversation, change) });
+      return { previous };
+    },
     onSuccess: (_result, { data, change }) => toast(message(change, data)),
-    onError: error => toast(error instanceof ApiError ? error.message : "The conversation could not be changed. Try again.", "error"),
+    onError: (error, _variables, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+      toast(error instanceof ApiError ? error.message : "The conversation could not be changed. Try again.", "error");
+    },
     onSettled: () => Promise.all([
       queryClient.invalidateQueries({ queryKey: inboxKeys.conversation(companyId, id) }),
       queryClient.invalidateQueries({ queryKey: [companyId, "inbox", "list"] }),
@@ -230,16 +247,23 @@ export function useConversationState(companyId: string, id: string) {
     id,
     (data, state) => api.request(`/api/inbox/conversations/${id}/state`, { method: "POST", body: { expectedRevision: data.conversation.revision, ...state }, schema: z.unknown(), organizationId: companyId }),
     () => "Conversation updated.",
+    (conversation, state) => ({ ...conversation, ...state }),
   );
 }
 
 export function useAssignConversation(companyId: string, id: string) {
   const { api } = useSession();
+  const queryClient = useQueryClient();
+  // The new assignee's name, from the team list the screen loaded; "You" when taking it oneself.
+  const nameOf = (membershipId: string, conversation: MobileConversation["conversation"]) =>
+    queryClient.getQueryData<{ id: string; name: string }[]>([companyId, "inbox", "assignees"])?.find(member => member.id === membershipId)?.name
+      ?? (conversation.assignee?.id === membershipId ? conversation.assignee.name : "You");
   return useConversationChange<string | null>(
     companyId,
     id,
     (data, toMembershipId) => api.request(`/api/inbox/conversations/${id}/assign`, { method: "POST", body: { expectedRevision: data.conversation.revision, toMembershipId }, schema: z.unknown(), organizationId: companyId }),
     (toMembershipId, data) => assignmentMessage(toMembershipId, data.permissions.me),
+    (conversation, toMembershipId) => ({ ...conversation, assignee: toMembershipId ? { id: toMembershipId, name: nameOf(toMembershipId, conversation) } : null }),
   );
 }
 

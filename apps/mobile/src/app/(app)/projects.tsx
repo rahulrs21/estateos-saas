@@ -12,6 +12,7 @@ import { HeroHeader, HeroSearch } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
 import { FilterPill } from "@/components/ui/pill";
 import { Text } from "@/components/ui/text";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
 import { DeveloperCard, ProjectCard } from "@/features/projects/project-parts";
 import { countOf } from "@/lib/count";
@@ -89,7 +90,7 @@ export default function ProjectsScreen() {
             </ScrollView>
           )}
           ListEmptyComponent={list.isPending ? (
-            <View style={styles.state} accessible accessibilityLabel={`Loading ${view}`}><ActivityIndicator color={colors.secondaryLabel} /></View>
+            <ListSkeleton label={`Loading ${view}`} />
           ) : list.isError ? (
             <View style={styles.errorGroup}>
               <GroupedSection footer={list.error instanceof ApiError ? list.error.message : `The ${view} did not load.`}>

@@ -1,7 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, Share, StyleSheet, useWindowDimensions, View } from "react-native";
+import { RefreshControl, ScrollView, Share, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
@@ -13,6 +13,7 @@ import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
+import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
 import { InventoryPhoto } from "@/features/inventory/inventory-parts";
 import { detailRows, placeLine, shareMessage, statusLine } from "@/features/inventory/property-model";
@@ -84,7 +85,7 @@ export default function PropertyDetailScreen() {
             <GroupedSection footer={detail.error instanceof ApiError ? detail.error.message : "This property did not load."}>
               <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void detail.refetch(); }} />
             </GroupedSection>
-          ) : <ActivityIndicator color={colors.secondaryLabel} accessibilityLabel="Loading property" />}
+          ) : <DetailSkeleton label="Loading property" />}
         </View>
         {buttons}
       </View>

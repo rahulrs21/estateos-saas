@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
@@ -9,6 +9,7 @@ import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
 import { Text } from "@/components/ui/text";
+import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
 import { ContactLine, LeadActions, LeadHero, RichCard } from "@/features/leads/lead-detail-rich";
 import { ProjectCard } from "@/features/projects/project-parts";
@@ -48,12 +49,12 @@ export default function DeveloperScreen() {
     return (
       <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
         <HeroHeader title="Developer" onBack={() => router.back()} />
-        <View style={styles.state}>
+        <View style={detail.isError ? styles.state : styles.loadingArea}>
           {detail.isError ? (
             <GroupedSection footer={detail.error instanceof ApiError ? detail.error.message : "This developer did not load."}>
               <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void detail.refetch(); }} />
             </GroupedSection>
-          ) : <ActivityIndicator color={colors.secondaryLabel} accessibilityLabel="Loading the developer" />}
+          ) : <DetailSkeleton label="Loading the developer" />}
         </View>
       </View>
     );
@@ -113,6 +114,7 @@ const styles = StyleSheet.create({
   sheet: { marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
   sheetPadding: { paddingHorizontal: space.screen, paddingTop: 20, gap: 14 },
   projects: { gap: 10 },
+  loadingArea: { flex: 1, paddingHorizontal: space.screen, paddingTop: 20 },
   state: { flex: 1, justifyContent: "center", paddingHorizontal: space.screen },
   footnote: { textAlign: "center", marginTop: 4 },
 });

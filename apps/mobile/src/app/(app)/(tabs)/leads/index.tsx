@@ -13,8 +13,9 @@ import { HeroButton, HeroHeader, HeroSearch } from "@/components/ui/hero-header"
 import { ListRow } from "@/components/ui/list-row";
 import { FilterPill } from "@/components/ui/pill";
 import { Text } from "@/components/ui/text";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
-import { LeadCard } from "@/features/leads/lead-card";
+import { SwipeableLeadCard } from "@/features/leads/swipeable-lead-card";
 import { LEAD_QUICK_FILTERS, LEAD_SEGMENTS, leadFilters, leadListItems, quickFilterFrom, type LeadListItem, type LeadQuickFilter } from "@/features/leads/leads-model";
 import { countOf } from "@/lib/count";
 import { useDebounced } from "@/lib/use-debounced";
@@ -70,7 +71,7 @@ export default function LeadsScreen() {
 
   const renderItem = useCallback(({ item }: { item: LeadListItem }) => (item.type === "header"
     ? <Text variant="sectionHeader" color="secondaryLabel" accessibilityRole="header" style={styles.month}>{item.title}</Text>
-    : <View style={styles.cardGap}><LeadCard lead={item.lead} now={now} onPress={openLead} /></View>), [openLead, now]);
+    : <View style={styles.cardGap}><SwipeableLeadCard lead={item.lead} now={now} onPress={openLead} /></View>), [openLead, now]);
 
   const metrics = firstPage?.metrics;
   const filtered = Boolean(search || quick || segment > 0);
@@ -120,7 +121,7 @@ export default function LeadsScreen() {
             </View>
           )}
           ListEmptyComponent={loading ? (
-            <View style={styles.state} accessible accessibilityLabel="Loading leads"><ActivityIndicator color={colors.secondaryLabel} /></View>
+            <ListSkeleton label="Loading leads" />
           ) : list.isError ? (
             <View style={styles.errorGroup}>
               <GroupedSection footer={list.error instanceof ApiError ? list.error.message : "The leads did not load."}>

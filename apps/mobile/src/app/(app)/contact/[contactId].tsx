@@ -9,6 +9,7 @@ import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
 import { Text } from "@/components/ui/text";
+import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
 import { LeadCard } from "@/features/leads/lead-card";
 import { languageName } from "@/features/leads/lead-detail-model";
@@ -43,12 +44,12 @@ export default function ContactScreen() {
     return (
       <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
         <HeroHeader title="Contact" onBack={() => router.back()} />
-        <View style={styles.state}>
+        <View style={detail.isError ? styles.state : styles.loadingArea}>
           {detail.isError ? (
             <GroupedSection footer={detail.error instanceof ApiError ? detail.error.message : "This contact did not load."}>
               <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void detail.refetch(); }} />
             </GroupedSection>
-          ) : <ActivityIndicator color={colors.secondaryLabel} accessibilityLabel="Loading the contact" />}
+          ) : <DetailSkeleton label="Loading the contact" />}
         </View>
       </View>
     );
@@ -122,6 +123,7 @@ const styles = StyleSheet.create({
   sheetPadding: { paddingHorizontal: space.screen, paddingTop: 20, gap: 14 },
   tiles: { flexDirection: "row", gap: 10 },
   leads: { gap: 10 },
+  loadingArea: { flex: 1, paddingHorizontal: space.screen, paddingTop: 20 },
   state: { flex: 1, justifyContent: "center", paddingHorizontal: space.screen },
   footnote: { textAlign: "center", marginTop: 4 },
 });
