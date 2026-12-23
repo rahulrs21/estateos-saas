@@ -1,7 +1,7 @@
 import { createFollowUpSchema, formatLeadDate } from "@estateos/shared/leads";
-import { router, Stack, useLocalSearchParams, usePreventRemove } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 
 import { ApiError } from "@/api/client";
 import { useLead, useScheduleFollowUp } from "@/api/leads";
@@ -12,6 +12,7 @@ import { RichSheet } from "@/components/ui/rich-sheet";
 import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
 import { dubaiDateTime, FOLLOW_UP_TIMES, followUpDays, followUpPresets } from "@/lib/follow-up-presets";
+import { useDiscardGuard } from "@/lib/use-discard-guard";
 import { useColors } from "@/theme";
 
 type When = { kind: "preset"; at: string } | { kind: "custom"; day: number; minutes: number | null };
@@ -35,12 +36,7 @@ export default function LeadFollowUpScreen() {
   const dueAt = when?.kind === "preset" ? when.at : when && when.minutes !== null ? dubaiDateTime(when.day, when.minutes, now) : null;
   // A prefilled title the member has not changed is not unsaved work.
   const dirty = title.trim().length > 0 && title.trim() !== suggested.trim();
-  const allowLeave = usePreventRemove(dirty && !schedule.isSuccess, ({ repeat }) => {
-    Alert.alert("Discard this follow-up?", "It will not be scheduled.", [
-      { text: "Keep editing", style: "cancel" },
-      { text: "Discard", style: "destructive", onPress: repeat },
-    ]);
-  });
+  const guard = useDiscardGuard(dirty, { title: "Discard this follow-up?", message: "It will not be scheduled." });
 
   function save() {
     if (schedule.isPending) return;
@@ -53,7 +49,7 @@ export default function LeadFollowUpScreen() {
     setError(null);
     schedule.mutate({ title: parsed.data.title, dueAt: parsed.data.dueAt }, {
       onSuccess: () => {
-        allowLeave();
+        guard.leave();
         router.back();
       },
       onError: failure => setError(failure instanceof ApiError ? failure.message : "The follow-up could not be scheduled. Try again."),
@@ -71,7 +67,7 @@ export default function LeadFollowUpScreen() {
       action={{ title: "Schedule Follow-up", busyLabel: "Scheduling", disabled: !title.trim() || !dueAt, busy: schedule.isPending, onPress: save }}
     >
       {/* Unsaved work cannot be swiped away: the discard question asks first. */}
-      <Stack.Screen options={{ gestureEnabled: !(dirty && !schedule.isSuccess) }} />
+      <Stack.Screen options={{ gestureEnabled: !guard.guarding }} />
 
       <FormCard symbol="checkCircle" title="What to do">
         <FieldBox

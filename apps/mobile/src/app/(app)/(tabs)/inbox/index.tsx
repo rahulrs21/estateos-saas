@@ -84,7 +84,7 @@ export default function InboxScreen() {
 
   const renderItem = useCallback(({ item }: { item: InboxRowView }) => (
     <View style={styles.cardGap}><ConversationCard row={item} onPress={openChat} onLongPress={peekConversation} /></View>
-  ), [openChat]);
+  ), [openChat, peekConversation]);
 
   const filterLabel = filter ? INBOX_FILTERS.find(option => option.view === filter)?.label : null;
   const filtered = Boolean(search || filter || segment > 0);

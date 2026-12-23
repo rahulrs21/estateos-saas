@@ -1,7 +1,7 @@
 import type { MobileLeadDetail, MobileLeadInsights } from "@estateos/shared/mobile";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -14,6 +14,7 @@ import { Text } from "@/components/ui/text";
 import { useColors, useScheme } from "@/theme";
 import { radius, size, inputText } from "@/theme/tokens";
 
+import { HERO_AVATAR, heroInitials } from "./lead-transition";
 import { leadRowInitials } from "./leads-model";
 import { activityRows, createdFooter, languageName, type PipelineView } from "./lead-detail-model";
 
@@ -43,7 +44,11 @@ export function RichCard({ title, symbol, accessory, children }: { title?: strin
 }
 
 /** The green header: back and Edit, the avatar, the name, the stage, and urgency and score chips. */
-export function LeadHero({ name, stage, urgent, score, onEdit }: { name: string; stage: string; urgent: boolean; score: number | null; onEdit: (() => void) | null }) {
+export function LeadHero({ name, stage, urgent, score, onEdit, avatarRef, avatarHidden = false }: {
+  name: string; stage: string; urgent: boolean; score: number | null; onEdit: (() => void) | null;
+  /** For the move from a lead's card (lead-transition): where the avatar lands, and hidden until it does. */
+  avatarRef?: RefObject<ComponentRef<typeof View> | null>; avatarHidden?: boolean;
+}) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   useLightStatusBar();
@@ -55,8 +60,8 @@ export function LeadHero({ name, stage, urgent, score, onEdit }: { name: string;
         {onEdit ? <HeroButton symbol="compose" label="Edit" onPress={onEdit} /> : null}
       </View>
       <View style={styles.heroCenter}>
-        <View style={styles.heroAvatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {initials ? <Text allowFontScaling={false} style={[styles.heroInitials, { color: colors.heroEnd }]}>{initials}</Text> : <Glyph name="person" size={40} color={colors.heroEnd} />}
+        <View ref={avatarRef} collapsable={false} style={[styles.heroAvatar, avatarHidden ? styles.hidden : null]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {initials ? <Text allowFontScaling={false} style={[heroInitials, { color: colors.heroEnd }]}>{initials}</Text> : <Glyph name="person" size={40} color={colors.heroEnd} />}
         </View>
         <Text variant="title1" accessibilityRole="header" style={[styles.center, { color: colors.onHero }]}>{name}</Text>
         <View style={styles.heroChips}>
@@ -341,8 +346,8 @@ const styles = StyleSheet.create({
   hero: { paddingHorizontal: 16, paddingBottom: 48 },
   heroBar: { flexDirection: "row", justifyContent: "space-between" },
   heroCenter: { alignItems: "center", gap: 8, marginTop: 4 },
-  heroAvatar: { width: 88, height: 88, borderRadius: 44, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
-  heroInitials: { fontSize: 32, lineHeight: 38, fontWeight: "700" },
+  hidden: { opacity: 0 },
+  heroAvatar: { width: HERO_AVATAR, height: HERO_AVATAR, borderRadius: HERO_AVATAR / 2, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
   heroChips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6 },
   heroChip: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: "rgba(255,255,255,0.18)" },
   actions: { flexDirection: "row", justifyContent: "space-around" },

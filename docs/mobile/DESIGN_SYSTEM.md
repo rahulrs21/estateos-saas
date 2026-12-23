@@ -14,8 +14,9 @@ screens use only what is described here; anything missing is added here first, t
 - Titles and button labels are in title case ("Save Changes"); body text is in sentence case.
 - Every screen has loading, empty and error states (`components/ui/states.tsx`).
 - Motion follows `docs/mobile/DESIGN_GUIDE.md`: press feedback at 0.97 scale (`PressScale`), no
-  entrance animations on screens people open all day, haptics only when something is committed, and
-  nothing moves with Reduce Motion on.
+  entrance animations on screens people open all day, and nothing moves with Reduce Motion on.
+- The phone vibrates only when the server accepts a change the member made: put `meta: SAVES`
+  (`lib/haptics.ts`) on the mutation. Never call `expo-haptics` from a screen or component.
 
 ## Layouts
 
@@ -28,7 +29,8 @@ screens use only what is described here; anything missing is added here first, t
 | Full-screen moment | the green gradient with a soft `AuroraBackground` | App Lock, Copilot voice, Welcome (night) |
 
 On Android, a task sheet is a modal: it fills the screen and `RichSheet` makes room for the status bar.
-A sheet that guards unsaved work must not be a form sheet on Android, which can always be dragged away
+A form with unsaved work asks before closing through `useDiscardGuard` (`lib/use-discard-guard.ts`).
+Such a sheet must not be a form sheet on Android, which can always be dragged away
 (see New Lead in `app/(app)/_layout.tsx`).
 
 ## Building blocks (`src/components/ui`)
@@ -42,6 +44,8 @@ A sheet that guards unsaved work must not be a form sheet on Android, which can 
   `ChipButton` (small tinted button).
 - **Buttons:** `GradientButton` (the one main action, pinned at the bottom), `PrimaryButton` and
   `TintedButton` (inside cards and blocking screens), `HeroButton` (round, on the green header).
+- **Opening a lead from its card:** `openLeadFromCard` (`features/leads/lead-transition.tsx`), so the
+  avatar travels into the header.
 - **Lists:** `FilterPill` (filter tabs, with counts), `ListRow`, `GroupedSection`, `StageLabel`,
   `Monogram` (initials avatar).
 - **Feedback:** `useToast` (`toast.tsx`; one short message at the top, swipe or tap to dismiss),

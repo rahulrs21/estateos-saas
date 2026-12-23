@@ -1,4 +1,3 @@
-import * as Haptics from "expo-haptics";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -29,7 +28,8 @@ export const TOAST_DURATION_MS = 3000;
 
 /**
  * Short confirmations ("Moved to Qualified") at the top of the screen. One at a time: a new
- * toast replaces the current one. Screen readers hear it, and a tap dismisses it.
+ * toast replaces the current one. Screen readers hear it, and a tap dismisses it. Silent: the
+ * vibration belongs to the save itself (lib/haptics).
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -39,7 +39,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     next.current += 1;
     setToast({ id: next.current, message, tone });
     AccessibilityInfo.announceForAccessibility(message);
-    Haptics.notificationAsync(tone === "success" ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => undefined);
   }, []);
 
   useEffect(() => {

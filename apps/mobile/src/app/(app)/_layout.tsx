@@ -12,6 +12,7 @@ import { PushProvider } from "@/features/push/push-provider";
 import { HeroHeader } from "@/components/ui/hero-header";
 import { ActiveCompanyProvider } from "@/features/company/active-company";
 import { CompanyPicker } from "@/features/company/company-picker";
+import { leadAnimation } from "@/features/leads/lead-transition";
 import { AppLockProvider } from "@/features/lock/app-lock";
 import { formSheetOptions, largeTitleOptions, modalOptions, pushOptions, richSheetOptions } from "@/navigation/options";
 import { useColors } from "@/theme";
@@ -80,11 +81,14 @@ function Workspace() {
             {/* Agenda draws its own green header with the week (rich look). */}
             <Stack.Screen name="agenda" options={{ ...pushOptions(colors), title: "Agenda", headerShown: false }} />
             {/* Lead detail draws its own green header (rich look), so the native bar is hidden; swipe back still works. */}
-            <Stack.Screen name="lead/[leadId]" options={{ ...pushOptions(colors), title: "Lead", headerShown: false }} />
+            {/* From its card, the screen fades in while the avatar travels to the header (lead-transition). */}
+            <Stack.Screen name="lead/[leadId]" options={({ route }) => ({ ...pushOptions(colors), title: "Lead", headerShown: false, ...leadAnimation(route.params) })} />
             {/* Chat draws its own taller bar (avatar and name), as Messages does; swipe back still works. */}
             <Stack.Screen name="chat/[conversationId]" options={{ ...pushOptions(colors, colors.surface), title: "Chat", headerShown: false }} />
             {/* Property detail runs its photo to the top edge with frosted buttons over it, so it draws its own top. */}
             <Stack.Screen name="property/[propertyId]" options={{ ...pushOptions(colors), title: "Property", headerShown: false }} />
+            {/* One search across leads, contacts and properties, from Today. */}
+            <Stack.Screen name="search" options={{ ...pushOptions(colors), title: "Search", headerShown: false }} />
             {/* Contacts and a contact draw their own green header (rich look), like Lead detail. */}
             <Stack.Screen name="contacts" options={{ ...pushOptions(colors), title: "Contacts", headerShown: false }} />
             <Stack.Screen name="contact/[contactId]" options={{ ...pushOptions(colors), title: "Contact", headerShown: false }} />

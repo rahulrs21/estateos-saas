@@ -18,7 +18,7 @@ import { useLightStatusBar } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
 import { useActiveCompany } from "@/features/company/active-company";
 import { AuroraBand } from "@/features/today/aurora-band";
-import { AskAiBanner, HeroCard, ListingsCarousel, OverviewCard, QuickAccess, SectionTitle, TodayHeader } from "@/features/today/today-cards";
+import { AskAiBanner, HeroCard, ListingsCarousel, OverviewCard, QuickAccess, SectionTitle, TodayHeader, TodaySearch } from "@/features/today/today-cards";
 import { RANGE_CHOICES } from "@/features/today/today-model";
 import { UpNext } from "@/features/today/up-next";
 import { appConfig } from "@/lib/app-config";
@@ -79,10 +79,13 @@ export default function TodayScreen() {
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: 40 + tabSpace }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FFFFFF" progressBackgroundColor={colors.surface} />}
       >
-        <AuroraBand height={insets.top + 8 + 330} />
+        <AuroraBand height={insets.top + 8 + 394} />
         <View style={styles.padded}>
           <Animated.View entering={enter(0)}>
             <TodayHeader greeting={greeting(now)} name={name} initials={leadInitials(name) || null} onAccount={() => router.push("/account")} />
+          </Animated.View>
+          <Animated.View entering={enter(0)}>
+            <TodaySearch />
           </Animated.View>
           <Animated.View entering={enter(1)}>
             <HeroCard dashboard={dashboard.data} />

@@ -1,8 +1,17 @@
-import { focusManager, onlineManager, QueryClient } from "@tanstack/react-query";
+import { focusManager, MutationCache, onlineManager, QueryClient } from "@tanstack/react-query";
 import { addNetworkStateListener } from "expo-network";
 import { AppState, type AppStateStatus } from "react-native";
 
+import { vibrateForSave } from "@/lib/haptics";
+
 import { ApiError } from "./client";
+
+declare module "@tanstack/react-query" {
+  interface Register {
+    /** Given the server's answer, whether the change was made: the phone then vibrates (lib/haptics). */
+    mutationMeta: { saves?: (result: unknown) => boolean };
+  }
+}
 
 /** Retries only failures that may pass on their own; a 4xx answer will not change by retrying. */
 export function shouldRetry(failureCount: number, error: unknown) {
@@ -11,6 +20,9 @@ export function shouldRetry(failureCount: number, error: unknown) {
 
 export function createQueryClient() {
   return new QueryClient({
+    mutationCache: new MutationCache({
+      onSuccess: (data, _variables, _onMutateResult, mutation) => { if (mutation.meta?.saves?.(data)) vibrateForSave(); },
+    }),
     defaultOptions: {
       queries: { retry: shouldRetry, staleTime: 30_000, gcTime: 10 * 60_000 },
       mutations: { retry: false },

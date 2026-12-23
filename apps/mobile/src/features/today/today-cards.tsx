@@ -49,6 +49,22 @@ export function TodayHeader({ greeting, name, initials, onAccount }: { greeting:
   );
 }
 
+/** The search pill under the greeting: opens the one search across leads, contacts and properties. */
+export function TodaySearch() {
+  return (
+    <PressScale
+      scaleTo={0.98}
+      accessibilityRole="button"
+      accessibilityLabel="Search leads, contacts and properties"
+      onPress={() => router.push("/search")}
+      style={[styles.search, styles.glassButton]}
+    >
+      <Glyph name="search" size={17} color="#FFFFFF" weight="medium" />
+      <Text variant="body" numberOfLines={1} style={[styles.shrink, styles.onAuroraMuted]}>Search leads, contacts, properties</Text>
+    </PressScale>
+  );
+}
+
 /**
  * New leads in the period on a glass panel over the aurora: the total counts up, the daily average,
  * and a bar per day that grows in from left to right when the figures arrive.
@@ -260,6 +276,7 @@ const styles = StyleSheet.create({
   // A glass panel on the aurora: a faint white sheet and a bright hairline rim.
   glassCard: { borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.22)", backgroundColor: "rgba(3,18,15,0.55)" },
   glassButton: { backgroundColor: "rgba(255,255,255,0.12)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.22)" },
+  search: { flexDirection: "row", alignItems: "center", gap: 8, height: 46, borderRadius: 23, paddingHorizontal: 16 },
   onAurora: { color: "#FFFFFF" },
   onAuroraMuted: { color: "rgba(255,255,255,0.86)" },
   heroHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

@@ -12,6 +12,7 @@ import { Text } from "@/components/ui/text";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
 import { LeadCard } from "@/features/leads/lead-card";
+import { openLeadFromCard } from "@/features/leads/lead-transition";
 import { languageName } from "@/features/leads/lead-detail-model";
 import { ContactLine, LeadActions, LeadHero, RichCard, Tile } from "@/features/leads/lead-detail-rich";
 import { callUrl, emailUrl, whatsAppUrl } from "@/lib/contact";
@@ -102,7 +103,7 @@ export default function ContactScreen() {
             ) : list.length ? (
               <View style={styles.leads}>
                 {list.map(lead => (
-                  <LeadCard key={lead.id} lead={lead} now={now} onPress={leadId => router.push({ pathname: "/lead/[leadId]", params: { leadId } })} />
+                  <LeadCard key={lead.id} lead={lead} now={now} onPress={openLeadFromCard} />
                 ))}
               </View>
             ) : (

@@ -1,5 +1,5 @@
 import type { MobileLeadSummary } from "@estateos/shared/mobile";
-import { memo } from "react";
+import { memo, useRef, type ComponentRef } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { Monogram } from "@/components/ui/avatar";
@@ -10,6 +10,7 @@ import { followUpState } from "@/lib/dates";
 import { useColors, useScheme } from "@/theme";
 import { radius, stageColors } from "@/theme/tokens";
 
+import { rememberCardAvatar } from "./lead-transition";
 import { leadRowInitials, leadSubtitle } from "./leads-model";
 
 /** What the card's second line says after the stage: a follow-up that needs attention, else who has the lead. */
@@ -37,11 +38,15 @@ export const LeadCard = memo(function LeadCard({ lead, now, onPress, onLongPress
   const subtitle = leadSubtitle(lead);
   const note = leadCardNote(lead, now);
   const stage = stageColors[lead.status];
+  const avatar = useRef<ComponentRef<typeof View>>(null);
+  // Where the avatar is as the finger lands, so Lead detail can bring it along (lead-transition).
+  const locate = () => avatar.current?.measureInWindow((x, y, width) => { if (width) rememberCardAvatar(lead.id, { x, y, size: width }); });
   return (
     <PressScale
       scaleTo={0.98}
       accessibilityRole="button"
       accessibilityLabel={[lead.name, urgent ? "urgent" : null, subtitle, lead.stage, note.text].filter(Boolean).join(", ")}
+      onPressIn={locate}
       onPress={() => onPress(lead.id)}
       onLongPress={onLongPress ? () => onLongPress(lead) : undefined}
       accessibilityActions={actions?.map(action => ({ name: action.name, label: action.label }))}
@@ -49,7 +54,7 @@ export const LeadCard = memo(function LeadCard({ lead, now, onPress, onLongPress
       style={[styles.card, { backgroundColor: colors.surface }, dark ? null : styles.shadow]}
     >
       <View style={styles.top}>
-        <Monogram initials={leadRowInitials(lead.name)} size={46} tone="soft" />
+        <View ref={avatar} collapsable={false}><Monogram initials={leadRowInitials(lead.name)} size={46} tone="soft" /></View>
         <View style={styles.text}>
           <View style={styles.nameLine}>
             <Text variant="headline" numberOfLines={1} style={styles.shrink}>{lead.name}</Text>

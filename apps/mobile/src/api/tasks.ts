@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { useIdentity, useSession } from "@/auth/session";
 import { useToast } from "@/components/ui/toast";
+import { SAVES } from "@/lib/haptics";
 
 import { ApiError } from "./client";
 import { isLeadId, sameCompany } from "./leads";
@@ -46,6 +47,7 @@ export function useCompleteTask(companyId: string) {
   const toast = useToast();
   const key = taskKeys.list(companyId);
   return useMutation({
+    meta: SAVES,
     mutationFn: (task: MobileTask) => {
       const path = completeTaskPath(task);
       if (!path) throw new ApiError(0, "INVALID_PATH", "This task is unavailable.");

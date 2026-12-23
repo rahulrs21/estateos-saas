@@ -16,6 +16,7 @@ import { isUrgent, pipelineView, requirementRows, stageChoiceFor } from "@/featu
 import {
   ActivityCard, BestMatchCard, ContactCard, LeadActions, LeadBottomBar, LeadHero, PipelineCard, RequirementsCard, SuggestionCard,
 } from "@/features/leads/lead-detail-rich";
+import { useAvatarFlight } from "@/features/leads/lead-transition";
 import { callUrl, emailUrl, whatsAppUrl } from "@/lib/contact";
 import { useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
@@ -42,44 +43,84 @@ export default function LeadDetailScreen() {
   const choice = useMemo(() => (data ? stageChoiceFor(data) : null), [data]);
   const pipeline = useMemo(() => (choice ? pipelineView(choice) : null), [choice]);
 
-  if (!isLeadId(leadId) || !data) {
-    return (
-      <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
-        <LeadHero name={preview?.name ?? "Lead"} stage={preview?.stage ?? " "} urgent={preview ? isUrgent(preview) : false} score={null} onEdit={null} />
-        <View style={[styles.sheet, styles.sheetPadding, { backgroundColor: colors.groupedBackground }]}>
-          {!isLeadId(leadId) ? (
-            <GroupedSection><ListRow title="This lead link is not valid." titleColor="secondaryLabel" /></GroupedSection>
-          ) : detail.isError ? (
-            <GroupedSection footer={reason(detail.error, "This lead did not load.")}>
-              <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void detail.refetch(); }} />
-            </GroupedSection>
-          ) : <DetailSkeleton label="Loading lead" />}
-        </View>
-      </View>
-    );
-  }
-
-  const { lead } = data;
-  const editable = !lead.archivedAt;
-  const call = open(callUrl(lead.phone));
-  const email = open(emailUrl(lead.email));
-  const whatsApp = open(whatsAppUrl(lead.phone));
-  const message = conversationId
-    ? () => router.push({ pathname: "/chat/[conversationId]", params: { conversationId } })
-    : whatsApp;
+  // One tree from the first moment to the loaded lead, so the header (and the avatar arriving from
+  // the card) stays put while the rest fills in under it.
+  const flight = useAvatarFlight(leadId, preview?.name ?? data?.lead.name ?? "");
+  const lead = data?.lead;
+  const shown = lead ?? preview;
+  const editable = Boolean(lead && !lead.archivedAt);
 
   const refresh = async () => {
     setRefreshing(true);
     try { await Promise.all([detail.refetch(), insights.refetch()]); } finally { setRefreshing(false); }
   };
-  const advance = () => {
-    if (choice && pipeline?.next) move.mutate({ choice, option: pipeline.next });
-  };
   // "More": Mark as Lost, chosen from the sheet, is the confirmation (as in iOS).
   const lost = choice && pipeline?.lost ? { choice, option: pipeline.lost } : null;
-  const more = lost
+  const more = lead && lost
     ? () => show({ title: lead.name, actions: [{ label: "Mark as Lost", destructive: true, onPress: () => move.mutate(lost) }] })
     : null;
+
+  const body = () => {
+    if (!isLeadId(leadId)) return <GroupedSection><ListRow title="This lead link is not valid." titleColor="secondaryLabel" /></GroupedSection>;
+    if (!data || !lead) {
+      return detail.isError ? (
+        <GroupedSection footer={reason(detail.error, "This lead did not load.")}>
+          <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void detail.refetch(); }} />
+        </GroupedSection>
+      ) : <DetailSkeleton label="Loading lead" />;
+    }
+    const call = open(callUrl(lead.phone));
+    const email = open(emailUrl(lead.email));
+    const message = conversationId
+      ? () => router.push({ pathname: "/chat/[conversationId]", params: { conversationId } })
+      : open(whatsAppUrl(lead.phone));
+    return (
+      <>
+        <LeadActions actions={[
+          { symbol: "message", label: "message", accessibilityLabel: `Message ${lead.name}`, onPress: message },
+          { symbol: "phone", label: "call", accessibilityLabel: `Call ${lead.name}`, onPress: call },
+          { symbol: "envelope", label: "mail", accessibilityLabel: `Email ${lead.name}`, onPress: email },
+          {
+            symbol: "calendar", label: "viewing", accessibilityLabel: `Schedule a viewing with ${lead.name}`,
+            onPress: editable ? () => router.push({ pathname: "/lead-follow-up", params: { leadId, title: `Viewing with ${lead.name}` } }) : null,
+          },
+        ]} />
+
+        {insights.data ? <SuggestionCard insights={insights.data} onDraft={message} /> : null}
+
+        <ContactCard lead={lead} onCall={call} onEmail={email} />
+
+        {choice && pipeline ? (
+          <PipelineCard
+            stage={lead.stage}
+            pipeline={pipeline}
+            moving={move.isPending}
+            onAdvance={() => { if (pipeline.next) move.mutate({ choice, option: pipeline.next }); }}
+            onOpenStages={canChangeLeadStage(choice) ? () => router.push({ pathname: "/lead-stage", params: { leadId } }) : null}
+          />
+        ) : null}
+
+        <RequirementsCard
+          rows={requirementRows(lead)}
+          agent={lead.assignee?.name ?? "Unassigned"}
+          onAgent={data.canManageAssignments && editable ? () => router.push({ pathname: "/lead-assign", params: { leadId } }) : null}
+        />
+
+        {insights.data?.match ? <BestMatchCard match={insights.data.match} /> : null}
+
+        <ActivityCard
+          lead={lead}
+          timeline={data.timeline}
+          canNote={editable}
+          saving={addNote.isPending}
+          onAddNote={(note, done) => addNote.mutate(note, {
+            onSuccess: done,
+            onError: error => Alert.alert("The note was not saved", reason(error, "Try again in a moment.")),
+          })}
+        />
+      </>
+    );
+  };
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
@@ -87,62 +128,22 @@ export default function LeadDetailScreen() {
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: editable ? 100 + insets.bottom : 32 + insets.bottom }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} enabled={Boolean(data)} tintColor={colors.secondaryLabel} />}
       >
         <LeadHero
-          name={lead.name}
-          stage={lead.stage}
-          urgent={isUrgent(lead)}
-          score={insights.data?.score ?? null}
+          name={shown?.name ?? "Lead"}
+          stage={shown?.stage ?? " "}
+          urgent={shown ? isUrgent(shown) : false}
+          score={lead ? insights.data?.score ?? null : null}
           onEdit={editable ? () => router.push({ pathname: "/lead-form", params: { leadId } }) : null}
+          avatarRef={flight.avatarRef}
+          avatarHidden={flight.flying}
         />
-        <View style={[styles.sheet, styles.sheetPadding, { backgroundColor: colors.groupedBackground }]}>
-          <LeadActions actions={[
-            { symbol: "message", label: "message", accessibilityLabel: `Message ${lead.name}`, onPress: message },
-            { symbol: "phone", label: "call", accessibilityLabel: `Call ${lead.name}`, onPress: call },
-            { symbol: "envelope", label: "mail", accessibilityLabel: `Email ${lead.name}`, onPress: email },
-            {
-              symbol: "calendar", label: "viewing", accessibilityLabel: `Schedule a viewing with ${lead.name}`,
-              onPress: editable ? () => router.push({ pathname: "/lead-follow-up", params: { leadId, title: `Viewing with ${lead.name}` } }) : null,
-            },
-          ]} />
-
-          {insights.data ? <SuggestionCard insights={insights.data} onDraft={message} /> : null}
-
-          <ContactCard lead={lead} onCall={call} onEmail={email} />
-
-          {pipeline ? (
-            <PipelineCard
-              stage={lead.stage}
-              pipeline={pipeline}
-              moving={move.isPending}
-              onAdvance={advance}
-              onOpenStages={choice && canChangeLeadStage(choice) ? () => router.push({ pathname: "/lead-stage", params: { leadId } }) : null}
-            />
-          ) : null}
-
-          <RequirementsCard
-            rows={requirementRows(lead)}
-            agent={lead.assignee?.name ?? "Unassigned"}
-            onAgent={data.canManageAssignments && editable ? () => router.push({ pathname: "/lead-assign", params: { leadId } }) : null}
-          />
-
-          {insights.data?.match ? <BestMatchCard match={insights.data.match} /> : null}
-
-          <ActivityCard
-            lead={lead}
-            timeline={data.timeline}
-            canNote={editable}
-            saving={addNote.isPending}
-            onAddNote={(note, done) => addNote.mutate(note, {
-              onSuccess: done,
-              onError: error => Alert.alert("The note was not saved", reason(error, "Try again in a moment.")),
-            })}
-          />
-        </View>
+        <View style={[styles.sheet, styles.sheetPadding, { backgroundColor: colors.groupedBackground }]}>{body()}</View>
       </ScrollView>
       {editable ? <LeadBottomBar onFollowUp={() => router.push({ pathname: "/lead-follow-up", params: { leadId } })} onMore={more} /> : null}
       {sheet}
+      {flight.overlay}
     </View>
   );
 }
@@ -151,5 +152,4 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   sheet: { marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
   sheetPadding: { paddingHorizontal: space.screen, paddingTop: 20, gap: 14 },
-  loading: { marginTop: 32 },
 });

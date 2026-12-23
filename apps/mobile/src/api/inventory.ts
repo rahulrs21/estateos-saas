@@ -8,6 +8,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { z } from "zod";
 
 import { useIdentity, useSession } from "@/auth/session";
+import { SAVES } from "@/lib/haptics";
 
 import { inCompany, isLeadId, queryString } from "./leads";
 
@@ -49,12 +50,13 @@ export const isPropertyId = isLeadId;
 /** A photo's address on the server; the image request carries the bearer token. */
 export const inventoryMediaPath = (mediaId: string) => `/api/inventory/media/${encodeURIComponent(mediaId)}/content`;
 
-export function useInventory(companyId: string, filters: InventoryFilters) {
+export function useInventory(companyId: string, filters: InventoryFilters, enabled = true) {
   const { api } = useSession();
   const { uid } = useIdentity();
   const queryClient = useQueryClient();
   return useInfiniteQuery({
     queryKey: inventoryKeys.list(companyId, filters),
+    enabled,
     initialPageParam: 1,
     queryFn: async ({ pageParam, signal }) =>
       inCompany(await api.request(inventoryListPath(filters, pageParam), { schema: mobileInventoryListSchema, signal }), companyId, queryClient, uid),
@@ -93,6 +95,7 @@ export function useBookViewing(companyId: string) {
   const { api } = useSession();
   const queryClient = useQueryClient();
   return useMutation({
+    meta: SAVES,
     mutationFn: ({ leadId, ...body }: ViewingRequest) =>
       api.request(`/api/leads/${leadId}/viewings`, { method: "POST", body: { ...body, customerConfirmation: "PENDING" }, schema: z.unknown(), organizationId: companyId }),
     onSuccess: (_data, { leadId }) => Promise.all([

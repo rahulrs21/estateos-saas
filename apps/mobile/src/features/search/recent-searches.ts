@@ -2,11 +2,11 @@ import { Directory, File, Paths } from "expo-file-system";
 import { useCallback, useState } from "react";
 
 /*
- * Recent searches, kept on this phone for each company and list (leads, inbox, inventory). They
+ * Recent searches, kept on this phone for each company and list (leads, inbox, inventory, or "all" for the search across them). They
  * can hold client names, so sign-out deletes them with the rest of the company's data.
  */
 
-export type SearchScope = "leads" | "inbox" | "inventory";
+export type SearchScope = "all" | "leads" | "inbox" | "inventory";
 
 export const RECENT_LIMIT = 6;
 const MIN_LENGTH = 2;

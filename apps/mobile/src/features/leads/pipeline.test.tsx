@@ -57,6 +57,6 @@ describe("Pipeline", () => {
     await renderBoard();
     expect(screen.getByText("No leads at this stage")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: /^Huda Al Kaabi/ }));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: "/lead/[leadId]", params: { leadId: "33333333-3333-4333-8333-333333333333" } });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/lead/[leadId]", params: { leadId: "33333333-3333-4333-8333-333333333333", from: "card" } });
   });
 });

@@ -1,5 +1,4 @@
 import { companyRoleLabels, type MobileCompany } from "@estateos/shared/mobile";
-import * as Haptics from "expo-haptics";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { ApiError } from "@/api/client";
@@ -31,12 +30,7 @@ export function CompanyPicker({ companies, activeId, onSwitched }: { companies: 
             accessibilityHint={active ? undefined : "Switches to this company"}
             accessibilityState={{ selected: active, disabled: active || switchCompany.isPending, busy: pendingId === company.id }}
             disabled={active || switchCompany.isPending}
-            onPress={() => switchCompany.mutate(company.id, {
-              onSuccess: () => {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-                onSwitched?.();
-              },
-            })}
+            onPress={() => switchCompany.mutate(company.id, { onSuccess: () => onSwitched?.() })}
             style={[styles.row, { backgroundColor: active ? colors.circleFill : colors.surface, borderColor: active ? colors.tint : "transparent" }, dark || active ? null : styles.shadow]}
           >
             <View style={[styles.icon, { backgroundColor: active ? colors.surface : colors.circleFill }]}><Glyph name="building" size={18} color={colors.tint} /></View>

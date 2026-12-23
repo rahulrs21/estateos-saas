@@ -22,6 +22,7 @@ import { useActiveCompany } from "@/features/company/active-company";
 import { RecentSearchChips } from "@/features/search/recent-search-chips";
 import { useRecentSearches } from "@/features/search/recent-searches";
 import { LeadCard } from "@/features/leads/lead-card";
+import { openLeadFromCard } from "@/features/leads/lead-transition";
 import { leadQuickActions, SwipeableLeadCard } from "@/features/leads/swipeable-lead-card";
 import { LEAD_QUICK_FILTERS, LEAD_SEGMENTS, leadFilters, leadListItems, quickFilterFrom, type LeadListItem, type LeadQuickFilter } from "@/features/leads/leads-model";
 import { countOf } from "@/lib/count";
@@ -67,7 +68,7 @@ export default function LeadsScreen() {
     return leadListItems(leads, now);
   }, [list.data, now]);
 
-  const openLead = useCallback((leadId: string) => { if (search) remember(search); router.push({ pathname: "/lead/[leadId]", params: { leadId } }); }, [search, remember]);
+  const openLead = useCallback((leadId: string) => { if (search) remember(search); openLeadFromCard(leadId); }, [search, remember]);
   const { open: openQuickLook } = quickLook;
   const peekLead = useCallback((lead: MobileLeadSummary) => openQuickLook({
     preview: <LeadCard lead={lead} now={now} onPress={() => undefined} />,

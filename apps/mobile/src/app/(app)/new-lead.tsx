@@ -1,7 +1,7 @@
 import { leadFormRequest, type MobileLeadForm } from "@estateos/shared/mobile";
-import { router, Stack, useLocalSearchParams, usePreventRemove } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useMemo, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
@@ -18,6 +18,7 @@ import {
   budgetRanges, COUNTRY_CODES, defaultReminder, hourLabel, newLeadValues, PROPERTY_TYPES, REMINDER_HOURS, reminderDateLabel, reminderDays, splitName, type NewLeadState,
 } from "@/features/leads/new-lead-model";
 import { ChipButton, ChoiceBox, ChoicePills, FieldBox, FormCard, SheetHero, SwitchRow } from "@/components/ui/rich-form";
+import { useDiscardGuard } from "@/lib/use-discard-guard";
 import { useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
@@ -84,12 +85,7 @@ function NewLeadForm({ form }: { form: MobileLeadForm }) {
   const set = <K extends keyof NewLeadState>(field: K, value: NewLeadState[K]) => setState(current => ({ ...current, [field]: value }));
 
   const dirty = JSON.stringify(state) !== JSON.stringify(initial);
-  const allowLeave = usePreventRemove(dirty && !save.isSuccess, ({ repeat }) => {
-    Alert.alert("Discard this lead?", "What you entered will not be saved.", [
-      { text: "Keep Editing", style: "cancel" },
-      { text: "Discard", style: "destructive", onPress: repeat },
-    ]);
-  });
+  const guard = useDiscardGuard(dirty, { title: "Discard this lead?", message: "What you entered will not be saved." });
 
   const add = () => {
     if (save.isPending) return;
@@ -104,7 +100,7 @@ function NewLeadForm({ form }: { form: MobileLeadForm }) {
     setInvalid(new Set());
     save.mutate(request, {
       onSuccess: saved => {
-        allowLeave();
+        guard.leave();
         toast(saved.notice ? `Lead added. ${saved.notice}` : saved.linkedConversation ? "Lead added and linked to the conversation" : "Lead added");
         router.back();
         // From a conversation the member stays in the inbox; otherwise the new lead opens.
@@ -126,7 +122,7 @@ function NewLeadForm({ form }: { form: MobileLeadForm }) {
     <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.groupedBackground }]} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       {/* While there is unsaved work the sheet cannot be dragged away: a drag closes the native
       sheet before the discard question can stop it, and "Keep Editing" then has no screen. */}
-      <Stack.Screen options={{ gestureEnabled: !(dirty && !save.isSuccess) }} />
+      <Stack.Screen options={{ gestureEnabled: !guard.guarding }} />
       <SheetHero
         title="New Lead"
         subtitle={form.fromConversation ? "From an inbox conversation. The new lead is linked to it." : HERO_LINE}

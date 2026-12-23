@@ -1,4 +1,3 @@
-import * as Haptics from "expo-haptics";
 import { useCallback, useState, type ReactNode } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn, SlideInDown } from "react-native-reanimated";
@@ -26,7 +25,7 @@ interface Request {
 
 /**
  * Quick Look: long-press a card for a preview of the item and what can be done with it, as in
- * the phone's own apps. A light tap of haptics when it opens; the sheet slides up over a dimmed
+ * the phone's own apps. The sheet slides up over a dimmed
  * screen and closes on a tap outside, Cancel or an action. Render `sheet` once in the screen.
  */
 export function useQuickLook(): { open: (request: Request) => void; sheet: ReactNode } {
@@ -36,7 +35,6 @@ export function useQuickLook(): { open: (request: Request) => void; sheet: React
   const [request, setRequest] = useState<Request | null>(null);
 
   const open = useCallback((next: Request) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
     setRequest(next);
   }, []);
   const choose = (action: QuickAction | null) => {

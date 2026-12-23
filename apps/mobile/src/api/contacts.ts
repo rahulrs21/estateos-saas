@@ -30,12 +30,13 @@ export const contactListPath = (search: string, page: number) => `/api/mobile/co
 
 export const isContactId = isLeadId;
 
-export function useContacts(companyId: string, search: string) {
+export function useContacts(companyId: string, search: string, enabled = true) {
   const { api } = useSession();
   const { uid } = useIdentity();
   const queryClient = useQueryClient();
   return useInfiniteQuery({
     queryKey: contactKeys.list(companyId, search.trim()),
+    enabled,
     initialPageParam: 1,
     queryFn: async ({ pageParam, signal }) =>
       inCompany(await api.request(contactListPath(search, pageParam), { schema: mobileContactListSchema, signal }), companyId, queryClient, uid),

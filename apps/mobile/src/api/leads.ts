@@ -15,6 +15,7 @@ import { z } from "zod";
 
 import { useIdentity, useSession } from "@/auth/session";
 import { useToast } from "@/components/ui/toast";
+import { SAVES } from "@/lib/haptics";
 
 import { ApiError } from "./client";
 
@@ -92,12 +93,13 @@ export function inCompany<T extends { companyId: string }>(view: T, companyId: s
   return view;
 }
 
-export function useLeadList(companyId: string, filters: LeadListFilters) {
+export function useLeadList(companyId: string, filters: LeadListFilters, enabled = true) {
   const { api } = useSession();
   const { uid } = useIdentity();
   const queryClient = useQueryClient();
   return useInfiniteQuery({
     queryKey: leadKeys.list(companyId, filters),
+    enabled,
     initialPageParam: 1,
     queryFn: async ({ pageParam, signal }) =>
       inCompany(await api.request(leadListPath(filters, pageParam), { schema: mobileLeadListSchema, signal }), companyId, queryClient, uid),
@@ -146,11 +148,15 @@ export function useLeadCount(companyId: string, filters: LeadListFilters) {
   });
 }
 
-/** The lead's row from any loaded list page, to show its name and stage while the full record loads. */
+/** The lead's row from any loaded list page (or a contact's leads), to show its name and stage while the full record loads. */
 export function useLeadPreview(companyId: string, leadId: string): MobileLeadSummary | undefined {
   const queryClient = useQueryClient();
   for (const [, data] of queryClient.getQueriesData<InfiniteData<MobileLeadList>>({ queryKey: [companyId, "leads", "list"] })) {
     const found = data?.pages.flatMap(page => page.leads).find(lead => lead.id === leadId);
+    if (found) return found;
+  }
+  for (const [, leads] of queryClient.getQueriesData<MobileLeadSummary[]>({ queryKey: [companyId, "contacts", "leads"] })) {
+    const found = leads?.find(lead => lead.id === leadId);
     if (found) return found;
   }
   return undefined;
@@ -171,6 +177,7 @@ export function useMoveLeadStage(companyId: string, leadId: string) {
   const toast = useToast();
   const key = leadKeys.detail(companyId, leadId);
   return useMutation({
+    meta: SAVES,
     mutationFn: ({ choice, option }: StageMove) => {
       const move = leadStageRequest(choice, option);
       return api.request(`/api/leads/${leadId}/${move.path}`, { method: move.method, body: move.body, schema: z.unknown(), organizationId: companyId });
@@ -233,6 +240,7 @@ export function useSaveLead(companyId: string) {
   const { api } = useSession();
   const queryClient = useQueryClient();
   return useMutation({
+    meta: SAVES,
     mutationFn: async (request: Extract<LeadFormRequest, { ok: true }>): Promise<SavedLead> => {
       if (request.method === "PATCH") {
         await api.request(request.path, { method: "PATCH", body: request.body, schema: z.unknown(), organizationId: companyId });
@@ -259,6 +267,7 @@ export function useScheduleFollowUp(companyId: string, leadId: string) {
   const queryClient = useQueryClient();
   const toast = useToast();
   return useMutation({
+    meta: SAVES,
     mutationFn: (input: { title: string; dueAt: string }) =>
       api.request(`/api/leads/${leadId}/follow-ups`, { method: "POST", body: { title: input.title.trim(), dueAt: input.dueAt }, schema: z.unknown(), organizationId: companyId }),
     onSuccess: async () => {
@@ -275,6 +284,7 @@ export function useCompleteFollowUp(companyId: string, leadId: string) {
   const toast = useToast();
   const key = leadKeys.detail(companyId, leadId);
   return useMutation({
+    meta: SAVES,
     mutationFn: (followUpId: string) => {
       if (!isLeadId(followUpId)) throw new ApiError(0, "INVALID_PATH", "This follow-up is unavailable.");
       return api.request(`/api/leads/${leadId}/follow-ups/${followUpId}/complete`, { method: "POST", body: {}, schema: z.unknown(), organizationId: companyId });
@@ -312,6 +322,7 @@ export function useAssignLead(companyId: string, leadId: string) {
   const queryClient = useQueryClient();
   const toast = useToast();
   return useMutation({
+    meta: SAVES,
     mutationFn: (change: AssignmentChange) =>
       api.request(`/api/leads/${leadId}/assignment`, { method: "PATCH", body: change, schema: z.unknown(), organizationId: companyId }),
     onSuccess: async (_data, change) => {
@@ -329,6 +340,7 @@ export function useAddLeadNote(companyId: string, leadId: string) {
   const queryClient = useQueryClient();
   const toast = useToast();
   return useMutation({
+    meta: SAVES,
     mutationFn: (note: string) =>
       api.request(`/api/leads/${leadId}/notes`, { method: "POST", body: { note: note.trim() }, schema: z.unknown(), organizationId: companyId }),
     onSuccess: async () => {
@@ -347,6 +359,7 @@ export function useArchiveLead(companyId: string) {
   const queryClient = useQueryClient();
   const toast = useToast();
   return useMutation({
+    meta: SAVES,
     mutationFn: (leadId: string) => {
       if (!isLeadId(leadId)) throw new ApiError(0, "INVALID_PATH", "This lead is unavailable.");
       return api.request(`/api/leads/${leadId}/archive`, { method: "POST", body: {}, schema: z.unknown(), organizationId: companyId });

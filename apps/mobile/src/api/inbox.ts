@@ -7,11 +7,13 @@ import {
   mobileConversationSchema,
   mobileInboxListSchema,
   mobileMessagesSchema,
+  sendNowMessage,
   sendNowOutcomeSchema,
   type MOBILE_INBOX_VIEWS,
   type MobileConversation,
   type MobileInboxList,
   type MobileMessages,
+  type SendNowOutcome,
 } from "@estateos/shared/mobile";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
@@ -19,8 +21,9 @@ import { z } from "zod";
 
 import { useIdentity, useSession } from "@/auth/session";
 import { useToast } from "@/components/ui/toast";
-import type { PickedFile } from "@/lib/files";
 import { appConfig } from "@/lib/app-config";
+import type { PickedFile } from "@/lib/files";
+import { SAVES, savesWhen } from "@/lib/haptics";
 
 import { ApiError } from "./client";
 import { isLeadId, queryString, sameCompany } from "./leads";
@@ -171,10 +174,14 @@ export function useMarkRead(companyId: string, id: string) {
 /** A reply: written text, or an approved WhatsApp template with its blanks filled. */
 export type ReplyBody = { content: string } | { template: { name: string; language: string; values: Record<string, string> } };
 
+/** Sent, or sent for approval; a reply the checks held back is not a save. */
+const SENT = savesWhen<SendNowOutcome>(outcome => sendNowMessage(outcome, null).tone === "success");
+
 export function useSendReply(companyId: string, id: string) {
   const { api } = useSession();
   const queryClient = useQueryClient();
   return useMutation({
+    meta: SENT,
     mutationFn: (reply: ReplyBody) =>
       api.request(`/api/inbox/conversations/${id}/replies/send-now`, {
         method: "POST",
@@ -218,6 +225,7 @@ function useConversationChange<T>(
   const toast = useToast();
   const key = inboxKeys.conversation(companyId, id);
   return useMutation({
+    meta: SAVES,
     mutationFn: async ({ data, change }: { data: MobileConversation; change: T }) => run(data, change),
     onMutate: async ({ change }) => {
       await queryClient.cancelQueries({ queryKey: key });
@@ -288,6 +296,7 @@ export function useAddConversationNote(companyId: string, id: string) {
   const queryClient = useQueryClient();
   const toast = useToast();
   return useMutation({
+    meta: SAVES,
     mutationFn: (body: string) => api.request(`/api/inbox/conversations/${id}/notes`, { method: "POST", body: { body: body.trim() }, schema: z.unknown(), organizationId: companyId }),
     onSuccess: async () => {
       toast("Note added.");
@@ -306,6 +315,7 @@ export function useLinkConversation(companyId: string, id: string) {
   const queryClient = useQueryClient();
   const toast = useToast();
   return useMutation({
+    meta: SAVES,
     mutationFn: ({ data, leadId }: { data: MobileConversation; leadId: string | null }) =>
       api.request(`/api/inbox/conversations/${id}/link`, {
         method: "POST",
@@ -330,6 +340,7 @@ export function useSendFile(companyId: string, id: string) {
   const { api } = useSession();
   const queryClient = useQueryClient();
   return useMutation({
+    meta: SENT,
     mutationFn: async ({ picked, caption }: { picked: PickedFile; caption: string }) => {
       const bytes = new Uint8Array(await picked.file.arrayBuffer());
       return api.request(`/api/inbox/conversations/${id}/replies/media`, {

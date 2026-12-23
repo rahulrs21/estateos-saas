@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { useIdentity, useSession } from "@/auth/session";
+import { SAVES } from "@/lib/haptics";
 
 import { includeSimulated } from "./inbox";
 import { useTasks } from "./tasks";
@@ -54,6 +55,7 @@ export function useSwitchCompany() {
   const { uid } = useIdentity();
   const queryClient = useQueryClient();
   return useMutation({
+    meta: SAVES,
     mutationFn: (organizationId: string) => api.request("/api/organizations/switch", { method: "POST", body: { organizationId }, schema: z.unknown() }),
     onSuccess: async () => {
       // Forget the previous company's data, then reload who the person is in the new one.

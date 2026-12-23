@@ -106,7 +106,7 @@ describe("Contact", () => {
     mockLeads = [lead("33333333-3333-4333-8333-333333333333", contactId)];
     await renderContact();
     await fireEvent.press(screen.getByRole("button", { name: /^Omar Haddad, Qualified/ }));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: "/lead/[leadId]", params: { leadId: "33333333-3333-4333-8333-333333333333" } });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/lead/[leadId]", params: { leadId: "33333333-3333-4333-8333-333333333333", from: "card" } });
   });
 
   it("says when there are no leads this member can see", async () => {

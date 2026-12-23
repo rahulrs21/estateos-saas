@@ -93,6 +93,12 @@ describe("Today screen", () => {
   const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
   const renderToday = () => render(<SafeAreaProvider initialMetrics={metrics}><TodayScreen /></SafeAreaProvider>);
 
+  it("opens the search across leads, contacts and properties", async () => {
+    await renderToday();
+    await fireEvent.press(screen.getByRole("button", { name: "Search leads, contacts and properties" }));
+    expect(mockPush).toHaveBeenLastCalledWith("/search");
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     mockRanges.length = 0;

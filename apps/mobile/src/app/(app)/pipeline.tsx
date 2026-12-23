@@ -1,7 +1,7 @@
 import type { LeadStatus } from "@estateos/shared/leads";
 import { pipelineColumnValue, type MobileLeadSummary } from "@estateos/shared/mobile";
 import { router } from "expo-router";
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -12,6 +12,7 @@ import { ListRow } from "@/components/ui/list-row";
 import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
 import { LeadCard } from "@/features/leads/lead-card";
+import { openLeadFromCard } from "@/features/leads/lead-transition";
 import { countOf } from "@/lib/count";
 import { useColors, useScheme } from "@/theme";
 import { radius, space, stageColors } from "@/theme/tokens";
@@ -82,7 +83,6 @@ const StageColumn = memo(function StageColumn({ companyId, status, name, width, 
   }, [column.data]);
   const total = column.data?.pages[0]?.total;
   const value = pipelineColumnValue(leads);
-  const open = useCallback((leadId: string) => router.push({ pathname: "/lead/[leadId]", params: { leadId } }), []);
   const refresh = async () => {
     setRefreshing(true);
     try { await column.refetch(); } finally { setRefreshing(false); }
@@ -107,7 +107,7 @@ const StageColumn = memo(function StageColumn({ companyId, status, name, width, 
       <FlatList
         data={leads}
         keyExtractor={lead => lead.id}
-        renderItem={({ item }: { item: MobileLeadSummary }) => <View style={styles.cardGap}><LeadCard lead={item} now={now} onPress={open} /></View>}
+        renderItem={({ item }: { item: MobileLeadSummary }) => <View style={styles.cardGap}><LeadCard lead={item} now={now} onPress={openLeadFromCard} /></View>}
         showsVerticalScrollIndicator={false}
         nestedScrollEnabled
         onEndReachedThreshold={0.5}

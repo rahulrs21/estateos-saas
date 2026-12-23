@@ -7,9 +7,9 @@ import {
   type MobileLeadFormValues,
 } from "@estateos/shared/mobile";
 import { leadPriorityLabels } from "@estateos/shared/leads";
-import { router, Stack, useLocalSearchParams, usePreventRemove } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 
 import { ApiError } from "@/api/client";
 import { useLeadForm, useSaveLead } from "@/api/leads";
@@ -22,6 +22,7 @@ import { Text } from "@/components/ui/text";
 import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { followUpPresets } from "@/lib/follow-up-presets";
+import { useDiscardGuard } from "@/lib/use-discard-guard";
 import { useColors } from "@/theme";
 
 const TRANSACTIONS = [["BUY", "Buy"], ["RENT", "Rent"], ["INVEST", "Invest"]] as const;
@@ -84,12 +85,7 @@ function LeadEditor({ form, title }: { form: MobileLeadForm; title: string }) {
   const creating = !form.lead;
   const dirty = JSON.stringify(values) !== JSON.stringify(initial);
 
-  const allowLeave = usePreventRemove(dirty && !save.isSuccess, ({ repeat }) => {
-    Alert.alert(creating ? "Discard this lead?" : "Discard your changes?", "What you entered will not be saved.", [
-      { text: "Keep editing", style: "cancel" },
-      { text: "Discard", style: "destructive", onPress: repeat },
-    ]);
-  });
+  const guard = useDiscardGuard(dirty, { title: creating ? "Discard this lead?" : "Discard your changes?", message: "What you entered will not be saved." });
 
   const set = <K extends LeadFormField>(field: K) => (value: MobileLeadFormValues[K]) => {
     setValues(current => ({ ...current, [field]: value }));
@@ -135,7 +131,7 @@ function LeadEditor({ form, title }: { form: MobileLeadForm; title: string }) {
     setErrors({});
     save.mutate(request, {
       onSuccess: saved => {
-        allowLeave();
+        guard.leave();
         const done = saved.linkedConversation ? "Lead created and linked to the conversation" : creating ? "Lead created" : "Lead updated";
         toast(saved.notice ? `${done}. ${saved.notice}` : done);
         router.back();
@@ -164,7 +160,7 @@ function LeadEditor({ form, title }: { form: MobileLeadForm; title: string }) {
       action={{ title: creating ? "Create Lead" : "Save Changes", busyLabel: "Saving", busy: save.isPending, onPress: submit }}
     >
       {/* Unsaved work cannot be swiped away: the discard question asks first. */}
-      <Stack.Screen options={{ title, gestureEnabled: !(dirty && !save.isSuccess) }} />
+      <Stack.Screen options={{ title, gestureEnabled: !guard.guarding }} />
 
       {form.fromConversation ? (
         <View style={[styles.note, { backgroundColor: colors.circleFill }]} accessibilityRole="text">

@@ -8,6 +8,7 @@ import {
   type CopilotStreamEvent,
 } from "@estateos/shared/mobile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { SAVES } from "@/lib/haptics";
 import { useCallback, useRef, useState } from "react";
 import { z } from "zod";
 
@@ -72,6 +73,7 @@ export function useDeleteCopilotConversation(companyId: string) {
   const { api } = useSession();
   const queryClient = useQueryClient();
   return useMutation({
+    meta: SAVES,
     mutationFn: (id: string) => {
       if (!isLeadId(id)) throw new ApiError(0, "INVALID_PATH", "This conversation is unavailable.");
       return api.request(`/api/ai/conversations/${id}`, { method: "DELETE", schema: z.unknown(), organizationId: companyId });

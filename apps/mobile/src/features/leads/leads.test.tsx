@@ -103,7 +103,7 @@ describe("Leads screen", () => {
     expect(screen.getByRole("header", { name: "NOVEMBER" })).toBeOnTheScreen();
     expect(screen.getByText("67 leads · 30 new")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Huda Al Kaabi, urgent, AED 2.25M – 3.23M · Yas Island, Viewed, Unassigned" }));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: "/lead/[leadId]", params: { leadId: "l1" } });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/lead/[leadId]", params: { leadId: "l1", from: "card" } });
   });
 
   it("filters by stage from the pills, with their counts", async () => {
