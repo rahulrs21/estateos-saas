@@ -107,6 +107,11 @@ function Workspace() {
             {/* Contacts and a contact draw their own green header (rich look), like Lead detail. */}
             <Stack.Screen name="contacts" options={{ ...pushOptions(colors), title: "Contacts", headerShown: false }} />
             <Stack.Screen name="contact/[contactId]" options={{ ...pushOptions(colors), title: "Contact", headerShown: false }} />
+            {/* Calls and meetings (Phase 5): the lists and details draw their own green header, like Contacts. */}
+            <Stack.Screen name="calls" options={{ ...pushOptions(colors), title: "Calls", headerShown: false }} />
+            <Stack.Screen name="call/[callId]" options={{ ...pushOptions(colors), title: "Call", headerShown: false }} />
+            <Stack.Screen name="meetings" options={{ ...pushOptions(colors), title: "Meetings", headerShown: false }} />
+            <Stack.Screen name="meeting/[meetingId]" options={{ ...pushOptions(colors), title: "Meeting", headerShown: false }} />
             <Stack.Screen name="projects" options={{ ...pushOptions(colors), title: "Projects", headerShown: false }} />
             <Stack.Screen name="email/[conversationId]/[messageId]" options={{ ...pushOptions(colors), title: "Email", headerShown: false }} />
             <Stack.Screen name="project/[projectId]" options={{ ...pushOptions(colors), title: "Project", headerShown: false }} />
@@ -174,6 +179,9 @@ function Workspace() {
             <Stack.Screen name="conversation-link" options={richSheetOptions(colors, "Link to a Lead")} />
             <Stack.Screen name="lead-note" options={richSheetOptions(colors, "Add Note")} />
             <Stack.Screen name="log-call" options={richSheetOptions(colors, "Log Call")} />
+            <Stack.Screen name="call-edit" options={richSheetOptions(colors, "Edit Call")} />
+            <Stack.Screen name="meeting-form" options={richSheetOptions(colors, "Meeting")} />
+            <Stack.Screen name="meeting-held" options={richSheetOptions(colors, "Mark as Held")} />
           </Stack>
         </PushProvider>
       </ToastProvider>

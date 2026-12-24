@@ -207,7 +207,7 @@ All routes use the verified session; the company is resolved on the server. Muta
 | `/api/communications/calls/[callId]/summaries` | GET, POST | Claude summaries of a call; create one (`source`: TRANSCRIPT or NOTES) |
 | `/api/communications/summaries/[id]/review`, `/suggestions/[id]/decide` | POST | Review a summary; accept or dismiss a suggestion |
 | `/api/communications/meetings` | GET, POST | Meetings the member may see (`when`, `status`, `leadId`, `contactId`, `page`); schedule one |
-| `/api/communications/meetings/attendees` | GET | Colleagues who can be invited (names only) |
+| `/api/communications/meetings/attendees` | GET | Colleagues who can be invited (names only); `isYou` marks the member asking |
 | `/api/communications/meetings/[id]` | GET, PUT | A meeting; edit a scheduled one (`expectedRevision`) |
 | `/api/communications/meetings/[id]/status`, `/summary`, `/suggestions/[index]/decide` | POST | Held, cancelled or no-show; Claude summary of the notes; decide a suggestion |
 | `/api/communications/reports` | GET | Report (`from`, `to`, `agent` for owners and administrators) |

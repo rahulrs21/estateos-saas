@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { CALL_DIRECTIONS, CALL_OUTCOMES, CALL_STATUSES, CALL_TYPES, type CallDirection, type CallOutcome, type CallType, type ManualCallStatus } from "../communications/model";
+import { CALL_DIRECTIONS, CALL_OUTCOMES, CALL_SOURCES, CALL_STATUSES, CALL_TYPES, type CallDirection, type CallOutcome, type CallSource, type CallStatus, type CallType, type ManualCallStatus } from "../communications/model";
 
 /**
  * Calls on the phone (docs/COMMUNICATION_HUB.md#calls): the history of a lead or contact, and
@@ -25,6 +25,78 @@ export const mobileCallSchema = z.object({
   answered: z.boolean(),
 });
 export type MobileCall = z.infer<typeof mobileCallSchema>;
+
+const person = z.object({ id: z.string().min(1), fullName: z.string() }).nullable();
+
+/** A call in the company's list: also whose it was, and whether this member may change it. */
+export const mobileCallRowSchema = mobileCallSchema.extend({
+  source: z.enum(CALL_SOURCES),
+  callType: z.enum(CALL_TYPES),
+  /** The customer's number, in international form. */
+  number: text,
+  lead: person,
+  contact: person,
+  /** The agent who handled it, or an owner or administrator (decided by the server). */
+  canEdit: z.boolean(),
+  revision: z.number().int(),
+});
+export type MobileCallRow = z.infer<typeof mobileCallRowSchema>;
+
+/**
+ * GET /api/communications/calls, newest first; also a customer's own calls, whose endpoint has no
+ * agents. Owners and administrators see the company, others their calls and those on their leads.
+ */
+export const mobileCallListSchema = z.object({
+  calls: z.array(mobileCallRowSchema),
+  total: z.number().int().nonnegative(),
+  offset: z.number().int().nonnegative(),
+  hasMore: z.boolean(),
+  agents: z.array(z.object({ id: z.string(), name: z.string() })).default([]),
+  companyWide: z.boolean().default(false),
+});
+export type MobileCallList = z.infer<typeof mobileCallListSchema>;
+
+/** GET (and the answer to PUT) /api/communications/calls/[callId]. */
+export const mobileCallDetailSchema = mobileCallRowSchema.extend({
+  answeredAt: text,
+  endedAt: text,
+  provider: z.object({ name: z.string() }).nullable(),
+  line: z.object({ number: text, name: text }).nullable(),
+  issues: z.array(z.object({ code: z.string(), message: z.string() })),
+  viewing: z.object({ scheduledAt: z.string(), status: z.string() }).nullable(),
+});
+export type MobileCallDetail = z.infer<typeof mobileCallDetailSchema>;
+
+export const CALL_PERIODS = ["TODAY", "WEEK", "MONTH"] as const;
+export type CallPeriod = (typeof CALL_PERIODS)[number];
+const PERIOD_DAYS: Record<CallPeriod, number> = { TODAY: 1, WEEK: 7, MONTH: 30 };
+
+export interface CallFilters {
+  direction: CallDirection | null;
+  status: CallStatus | null;
+  outcome: CallOutcome | null;
+  /** Owners and administrators only; the server refuses it from others. */
+  agent: string | null;
+  source: CallSource | null;
+  period: CallPeriod | null;
+}
+export const NO_CALL_FILTERS: CallFilters = { direction: null, status: null, outcome: null, agent: null, source: null, period: null };
+
+/** The list's query. A period is that many Dubai days, today included. */
+export function callListQuery(filters: CallFilters, offset: number, now: Date) {
+  const from = filters.period ? new Date(now.getTime() + 4 * 3_600_000 - (PERIOD_DAYS[filters.period] - 1) * 86_400_000).toISOString().slice(0, 10) : null;
+  return { direction: filters.direction, callStatus: filters.status, outcome: filters.outcome, agent: filters.agent, source: filters.source, from, offset: offset || null };
+}
+
+/** PUT /api/communications/calls/[callId]: only an answered call has an outcome (the server's rule). */
+export function callUpdateRequest(call: Pick<MobileCallRow, "callStatus" | "revision">, draft: { outcome: CallOutcome | null; notes: string; followUpRequired: boolean }) {
+  return {
+    expectedRevision: call.revision,
+    outcome: call.callStatus === "COMPLETED" ? draft.outcome : null,
+    notes: draft.notes.trim() || null,
+    followUpRequired: draft.followUpRequired,
+  };
+}
 
 /** GET /api/communications/leads/[leadId]/calls (and contacts/[contactId]/calls): newest first. */
 export const mobileCallHistorySchema = z.object({

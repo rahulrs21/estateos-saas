@@ -29,6 +29,8 @@ export const SYMBOLS = {
   // Lead actions
   message: { ios: "message.fill", android: "chat" },
   phone: { ios: "phone.fill", android: "call" },
+  video: { ios: "video.fill", android: "videocam" },
+  pin: { ios: "mappin.and.ellipse", android: "location_on" },
   envelope: { ios: "envelope.fill", android: "mail" },
   calendar: { ios: "calendar", android: "calendar_today" },
   // Rows

@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { useColors, useScheme } from "@/theme";
 import { controlRim, radius } from "@/theme/tokens";
 
+import { Glyph } from "./glyph";
 import { PressScale } from "./press-scale";
 import { Text } from "./text";
 
@@ -39,8 +40,32 @@ export function FilterPill({ label, count, selected, onPress, choice = false, di
   );
 }
 
+/**
+ * A filter that opens its choices: its name, or what was chosen, filled in the tint while it filters.
+ * `plain` is an action beside them that opens nothing ("Clear").
+ */
+export function MenuPill({ name, value = null, onPress, plain = false }: { name: string; value?: string | null; onPress: () => void; plain?: boolean }) {
+  const colors = useColors();
+  const dark = useScheme() === "dark";
+  const active = value !== null;
+  const ink = active ? colors.onTint : colors.label;
+  return (
+    <PressScale
+      accessibilityRole="button"
+      accessibilityLabel={plain ? name : `${name}, ${value ?? "any"}`}
+      onPress={onPress}
+      swellTo={1.05}
+      style={[styles.pill, styles.menu, { backgroundColor: active ? colors.tint : colors.surface }, colors.glassEdge ? (active ? controlRim : colors.glassEdge) : dark || active ? null : styles.shadow]}
+    >
+      <Text variant="subhead" weight="600" style={{ color: ink }}>{value ?? name}</Text>
+      {plain ? null : <Glyph name="chevronDown" size={12} color={ink} weight="semibold" />}
+    </PressScale>
+  );
+}
+
 const styles = StyleSheet.create({
   pill: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, paddingHorizontal: 14, borderRadius: radius.pill },
+  menu: { gap: 6 },
   count: { minWidth: 24, height: 22, borderRadius: 11, paddingHorizontal: 7, alignItems: "center", justifyContent: "center" },
   shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
   disabled: { opacity: 0.4 },

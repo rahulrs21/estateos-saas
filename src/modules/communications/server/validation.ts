@@ -3,9 +3,9 @@ import "server-only";
 import { z } from "zod";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { isTimeZone } from "../compliance";
-import { CALL_OUTCOMES, SUPPRESSION_REASONS, SUPPRESSION_SCOPES } from "../model";
+import { SUPPRESSION_REASONS, SUPPRESSION_SCOPES } from "../model";
 
-export { idSchema, logCallSchema, type LogCallInput } from "../call-input";
+export { idSchema, logCallSchema, updateCallSchema, type LogCallInput } from "../call-input";
 
 /** Parses with the first problem as the message (shown next to the form). */
 export function parseInput<T>(schema: z.ZodType<T>, input: unknown): T {
@@ -15,13 +15,6 @@ export function parseInput<T>(schema: z.ZodType<T>, input: unknown): T {
   const custom = issue?.code === "custom" && issue.message ? issue.message : null;
   throw new WorkspaceError("VALIDATION_ERROR", 400, custom ?? "Check the supplied details and try again.");
 }
-
-export const updateCallSchema = z.strictObject({
-  expectedRevision: z.number().int().min(1),
-  outcome: z.enum(CALL_OUTCOMES).nullable(),
-  notes: z.string().trim().max(4000).nullable().transform(value => value || null),
-  followUpRequired: z.boolean(),
-});
 
 export const callListSchema = z.strictObject({
   offset: z.coerce.number().int().min(0).max(10_000).default(0),

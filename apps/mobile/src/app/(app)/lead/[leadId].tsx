@@ -9,6 +9,7 @@ import { useCallHistory } from "@/api/calls";
 import { ApiError } from "@/api/client";
 import { useLeadConversation } from "@/api/inbox";
 import { isLeadId, useAddLeadNote, useAnalyzeLead, useLead, useLeadInsights, useLeadPreview, useMoveLeadStage, useViewingBrief } from "@/api/leads";
+import { useMeetings } from "@/api/meetings";
 import { useActionSheet } from "@/components/ui/action-sheet";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
@@ -24,6 +25,7 @@ import {
   ActivityCard, BestMatchCard, ContactCard, LeadActions, LeadBottomBar, LeadHero, PipelineCard, RequirementsCard, SuggestionCard,
 } from "@/features/leads/lead-detail-rich";
 import { useAvatarFlight } from "@/features/leads/lead-transition";
+import { MeetingsCard } from "@/features/meetings/meetings-card";
 import { ask } from "@/lib/ask";
 import { callUrl, emailUrl, whatsAppUrl } from "@/lib/contact";
 import { addToCalendar, saveToContacts } from "@/lib/phone-cards";
@@ -44,6 +46,7 @@ export default function LeadDetailScreen() {
   const insights = useLeadInsights(company.id, leadId);
   const subject = useMemo(() => ({ kind: "LEAD" as const, id: leadId }), [leadId]);
   const calls = useCallHistory(company.id, subject, isLeadId(leadId));
+  const meetings = useMeetings(company.id, "ALL", subject, isLeadId(leadId));
   const toast = useToast();
   const conversationId = useLeadConversation(company.id, leadId).data ?? null;
   const move = useMoveLeadStage(company.id, leadId);
@@ -67,7 +70,7 @@ export default function LeadDetailScreen() {
 
   const refresh = async () => {
     setRefreshing(true);
-    try { await Promise.all([detail.refetch(), insights.refetch(), calls.refetch()]); } finally { setRefreshing(false); }
+    try { await Promise.all([detail.refetch(), insights.refetch(), calls.refetch(), meetings.refetch()]); } finally { setRefreshing(false); }
   };
   // "More": Mark as Lost, chosen from the sheet, is the confirmation (as in iOS).
   const lost = choice && pipeline?.lost ? { choice, option: pipeline.lost } : null;
@@ -150,6 +153,8 @@ export default function LeadDetailScreen() {
         />
 
         <CallsCard history={calls.data} subject={subject} phone={lead.phone} now={now} />
+
+        <MeetingsCard list={meetings} subject={subject} name={lead.name} canSchedule={editable} now={now} />
 
         {choice && pipeline ? (
           <PipelineCard

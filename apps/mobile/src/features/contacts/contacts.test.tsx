@@ -23,6 +23,7 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "AGENT" } }) }));
 jest.mock("@/api/calls", () => ({ useCallHistory: () => ({ data: undefined, refetch: jest.fn() }) }));
+jest.mock("@/api/meetings", () => ({ useMeetings: () => ({ data: undefined, isError: false, refetch: jest.fn() }) }));
 jest.mock("@/components/ui/toast", () => ({ useToast: () => jest.fn() }));
 jest.mock("@/api/contacts", () => ({
   ...jest.requireActual("@/api/contacts"),

@@ -9,7 +9,7 @@ import { enforceRateLimit, requestClientIp } from "@/lib/rate-limit/server";
 import { mapWorkspaceDataError, WorkspaceError } from "@/modules/organizations/server/errors";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { SUGGESTION_KINDS, sourceLines, type CheckedSummary, type SuggestionKind } from "../intelligence";
-import { MEETING_STATUSES, MEETING_SUMMARY_TASK, meetingInputSchema, parseDecisions, type MeetingDecisions } from "../meetings";
+import { MEETING_STATUSES, MEETING_SUMMARY_TASK, meetingInputSchema, meetingPage, meetingWindow, parseDecisions, type MeetingDecisions } from "../meetings";
 import { asMember, asServer, isAdministrator, isDuplicate, sdk, type Context } from "./data";
 import { claudeSummary } from "./intelligence";
 import { idSchema, parseInput } from "./validation";
@@ -36,16 +36,16 @@ export async function listMeetings(context: Context, query: Record<string, strin
   const now = Date.now();
   const range = input.when === "UPCOMING" ? {from: new Date(now - 2 * 3_600_000).toISOString()} : input.when === "PAST" ? {to: new Date(now).toISOString()} : {};
   const data = await asMember(context, "ListMeetings", (dc, options) => sdk.listMeetings(dc, {
-    organizationId: context.organizationId, ...range, status: input.status ? sdk.MeetingStatus[input.status] : undefined, leadId: input.leadId, contactId: input.contactId, limit: 26, offset: (input.page - 1) * 25,
+    organizationId: context.organizationId, ...range, status: input.status ? sdk.MeetingStatus[input.status] : undefined, leadId: input.leadId, contactId: input.contactId, ...meetingWindow(input.when === "UPCOMING", input.page),
   }, options));
-  const rows = input.when === "UPCOMING" ? [...data.meetings].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)) : data.meetings;
-  return {meetings: rows.slice(0, 25), hasMore: rows.length > 25, page: input.page};
+  return meetingPage(data.meetings, input.when === "UPCOMING", input.page);
 }
 export type MeetingListView = Awaited<ReturnType<typeof listMeetings>>;
 
 export async function meetingAttendeeOptions(context: Context) {
   const {members} = await asMember(context, "ListMeetingAttendeeOptions", (dc, options) => sdk.listMeetingAttendeeOptions(dc, {organizationId: context.organizationId}, options));
-  return members.map(member => ({id: canonicalUuid(member.id), name: member.userProfile?.displayName || "Team member", role: member.role}));
+  return members.map(member => ({id: canonicalUuid(member.id), name: member.userProfile?.displayName || "Team member", role: member.role,
+    isYou: canonicalUuid(member.id) === canonicalUuid(context.membership.id)}));
 }
 
 export async function getMeeting(context: Context, rawId: string) {

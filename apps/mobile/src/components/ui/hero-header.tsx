@@ -18,8 +18,11 @@ import { Text } from "./text";
  * line under it, round buttons on the right, and anything below (a search pill). The status bar
  * turns light while the screen is focused.
  */
-export function HeroHeader({ title, subtitle, actions, onBack, children }: {
-  title: string; subtitle?: string; actions?: ReactNode; children?: ReactNode;
+export function HeroHeader({ title, titleLines = 1, subtitle, actions, onBack, children }: {
+  title: string;
+  /** 2 where the title is a name someone typed (a meeting, a customer), so it is not cut off. */
+  titleLines?: 1 | 2;
+  subtitle?: string; actions?: ReactNode; children?: ReactNode;
   /** A round back button above the title, for screens pushed over the tabs (Agenda). */
   onBack?: () => void;
 }) {
@@ -31,7 +34,7 @@ export function HeroHeader({ title, subtitle, actions, onBack, children }: {
       {onBack ? <View style={styles.backRow}><HeroButton symbol="back" label="Back" onPress={onBack} /></View> : null}
       <View style={styles.titleRow}>
         <View style={styles.titleText}>
-          <Text variant="largeTitle" accessibilityRole="header" style={{ color: colors.onHero }} numberOfLines={1}>{title}</Text>
+          <Text variant="largeTitle" accessibilityRole="header" style={{ color: colors.onHero }} numberOfLines={titleLines}>{title}</Text>
           {subtitle ? <Text variant="subhead" style={{ color: colors.onHeroMuted }} numberOfLines={2}>{subtitle}</Text> : null}
         </View>
         {actions ? <HeroActions>{actions}</HeroActions> : null}

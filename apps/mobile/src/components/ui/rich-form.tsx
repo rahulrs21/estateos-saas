@@ -237,10 +237,12 @@ export function SwitchRow({ title, symbol, value, onValueChange, disabled = fals
  * A row inside a card: an optional mint icon circle, the title, a value on the right, and a chevron
  * when it opens something. Without `onPress` it is plain text for screen readers.
  */
-export function CardRow({ title, symbol, value, onPress, accessibilityHint, tone = "label" }: {
+export function CardRow({ title, symbol, value, valueLines = 1, onPress, accessibilityHint, tone = "label" }: {
   title: string;
   symbol?: SymbolName;
   value?: string | null;
+  /** 2 where the value can be long and must not be cut off (a call's purpose). */
+  valueLines?: 1 | 2;
   onPress?: () => void;
   accessibilityHint?: string;
   /** "tint" for an action ("Turn On"); "destructive" for one that removes something ("Unlink"). */
@@ -251,7 +253,7 @@ export function CardRow({ title, symbol, value, onPress, accessibilityHint, tone
     <>
       {symbol ? <View style={[styles.rowIcon, { backgroundColor: colors.circleFill }]}><Glyph name={symbol} size={15} color={colors.tint} /></View> : null}
       <Text variant="body" color={tone} numberOfLines={1} style={styles.grow}>{title}</Text>
-      {value ? <Text variant="body" color="secondaryLabel" numberOfLines={1} style={styles.value}>{value}</Text> : null}
+      {value ? <Text variant="body" color="secondaryLabel" numberOfLines={valueLines} style={[styles.value, valueLines > 1 ? styles.longValue : null]}>{value}</Text> : null}
       {onPress ? <Glyph name="chevronRight" size={12} color={colors.chevron} weight="semibold" /> : null}
     </>
   );
@@ -310,6 +312,7 @@ const styles = StyleSheet.create({
   rowIcon: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
   grow: { flex: 1, minWidth: 0 },
   value: { flexShrink: 1, maxWidth: "55%", textAlign: "right" },
+  longValue: { flexShrink: 0, maxWidth: "70%", textAlign: "right" },
   disabled: { opacity: 0.45 },
   pressed: { opacity: PRESSED_OPACITY },
   chip: { borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },

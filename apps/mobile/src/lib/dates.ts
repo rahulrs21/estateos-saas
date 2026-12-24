@@ -52,6 +52,17 @@ export function dueLabel(value: string, now: Date = new Date()) {
   return `${DUE_DAY.format(new Date(value)).replace(",", "")}, ${time}`;
 }
 
+/** A heading for a day in a list: "Today", "Tomorrow", "Yesterday", "Tue 18 Dec", with the year when it is another one. */
+export function dayHeading(value: string, now: Date = new Date()) {
+  const days = dubaiDaysFrom(value, now);
+  if (days === null) return "";
+  if (days >= -1 && days <= 1) return ["Yesterday", "Today", "Tomorrow"][days + 1]!;
+  const date = new Date(value);
+  const day = DUE_DAY.format(date).replace(",", "");
+  const year = (instant: Date) => new Date(instant.getTime() + DUBAI_OFFSET_MS).getUTCFullYear();
+  return year(date) === year(now) ? day : `${day} ${year(date)}`;
+}
+
 /** "45 min overdue", "2 days overdue", "in 3 h", "in 2 days", as on the web's task list. */
 export function relativeDue(value: string, now: Date = new Date()) {
   const diff = Date.parse(value) - now.getTime();

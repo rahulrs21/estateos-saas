@@ -6,6 +6,7 @@
   "exports": {
     "./leads": "./src/leads.ts",
     "./calls": "./src/calls.ts",
+    "./meetings": "./src/meetings.ts",
     "./inbox": "./src/inbox.ts",
     "./ai": "./src/ai.ts",
     "./notifications": "./src/notifications.ts",

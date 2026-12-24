@@ -3,7 +3,7 @@ import { canonicalUuid } from "../organizations/server/identifiers";
 import { CALL_DIRECTIONS, CALL_OUTCOMES, CALL_TYPES, MANUAL_CALL_STATUSES } from "./model";
 
 /*
- * The rules for logging a call that already took place (docs/COMMUNICATION_HUB.md#calls). Checked
+ * The rules for logging a call that already took place, and for editing one (docs/COMMUNICATION_HUB.md#calls). Checked
  * on the server; kept apart from the server-only code so the phone's form is tested against them.
  */
 
@@ -46,3 +46,11 @@ export const logCallSchema = z.strictObject({
   }
 });
 export type LogCallInput = z.output<typeof logCallSchema>;
+
+/** What the agent may change afterwards: the outcome, the notes and whether a follow-up is needed. */
+export const updateCallSchema = z.strictObject({
+  expectedRevision: z.number().int().min(1),
+  outcome: z.enum(CALL_OUTCOMES).nullable(),
+  notes: z.string().trim().max(4000).nullable().transform(value => value || null),
+  followUpRequired: z.boolean(),
+});

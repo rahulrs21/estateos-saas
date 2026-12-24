@@ -64,6 +64,22 @@ export const meetingInputSchema = z.strictObject({
 });
 export type MeetingInput = z.output<typeof meetingInputSchema>;
 
+export const MEETING_PAGE_SIZE = 25;
+/** The most upcoming meetings read at once (the query's own limit). */
+export const MEETING_UPCOMING_LIMIT = 200;
+
+/**
+ * Which rows to read, newest first, for a page of the list. Upcoming meetings are shown soonest
+ * first, so they are read together and paged afterwards; the others are paged by the database, with
+ * one row more to tell whether there is another page.
+ */
+export const meetingWindow = (upcoming: boolean, page: number) => upcoming ? {limit: MEETING_UPCOMING_LIMIT, offset: 0} : {limit: MEETING_PAGE_SIZE + 1, offset: (page - 1) * MEETING_PAGE_SIZE};
+export function meetingPage<T extends {startsAt: string}>(rows: readonly T[], upcoming: boolean, page: number) {
+  const start = upcoming ? (page - 1) * MEETING_PAGE_SIZE : 0;
+  const ordered = upcoming ? [...rows].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)) : rows;
+  return {meetings: ordered.slice(start, start + MEETING_PAGE_SIZE), hasMore: ordered.length > start + MEETING_PAGE_SIZE, page};
+}
+
 /** Accepting a meeting suggestion records it once; decisions are kept by suggestion index. */
 export type MeetingDecisions = Record<string, {status: "ACCEPTED" | "DISMISSED"; followUpId?: string | null; decidedAt: string}>;
 export function parseDecisions(value: string | null | undefined): MeetingDecisions {

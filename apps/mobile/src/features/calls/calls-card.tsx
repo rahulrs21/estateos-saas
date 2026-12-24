@@ -1,7 +1,6 @@
-import { CALL_DIRECTION_LABELS, CALL_OUTCOME_LABELS, CALL_STATUS_LABELS } from "@estateos/shared/calls";
-import type { CallSubject, MobileCall, MobileCallHistory } from "@estateos/shared/mobile";
+import type { CallSubject, MobileCallHistory } from "@estateos/shared/mobile";
 import { router } from "expo-router";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { TintedButton } from "@/components/ui/buttons";
 import { Glyph } from "@/components/ui/glyph";
@@ -9,19 +8,13 @@ import { Text } from "@/components/ui/text";
 import { RichCard } from "@/features/leads/lead-detail-rich";
 import { compactTime } from "@/lib/dates";
 import { useColors } from "@/theme";
+import { PRESSED_OPACITY } from "@/theme/tokens";
 
-/** How many calls the card shows; the web has the rest. */
+import { callDirection, callLength, callTitle } from "./call-model";
+import { openCall } from "./call-row";
+
+/** How many calls the card shows; "See All" opens the rest. */
 export const CALLS_SHOWN = 3;
-
-/** "4 min"; nothing when no length was recorded. */
-export function callLength(seconds: number): string | null {
-  if (seconds <= 0) return null;
-  return seconds < 60 ? "under a minute" : `${Math.round(seconds / 60)} min`;
-}
-
-export function callTitle(call: MobileCall) {
-  return call.outcome ? CALL_OUTCOME_LABELS[call.outcome] : CALL_STATUS_LABELS[call.callStatus];
-}
 
 /** The calls with this customer, whether they may be called, and "Log a Call". Nothing while it loads or when it fails. */
 export function CallsCard({ history, subject, phone, now }: { history: MobileCallHistory | undefined; subject: CallSubject; phone: string | null; now: Date }) {
@@ -39,17 +32,30 @@ export function CallsCard({ history, subject, phone, now }: { history: MobileCal
         </View>
       ) : null}
       {calls.map(call => {
-        const meta = [CALL_DIRECTION_LABELS[call.direction], callLength(call.durationSeconds), compactTime(call.startedAt, now), call.agent].filter(Boolean).join(" · ");
+        const meta = [callDirection(call), callLength(call.durationSeconds), compactTime(call.startedAt, now), call.agent].filter(Boolean).join(" · ");
         return (
-          <View key={call.id} accessible accessibilityLabel={[callTitle(call), meta, call.notes].filter(Boolean).join(", ")}>
+          <Pressable
+            key={call.id}
+            accessibilityRole="button"
+            accessibilityLabel={[callTitle(call), meta, call.notes].filter(Boolean).join(", ")}
+            accessibilityHint="Opens the call"
+            onPress={() => openCall(call.id)}
+            style={({ pressed }) => [styles.call, pressed ? styles.pressed : null]}
+          >
             <Text variant="body" weight="600">{callTitle(call)}</Text>
             <Text variant="footnote" color="secondaryLabel">{meta}</Text>
             {call.notes ? <Text variant="subhead" numberOfLines={3}>{call.notes}</Text> : null}
-          </View>
+          </Pressable>
         );
       })}
       {calls.length ? null : <Text variant="subhead" color="secondaryLabel">No calls logged yet</Text>}
-      {history.total > calls.length ? <Text variant="footnote" color="secondaryLabel">Older calls are on the EstateOS web app.</Text> : null}
+      {history.total > calls.length ? (
+        <TintedButton
+          title={`See All ${history.total} Calls`}
+          size="inline"
+          onPress={() => router.push({ pathname: "/calls", params: { kind: subject.kind, id: subject.id, name: history.subject.name } })}
+        />
+      ) : null}
       {history.subject.archived ? null : (
         <TintedButton
           title="Log a Call"
@@ -63,5 +69,7 @@ export function CallsCard({ history, subject, phone, now }: { history: MobileCal
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
+  call: { minHeight: 44, justifyContent: "center" },
+  pressed: { opacity: PRESSED_OPACITY },
   warning: { flexDirection: "row", alignItems: "center", gap: 8 },
 });

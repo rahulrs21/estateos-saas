@@ -7,7 +7,8 @@ import { ApiError } from "@/api/client";
 import LogCallScreen from "@/app/(app)/log-call";
 
 import { CallReturn } from "./call-return";
-import { callLength, CallsCard } from "./calls-card";
+import { callLength } from "./call-model";
+import { CallsCard } from "./calls-card";
 import { forgetPlacedCall, noteAppLeft, placeCall, takePlacedCall } from "./place-call";
 
 const leadId = "33333333-3333-4333-8333-333333333333";

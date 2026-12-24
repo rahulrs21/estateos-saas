@@ -15,3 +15,4 @@ export * from "../../../src/modules/mobile/lead-insights";
 export * from "../../../src/modules/mobile/sales-ai";
 export * from "../../../src/modules/mobile/quiet-leads";
 export * from "../../../src/modules/mobile/calls";
+export * from "../../../src/modules/mobile/meetings";
