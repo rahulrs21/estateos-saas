@@ -29,7 +29,8 @@ describe("tapping a push", () => {
   it("opens the lead, the inbox, or the notification list", () => {
     expect(pushDestination({ notificationId: "n1", organizationId: "c1", type: "LEAD_ASSIGNED", leadId: "l1" })).toEqual({ pathname: "/lead/[leadId]", params: { leadId: "l1" } });
     expect(pushDestination({ notificationId: "n2", organizationId: "c1", type: "INBOX_ASSIGNED" })).toEqual({ pathname: "/inbox" });
-    expect(pushDestination({ notificationId: "n3", organizationId: "c1", type: "APPROVAL_REQUESTED" })).toEqual({ pathname: "/notifications" });
+    expect(pushDestination({ notificationId: "n3", organizationId: "c1", type: "AUTOMATION" })).toEqual({ pathname: "/notifications" });
+    expect(pushDestination({ notificationId: "n4", organizationId: "c1", type: "APPROVAL_REQUESTED", leadId: "l1" })).toEqual({ pathname: "/approvals" });
   });
 });
 
@@ -51,6 +52,16 @@ describe("Notifications", () => {
     await fireEvent.press(screen.getByRole("button", { name: /^Conversation assigned/ }));
     expect(mockMarkRead).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenLastCalledWith("/inbox");
+  });
+
+  it("opens the approvals for a request, not the lead it names", async () => {
+    mockList = {
+      total: 1, unread: 0,
+      notifications: [{ id: "n3", type: "APPROVAL_REQUESTED", title: "Approval needed: Idle leads", body: "Reassign Omar Haddad.", readAt: "2026-12-11T07:40:00.000Z", createdAt: "2026-12-11T07:30:00.000Z", lead: { id: "l1", fullName: "Omar Haddad" } }],
+    };
+    await render(<SafeAreaProvider initialMetrics={metrics}><NotificationsScreen /></SafeAreaProvider>);
+    await fireEvent.press(screen.getByRole("button", { name: /^Approval needed/ }));
+    expect(mockNavigate).toHaveBeenLastCalledWith("/approvals");
   });
 
   it("says when there is nothing", async () => {

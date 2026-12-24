@@ -21,8 +21,10 @@ interface PushValue {
 
 const PushContext = createContext<PushValue | null>(null);
 
-/** Where a tapped notification leads: the lead, the inbox, or the notification list. */
+/** Where a tapped notification leads: the approvals, the lead, the inbox, or the notification list. */
 export function pushDestination(data: PushData) {
+  // Before the lead: a request to reassign a lead names it too, but the decision is what waits.
+  if (data.type === "APPROVAL_REQUESTED") return { pathname: "/approvals" as const };
   if (data.leadId) return { pathname: "/lead/[leadId]" as const, params: { leadId: data.leadId } };
   if (data.type === "INBOX_MESSAGE" || data.type === "INBOX_ASSIGNED") return { pathname: "/inbox" as const };
   return { pathname: "/notifications" as const };

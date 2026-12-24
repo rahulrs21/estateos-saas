@@ -1,4 +1,4 @@
-import { companyRoleLabels } from "@estateos/shared/mobile";
+import { companyRoleLabels, seesApprovals } from "@estateos/shared/mobile";
 import Constants from "expo-constants";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Linking, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { usePendingApprovalCount } from "@/api/approvals";
 import { useTaskCount } from "@/api/queries";
 import { useSession } from "@/auth/session";
 import { HeroButton, useLightStatusBar } from "@/components/ui/hero-header";
@@ -42,6 +43,8 @@ export default function AccountScreen() {
   const lock = useAppLock();
   const push = usePush();
   const tasks = useTaskCount(company.id).data;
+  const decides = seesApprovals(company.role);
+  const approvals = usePendingApprovalCount(company.id, decides);
   const [appearance, setAppearance] = useState<AppearanceChoice>(readAppearance);
   const glassHeldOff = useGlassHeldOff();
   const changeAppearance = (change: Partial<AppearanceChoice>) => {
@@ -114,6 +117,7 @@ export default function AccountScreen() {
             <CardRow symbol="video" title="Meetings" onPress={() => router.push("/meetings")} />
             <CardRow symbol="building" title="Projects and developers" onPress={() => router.push("/projects")} />
             <CardRow symbol="calendar" title="Tasks and agenda" value={tasks == null ? null : tasks ? `${tasks} open` : "None open"} onPress={() => router.push("/agenda")} />
+            {decides ? <CardRow symbol="shield" title="Approvals" value={approvals == null ? null : approvals ? `${approvals} waiting` : "None waiting"} onPress={() => router.push("/approvals")} /> : null}
             <CardRow symbol="bell" title="Notifications" onPress={() => router.push("/notifications")} />
           </FormCard>
 

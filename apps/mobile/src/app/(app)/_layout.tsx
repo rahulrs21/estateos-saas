@@ -111,6 +111,7 @@ function Workspace() {
             <Stack.Screen name="calls" options={{ ...pushOptions(colors), title: "Calls", headerShown: false }} />
             <Stack.Screen name="call/[callId]" options={{ ...pushOptions(colors), title: "Call", headerShown: false }} />
             <Stack.Screen name="meetings" options={{ ...pushOptions(colors), title: "Meetings", headerShown: false }} />
+            <Stack.Screen name="approvals" options={{ ...pushOptions(colors), title: "Approvals", headerShown: false }} />
             <Stack.Screen name="meeting/[meetingId]" options={{ ...pushOptions(colors), title: "Meeting", headerShown: false }} />
             <Stack.Screen name="projects" options={{ ...pushOptions(colors), title: "Projects", headerShown: false }} />
             <Stack.Screen name="email/[conversationId]/[messageId]" options={{ ...pushOptions(colors), title: "Email", headerShown: false }} />
@@ -181,6 +182,7 @@ function Workspace() {
             <Stack.Screen name="log-call" options={richSheetOptions(colors, "Log Call")} />
             <Stack.Screen name="call-edit" options={richSheetOptions(colors, "Edit Call")} />
             <Stack.Screen name="meeting-form" options={richSheetOptions(colors, "Meeting")} />
+            <Stack.Screen name="approval-reject" options={richSheetOptions(colors, "Reject Request")} />
             <Stack.Screen name="meeting-held" options={richSheetOptions(colors, "Mark as Held")} />
           </Stack>
         </PushProvider>

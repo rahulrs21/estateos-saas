@@ -216,7 +216,7 @@ const stepId = z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/, "Step IDs use lowerca
 const message = (max: number) => z.string().trim().min(1).max(max)
   .refine(value => !/[<>]/.test(value), "Use plain text without < or >.")
   .refine(value => !/(https?:|www\.|javascript:|data:)/i.test(value), "Links are not allowed in workflow text.")
-  .refine(value => [...value.matchAll(/\{\{\s*([^}]*)\s*\}\}/g)].every(match => PLACEHOLDERS.includes(match[1].trim() as Placeholder)), "Unknown placeholder.");
+  .refine(value => [...value.matchAll(/\{\{\s*([^}]*)\s*\}\}/g)].every(match => PLACEHOLDERS.includes(match[1]!.trim() as Placeholder)), "Unknown placeholder.");
 export const PLACEHOLDERS = ["lead.fullName", "lead.status", "listing.title", "workflow.name", "task.title", "conversation.customerName"] as const;
 export type Placeholder = (typeof PLACEHOLDERS)[number];
 const minutes = z.number().int().min(1).max(LIMITS.delayMinutes);

@@ -30,7 +30,7 @@ export function describeCondition(condition: Condition | null | undefined, trigg
   if (!condition) return "Always";
   if ("mode" in condition) {
     const parts = condition.conditions.map(child => describeCondition(child, trigger));
-    return parts.length === 1 ? parts[0] : parts.map(part => `(${part})`).join(condition.mode === "AND" ? " and " : " or ");
+    return parts.length === 1 ? parts[0]! : parts.map(part => `(${part})`).join(condition.mode === "AND" ? " and " : " or ");
   }
   const label = factLabel(trigger, condition.field);
   if (condition.operator === "empty" || condition.operator === "not_empty") return `${label} ${OPERATOR_LABELS[condition.operator]}`;

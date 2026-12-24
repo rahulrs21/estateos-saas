@@ -14,6 +14,7 @@ const mockSaveAppearance = jest.fn();
 let mockPermission = "undetermined";
 let mockCompanies = 1;
 let mockHeldOff = false;
+let mockRole = "OWNER";
 
 jest.mock("expo-router", () => ({
   router: { back: () => mockBack(), push: (...args: unknown[]) => mockPush(...args) },
@@ -22,7 +23,7 @@ jest.mock("expo-router", () => ({
 jest.mock("@/auth/session", () => ({ useSession: () => ({ signOut: mockSignOut }) }));
 jest.mock("@/features/company/active-company", () => ({
   useActiveCompany: () => ({
-    company: { id: "c1", name: "Demo Realty", role: "OWNER" },
+    company: { id: "c1", name: "Demo Realty", role: mockRole },
     me: {
       user: { uid: "u1", email: "rahul@example.com", displayName: "Rahul DXB" },
       companies: Array.from({ length: mockCompanies }, (_, index) => ({ id: `c${index + 1}`, name: `Company ${index + 1}`, role: "OWNER" })),
@@ -31,6 +32,7 @@ jest.mock("@/features/company/active-company", () => ({
     },
   }),
 }));
+jest.mock("@/api/approvals", () => ({ usePendingApprovalCount: (_company: string, enabled: boolean) => (enabled ? 2 : undefined) }));
 jest.mock("@/api/queries", () => ({ useTaskCount: () => ({ data: 3 }) }));
 jest.mock("@/features/lock/app-lock", () => ({ useAppLock: () => ({ enabled: false, method: "Face ID", setEnabled: mockSetLock }) }));
 jest.mock("@/features/push/push-provider", () => ({ usePush: () => ({ permission: mockPermission, enable: mockEnablePush, unregister: mockUnregister }) }));
@@ -50,6 +52,7 @@ describe("Account", () => {
     mockPermission = "undetermined";
     mockCompanies = 1;
     mockHeldOff = false;
+    mockRole = "OWNER";
   });
 
   it("shows who is signed in, and opens tasks and notifications", async () => {
@@ -62,6 +65,16 @@ describe("Account", () => {
     expect(mockPush).toHaveBeenCalledWith("/notifications");
     await fireEvent.press(screen.getByRole("button", { name: "Done" }));
     expect(mockBack).toHaveBeenCalled();
+  });
+
+  it("opens the approvals that wait, and hides them from agents", async () => {
+    const view = await renderAccount();
+    await fireEvent.press(screen.getByRole("button", { name: "Approvals, 2 waiting" }));
+    expect(mockPush).toHaveBeenCalledWith("/approvals");
+    await view.unmount();
+    mockRole = "AGENT";
+    await renderAccount();
+    expect(screen.queryByText("Approvals")).toBeNull();
   });
 
   it("switches company only when there is another one", async () => {

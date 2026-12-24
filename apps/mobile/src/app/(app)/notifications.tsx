@@ -27,7 +27,7 @@ const KIND: Record<NotificationType, SymbolName> = {
   AI_CALL: "phone",
 };
 
-/** The web bell's notifications on the phone: unread first in look, newest first in order. Tapping one reads it and opens its lead. */
+/** The web bell's notifications on the phone: unread first in look, newest first in order. Tapping one reads it and opens what it is about. */
 export default function NotificationsScreen() {
   const colors = useColors();
   const dark = useScheme() === "dark";
@@ -42,7 +42,8 @@ export default function NotificationsScreen() {
 
   function open(item: MobileNotification) {
     if (!item.readAt) markRead.mutate(item.id);
-    if (item.lead) router.navigate({ pathname: "/lead/[leadId]", params: { leadId: item.lead.id } });
+    if (item.type === "APPROVAL_REQUESTED") router.navigate("/approvals");
+    else if (item.lead) router.navigate({ pathname: "/lead/[leadId]", params: { leadId: item.lead.id } });
     else if (item.type === "INBOX_MESSAGE" || item.type === "INBOX_ASSIGNED") router.navigate("/inbox");
   }
 

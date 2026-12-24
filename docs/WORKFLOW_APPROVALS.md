@@ -47,6 +47,8 @@ Approval statuses: `PENDING`, `APPROVED`, `REJECTED`, `EXPIRED`, `CANCELLED`, `E
 
 Approve and reject are offered only when the member may decide; the server checks again. The navigation shows the number of approvals the member can decide.
 
+The mobile app has the same two lists (Account → Approvals, and from an approval notification), on the same endpoints. It asks once more before approving, and Reject opens a form for the reason. Its words and rules are in `src/modules/mobile/approvals.ts`.
+
 ## Who sees what
 
 | Role | List | Decide |
