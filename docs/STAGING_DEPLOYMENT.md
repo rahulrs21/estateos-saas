@@ -241,6 +241,7 @@ After 48 hours, review billing, then weekly.
 - **App Hosting:** roll back to the previous rollout in the console.
 - **Database:**
   - take an on-demand backup before every later migration (`gcloud sql backups create --instance=estateos-fdc --project <staging>`);
+  - the no-cost trial refuses backups (checked 2026-12-24), so staging has none: ask the owner before each migration, and only make additive changes;
   - to restore, restore into a **new** instance and compare first.
 - **Shutting staging down:**
   - delete the Scheduler job;

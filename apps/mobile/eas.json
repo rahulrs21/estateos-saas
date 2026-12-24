@@ -12,6 +12,7 @@
     },
     "staging": {
       "distribution": "internal",
+      "environment": "preview",
       "env": { "APP_VARIANT": "staging" }
     },
     "production": {

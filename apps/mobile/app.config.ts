@@ -40,6 +40,18 @@ const VARIANTS = {
 
 type Variant = keyof typeof VARIANTS;
 
+/**
+ * Release builds shrink the Android code (Expo's default). WorkManager, which react-native-maps
+ * brings in, creates these classes by name, and the shrinker removed their constructors: the first
+ * staging build crashed at launch with "Failed to create an instance of class
+ * androidx.work.impl.WorkDatabase" (2026-12-24). Development builds are not shrunk, so only a
+ * staging or production build shows a problem like this.
+ */
+const KEEP_RULES = [
+  "-keep class * extends androidx.room.RoomDatabase { <init>(); }",
+  "-keep class * extends androidx.work.InputMerger { <init>(); }",
+].join("\n");
+
 function variantFrom(value: string | undefined): Variant {
   const variant = value ?? "development";
   if (!(variant in VARIANTS)) throw new Error(`APP_VARIANT must be one of ${Object.keys(VARIANTS).join(", ")}; got "${variant}".`);
@@ -124,7 +136,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // On Android, its Firebase BoM (35.2.0) ships firebase-auth built with Kotlin 2.4, which
       // React Native's default Kotlin 2.2 compiler cannot read. Kotlin 2.3 reads it; Expo then
       // picks KSP 2.3.x by itself.
-      ["expo-build-properties", { ios: { useFrameworks: "dynamic" }, android: { kotlinVersion: "2.3.21" } }],
+      ["expo-build-properties", { ios: { useFrameworks: "dynamic" }, android: { kotlinVersion: "2.3.21", extraProguardRules: KEEP_RULES } }],
       // So the Android build fits EAS's machine: fewer workers, in-process Kotlin, and only the
       // processor types needed (development builds run on real 64-bit phones).
       ["./plugins/with-gradle-memory", { architectures: variant === "development" ? "arm64-v8a" : "armeabi-v7a,arm64-v8a" }],
