@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { useEffect } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -15,9 +16,13 @@ import { ActiveCompanyProvider } from "@/features/company/active-company";
 import { CompanyPicker } from "@/features/company/company-picker";
 import { leadAnimation } from "@/features/leads/lead-transition";
 import { AppLockProvider } from "@/features/lock/app-lock";
+import { clearWidget, WidgetSync } from "@/features/widget/widget-sync";
 import { formSheetOptions, largeTitleOptions, modalOptions, pushOptions, richSheetOptions } from "@/navigation/options";
 import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
+
+/** A link from the app icon or the widget opens its screen over the tabs, so Back leads to Today. */
+export const unstable_settings = { anchor: "(tabs)" };
 
 /**
  * Everything after sign-in. The server decides which companies the person belongs to and which
@@ -38,6 +43,10 @@ function Workspace() {
   const colors = useColors();
   const { signOut } = useSession();
   const me = useMe();
+  const noCompany = me.data !== undefined && !me.data.activeCompany;
+
+  // Removed from the company, or none chosen: its figures leave the home screen too.
+  useEffect(() => { if (noCompany) clearWidget(); }, [noCompany]);
 
   if (me.isPending) return <FullScreenLoader label="Loading your workspace" />;
 
@@ -77,6 +86,7 @@ function Workspace() {
       <ToastProvider>
         <PushProvider companyId={data.activeCompany.id}>
           <CallReturn companyId={data.activeCompany.id} />
+          <WidgetSync />
           <Stack screenOptions={{ contentStyle: { backgroundColor: colors.groupedBackground } }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Today" }} />
             {/* Pushed over the tabs, so the tab bar hides (DESIGN_SPEC.md, section 2). */}

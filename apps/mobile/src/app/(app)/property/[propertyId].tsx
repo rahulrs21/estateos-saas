@@ -16,6 +16,7 @@ import { Text } from "@/components/ui/text";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
 import { askAbout } from "@/features/copilot/ask-subject";
+import { AddPhotosButton } from "@/features/inventory/add-photos";
 import { InventoryPhoto } from "@/features/inventory/inventory-parts";
 import { PropertyLeadsCard } from "@/features/inventory/property-leads-card";
 import { detailRows, placeLine, shareMessage, statusLine } from "@/features/inventory/property-model";
@@ -28,7 +29,8 @@ const PHOTO_HEIGHT = 380;
 /**
  * 10 Property detail in the rich look: the photos run to the top with frosted buttons, a rounded
  * sheet slides over them with the status, price and place, mint fact tiles, and Details and
- * Location cards; a white bottom panel holds Share and Book Viewing. Read-only.
+ * Location cards; a white bottom panel holds Share and Book Viewing. Owners and administrators
+ * can add photos; everything else is read-only.
  */
 export default function PropertyDetailScreen() {
   const colors = useColors();
@@ -121,6 +123,7 @@ export default function PropertyDetailScreen() {
             ))}
           </ScrollView>
           <LinearGradient colors={["rgba(0,0,0,0.35)", "rgba(0,0,0,0)"]} style={[styles.topShade, { height: insets.top + 70 }]} pointerEvents="none" />
+          <AddPhotosButton companyId={company.id} role={company.role} propertyId={property.id} style={styles.addPhotos} />
           {property.photoIds.length > 1 ? (
             <View style={styles.counter} pointerEvents="none">
               <Text variant="caption" weight="600" style={styles.counterText}>{`${photo + 1} / ${property.photoIds.length}`}</Text>
@@ -184,6 +187,7 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   photoArea: { height: PHOTO_HEIGHT },
   counter: { position: "absolute", right: 14, bottom: 40, backgroundColor: "rgba(0,0,0,0.45)", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  addPhotos: { position: "absolute", left: 14, bottom: 40 },
   counterText: { color: "#FFFFFF" },
   buttons: { position: "absolute", left: 16, right: 16, flexDirection: "row", justifyContent: "space-between" },
   body: { paddingTop: 22, paddingHorizontal: space.screen, gap: 14 },

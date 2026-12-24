@@ -20,6 +20,7 @@ import { watchSolidSetting } from "@/theme/glass";
 import { appConfig } from "@/lib/app-config";
 import { reportError, tagCrashReports } from "@/lib/crash-reporting";
 import { applyAppearance, readAppearance } from "@/features/appearance/appearance";
+import { clearWidget } from "@/features/widget/widget-sync";
 
 SplashScreen.preventAutoHideAsync();
 // Light, dark or the phone's setting, and Liquid Glass, as chosen in Account.
@@ -74,6 +75,11 @@ function RootNavigator() {
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
+
+  // Signed out, here or because the session ended: nothing stays on the home screen.
+  useEffect(() => {
+    if (state.status === "signedOut") clearWidget();
+  }, [state.status]);
 
   // The splash screen stays up until Firebase has restored (or ruled out) a sign-in.
   if (!ready) return null;

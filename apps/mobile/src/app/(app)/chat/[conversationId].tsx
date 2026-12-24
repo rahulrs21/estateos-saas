@@ -26,7 +26,9 @@ import { ChatMessage } from "@/features/inbox/chat-message";
 import { chatInitials, formatSize, systemLine, threadRows, type ThreadRow } from "@/features/inbox/chat-model";
 import { blockedReason } from "@/features/inbox/reply-rules";
 import { callUrl } from "@/lib/contact";
-import { kindLabel, openReceivedFile, pickAttachment, type PickedFile } from "@/lib/files";
+import { explainCameraAccess } from "@/lib/camera-access";
+import { attachPhoto, kindLabel, openReceivedFile, pickAttachment, type PickedFile, type PickOutcome } from "@/lib/files";
+import { photosAvailable, takePhoto } from "@/lib/photos";
 import { cardEdge, groundStyle, useColors, useScheme } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
@@ -225,14 +227,27 @@ function ChatComposer({ data, onMore }: { data: MobileConversation; onMore: (act
     send.mutate({ content }, { onSuccess: outcome => { report(outcome); setText(""); }, onError: failed });
   };
 
+  const attached = (outcome: PickOutcome) => {
+    if (!outcome) return;
+    if (!outcome.ok) toast(outcome.message, "error");
+    else setPicked(outcome.picked);
+  };
+
   const attach = async (kind: "media" | "document") => {
     try {
-      const outcome = await pickAttachment(kind);
-      if (!outcome) return;
-      if (!outcome.ok) toast(outcome.message, "error");
-      else setPicked(outcome.picked);
+      attached(await pickAttachment(kind));
     } catch {
       toast("The file could not be read. Try another one.", "error");
+    }
+  };
+
+  const photograph = async () => {
+    try {
+      const outcome = await takePhoto();
+      if (outcome.status === "denied") explainCameraAccess(outcome.settings);
+      else if (outcome.status === "ok" && outcome.photos[0]) attached(attachPhoto(outcome.photos[0]));
+    } catch {
+      toast("The photo could not be used. Try again.", "error");
     }
   };
 
@@ -249,6 +264,7 @@ function ChatComposer({ data, onMore }: { data: MobileConversation; onMore: (act
 
   const more = () => onMore([
     ...(data.composer.media && !picked ? [
+      ...(photosAvailable() ? [{ label: "Take Photo", onPress: () => { void photograph(); } }] : []),
       { label: "Photo or Video", onPress: () => { void attach("media"); } },
       { label: "Document", onPress: () => { void attach("document"); } },
     ] : []),

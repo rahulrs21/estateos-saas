@@ -154,6 +154,23 @@ These reads run as the signed-in member, so the database applies the inbox visib
 
 **iPhones** need an APNs authentication key uploaded to the Firebase project (Apple Developer account, owner action) before FCM can deliver to them.
 
+### Photos
+
+`lib/photos.ts` takes a photo or opens the phone's own picker. Every photo is written again as a JPEG, at most 2560 px on its longest side: that keeps it under WhatsApp's 5 MB, turns iPhone's HEIC into something browsers show, and drops the place where it was taken. The camera permission is asked for on the first Take Photo, never at launch; choosing photos needs none on Android.
+
+- **Chat:** Take Photo under +, only where the conversation accepts media. It is sent like a picked file (`useSendFile`).
+- **Property:** Add Photos, for the roles the server allows to change inventory (`canAddPhotos`, owner and administrator; the server checks again). It uses the web's `POST /api/inventory/media`, one photo at a time. One bad photo does not stop the others; a refusal that would meet every photo does.
+- **Known:** if Android closes EstateOS while the camera is open (little memory), the photo is lost and has to be taken again.
+
+### Shortcuts and widget
+
+Android only so far.
+
+- **Icon shortcuts** (`plugins/with-app-shortcuts.js`): New Lead, Search, Ask AI and Agenda, written into the app at build time as links to its own screens. A signed-out member lands on the welcome screen.
+- **Today widget** (`features/widget/`, `expo-widgets`): the member's task counts from the dashboard Today already loads. Anyone holding the phone can read it, so it shows counts and the company's name, never a customer or a task title; with App Lock on it shows no figures. Signing out, losing the company or switching it clears them. It updates only while the app is open, so it carries the time of its figures. After the phone changes between light and dark, its colours may follow only at the next update.
+- `today-widget.tsx` runs outside the app: its `"widget"` function may use only its arguments and Expo UI components. Changing its look needs no new build; changing its size or name in `app.config.ts` does.
+- `plugins/with-android-widget.js` and `expo.autolinking` in `package.json` keep the widget library out of the iPhone app until there is an iPhone widget.
+
 ## AI Copilot (M6)
 
 - **Where:** "Ask AI" on Home opens the Copilot; the clock icon opens the member's own past conversations (private to them, as on the web), and the pencil starts a new one.

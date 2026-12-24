@@ -1,6 +1,8 @@
 import { MEDIA_LIMITS, whatsappMediaKind, type MediaKind } from "@estateos/shared/inbox";
 import { Directory, File, Paths } from "expo-file-system";
 
+import type { Photo } from "./photos";
+
 /*
  * Files on the phone, through expo-file-system (part of Expo, so in every build): the system file
  * picker for attaching, and the phone's own viewer for opening what customers send. Received
@@ -39,6 +41,12 @@ export async function pickAttachment(kind: keyof typeof ATTACH_TYPES): Promise<P
   const checked = whatsappMediaKind({ mimeType }, file.size);
   if (!checked.ok) return { ok: false, message: checked.message };
   return { ok: true, picked: { file, name: file.name, mimeType, size: file.size, kind: checked.kind } };
+}
+
+/** A photo just taken in the app, checked as a picked file is. */
+export function attachPhoto({ file, name, mimeType, size }: Photo): PickOutcome {
+  const checked = whatsappMediaKind({ mimeType }, size);
+  return checked.ok ? { ok: true, picked: { file, name, mimeType, size, kind: checked.kind } } : { ok: false, message: checked.message };
 }
 
 export const kindLabel = (kind: MediaKind) => MEDIA_LIMITS[kind].label;

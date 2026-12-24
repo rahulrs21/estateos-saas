@@ -61,6 +61,7 @@ export const SYMBOLS = {
   play: { ios: "play.circle.fill", android: "play_circle" },
   doc: { ios: "doc.fill", android: "description" },
   photo: { ios: "photo.fill", android: "image" },
+  camera: { ios: "camera.fill", android: "photo_camera" },
   stop: { ios: "stop.fill", android: "stop" },
   warning: { ios: "exclamationmark.triangle.fill", android: "warning" },
   trash: { ios: "trash", android: "delete" },

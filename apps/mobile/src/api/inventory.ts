@@ -3,18 +3,21 @@ import {
   mobilePropertyDetailSchema,
   propertyLeadsSchema,
   type MobileInventoryList,
+  type MobileCompany,
   type MobileInventoryQuery,
 } from "@estateos/shared/mobile";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { useIdentity, useSession } from "@/auth/session";
-import { SAVES } from "@/lib/haptics";
+import { SAVES, savesWhen } from "@/lib/haptics";
+import type { Photo } from "@/lib/photos";
 
+import { ApiError } from "./client";
 import { inCompany, isLeadId, queryString } from "./leads";
 
 /*
- * Inventory in the active company, read-only (GET /api/mobile/inventory). Keys start with the
+ * Inventory in the active company (GET /api/mobile/inventory), and photos added to a property. Keys start with the
  * company ID, so switching company drops them: [companyId, "inventory", "list", filters] and
  * [companyId, "inventory", "property", propertyId].
  */
@@ -90,6 +93,56 @@ export function usePropertyLeads(companyId: string, propertyId: string, enabled:
     enabled: enabled && isPropertyId(propertyId),
     queryFn: ({ signal }) => api.request(`/api/ai/sales/properties/${propertyId}/leads`, { schema: propertyLeadsSchema, signal }),
     staleTime: 60_000,
+  });
+}
+
+/** Who may add photos to a property; the server decides again (inventory's writeContext). */
+export const canAddPhotos = (role: MobileCompany["role"]) => role === "OWNER" || role === "ADMIN";
+
+export interface PhotosAdded {
+  added: number;
+  failed: number;
+  /** Why the first failure happened, in the server's words. */
+  reason: string | null;
+}
+
+/**
+ * Adds photos to a property through the web's own endpoint (POST /api/inventory/media), one after
+ * the other so a phone connection carries one at a time. One failure does not lose the others,
+ * but a refusal that would meet every photo (no access, offline, signed out) stops the rest.
+ */
+export function useAddPropertyPhotos(companyId: string, propertyId: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: savesWhen<PhotosAdded>(result => result.added > 0),
+    mutationFn: async ({ photos, onProgress }: { photos: readonly Photo[]; onProgress?: (done: number) => void }): Promise<PhotosAdded> => {
+      let added = 0, reason: string | null = null;
+      for (const [index, photo] of photos.entries()) {
+        onProgress?.(index);
+        try {
+          await api.request("/api/inventory/media", {
+            method: "POST",
+            schema: z.object({ id: z.string() }),
+            organizationId: companyId,
+            raw: {
+              bytes: new Uint8Array(await photo.file.arrayBuffer()),
+              contentType: photo.mimeType,
+              headers: { "x-inventory-parent-type": "properties", "x-inventory-parent-id": propertyId, "x-inventory-media-kind": "PROPERTY_PHOTO", "x-file-name": photo.name },
+            },
+          });
+          added += 1;
+        } catch (error) {
+          reason ??= error instanceof ApiError ? error.message : "The photo could not be read.";
+          if (error instanceof ApiError && [0, 401, 403, 404, 409].includes(error.status)) break;
+        }
+      }
+      return { added, failed: photos.length - added, reason };
+    },
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: inventoryKeys.property(companyId, propertyId) }),
+      queryClient.invalidateQueries({ queryKey: [companyId, "inventory", "list"] }),
+    ]),
   });
 }
 

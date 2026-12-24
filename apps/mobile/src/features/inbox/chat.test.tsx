@@ -16,6 +16,7 @@ const mockMarkRead = jest.fn();
 let mockConversation: { data?: MobileConversation; isError: boolean; error: unknown; refetch: jest.Mock };
 let mockMessages: { data?: { pages: { messages: MobileMessage[] }[] }; isPending: boolean; isError: boolean; hasNextPage: boolean; isFetchingNextPage: boolean };
 
+const mockTakePhoto = jest.fn();
 jest.mock("@/auth/session", () => ({ useSession: () => ({ api: {} }) }));
 jest.mock("@/components/ui/toast", () => ({ useToast: () => jest.fn() }));
 jest.mock("expo-router", () => ({
@@ -23,6 +24,7 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ conversationId }),
   useFocusEffect: () => undefined,
 }));
+jest.mock("@/lib/photos", () => ({ photosAvailable: () => true, takePhoto: () => mockTakePhoto() }));
 jest.mock("expo-blur", () => ({ BlurView: () => null }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "AGENT" } }) }));
 jest.mock("@/api/queries", () => ({ useInboxCounts: () => ({ data: { UNREAD: 1 } }) }));
@@ -123,9 +125,20 @@ describe("Chat screen", () => {
     const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
     await renderChat();
     await fireEvent.press(screen.getByRole("button", { name: "Attach" }));
-    expect(sheet.mock.calls[0]?.[0].options).toEqual(["Photo or Video", "Document", "WhatsApp Template", "Conversation Details", "Cancel"]);
-    sheet.mock.calls[0]?.[1](3);
+    expect(sheet.mock.calls[0]?.[0].options).toEqual(["Take Photo", "Photo or Video", "Document", "WhatsApp Template", "Conversation Details", "Cancel"]);
+    sheet.mock.calls[0]?.[1](4);
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/conversation-manage", params: { conversationId } });
+  });
+
+  it("attaches a photo taken in the app, to send with a caption", async () => {
+    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
+    sheet.mockClear();
+    mockTakePhoto.mockResolvedValue({ status: "ok", photos: [{ file: {}, name: "photo-20261215-100000.jpg", mimeType: "image/jpeg", size: 900_000 }] });
+    await renderChat();
+    await fireEvent.press(screen.getByRole("button", { name: "Attach" }));
+    await act(async () => { sheet.mock.calls[0]?.[1](0); });
+    expect(screen.getByText("photo-20261215-100000.jpg")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Caption")).toBeOnTheScreen();
   });
 
   it("explains a closed message box and offers a template", async () => {

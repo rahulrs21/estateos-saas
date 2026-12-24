@@ -52,6 +52,9 @@ const KEEP_RULES = [
   "-keep class * extends androidx.work.InputMerger { <init>(); }",
 ].join("\n");
 
+/** Shown by iPhone when it asks for the microphone; the photo and voice libraries must say the same. */
+const MICROPHONE_REASON = "EstateOS uses the microphone only while you speak a question to the Copilot.";
+
 function variantFrom(value: string | undefined): Variant {
   const variant = value ?? "development";
   if (!(variant in VARIANTS)) throw new Error(`APP_VARIANT must be one of ${Object.keys(VARIANTS).join(", ")}; got "${variant}".`);
@@ -128,9 +131,31 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // background audio and no foreground service, so the phone never records behind the person's back.
       ["react-native-audio-api", {
         iosBackgroundMode: false,
-        iosMicrophonePermission: "EstateOS uses the microphone only while you speak a question to the Copilot.",
+        iosMicrophonePermission: MICROPHONE_REASON,
         androidPermissions: ["android.permission.RECORD_AUDIO"],
         androidForegroundService: false,
+      }],
+      // Photos for chats and properties (docs/MOBILE_APP.md#photos). The camera is asked for when the member
+      // taps Take Photo; choosing photos uses the phone's own picker, which needs no permission on Android.
+      // microphonePermission is never false here: that would take the microphone away from Copilot voice.
+      ["expo-image-picker", {
+        cameraPermission: "EstateOS uses the camera when you take a photo for a chat or a property.",
+        photosPermission: "EstateOS uses the photos you choose for a chat or a property.",
+        microphonePermission: MICROPHONE_REASON,
+      }],
+      // Touch and hold the app icon (docs/MOBILE_APP.md#shortcuts-and-widget).
+      "./plugins/with-app-shortcuts",
+      // The Today widget: figures and shortcuts, never a customer's name.
+      ["./plugins/with-android-widget", {
+        widgets: [{
+          name: "TodayWidget",
+          displayName: "Today",
+          description: "Your overdue and due tasks, with New Lead and Ask AI one tap away.",
+          ios: null,
+          // No initialLayout: expo-widgets 58.0.35 fails to build it ("__d is not defined"). Without it,
+          // only a widget added before the app was ever opened lacks its look, until the first opening.
+          android: { minWidth: 250, minHeight: 110, targetCellWidth: 4, targetCellHeight: 2, resizeMode: "both" },
+        }],
       }],
       // React Native Firebase v27 needs dynamic frameworks on iOS (static ones fail to build).
       // On Android, its Firebase BoM (35.2.0) ships firebase-auth built with Kotlin 2.4, which
