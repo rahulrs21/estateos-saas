@@ -44,7 +44,8 @@ export default function ReportsScreen() {
 
   const report = view === "leads" ? leads.data : calls.data;
   const companyWide = view === "leads" ? leads.data?.scope === "COMPANY" : calls.data?.companyWide;
-  const whose = companyWide ? "Whole company" : view === "leads" ? "Leads assigned to you" : "Your calls and meetings";
+  const agentName = view === "leads" ? options?.agents.find(agent => agent.id === leadFilters.agent)?.label : agents.find(agent => agent.id === callFilters.agent)?.name;
+  const whose = companyWide ? agentName ?? "Whole company" : view === "leads" ? "Leads assigned to you" : "Your calls and meetings";
   const choices = (list: { id: string; label: string }[]) => list.map(item => ({ value: item.id, label: item.label }));
   const changeLeads = (next: Partial<LeadReportFilters>) => setLeadFilters(current => ({ ...current, ...next }));
 

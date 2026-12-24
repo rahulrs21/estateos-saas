@@ -254,6 +254,14 @@ View only (`src/modules/mobile/reports.ts`, `server/reports.ts`). The figures an
 
 Periods are Dubai calendar days (`reportDates()`). Money arrives as text in its own currency and is never converted; a cost across two currencies is left out.
 
+### Team
+
+For owners and administrators; the server refuses everyone else, and the app does not ask.
+
+- `GET /api/mobile/team?view=members|invitations&search=&status=&page=`: the web's own lists (`getTeamPage()`, 25 a page). Each row says what this member may do (`canManage`, `canRenew`, `canReinvite`); `tests/mobile-team.test.ts` compares that with the server's permission rules for every pair of roles.
+- Changes use the web's routes: `POST /api/team/invitations`, `/api/team/invitations/{reissue,revoke,reinvite}`, `PATCH /api/team/members/role`, `POST /api/team/members/suspend`. The server checks every rule again.
+- An invitation link is a secret. The app keeps it only while its question is open and passes it to the phone's share sheet when the member asks. Invitations are accepted on the website.
+
 ### Motion
 
 The design asks for no unnecessary animation. Press feedback: rows highlight with `rowPressed` and buttons dim to 70% (`PRESSED_OPACITY`). Native navigation, sheets and controls keep the platform's own motion. `src/lib/motion.ts` and `src/design/motion.tsx` remain for the screens not yet restyled. Everything respects Reduce Motion, and iPhones run animations at 120 fps (`CADisableMinimumFrameDurationOnPhone`).

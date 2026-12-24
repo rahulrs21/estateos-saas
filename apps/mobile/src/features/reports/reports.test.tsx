@@ -104,6 +104,7 @@ describe("Reports", () => {
     await fireEvent.press(screen.getByRole("button", { name: /^Period/ }));
     await fireEvent.press(screen.getByRole("menuitem", { name: "Last 12 months" }));
     expect(last("leads")?.[0]).toEqual({ period: "1y", agent: "m2", source: null, stage: null });
+    expect(screen.getByText(/ · Omar$/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: /^Agent/ }));
     await fireEvent.press(screen.getByRole("menuitem", { name: "All agents" }));
     expect(last("leads")?.[0]).toMatchObject({ agent: null });

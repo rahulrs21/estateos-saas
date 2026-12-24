@@ -1,4 +1,4 @@
-import { companyRoleLabels, seesApprovals, seesCampaigns } from "@estateos/shared/mobile";
+import { companyRoleLabels, managesTeam, seesApprovals, seesCampaigns } from "@estateos/shared/mobile";
 import Constants from "expo-constants";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -120,6 +120,7 @@ export default function AccountScreen() {
             {decides ? <CardRow symbol="shield" title="Approvals" value={approvals == null ? null : approvals ? `${approvals} waiting` : "None waiting"} onPress={() => router.push("/approvals")} /> : null}
             <CardRow symbol="chart" title="Reports" onPress={() => router.push("/reports")} />
             {seesCampaigns(company.role) ? <CardRow symbol="flag" title="Marketing" onPress={() => router.push("/marketing")} /> : null}
+            {managesTeam(company.role) ? <CardRow symbol="people" title="Team" onPress={() => router.push("/team")} /> : null}
             <CardRow symbol="bell" title="Notifications" onPress={() => router.push("/notifications")} />
           </FormCard>
 

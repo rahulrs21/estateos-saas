@@ -115,6 +115,7 @@ function Workspace() {
             {/* Reports and campaigns (Phase 5), view only. */}
             <Stack.Screen name="reports" options={{ ...pushOptions(colors), title: "Reports", headerShown: false }} />
             <Stack.Screen name="marketing" options={{ ...pushOptions(colors), title: "Marketing", headerShown: false }} />
+            <Stack.Screen name="team" options={{ ...pushOptions(colors), title: "Team", headerShown: false }} />
             <Stack.Screen name="campaign" options={{ ...pushOptions(colors), title: "Campaign", headerShown: false }} />
             <Stack.Screen name="meeting/[meetingId]" options={{ ...pushOptions(colors), title: "Meeting", headerShown: false }} />
             <Stack.Screen name="projects" options={{ ...pushOptions(colors), title: "Projects", headerShown: false }} />
@@ -187,6 +188,7 @@ function Workspace() {
             <Stack.Screen name="call-edit" options={richSheetOptions(colors, "Edit Call")} />
             <Stack.Screen name="meeting-form" options={richSheetOptions(colors, "Meeting")} />
             <Stack.Screen name="approval-reject" options={richSheetOptions(colors, "Reject Request")} />
+            <Stack.Screen name="team-invite" options={richSheetOptions(colors, "Invite")} />
             <Stack.Screen name="meeting-held" options={richSheetOptions(colors, "Mark as Held")} />
           </Stack>
         </PushProvider>
