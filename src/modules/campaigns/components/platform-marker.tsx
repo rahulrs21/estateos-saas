@@ -1,10 +1,6 @@
 import { cn } from "@/lib/utils";
-import { CAMPAIGN_PLATFORMS, type CampaignPlatform } from "../model";
+import { CAMPAIGN_PLATFORMS, PLATFORM_SHORT_LABELS, type CampaignPlatform } from "../model";
 
-/** Short platform names for markers and filters (the long names stay in campaign details). */
-export const PLATFORM_SHORT_LABELS: Record<CampaignPlatform, string> = {
-  meta: "Meta", google: "Google", tiktok: "TikTok", snapchat: "Snapchat", linkedin: "LinkedIn", portal: "Property portal", other: "Other",
-};
 const TONES: Record<CampaignPlatform, string> = {
   meta: "bg-blue-500", google: "bg-amber-500", tiktok: "bg-zinc-800 dark:bg-zinc-200", snapchat: "bg-yellow-400", linkedin: "bg-sky-600", portal: "bg-violet-500", other: "bg-muted-foreground",
 };

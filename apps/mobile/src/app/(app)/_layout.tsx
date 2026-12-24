@@ -112,6 +112,10 @@ function Workspace() {
             <Stack.Screen name="call/[callId]" options={{ ...pushOptions(colors), title: "Call", headerShown: false }} />
             <Stack.Screen name="meetings" options={{ ...pushOptions(colors), title: "Meetings", headerShown: false }} />
             <Stack.Screen name="approvals" options={{ ...pushOptions(colors), title: "Approvals", headerShown: false }} />
+            {/* Reports and campaigns (Phase 5), view only. */}
+            <Stack.Screen name="reports" options={{ ...pushOptions(colors), title: "Reports", headerShown: false }} />
+            <Stack.Screen name="marketing" options={{ ...pushOptions(colors), title: "Marketing", headerShown: false }} />
+            <Stack.Screen name="campaign" options={{ ...pushOptions(colors), title: "Campaign", headerShown: false }} />
             <Stack.Screen name="meeting/[meetingId]" options={{ ...pushOptions(colors), title: "Meeting", headerShown: false }} />
             <Stack.Screen name="projects" options={{ ...pushOptions(colors), title: "Projects", headerShown: false }} />
             <Stack.Screen name="email/[conversationId]/[messageId]" options={{ ...pushOptions(colors), title: "Email", headerShown: false }} />

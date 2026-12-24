@@ -33,7 +33,7 @@ export function spendLabel(spend: Array<{ currency: string; amountMinor: number 
 /** Cost per lead as "AED 250", when the spend is in one currency and there are leads. */
 export function costPerLeadLabel(row: CampaignReportRow) {
   if (!row.spend || row.spend.length !== 1 || row.leads === 0) return "";
-  const [{ currency, amountMinor }] = row.spend;
+  const { currency, amountMinor } = row.spend[0]!;
   return `${currency} ${(Math.round(amountMinor / row.leads) / 100).toLocaleString("en-GB", { maximumFractionDigits: 2 })}`;
 }
 

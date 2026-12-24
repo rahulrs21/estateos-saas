@@ -14,6 +14,10 @@ export type CampaignPlatform = (typeof CAMPAIGN_PLATFORMS)[number];
 export const CAMPAIGN_PLATFORM_LABELS: Record<CampaignPlatform, string> = {
   meta: "Meta (Facebook, Instagram)", google: "Google", tiktok: "TikTok", snapchat: "Snapchat", linkedin: "LinkedIn", portal: "Property portal", other: "Other",
 };
+/** Short platform names for markers and filters (the long names stay in campaign details). */
+export const PLATFORM_SHORT_LABELS: Record<CampaignPlatform, string> = {
+  meta: "Meta", google: "Google", tiktok: "TikTok", snapchat: "Snapchat", linkedin: "LinkedIn", portal: "Property portal", other: "Other",
+};
 /** The largest amount accepted: 10 billion in major units. */
 export const MAX_MINOR = 1_000_000_000_000;
 /** The longest period one spend entry may cover. */
@@ -153,6 +157,6 @@ export function campaignTotals(rows: CampaignRow[]): CampaignFigures {
 /** Cost per lead, qualified lead and won lead, when the spend is in one currency (null otherwise or with no count). */
 export function costs(figures: CampaignFigures) {
   if (figures.spend.length !== 1) return { currency: null, perLead: null, perQualified: null, perWon: null };
-  const [{ currency: currencyCode, amountMinor }] = figures.spend;
+  const { currency: currencyCode, amountMinor } = figures.spend[0]!;
   return { currency: currencyCode, perLead: costPer(amountMinor, figures.leads), perQualified: costPer(amountMinor, figures.qualified), perWon: costPer(amountMinor, figures.won) };
 }

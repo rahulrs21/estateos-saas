@@ -244,6 +244,16 @@ The owner's new design replaces the earlier UI completely. Its source of truth i
 
 Both are built from the web's own inventory reads (`src/modules/inventory/server`), so tenant scope and role rules are unchanged; managers are refused, as on the web. `src/modules/mobile/inventory.ts` holds the schemas the app parses, shared through `@estateos/shared/mobile`. Unknown query parameters are refused, so a client cannot name an organization. Internal notes, raw coordinates and Google place IDs never leave the server. The location is the web's mode-aware display location: exact for owners and admins or when the property shows it exactly, an area when approximate, and nothing when hidden. Photos load from the existing `/api/inventory/media/[id]/content` with the bearer token. Tests: `tests/mobile-inventory.test.ts`.
 
+### Reports and Marketing
+
+View only (`src/modules/mobile/reports.ts`, `server/reports.ts`). The figures and who may see them are the web's own; the phone's shapes only leave out what it does not show.
+
+- `GET /api/mobile/reports/leads?from=&to=&assignedMembershipId=&sourceId=&pipelineStageId=`: the lead report, from `getLeadAnalytics()`. Owners and administrators see the company, everyone else the leads assigned to them. Spend is there only when the web shows it (owners and administrators, no filters).
+- `GET /api/communications/reports`: calls and meetings, the web's own endpoint. At most 92 days, so the app offers no year there.
+- `GET /api/mobile/campaigns?from=&to=&status=&platform=` and `GET /api/mobile/campaigns/detail?key=&from=&to=`: from `getCampaignsPage()` and `getCampaignPage()`, for owners, administrators and managers. Ad platform IDs are not sent.
+
+Periods are Dubai calendar days (`reportDates()`). Money arrives as text in its own currency and is never converted; a cost across two currencies is left out.
+
 ### Motion
 
 The design asks for no unnecessary animation. Press feedback: rows highlight with `rowPressed` and buttons dim to 70% (`PRESSED_OPACITY`). Native navigation, sheets and controls keep the platform's own motion. `src/lib/motion.ts` and `src/design/motion.tsx` remain for the screens not yet restyled. Everything respects Reduce Motion, and iPhones run animations at 120 fps (`CADisableMinimumFrameDurationOnPhone`).

@@ -2,8 +2,7 @@
 
 import { useRef } from "react";
 import { cn } from "@/lib/utils";
-import { CAMPAIGN_PLATFORMS, CAMPAIGN_STATUSES, CAMPAIGN_STATUS_LABELS } from "../model";
-import { PLATFORM_SHORT_LABELS } from "./platform-marker";
+import { CAMPAIGN_PLATFORMS, CAMPAIGN_STATUSES, CAMPAIGN_STATUS_LABELS, PLATFORM_SHORT_LABELS } from "../model";
 
 /*
  * The Marketing page's period and filters: quick ranges, the dates, and (on the list) status and platform. Every
