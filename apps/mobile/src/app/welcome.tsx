@@ -236,9 +236,9 @@ function LiveStack({ look }: { look: Look }) {
       >
         <View style={[styles.liveIcon, { backgroundColor: `${item.tint}24` }]}><Glyph name={item.symbol} size={20} color={item.tint} /></View>
         <View style={styles.flex}>
-          <Text variant="caption" weight="600" style={{ color: look.muted }} numberOfLines={1}>{`${item.kicker} · now`}</Text>
-          <Text variant="headline" weight="700" style={{ color: look.ink }} numberOfLines={1}>{item.title}</Text>
-          <Text variant="footnote" style={{ color: look.muted }} numberOfLines={1}>{item.detail}</Text>
+          <Text variant="caption" weight="600" maxFontSizeMultiplier={1.2} style={{ color: look.muted }} numberOfLines={1}>{`${item.kicker} · now`}</Text>
+          <Text variant="headline" weight="700" maxFontSizeMultiplier={1.2} style={{ color: look.ink }} numberOfLines={1}>{item.title}</Text>
+          <Text variant="footnote" maxFontSizeMultiplier={1.2} style={{ color: look.muted }} numberOfLines={1}>{item.detail}</Text>
         </View>
       </Animated.View>
     </View>
@@ -332,7 +332,7 @@ const styles = StyleSheet.create({
   chip: { borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 8 },
   actions: { gap: 8, paddingHorizontal: 24, paddingTop: 10 },
   primaryShadow: { borderRadius: 28, shadowColor: "#05493D", shadowOpacity: 0.3, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
-  primary: { height: 56, borderRadius: 28, overflow: "hidden", flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  primary: { minHeight: 56, borderRadius: 28, overflow: "hidden", flexDirection: "row", alignItems: "center", justifyContent: "center" },
   shine: { position: "absolute", top: -10, bottom: -10, width: 70 },
   primaryArrow: { position: "absolute", right: 8, width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   link: { minHeight: 44, alignItems: "center", justifyContent: "center" },

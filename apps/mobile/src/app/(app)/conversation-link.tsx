@@ -15,6 +15,7 @@ import { StageLabel } from "@/components/ui/stage-label";
 import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
 import { leadRowInitials } from "@/features/leads/leads-model";
+import { uniqueById } from "@/lib/unique";
 import { useColors } from "@/theme";
 
 const close = () => router.back();
@@ -54,7 +55,7 @@ function LinkSearch({ data }: { data: MobileConversation }) {
   const filters = useMemo(() => ({ ...NO_LEAD_FILTERS, search }), [search]);
   const leads = useLeadList(data.companyId, filters);
   const link = useLinkConversation(data.companyId, conversation.id);
-  const rows = leads.data?.pages.flatMap(page => page.leads) ?? [];
+  const rows = uniqueById(leads.data?.pages.flatMap(page => page.leads) ?? []);
 
   function choose(lead: MobileLeadSummary) {
     if (link.isPending) return;

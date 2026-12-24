@@ -68,5 +68,5 @@ const styles = StyleSheet.create({
   preview: { lineHeight: 20 },
   bottom: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 2 },
   channel: { borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3 },
-  count: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
+  count: { minWidth: 22, minHeight: 22, paddingVertical: 2, borderRadius: 11, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
 });

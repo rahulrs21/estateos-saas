@@ -277,6 +277,14 @@ describe("Lead detail screen", () => {
     alert.mockRestore();
   });
 
+  it("says a lead given to someone else is unavailable, with nothing to retry or ask about", async () => {
+    mockDetail = { data: undefined, isError: true, error: new ApiError(403, "FORBIDDEN", "You do not have permission to access this company data."), refetch: jest.fn() };
+    await render(<Screen />);
+    expect(screen.getByText("This lead is unavailable")).toBeOnTheScreen();
+    expect(screen.queryByText("Try Again")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ask AI/ })).toBeNull();
+  });
+
   it("offers a retry when the lead does not load", async () => {
     mockDetail = { data: undefined, isError: true, error: new Error("offline"), refetch: jest.fn() };
     await render(<Screen />);

@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, type ReactNode } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { MAX_TEXT_SCALE } from "@/lib/text-scale";
 import { useColors, useGlass, useScheme } from "@/theme";
 import { controlRim, inputText, size } from "@/theme/tokens";
 
@@ -110,6 +111,7 @@ export function HeroSearch({ value, onChangeText, placeholder, accessibilityLabe
     <View style={[styles.search, { backgroundColor: dark ? "rgba(255,255,255,0.14)" : glass ? "rgba(255,255,255,0.82)" : "#FFFFFF" }, glass ? controlRim : null]}>
       <Glyph name="search" size={17} color={dark ? colors.onHeroMuted : colors.secondaryLabel} weight="medium" />
       <TextInput
+        maxFontSizeMultiplier={MAX_TEXT_SCALE}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
@@ -142,6 +144,6 @@ const styles = StyleSheet.create({
   group: { flexDirection: "row", borderRadius: size.touch / 2 },
   drawn: { backgroundColor: "rgba(255,255,255,0.20)" },
   button: { width: size.touch, height: size.touch, borderRadius: size.touch / 2, alignItems: "center", justifyContent: "center" },
-  search: { height: 46, borderRadius: 23, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16 },
+  search: { minHeight: 46, borderRadius: 23, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 4 },
   input: { flex: 1, minWidth: 0, paddingVertical: 0 },
 });

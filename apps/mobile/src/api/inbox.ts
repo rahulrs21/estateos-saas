@@ -46,6 +46,13 @@ export interface InboxFilters {
 export const LIST_REFRESH_MS = 30_000;
 export const THREAD_REFRESH_MS = 10_000;
 
+/**
+ * How long to wait before refreshing a list again. A refresh asks for every page loaded so far, so
+ * the wait grows with them: someone reading far back does not multiply the requests, six times the wait at
+ * most (a push notification still announces a new message at once).
+ */
+export const refreshAfter = (everyMs: number, pagesLoaded: number) => everyMs * Math.min(Math.max(pagesLoaded, 1), 6);
+
 export const inboxKeys = {
   all: (companyId: string) => [companyId, "inbox"] as const,
   list: (companyId: string, filters: InboxFilters) => [companyId, "inbox", "list", filters] as const,
@@ -121,7 +128,7 @@ export function useInboxList(companyId: string, filters: InboxFilters) {
       inCompany(await api.request(inboxListPath(filters, pageParam, includeSimulated()), { schema: mobileInboxListSchema, signal }), companyId, queryClient, uid),
     getNextPageParam: (last: MobileInboxList) => last.nextCursor,
     placeholderData: keepPreviousData,
-    refetchInterval: focused ? LIST_REFRESH_MS : false,
+    refetchInterval: query => (focused ? refreshAfter(LIST_REFRESH_MS, query.state.data?.pages.length ?? 1) : false),
   });
 }
 
@@ -150,7 +157,7 @@ export function useMessages(companyId: string, id: string) {
     queryFn: ({ pageParam, signal }) =>
       api.request(`/api/mobile/inbox/${id}/messages${pageParam ? `?${queryString({ cursor: pageParam })}` : ""}`, { schema: mobileMessagesSchema, signal }),
     getNextPageParam: (page: MobileMessages) => page.earlierCursor,
-    refetchInterval: focused ? THREAD_REFRESH_MS : false,
+    refetchInterval: query => (focused ? refreshAfter(THREAD_REFRESH_MS, query.state.data?.pages.length ?? 1) : false),
   });
 }
 

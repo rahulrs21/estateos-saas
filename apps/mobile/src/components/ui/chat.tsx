@@ -2,6 +2,7 @@ import type { ImageSource } from "expo-image";
 import type { ComponentRef, Ref } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
+import { MAX_TEXT_SCALE } from "@/lib/text-scale";
 import { cardEdge, useColors, useScheme } from "@/theme";
 import { PRESSED_OPACITY, hairline, radius, inputText } from "@/theme/tokens";
 
@@ -155,6 +156,7 @@ export function Composer({ value, onChangeText, placeholder, accessibilityLabel,
   const canSend = (sendEnabled ?? value.trim().length > 0) && !sending;
   const input = (
     <TextInput
+      maxFontSizeMultiplier={MAX_TEXT_SCALE}
       ref={inputRef}
       value={value}
       onChangeText={onChangeText}
@@ -231,10 +233,10 @@ const styles = StyleSheet.create({
   card: { alignSelf: "flex-end", width: 230, borderRadius: radius.bubble, borderCurve: "continuous", overflow: "hidden", borderWidth: hairline },
   cardText: { paddingTop: 8, paddingHorizontal: 12, paddingBottom: 10 },
   repliesLabel: { flexDirection: "row", alignItems: "center", gap: 5, paddingLeft: 4 },
-  replyChip: { height: 40, borderRadius: 20, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  replyChip: { minHeight: 40, paddingVertical: 6, borderRadius: 20, paddingHorizontal: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   shrink: { flexShrink: 1 },
-  suggestion: { height: 36, borderRadius: 18, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", flexShrink: 0 },
-  input: { flex: 1, minWidth: 0, paddingTop: 7, paddingBottom: 7, maxHeight: 120 },
+  suggestion: { minHeight: 36, paddingVertical: 6, borderRadius: 18, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  input: { flex: 1, minWidth: 0, paddingTop: 7, paddingBottom: 7, maxHeight: 160 },
   iconButton: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
   aiBox: { flexDirection: "row", alignItems: "flex-end", gap: 6, borderRadius: 26, borderCurve: "continuous", paddingVertical: 6, paddingRight: 6, paddingLeft: 18 },
   chatRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },

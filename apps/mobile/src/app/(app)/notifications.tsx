@@ -5,7 +5,7 @@ import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
-import { useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications } from "@/api/notifications";
+import { NOTIFICATIONS_SHOWN, useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications } from "@/api/notifications";
 import { Glyph, type SymbolName } from "@/components/ui/glyph";
 import { HeroButton, HeroHeader } from "@/components/ui/hero-header";
 import { PressScale } from "@/components/ui/press-scale";
@@ -14,6 +14,7 @@ import { Text } from "@/components/ui/text";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
 import { compactTime } from "@/lib/dates";
+import { useLargeText } from "@/lib/text-scale";
 import { cardEdge, groundStyle, useColors, useScheme } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
@@ -30,6 +31,7 @@ const KIND: Record<NotificationType, SymbolName> = {
 /** The web bell's notifications on the phone: unread first in look, newest first in order. Tapping one reads it and opens what it is about. */
 export default function NotificationsScreen() {
   const colors = useColors();
+  const large = useLargeText();
   const dark = useScheme() === "dark";
   const insets = useSafeAreaInsets();
   const { company } = useActiveCompany();
@@ -81,6 +83,9 @@ export default function NotificationsScreen() {
                 <Text variant="subhead" color="secondaryLabel" style={styles.center}>Lead assignments, approvals and inbox updates appear here.</Text>
               </View>
             )}
+            ListFooterComponent={list.data.notifications.length >= NOTIFICATIONS_SHOWN
+              ? <Text variant="footnote" color="secondaryLabel" style={styles.center}>{`The latest ${NOTIFICATIONS_SHOWN} notifications are shown.`}</Text>
+              : undefined}
             renderItem={({ item }) => {
               const fresh = !item.readAt;
               return (
@@ -93,11 +98,11 @@ export default function NotificationsScreen() {
                 >
                   <View style={[styles.icon, { backgroundColor: colors.circleFill }]}><Glyph name={KIND[item.type]} size={18} color={colors.tint} /></View>
                   <View style={styles.body}>
-                    <View style={styles.line}>
-                      <Text variant="headline" weight={fresh ? "700" : "600"} numberOfLines={2} style={styles.title}>{item.title}</Text>
+                    <View style={large ? null : styles.line}>
+                      <Text variant="headline" weight={fresh ? "700" : "600"} numberOfLines={large ? 4 : 2} style={large ? null : styles.title}>{item.title}</Text>
                       <Text variant="caption" color={fresh ? "tint" : "secondaryLabel"}>{compactTime(item.createdAt, now)}</Text>
                     </View>
-                    {item.body ? <Text variant="footnote" color="secondaryLabel" numberOfLines={2}>{item.body}</Text> : null}
+                    {item.body ? <Text variant="footnote" color="secondaryLabel" numberOfLines={large ? 4 : 2}>{item.body}</Text> : null}
                   </View>
                   {fresh ? <View style={[styles.dot, { backgroundColor: colors.tint }]} /> : null}
                 </PressScale>

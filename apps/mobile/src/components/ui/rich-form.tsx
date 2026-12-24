@@ -8,6 +8,7 @@ import { HeroButton } from "./hero-header";
 import { PressScale } from "./press-scale";
 import { Text } from "./text";
 import { Toggle } from "./toggle";
+import { MAX_TEXT_SCALE, useLargeText } from "@/lib/text-scale";
 import { cardEdge, useColors, useGlass, useScheme } from "@/theme";
 import { controlRim, PRESSED_OPACITY, radius, inputText } from "@/theme/tokens";
 
@@ -73,6 +74,7 @@ export function FieldBox({ label, invalid = false, error, leading, password = fa
       <View style={[styles.box, props.multiline ? styles.multiBox : null, { backgroundColor: colors.inset, borderColor: invalid || error ? colors.destructive : "transparent" }]}>
         {leading}
         <TextInput
+          maxFontSizeMultiplier={MAX_TEXT_SCALE}
           {...props}
           ref={ref}
           onFocus={event => { setFocused(true); props.onFocus?.(event); }}
@@ -168,7 +170,7 @@ export function ChoicePills<T extends string>({ label, options, value, onChange 
             onPress={() => onChange(option.value)}
             style={[styles.pill, selected && !glass ? { backgroundColor: colors.tint } : null]}
           >
-            <Text variant="subhead" weight="600" style={{ color: selected ? colors.onTint : colors.label }}>{option.label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} variant="subhead" weight="600" style={{ color: selected ? colors.onTint : colors.label }}>{option.label}</Text>
           </Pressable>
         );
       })}
@@ -249,11 +251,22 @@ export function CardRow({ title, symbol, value, valueLines = 1, onPress, accessi
   tone?: "label" | "tint" | "destructive";
 }) {
   const colors = useColors();
+  const large = useLargeText();
   const content = (
     <>
       {symbol ? <View style={[styles.rowIcon, { backgroundColor: colors.circleFill }]}><Glyph name={symbol} size={15} color={colors.tint} /></View> : null}
-      <Text variant="body" color={tone} numberOfLines={1} style={styles.grow}>{title}</Text>
-      {value ? <Text variant="body" color="secondaryLabel" numberOfLines={valueLines} style={[styles.value, valueLines > 1 ? styles.longValue : null]}>{value}</Text> : null}
+      {large ? (
+        // Side by side, large text would cut both off; the value goes under the title.
+        <View style={[styles.grow, styles.stacked]}>
+          <Text variant="body" color={tone}>{title}</Text>
+          {value ? <Text variant="body" color="secondaryLabel">{value}</Text> : null}
+        </View>
+      ) : (
+        <>
+          <Text variant="body" color={tone} numberOfLines={1} style={styles.grow}>{title}</Text>
+          {value ? <Text variant="body" color="secondaryLabel" numberOfLines={valueLines} style={[styles.value, valueLines > 1 ? styles.longValue : null]}>{value}</Text> : null}
+        </>
+      )}
       {onPress ? <Glyph name="chevronRight" size={12} color={colors.chevron} weight="semibold" /> : null}
     </>
   );
@@ -311,6 +324,7 @@ const styles = StyleSheet.create({
   cardRow: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },
   rowIcon: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
   grow: { flex: 1, minWidth: 0 },
+  stacked: { paddingVertical: 6 },
   value: { flexShrink: 1, maxWidth: "55%", textAlign: "right" },
   longValue: { flexShrink: 0, maxWidth: "70%", textAlign: "right" },
   disabled: { opacity: 0.45 },

@@ -3,6 +3,7 @@ import { type TextStyle, type StyleProp } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 
 import { Text } from "@/components/ui/text";
+import type { TypeStyle } from "@/theme/tokens";
 
 /** ease-out-cubic: quick at first, settling gently on the value. */
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
@@ -18,9 +19,11 @@ export function countAt(from: number, to: number, t: number): number {
  * refresh (from the old one, never from zero again). With Reduce Motion it shows the value at once.
  * Screen readers read the final value only.
  */
-export function CountUp({ value, durationMs = 900, style, format = n => n.toLocaleString("en-GB") }: {
+export function CountUp({ value, durationMs = 900, variant, style, format = n => n.toLocaleString("en-GB") }: {
   value: number;
   durationMs?: number;
+  /** The type style, for how far it grows with the phone's text size. */
+  variant?: TypeStyle;
   style?: StyleProp<TextStyle>;
   format?: (value: number) => string;
 }) {
@@ -43,5 +46,5 @@ export function CountUp({ value, durationMs = 900, style, format = n => n.toLoca
     return () => { cancelAnimationFrame(frame); from.current = value; };
   }, [value, durationMs, reduceMotion]);
 
-  return <Text style={style} accessibilityLabel={format(value)}>{format(reduceMotion ? value : shown)}</Text>;
+  return <Text variant={variant} style={style} accessibilityLabel={format(value)}>{format(reduceMotion ? value : shown)}</Text>;
 }

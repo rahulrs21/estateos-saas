@@ -4,6 +4,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion } from "react-native-reanimated";
 
 import { registerDialog, type Answer, type Question } from "@/lib/ask";
+import { useLargeText } from "@/lib/text-scale";
 import { useColors, useGlassPane } from "@/theme";
 import { controlRim } from "@/theme/tokens";
 
@@ -37,7 +38,8 @@ function GlassDialog({ question, closing, onClose, onGone }: { question: Questio
   // While a slide's work runs there is no way out: it cannot be taken back.
   const [working, setWorking] = useState(false);
   const { title, message, answers } = question;
-  const stacked = answers.length > 2 || answers.some(answer => answer.slide);
+  const large = useLargeText();
+  const stacked = large || answers.length > 2 || answers.some(answer => answer.slide);
   const wayOut = answers.find(answer => answer.style === "cancel") ?? (answers.length === 1 ? answers[0] : undefined);
   const answered = (answer: Answer | undefined) => {
     if (closing || working) return;

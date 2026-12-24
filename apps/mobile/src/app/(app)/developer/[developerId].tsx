@@ -3,11 +3,9 @@ import { useState } from "react";
 import { Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ApiError } from "@/api/client";
 import { useDeveloper } from "@/api/projects";
-import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroHeader } from "@/components/ui/hero-header";
-import { ListRow } from "@/components/ui/list-row";
+import { LoadProblem } from "@/components/ui/load-problem";
 import { Text } from "@/components/ui/text";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
@@ -51,9 +49,7 @@ export default function DeveloperScreen() {
         <HeroHeader title="Developer" onBack={() => router.back()} />
         <View style={detail.isError ? styles.state : styles.loadingArea}>
           {detail.isError ? (
-            <GroupedSection footer={detail.error instanceof ApiError ? detail.error.message : "This developer did not load."}>
-              <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void detail.refetch(); }} />
-            </GroupedSection>
+            <LoadProblem record="developer" error={detail.error} onRetry={() => { void detail.refetch(); }} />
           ) : <DetailSkeleton label="Loading the developer" />}
         </View>
       </View>

@@ -105,7 +105,7 @@ function Entry({ label, at, offset, flat, onPress }: { label: string; at: number
   return (
     <Pressable onPress={onPress} importantForAccessibility="no" accessible={false}>
       <Animated.View style={[styles.entry, style]}>
-        <Text variant="body" weight="600" numberOfLines={1}>{label}</Text>
+        <Text variant="body" weight="600" numberOfLines={1} maxFontSizeMultiplier={1.4} adjustsFontSizeToFit minimumFontScale={0.5}>{label}</Text>
       </Animated.View>
     </Pressable>
   );

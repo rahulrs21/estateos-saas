@@ -1,6 +1,6 @@
 import type { MobileConversation, MobileConversationSummary } from "@estateos/shared/mobile";
 
-import { inboxListPath } from "@/api/inbox";
+import { inboxListPath, refreshAfter, THREAD_REFRESH_MS } from "@/api/inbox";
 import { cacheFileName } from "@/lib/files";
 
 import { blockedReason } from "./reply-rules";
@@ -50,5 +50,11 @@ describe("received files", () => {
     expect(cacheFileName("a1b2-c3", "Floor plan.PDF")).toBe("a1b2-c3.pdf");
     expect(cacheFileName("../../etc", "passwd")).toBe("etc");
     expect(cacheFileName("x", "no-extension")).toBe("x");
+  });
+});
+
+describe("Refreshing a list", () => {
+  it("waits longer the more pages are loaded, since each refresh asks for all of them", () => {
+    expect([0, 1, 2, 6, 40].map(pages => refreshAfter(THREAD_REFRESH_MS, pages))).toEqual([10_000, 10_000, 20_000, 60_000, 60_000]);
   });
 });

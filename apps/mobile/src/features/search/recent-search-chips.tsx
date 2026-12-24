@@ -42,6 +42,6 @@ const styles = StyleSheet.create({
   wrap: { gap: 10, paddingBottom: 14 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4 },
   row: { gap: 8 },
-  chip: { flexDirection: "row", alignItems: "center", gap: 6, height: 38, borderRadius: 19, paddingHorizontal: 14 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 38, paddingVertical: 4, borderRadius: 19, paddingHorizontal: 14 },
   term: { maxWidth: 180 },
 });

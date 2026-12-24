@@ -21,7 +21,7 @@ import { TintedButton } from "@/components/ui/buttons";
 import { useActiveCompany } from "@/features/company/active-company";
 import { RecentSearchChips } from "@/features/search/recent-search-chips";
 import { useRecentSearches } from "@/features/search/recent-searches";
-import { inventoryFilters, inventoryListItems, STATUS_CHOICES, type InventoryListItem, type StatusChoice } from "@/features/inventory/inventory-model";
+import { emptyInventory, INVENTORY_CLOSED, inventoryFilters, inventoryListItems, isForbidden, STATUS_CHOICES, type InventoryListItem, type StatusChoice } from "@/features/inventory/inventory-model";
 import { InventoryHero, InventoryRow } from "@/features/inventory/inventory-parts";
 import { inventoryQuickActions } from "@/features/inventory/inventory-quick-look";
 import { countOf } from "@/lib/count";
@@ -123,6 +123,8 @@ export default function InventoryScreen() {
           )}
           ListEmptyComponent={list.isPending ? (
             <ListSkeleton label="Loading inventory" kind="photo" count={3} />
+          ) : isForbidden(list.error) ? (
+            <EmptyState icon="building" title="Not Available" message={INVENTORY_CLOSED} />
           ) : list.isError ? (
             <View style={styles.errorGroup}>
               <GroupedSection footer={list.error instanceof ApiError ? list.error.message : "The inventory did not load."}>
@@ -133,7 +135,7 @@ export default function InventoryScreen() {
             <EmptyState
               icon={search || status !== "available" ? "search" : "building"}
               title={search || status !== "available" ? "Nothing Matches" : segment === 0 ? "No Properties Yet" : "No Listings Yet"}
-              message={search || status !== "available" ? "Try another reference, project or area, or show everything available." : "Properties and listings are added on the EstateOS web app."}
+              message={search || status !== "available" ? "Try another reference, project or area, or show everything available." : emptyInventory(company.role)}
               action={search || status !== "available" ? <TintedButton title="Show Available" size="inline" onPress={() => { setSearchText(""); setStatus("available"); }} /> : undefined}
             />
           )}

@@ -35,7 +35,7 @@ export function ActionTile({ symbol, label, onPress, accessibilityLabel, disable
 }
 
 const styles = StyleSheet.create({
-  tile: { flex: 1, height: 62, borderRadius: radius.button, borderCurve: "continuous", alignItems: "center", justifyContent: "center", gap: 4 },
+  tile: { flex: 1, minHeight: 62, paddingVertical: 6, paddingHorizontal: 4, borderRadius: radius.button, borderCurve: "continuous", alignItems: "center", justifyContent: "center", gap: 4 },
   pressed: { opacity: PRESSED_OPACITY },
   disabled: { opacity: 0.4 },
 });

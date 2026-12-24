@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, borderRadius: radius.richCard, borderCurve: "continuous", paddingHorizontal: 10, paddingTop: 14 },
   columnHead: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  count: { minWidth: 28, height: 24, borderRadius: 12, paddingHorizontal: 8, alignItems: "center", justifyContent: "center" },
+  count: { minWidth: 28, minHeight: 24, paddingVertical: 2, borderRadius: 12, paddingHorizontal: 8, alignItems: "center", justifyContent: "center" },
   value: { paddingHorizontal: 4, marginTop: 4, marginBottom: 12 },
   cardGap: { marginBottom: 10 },
   empty: { textAlign: "center", paddingVertical: 32 },

@@ -18,6 +18,7 @@ import { navigationTheme } from "@/navigation/options";
 import { useColors, useScheme } from "@/theme";
 import { watchSolidSetting } from "@/theme/glass";
 import { appConfig } from "@/lib/app-config";
+import { TextScaleProvider } from "@/lib/text-scale";
 import { reportError, tagCrashReports } from "@/lib/crash-reporting";
 import { applyAppearance, readAppearance } from "@/features/appearance/appearance";
 import { clearWidget } from "@/features/widget/widget-sync";
@@ -56,8 +57,10 @@ export default function RootLayout() {
     <GestureHandlerRootView style={StyleSheet.absoluteFill}>
       <QueryClientProvider client={queryClient}>
         <SessionProvider>
-          <RootNavigator />
-          <DialogHost />
+          <TextScaleProvider>
+            <RootNavigator />
+            <DialogHost />
+          </TextScaleProvider>
         </SessionProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>

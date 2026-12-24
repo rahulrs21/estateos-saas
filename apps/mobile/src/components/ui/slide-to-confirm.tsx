@@ -99,9 +99,9 @@ export function SlideToConfirm({ label, pending, done, failed, run, onWorking, o
 const THUMB_INK = "#7A000C";
 
 const styles = StyleSheet.create({
-  track: { height: HEIGHT, borderRadius: HEIGHT / 2, overflow: "hidden", justifyContent: "center" },
+  track: { minHeight: HEIGHT, borderRadius: HEIGHT / 2, overflow: "hidden", justifyContent: "center" },
   fillBar: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: HEIGHT / 2 },
-  words: { alignItems: "center", paddingHorizontal: THUMB + PAD * 2 + 4 },
+  words: { alignItems: "center", paddingVertical: 6, paddingHorizontal: THUMB + PAD * 2 + 4 },
   center: { textAlign: "center" },
   thumb: { position: "absolute", left: PAD, top: PAD, width: THUMB, height: THUMB, borderRadius: THUMB / 2, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
 });

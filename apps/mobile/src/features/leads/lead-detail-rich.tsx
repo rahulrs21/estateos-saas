@@ -12,6 +12,7 @@ import { usePopover } from "@/components/ui/popover";
 import { Photo } from "@/components/ui/photo";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
+import { MAX_TEXT_SCALE, useLargeText } from "@/lib/text-scale";
 import { cardEdge, useColors, useGlass, useScheme } from "@/theme";
 import { controlRim, radius, size, inputText } from "@/theme/tokens";
 
@@ -61,10 +62,12 @@ export function LeadHero({ name, stage, urgent, score, onEdit, onAsk, avatarRef,
     <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 8 }]}>
       <View style={styles.heroBar}>
         <HeroButton symbol="back" label="Back" onPress={() => router.back()} />
-        <HeroActions>
-          {onAsk ? <HeroButton symbol="sparkles" label={`Ask AI about ${name}`} onPress={onAsk} /> : null}
-          {onEdit ? <HeroButton symbol="compose" label="Edit" onPress={onEdit} /> : null}
-        </HeroActions>
+        {onAsk || onEdit ? (
+          <HeroActions>
+            {onAsk ? <HeroButton symbol="sparkles" label={`Ask AI about ${name}`} onPress={onAsk} /> : null}
+            {onEdit ? <HeroButton symbol="compose" label="Edit" onPress={onEdit} /> : null}
+          </HeroActions>
+        ) : null}
       </View>
       <View style={styles.heroCenter}>
         <View ref={avatarRef} collapsable={false} style={[styles.heroAvatar, avatarHidden ? styles.hidden : null]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -72,7 +75,7 @@ export function LeadHero({ name, stage, urgent, score, onEdit, onAsk, avatarRef,
         </View>
         <Text variant="title1" accessibilityRole="header" style={[styles.center, { color: colors.onHero }]}>{name}</Text>
         <View style={styles.heroChips}>
-          <View style={styles.heroChip}><Text variant="footnote" weight="600" style={{ color: colors.onHero }}>{stage}</Text></View>
+          {stage ? <View style={styles.heroChip}><Text variant="footnote" weight="600" style={{ color: colors.onHero }}>{stage}</Text></View> : null}
           {urgent ? <View style={[styles.heroChip, { backgroundColor: colors.destructive }]}><Text variant="footnote" weight="700" style={{ color: "#FFFFFF" }}>Urgent</Text></View> : null}
           {score != null ? <ScoreChip score={score} onAsk={onAsk} /> : null}
         </View>
@@ -139,7 +142,7 @@ export function ContactLine({ symbol, label, value, onPress, hint }: { symbol: S
       <View style={[styles.contactIcon, { backgroundColor: colors.circleFill }]}><Glyph name={symbol} size={16} color={colors.tint} /></View>
       <View style={styles.flex}>
         <Text variant="caption" color="secondaryLabel">{label}</Text>
-        <Text variant="body" color={onPress ? "tint" : "label"} numberOfLines={1}>{value}</Text>
+        <Text variant="body" color={onPress ? "tint" : "label"} >{value}</Text>
       </View>
     </Pressable>
   );
@@ -153,10 +156,10 @@ export function ContactCard({ lead, onCall, onEmail, onSave }: { lead: Lead; onC
       {lead.phone ? <ContactLine symbol="phone" label="mobile" value={lead.phone} onPress={onCall} hint="Calls this number" /> : null}
       {lead.email ? <ContactLine symbol="envelope" label="email" value={lead.email} onPress={onEmail} hint="Writes an email" /> : null}
       {lead.nationality || language ? (
-        <View style={styles.tiles} accessible accessibilityLabel={[lead.nationality ? `nationality, ${lead.nationality}` : null, language ? `language, ${language}` : null].filter(Boolean).join(", ")}>
+        <Tiles label={[lead.nationality ? `nationality, ${lead.nationality}` : null, language ? `language, ${language}` : null].filter(Boolean).join(", ")}>
           {lead.nationality ? <Tile label="nationality" value={lead.nationality} /> : null}
           {language ? <Tile label="language" value={language} /> : null}
-        </View>
+        </Tiles>
       ) : null}
       {nothing ? <Text variant="subhead" color="secondaryLabel">No contact details</Text> : null}
       {lead.phone || lead.email ? <TintedButton title="Save to Phone Contacts" size="inline" onPress={onSave} /> : null}
@@ -164,13 +167,20 @@ export function ContactCard({ lead, onCall, onEmail, onSave }: { lead: Lead; onC
   );
 }
 
+/** Tiles beside each other; under each other when text is large, so no word is split. */
+export function Tiles({ children, label }: { children: ReactNode; label?: string }) {
+  const large = useLargeText();
+  return <View style={large ? styles.tilesStacked : styles.tiles} accessible={label ? true : undefined} accessibilityLabel={label}>{children}</View>;
+}
+
 /** A small grey tile: label above, value below (requirements, nationality). */
 export function Tile({ label, value }: { label: string; value: string }) {
   const colors = useColors();
+  const large = useLargeText();
   return (
-    <View style={[styles.tile, { backgroundColor: colors.inset }]}>
+    <View style={[styles.tile, large ? null : styles.tileShare, { backgroundColor: colors.inset }]}>
       <Text variant="caption" color="secondaryLabel">{label}</Text>
-      <Text variant="headline" numberOfLines={2}>{value}</Text>
+      <Text variant="headline" numberOfLines={large ? undefined : 2}>{value}</Text>
     </View>
   );
 }
@@ -209,11 +219,12 @@ export function PipelineCard({ stage, pipeline, onOpenStages, onAdvance, moving 
 
 /** REQUIREMENTS as tiles, then the agent (opens Assign for members who may). */
 export function RequirementsCard({ rows, agent, onAgent }: { rows: { label: string; value: string }[]; agent: string; onAgent: (() => void) | null }) {
+  const large = useLargeText();
   const colors = useColors();
   return (
     <RichCard title="Requirements" symbol="target">
       <View style={styles.grid}>
-        {rows.map(row => <View key={row.label} style={styles.gridCell}><Tile label={row.label} value={row.value} /></View>)}
+        {rows.map(row => <View key={row.label} style={large ? styles.gridRow : styles.gridCell}><Tile label={row.label} value={row.value} /></View>)}
       </View>
       <Pressable
         disabled={!onAgent}
@@ -233,6 +244,7 @@ export function RequirementsCard({ rows, agent, onAgent }: { rows: { label: stri
 /** The AI suggestion on a soft mint card. */
 export function SuggestionCard({ insights, onDraft }: { insights: MobileLeadInsights; onDraft: (() => void) | null }) {
   const colors = useColors();
+  const large = useLargeText();
   const [dismissed, setDismissed] = useState(false);
   const step = insights.nextStep;
   if (!step || dismissed) return null;
@@ -242,7 +254,7 @@ export function SuggestionCard({ insights, onDraft }: { insights: MobileLeadInsi
       <View style={styles.cardHead}>
         <View style={[styles.sparkle, { backgroundColor: colors.tint }]}><Glyph name="sparkles" size={14} color={colors.onTint} /></View>
         <Text variant="subhead" weight="600" color="tint" style={styles.flex}>Suggested next step</Text>
-        {insights.score != null ? <Text variant="footnote" color="secondaryLabel">{`Score ${insights.score}/100`}</Text> : null}
+        {insights.score != null && !large ? <Text variant="footnote" color="secondaryLabel">{`Score ${insights.score}/100`}</Text> : null}
       </View>
       <Text variant="body">{step.detail || step.title}</Text>
       <View style={styles.buttons}>
@@ -296,6 +308,7 @@ export function ActivityCard({ lead, timeline, onAddNote, saving, canNote }: {
       {canNote ? (
         <View style={[styles.noteBox, { backgroundColor: colors.inset }]}>
           <TextInput
+            maxFontSizeMultiplier={MAX_TEXT_SCALE}
             ref={input}
             value={note}
             onChangeText={setNote}
@@ -345,6 +358,7 @@ export function ActivityCard({ lead, timeline, onAddNote, saving, canNote }: {
 export function LeadBottomBar({ onFollowUp, onMore }: { onFollowUp: () => void; onMore: (() => void) | null }) {
   const colors = useColors();
   const glass = useGlass();
+  const large = useLargeText();
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.bar, { paddingBottom: insets.bottom + 12 }, glass ? null : { backgroundColor: colors.groupedBackground }]}>
@@ -353,8 +367,9 @@ export function LeadBottomBar({ onFollowUp, onMore }: { onFollowUp: () => void; 
       <PressScale scaleTo={0.98} swellTo={1.02} accessibilityRole="button" accessibilityLabel="Schedule Follow-up" onPress={onFollowUp} style={styles.flex}>
         <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.cta, glass ? controlRim : null]}>
           <View style={styles.flex}>
-            <Text variant="headline" style={{ color: colors.onHero }}>Schedule Follow-up</Text>
-            <Text variant="footnote" style={{ color: colors.onHeroMuted }}>A call, a viewing or a reminder</Text>
+            <Text variant="headline" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={{ color: colors.onHero }}>Schedule Follow-up</Text>
+            {/* The bar floats over the page, so with large text it keeps to one line. */}
+            {large ? null : <Text variant="footnote" style={{ color: colors.onHeroMuted }}>A call, a viewing or a reminder</Text>}
           </View>
           <View style={styles.ctaArrow}><Glyph name="arrowRight" size={16} color={colors.heroEnd} weight="semibold" /></View>
         </LinearGradient>
@@ -388,12 +403,15 @@ const styles = StyleSheet.create({
   contactLine: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: size.touch },
   contactIcon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   tiles: { flexDirection: "row", gap: 10 },
-  tile: { flex: 1, borderRadius: 14, padding: 12, gap: 2 },
+  tilesStacked: { gap: 10 },
+  tileShare: { flex: 1 },
+  tile: { borderRadius: 14, padding: 12, gap: 2 },
   stageBlock: { gap: 10 },
   stageLine: { flexDirection: "row", alignItems: "center", gap: 8 },
   progress: { flexDirection: "row", gap: 4 },
   segment: { flex: 1, height: 6, borderRadius: 3 },
   grid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -5 },
+  gridRow: { width: "100%", padding: 5 },
   gridCell: { width: "50%", padding: 5 },
   agent: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: size.touch, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
   sparkle: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center" },

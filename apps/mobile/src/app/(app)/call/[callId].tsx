@@ -7,12 +7,10 @@ import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useCall, useCallHistory } from "@/api/calls";
-import { ApiError } from "@/api/client";
 import { TintedButton } from "@/components/ui/buttons";
 import { Glyph } from "@/components/ui/glyph";
-import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroButton, HeroHeader } from "@/components/ui/hero-header";
-import { ListRow } from "@/components/ui/list-row";
+import { LoadProblem } from "@/components/ui/load-problem";
 import { CardRow } from "@/components/ui/rich-form";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
@@ -56,9 +54,7 @@ export default function CallScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} enabled={Boolean(call)} tintColor={colors.secondaryLabel} />}
         >
           {call ? <Call call={call} /> : detail.isError ? (
-            <GroupedSection footer={detail.error instanceof ApiError ? detail.error.message : "This call did not load."}>
-              <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void detail.refetch(); }} />
-            </GroupedSection>
+            <LoadProblem record="call" error={detail.error} onRetry={() => { void detail.refetch(); }} />
           ) : <DetailSkeleton label="Loading the call" />}
         </ScrollView>
       </View>

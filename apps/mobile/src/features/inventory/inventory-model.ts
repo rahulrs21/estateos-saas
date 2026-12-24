@@ -1,5 +1,6 @@
-import type { MobileInventoryItem } from "@estateos/shared/mobile";
+import type { MobileCompany, MobileInventoryItem } from "@estateos/shared/mobile";
 
+import { ApiError } from "@/api/client";
 import type { InventoryFilters } from "@/api/inventory";
 import type { ColorToken } from "@/theme/tokens";
 
@@ -7,6 +8,15 @@ import type { ColorToken } from "@/theme/tokens";
  * What the Inventory list shows (09 Inventory in DESIGN_SPEC.md), from GET /api/mobile/inventory.
  * Pure, so tests cover it without rendering.
  */
+
+/** The server keeps inventory from managers until teams and branches exist. */
+export const INVENTORY_CLOSED = "Inventory is not open to managers yet. Owners, administrators and agents can see it.";
+export const isForbidden = (error: unknown) => error instanceof ApiError && error.status === 403;
+
+/** Agents see only the properties and listings assigned to them. */
+export const emptyInventory = (role: MobileCompany["role"]) => (role === "AGENT"
+  ? "Properties and listings appear here once they are assigned to you."
+  : "Properties and listings are added on the EstateOS web app.");
 
 /** The status menu ("Available ⌄"): each choice filters both segments. */
 export const STATUS_CHOICES = [

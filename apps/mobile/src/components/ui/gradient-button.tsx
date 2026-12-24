@@ -42,7 +42,7 @@ export function GradientButton({ title, onPress, disabled = false, busy = false,
       <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.button}>
         {busy
           ? <ActivityIndicator color="#FFFFFF" accessibilityLabel={busyLabel} />
-          : <Text variant="headline" numberOfLines={1} style={{ color: colors.onHero }}>{title}</Text>}
+          : <Text variant="headline" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={{ color: colors.onHero }}>{title}</Text>}
         <View style={styles.arrow}><Glyph name="arrowRight" size={14} color={colors.heroEnd} weight="bold" /></View>
       </LinearGradient>
       )}
@@ -68,7 +68,7 @@ function Droplet({ title, busy, busyLabel }: { title: string; busy: boolean; bus
     <View style={styles.glass}>
       <Animated.View style={[styles.body, body]}>
         <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.bodyFill, controlRim]}>
-          <Text variant="headline" numberOfLines={1} style={{ color: colors.onHero }}>{busy && busyLabel ? `${busyLabel}…` : title}</Text>
+          <Text variant="headline" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={{ color: colors.onHero }}>{busy && busyLabel ? `${busyLabel}…` : title}</Text>
         </LinearGradient>
       </Animated.View>
       <View style={[styles.droplet, { backgroundColor: colors.heroEnd }, busy ? null : controlRim]}>
@@ -79,9 +79,9 @@ function Droplet({ title, busy, busyLabel }: { title: string; busy: boolean; bus
 }
 
 const styles = StyleSheet.create({
-  button: { height: 56, borderRadius: 28, borderCurve: "continuous", flexDirection: "row", alignItems: "center", justifyContent: "center", paddingHorizontal: 56 },
+  button: { minHeight: 56, paddingVertical: 8, borderRadius: 28, borderCurve: "continuous", flexDirection: "row", alignItems: "center", justifyContent: "center", paddingHorizontal: 56 },
   arrow: { position: "absolute", right: 8, width: 40, height: 40, borderRadius: 20, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
-  glass: { height: 56 },
+  glass: { minHeight: 56 },
   body: { position: "absolute", left: 0, top: 0, bottom: 0 },
   bodyFill: { flex: 1, borderRadius: 28, borderCurve: "continuous", alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
   droplet: { position: "absolute", right: 0, top: 0, width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },

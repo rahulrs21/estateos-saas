@@ -102,7 +102,7 @@ Each response carries `companyId`. If it differs from the company the app shows 
 | Data | `src/api/queries.ts` | TanStack Query. Keys are `["me", uid]` and `[companyId, ...]`, so switching company drops the previous company's cache. Queries refetch when the app returns to the foreground and pause while offline. |
 | Who am I | `GET /api/me` | Returns the person, their active companies, and the active one, using the web's `resolveCompanyWorkspace` rules. |
 | Update gate | `src/app/_layout.tsx` | Builds older than `MOBILE_MIN_SUPPORTED_VERSION` show "Update EstateOS". A failed policy request never blocks the app. |
-| Design system | `src/design/` | Text, Button, TextField, ListSection/ListRow, Badge, Avatar, Skeleton, Empty/Error/Blocking states, OfflineBanner, and Icon (SF Symbols on iOS, Material Symbols on Android). All components follow Dynamic Type (capped at 1.6x), have 44 pt or larger targets, carry screen-reader labels, and use start/end spacing. |
+| Design system | `src/design/` | Text, Button, TextField, ListSection/ListRow, Badge, Avatar, Skeleton, Empty/Error/Blocking states, OfflineBanner, and Icon (SF Symbols on iOS, Material Symbols on Android). All components follow Dynamic Type (up to 2x, see Accessibility), have 44 pt or larger targets, carry screen-reader labels, and use start/end spacing. |
 | Visual language | `src/design/glass.tsx`, `gradient.tsx`, `native-visuals.ts`, `theme.ts` (`materials`, `shape`, `elevation`) | Apple-style glass: `GlassSurface` uses Liquid Glass on iOS 26 (`expo-glass-effect`), a blur plus a light tint on earlier iOS (`expo-blur`), and a translucent tint elsewhere, always with a bright top rim and a soft shadow (the technique GlassyUI documents, written for this app rather than copied). Screens sit on a cool canvas with a soft brand "aurora" gradient behind the large title (`Aurora`, `expo-linear-gradient`). Primary buttons, chips, quick actions and the team's chat bubbles carry the brand gradient; avatars get a name-keyed gradient; lists are raised cards with continuous corners. Brand colours stay the web's shared tokens; `materials` only adds glass, depth and gradients. |
 
 Deferred: the biometric app lock moves to M7 (hardening). Toasts shipped with the Leads screens (M3).
@@ -196,7 +196,7 @@ Account → Security → App lock (off by default). When on, EstateOS asks for F
 
 ### Accessibility and performance
 
-- **Text size:** all text follows the phone's setting up to 200% (`maxFontSizeMultiplier={2}` in `Text` and `TextField`); a few large numbers and composers keep lower caps so layouts hold.
+- **Text size:** all text follows the phone's setting up to 200%; titles, large numbers and tab names have lower caps (`src/lib/text-scale.tsx`). From 130%, `useLargeText()` is true and rows, tiles and buttons that sit side by side stack instead, and one-line text may take two lines.
 - **Contrast:** `src/design/contrast.test.ts` checks every text and surface pair in light and dark mode against WCAG's 4.5:1. The brand gradient's light end was deepened (`#0b866b` to `#065f4f`) so white button text passes. Known gap: the light amber tile is 4.48:1; it is the web's `--tile-amber-fg` token, to be changed there first.
 - **Screen readers:** buttons have roles and names; list rows read as one element, except that a row's `control` (a switch) stays separately reachable; confirmations are announced; headings are marked.
 - **Motion and transparency:** animations respect Reduce Motion; glass surfaces turn solid with Reduce Transparency (iOS).

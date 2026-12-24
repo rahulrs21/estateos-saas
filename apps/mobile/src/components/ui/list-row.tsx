@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { useLargeText } from "@/lib/text-scale";
 import { useColors } from "@/theme";
 import { size, space, type ColorToken } from "@/theme/tokens";
 
@@ -56,6 +57,7 @@ export function ListRow({
   centered = false, value, leading, leadingGap = 12, paddingVertical = 11, trailing, titleAccessory, accessory, toggle, onPress, accessibilityLabel, accessibilityHint, disabled = false,
 }: ListRowProps) {
   const colors = useColors();
+  const stacked = useLargeText() && Boolean(value || trailing);
   const showAccessory = toggle ? "none" : (accessory ?? (onPress ? "chevron" : "none"));
   const label = accessibilityLabel ?? [overline, title, subtitle, value].filter(Boolean).join(", ");
   const press = toggle ? () => toggle.onValueChange(!toggle.value) : onPress;
@@ -72,11 +74,14 @@ export function ListRow({
         {subtitle ? (
           <Text variant={subtitleVariant} color={subtitleColor} numberOfLines={subtitleLines}>{subtitle}</Text>
         ) : null}
+        {/* With large text the value goes under the title: side by side both would be cut off. */}
+        {stacked && value ? <Text variant="body" color="secondaryLabel">{value}</Text> : null}
+        {stacked && trailing ? <View style={styles.under}>{trailing}</View> : null}
       </View>
-      {value || trailing || toggle || showAccessory !== "none" ? (
+      {(!stacked && (value || trailing)) || toggle || showAccessory !== "none" ? (
         <View style={[styles.trailing, { gap: showAccessory === "popup" ? 6 : 8 }]}>
-          {value ? <Text variant="body" color="secondaryLabel" numberOfLines={1} style={styles.value}>{value}</Text> : null}
-          {trailing}
+          {value && !stacked ? <Text variant="body" color="secondaryLabel" numberOfLines={1} style={styles.value}>{value}</Text> : null}
+          {stacked ? null : trailing}
           {toggle ? (
             <Toggle value={toggle.value} onValueChange={toggle.onValueChange} />
           ) : null}
@@ -111,6 +116,7 @@ const styles = StyleSheet.create({
   text: { flex: 1, minWidth: 0 },
   centered: { alignItems: "center" },
   titleLine: { flexDirection: "row", alignItems: "center", gap: 6 },
+  under: { alignSelf: "flex-start", paddingTop: 2 },
   shrink: { flexShrink: 1 },
   trailing: { flexDirection: "row", alignItems: "center", flexShrink: 1, maxWidth: "60%" },
   value: { flexShrink: 1, textAlign: "right" },

@@ -9,6 +9,7 @@ import { Glyph } from "@/components/ui/glyph";
 import { Photo } from "@/components/ui/photo";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
+import { useLargeText } from "@/lib/text-scale";
 import { cardEdge, useColors, useScheme } from "@/theme";
 import { colors as palette, radius, type ColorToken } from "@/theme/tokens";
 
@@ -43,6 +44,7 @@ function StatusPill({ label, color, onPhoto = false }: { label: string; color: C
 export const InventoryHero = memo(function InventoryHero({ item, onPress, onLongPress }: { item: MobileInventoryItem; onPress: (propertyId: string) => void; onLongPress?: (item: MobileInventoryItem) => void }) {
   const colors = useColors();
   const lines = heroLines(item);
+  const large = useLargeText();
   const status = statusOf(item);
   return (
     <PressScale
@@ -53,9 +55,9 @@ export const InventoryHero = memo(function InventoryHero({ item, onPress, onLong
       onLongPress={onLongPress ? () => onLongPress(item) : undefined}
       style={styles.hero}
     >
-      <InventoryPhoto mediaId={item.coverMediaId} width="100%" height={230} radius={radius.richCard} placeholder="Property photo" />
-      <LinearGradient colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.66)"]} style={styles.heroShade} pointerEvents="none" />
-      <View style={styles.heroTop} pointerEvents="none">
+      <InventoryPhoto mediaId={item.coverMediaId} width="100%" height={large ? 380 : 230} radius={radius.richCard} placeholder="Property photo" />
+      <LinearGradient colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.66)"]} style={[styles.heroShade, large ? styles.heroShadeTall : null]} pointerEvents="none" />
+      <View style={[styles.heroTop, large ? styles.heroTopStacked : null]} pointerEvents="none">
         {lines.eyebrow ? <View style={styles.eyebrowPill}><Text variant="caption" weight="700" style={styles.eyebrow}>{lines.eyebrow}</Text></View> : <View />}
         <StatusPill label={status.label} color={status.color} onPhoto />
       </View>
@@ -99,6 +101,8 @@ export const InventoryRow = memo(function InventoryRow({ item, onPress, onLongPr
 const styles = StyleSheet.create({
   hero: { borderRadius: radius.richCard, borderCurve: "continuous", overflow: "hidden" },
   heroShade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 140 },
+  heroShadeTall: { height: 280 },
+  heroTopStacked: { flexDirection: "column", justifyContent: "flex-start" },
   heroTop: { position: "absolute", top: 12, left: 12, right: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 },
   eyebrowPill: { backgroundColor: "rgba(0,0,0,0.45)", borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, flexShrink: 1 },
   eyebrow: { color: "#FFFFFF", letterSpacing: 0.48 },

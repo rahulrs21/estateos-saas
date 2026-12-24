@@ -3,17 +3,16 @@ import { useState } from "react";
 import { Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ApiError } from "@/api/client";
 import { useProject } from "@/api/projects";
-import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
+import { LoadProblem } from "@/components/ui/load-problem";
 import { Text } from "@/components/ui/text";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
 import { askAbout } from "@/features/copilot/ask-subject";
 import { statusOf } from "@/features/inventory/inventory-model";
-import { ContactLine, LeadHero, RichCard, Tile } from "@/features/leads/lead-detail-rich";
+import { ContactLine, LeadHero, RichCard, Tile, Tiles } from "@/features/leads/lead-detail-rich";
 import { constructionOf, handoverLabel, unitLines } from "@/features/projects/project-parts";
 import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
@@ -45,9 +44,7 @@ export default function ProjectScreen() {
         <HeroHeader title="Project" onBack={() => router.back()} />
         <View style={detail.isError ? styles.state : styles.loadingArea}>
           {detail.isError ? (
-            <GroupedSection footer={detail.error instanceof ApiError ? detail.error.message : "This project did not load."}>
-              <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void detail.refetch(); }} />
-            </GroupedSection>
+            <LoadProblem record="project" error={detail.error} onRetry={() => { void detail.refetch(); }} />
           ) : <DetailSkeleton label="Loading the project" />}
         </View>
       </View>
@@ -71,15 +68,15 @@ export default function ProjectScreen() {
       >
         <LeadHero name={project.name} stage={stage.label} urgent={false} score={null} onEdit={null} onAsk={() => askAbout("project", project.name)} />
         <View style={[styles.sheet, styles.sheetPadding, groundStyle(colors), { paddingBottom: 32 + insets.bottom }]}>
-          <View style={styles.tiles}>
+          <Tiles>
             <Tile label="from" value={project.startingPrice?.replace(/^From /, "") ?? "On request"} />
             <Tile label="available" value={`${project.availableUnits}${project.totalUnits != null ? ` of ${project.totalUnits}` : ""}`} />
-          </View>
+          </Tiles>
           {handover || project.code ? (
-            <View style={styles.tiles}>
+            <Tiles>
               {handover ? <Tile label={project.handedOver ? "handed over" : "handover"} value={handover.replace(/^Handed over |^Handover /, "")} /> : null}
               {project.code ? <Tile label="code" value={project.code} /> : null}
-            </View>
+            </Tiles>
           ) : null}
 
           {project.description ? (
@@ -135,7 +132,6 @@ const styles = StyleSheet.create({
   page: { flexGrow: 1 },
   sheet: { flexGrow: 1, marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
   sheetPadding: { paddingHorizontal: space.screen, paddingTop: 20, gap: 14 },
-  tiles: { flexDirection: "row", gap: 10 },
   loadingArea: { flex: 1, paddingHorizontal: space.screen, paddingTop: 20 },
   state: { flex: 1, justifyContent: "center", paddingHorizontal: space.screen },
   footnote: { textAlign: "center", marginTop: 4 },

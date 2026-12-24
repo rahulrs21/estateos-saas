@@ -17,6 +17,7 @@ import { Composer, SuggestedRepliesLabel, SuggestedReplyChip } from "@/component
 import { Glyph } from "@/components/ui/glyph";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
+import { LoadProblem } from "@/components/ui/load-problem";
 import { Text } from "@/components/ui/text";
 import { useToast } from "@/components/ui/toast";
 import { placeCall } from "@/features/calls/place-call";
@@ -50,14 +51,8 @@ export default function ChatScreen() {
       <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
         <ChatHeader title="Conversation" subtitle={null} initials={null} unread={0} onBack={() => router.back()} onOpenPerson={() => undefined} personHint="" onCall={null} />
         <View style={[styles.sheet, styles.state, groundStyle(colors)]}>
-          {unavailable ? (
-            <GroupedSection footer="It may have been removed, or it is no longer shared with you.">
-              <ListRow title="This conversation is unavailable" titleColor="secondaryLabel" />
-            </GroupedSection>
-          ) : conversation.isError ? (
-            <GroupedSection footer={reason(conversation.error, "This conversation did not load.")}>
-              <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void conversation.refetch(); }} />
-            </GroupedSection>
+          {unavailable || conversation.isError ? (
+            <LoadProblem record="conversation" missing={unavailable} error={conversation.error} onRetry={() => { void conversation.refetch(); }} />
           ) : <ActivityIndicator color={colors.secondaryLabel} accessibilityLabel="Loading conversation" />}
         </View>
       </View>

@@ -17,6 +17,8 @@ import { useActiveCompany } from "@/features/company/active-company";
 import { DeveloperCard, ProjectCard } from "@/features/projects/project-parts";
 import { countOf } from "@/lib/count";
 import { useDebounced } from "@/lib/use-debounced";
+import { INVENTORY_CLOSED, isForbidden } from "@/features/inventory/inventory-model";
+import { uniqueById } from "@/lib/unique";
 import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
@@ -40,8 +42,8 @@ export default function ProjectsScreen() {
   const list = view === "projects" ? projects : developers;
 
   const rows = useMemo<Row[]>(() => (view === "projects"
-    ? (projects.data?.pages.flatMap(page => page.projects) ?? []).map(item => ({ kind: "project" as const, item }))
-    : (developers.data?.pages.flatMap(page => page.developers) ?? []).map(item => ({ kind: "developer" as const, item }))), [view, projects.data, developers.data]);
+    ? uniqueById(projects.data?.pages.flatMap(page => page.projects) ?? []).map(item => ({ kind: "project" as const, item }))
+    : uniqueById(developers.data?.pages.flatMap(page => page.developers) ?? []).map(item => ({ kind: "developer" as const, item }))), [view, projects.data, developers.data]);
   const projectTotal = projects.data?.pages[0]?.total;
   const developerTotal = developers.data?.pages[0]?.total;
 
@@ -91,6 +93,11 @@ export default function ProjectsScreen() {
           )}
           ListEmptyComponent={list.isPending ? (
             <ListSkeleton label={`Loading ${view}`} />
+          ) : isForbidden(list.error) ? (
+            <View style={styles.state}>
+              <Text variant="title3" color="secondaryLabel">Not Available</Text>
+              <Text variant="subhead" color="secondaryLabel" style={styles.center}>{INVENTORY_CLOSED}</Text>
+            </View>
           ) : list.isError ? (
             <View style={styles.errorGroup}>
               <GroupedSection footer={list.error instanceof ApiError ? list.error.message : `The ${view} did not load.`}>

@@ -66,7 +66,7 @@ export function MenuPill({ name, value = null, onPress, plain = false }: { name:
 const styles = StyleSheet.create({
   pill: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, paddingHorizontal: 14, borderRadius: radius.pill },
   menu: { gap: 6 },
-  count: { minWidth: 24, height: 22, borderRadius: 11, paddingHorizontal: 7, alignItems: "center", justifyContent: "center" },
+  count: { minWidth: 24, minHeight: 22, borderRadius: 11, paddingHorizontal: 7, paddingVertical: 2, alignItems: "center", justifyContent: "center" },
   shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
   disabled: { opacity: 0.4 },
 });

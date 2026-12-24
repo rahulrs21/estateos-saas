@@ -4,14 +4,13 @@ import { useMemo, useState } from "react";
 import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ApiError } from "@/api/client";
 import { useCallHistory } from "@/api/calls";
 import { useContact, useContactLeads } from "@/api/contacts";
 import { useMeetings } from "@/api/meetings";
 import { TintedButton } from "@/components/ui/buttons";
-import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
+import { LoadProblem } from "@/components/ui/load-problem";
 import { Text } from "@/components/ui/text";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
@@ -22,7 +21,7 @@ import { askAbout } from "@/features/copilot/ask-subject";
 import { LeadCard } from "@/features/leads/lead-card";
 import { openLeadFromCard } from "@/features/leads/lead-transition";
 import { languageName } from "@/features/leads/lead-detail-model";
-import { ContactLine, LeadActions, LeadHero, RichCard, Tile } from "@/features/leads/lead-detail-rich";
+import { ContactLine, LeadActions, LeadHero, RichCard, Tile, Tiles } from "@/features/leads/lead-detail-rich";
 import { MeetingsCard } from "@/features/meetings/meetings-card";
 import { callUrl, emailUrl, whatsAppUrl } from "@/lib/contact";
 import { saveToContacts } from "@/lib/phone-cards";
@@ -61,9 +60,7 @@ export default function ContactScreen() {
         <HeroHeader title="Contact" onBack={() => router.back()} />
         <View style={detail.isError ? styles.state : styles.loadingArea}>
           {detail.isError ? (
-            <GroupedSection footer={detail.error instanceof ApiError ? detail.error.message : "This contact did not load."}>
-              <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void detail.refetch(); }} />
-            </GroupedSection>
+            <LoadProblem record="contact" error={detail.error} onRetry={() => { void detail.refetch(); }} />
           ) : <DetailSkeleton label="Loading the contact" />}
         </View>
       </View>
@@ -98,10 +95,10 @@ export default function ContactScreen() {
             {contact.alternatePhone ? <ContactLine symbol="phone" label="other phone" value={contact.alternatePhone} onPress={dial(contact.alternatePhone)} hint="Calls this number" /> : null}
             {contact.email ? <ContactLine symbol="envelope" label="email" value={contact.email} onPress={email} hint="Writes an email" /> : null}
             {contact.nationality || language ? (
-              <View style={styles.tiles}>
+              <Tiles>
                 {contact.nationality ? <Tile label="nationality" value={contact.nationality} /> : null}
                 {language ? <Tile label="language" value={language} /> : null}
-              </View>
+              </Tiles>
             ) : null}
             {!contact.phone && !contact.email && !contact.alternatePhone ? <Text variant="subhead" color="secondaryLabel">No phone or email</Text> : (
               <TintedButton title="Save to Phone Contacts" size="inline" onPress={() => { saveToContacts(contact).catch(() => toast("This phone could not open its contacts", "error")); }} />
@@ -147,7 +144,6 @@ const styles = StyleSheet.create({
   page: { flexGrow: 1 },
   sheet: { flexGrow: 1, marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet },
   sheetPadding: { paddingHorizontal: space.screen, paddingTop: 20, gap: 14 },
-  tiles: { flexDirection: "row", gap: 10 },
   leads: { gap: 10 },
   loadingArea: { flex: 1, paddingHorizontal: space.screen, paddingTop: 20 },
   state: { flex: 1, justifyContent: "center", paddingHorizontal: space.screen },

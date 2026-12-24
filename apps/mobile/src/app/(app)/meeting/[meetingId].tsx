@@ -10,9 +10,8 @@ import { ApiError } from "@/api/client";
 import { useDecideSuggestion, useMeeting, useMeetingStatus, useSummarizeMeeting, type SuggestionDecision } from "@/api/meetings";
 import { useActionSheet } from "@/components/ui/action-sheet";
 import { PrimaryButton, TintedButton } from "@/components/ui/buttons";
-import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroButton, HeroHeader } from "@/components/ui/hero-header";
-import { ListRow } from "@/components/ui/list-row";
+import { LoadProblem } from "@/components/ui/load-problem";
 import { CardRow } from "@/components/ui/rich-form";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
@@ -61,9 +60,7 @@ export default function MeetingScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} enabled={Boolean(meeting)} tintColor={colors.secondaryLabel} />}
         >
           {meeting ? <Meeting meeting={meeting} meetingId={meetingId} companyId={company.id} now={now} /> : detail.isError ? (
-            <GroupedSection footer={reason(detail.error, "This meeting did not load.")}>
-              <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void detail.refetch(); }} />
-            </GroupedSection>
+            <LoadProblem record="meeting" error={detail.error} onRetry={() => { void detail.refetch(); }} />
           ) : <DetailSkeleton label="Loading the meeting" />}
         </ScrollView>
       </View>

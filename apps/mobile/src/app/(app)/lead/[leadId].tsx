@@ -13,6 +13,7 @@ import { useMeetings } from "@/api/meetings";
 import { useActionSheet } from "@/components/ui/action-sheet";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
+import { LoadProblem } from "@/components/ui/load-problem";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { CallsCard } from "@/features/calls/calls-card";
@@ -82,9 +83,7 @@ export default function LeadDetailScreen() {
     if (!isLeadId(leadId)) return <GroupedSection><ListRow title="This lead link is not valid." titleColor="secondaryLabel" /></GroupedSection>;
     if (!data || !lead) {
       return detail.isError ? (
-        <GroupedSection footer={reason(detail.error, "This lead did not load.")}>
-          <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void detail.refetch(); }} />
-        </GroupedSection>
+        <LoadProblem record="lead" error={detail.error} onRetry={() => { void detail.refetch(); }} />
       ) : <DetailSkeleton label="Loading lead" />;
     }
     const dial = (phone: string | null) => (callUrl(phone)
@@ -198,7 +197,7 @@ export default function LeadDetailScreen() {
       >
         <LeadHero
           name={shown?.name ?? "Lead"}
-          stage={shown?.stage ?? " "}
+          stage={shown?.stage ?? (detail.isError ? "" : " ")}
           urgent={shown ? isUrgent(shown) : false}
           score={lead ? insights.data?.score ?? null : null}
           onEdit={editable ? () => router.push({ pathname: "/lead-form", params: { leadId } }) : null}

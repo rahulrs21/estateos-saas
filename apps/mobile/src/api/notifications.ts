@@ -10,12 +10,15 @@ import { isLeadId } from "./leads";
 /** The web bell's own list and read marks, for the phone's Notifications screen. */
 export const notificationKeys = { all: (companyId: string) => [companyId, "notifications"] as const };
 
+/** The newest ones only, like the web bell; the screen says so when there may be more. */
+export const NOTIFICATIONS_SHOWN = 50;
+
 export function useNotifications(companyId: string) {
   const { api } = useSession();
   const focused = useIsFocused();
   return useQuery({
     queryKey: notificationKeys.all(companyId),
-    queryFn: ({ signal }) => api.request("/api/lead-distribution/notifications?limit=50", { schema: mobileNotificationsSchema, signal }),
+    queryFn: ({ signal }) => api.request(`/api/lead-distribution/notifications?limit=${NOTIFICATIONS_SHOWN}`, { schema: mobileNotificationsSchema, signal }),
     // Push brings new ones at once; this keeps the badge right when push is off.
     refetchInterval: focused ? 60_000 : false,
   });

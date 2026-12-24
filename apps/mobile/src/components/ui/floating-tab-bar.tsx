@@ -387,7 +387,7 @@ function TabButton({ tab, active, shown, index, slot, lensX, lift, onPress, onPr
         <Glyph name={shown ? tab.iconSelected : tab.icon} size={23} color={color} weight={shown ? "semibold" : "regular"} />
         {tab.badge ? (
           <View style={[styles.badge, { backgroundColor: colors.badge }]}>
-            <Text style={styles.badgeText} numberOfLines={1}>{tab.badge}</Text>
+            <Text variant="tabLabel" style={styles.badgeText} numberOfLines={1}>{tab.badge}</Text>
           </View>
         ) : null}
       </Animated.View>

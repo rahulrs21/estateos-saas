@@ -11,6 +11,7 @@ import { Text } from "@/components/ui/text";
 import { InventoryPhoto } from "@/features/inventory/inventory-parts";
 import { priceOf } from "@/features/inventory/inventory-model";
 import { barHeights } from "@/components/ui/stat-widget";
+import { useLargeText } from "@/lib/text-scale";
 import { cardEdge, useColors, useScheme, useSolidColors } from "@/theme";
 import { radius, size, type ColorToken } from "@/theme/tokens";
 
@@ -72,6 +73,7 @@ export function TodaySearch() {
  */
 export function HeroCard({ dashboard }: { dashboard: MobileDashboard | undefined }) {
   const colors = useSolidColors();
+  const large = useLargeText();
   const leads = dashboard?.leads.status === "ok" ? dashboard.leads.data : null;
   const widget = leads ? newLeadsWidget(leads) : null;
   const values = widget?.daily ?? EMPTY_DAYS;
@@ -88,14 +90,14 @@ export function HeroCard({ dashboard }: { dashboard: MobileDashboard | undefined
       {/* Smoked glass: a dark base under the white sheen, so the figures stay crisp over the aurora. */}
       <LinearGradient colors={["rgba(255,255,255,0.10)", "rgba(255,255,255,0.03)"]} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={[styles.hero, styles.glassCard]}>
         <View style={styles.heroHead}>
-          <Text variant="footnote" weight="600" style={styles.onAuroraMuted}>{`New leads · ${label}`}</Text>
+          <Text variant="footnote" weight="600" style={[styles.shrink, styles.onAuroraMuted]}>{`New leads · ${label}`}</Text>
           <View style={styles.livePill}>
             <View style={[styles.liveDot, { backgroundColor: colors.successText }]} />
             <Text variant="caption2" weight="700" style={styles.onAurora}>LIVE</Text>
           </View>
         </View>
         <View style={styles.heroValue}>
-          {widget ? <CountUp value={widget.total} style={[styles.heroNumber, styles.onAurora]} /> : <Text style={[styles.heroNumber, styles.onAurora]}>{DASH}</Text>}
+          {widget ? <CountUp value={widget.total} variant="statLarge" style={[styles.heroNumber, styles.onAurora]} /> : <Text variant="statLarge" style={[styles.heroNumber, styles.onAurora]}>{DASH}</Text>}
           {widget ? <Text variant="subhead" style={styles.onAuroraMuted}>{widget.perDay}</Text> : null}
         </View>
         <View style={styles.bars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -113,7 +115,8 @@ export function HeroCard({ dashboard }: { dashboard: MobileDashboard | undefined
         </View>
         {widget ? (
           <View style={styles.heroLabels} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {widget.labels.map((text, index) => <Text key={index} variant="caption" style={styles.onAuroraMuted}>{text}</Text>)}
+            {/* The dates sit under the ends of the chart; with large text only the middle one, the best day, fits. */}
+            {widget.labels.map((text, index) => large && index !== 1 ? null : <Text key={index} variant="caption" style={styles.onAuroraMuted}>{text}</Text>)}
           </View>
         ) : null}
       </LinearGradient>
@@ -132,6 +135,7 @@ export function OverviewCard({ dashboard, onPickRange }: { dashboard: MobileDash
   const colors = useColors();
   const leads = dashboard?.leads.status === "ok" ? dashboard.leads.data : null;
   const pipeline = dashboard?.pipeline.status === "ok" ? dashboard.pipeline.data : null;
+  const large = useLargeText();
   const captions = leads && pipeline ? outcomeCaptions(leads, pipeline.negotiation) : null;
   const metrics: Metric[] = [
     { label: "Won", value: leads ? String(leads.won) : DASH, caption: captions?.won ?? null, symbol: "checkCircle", color: "successText" },
@@ -147,18 +151,18 @@ export function OverviewCard({ dashboard, onPickRange }: { dashboard: MobileDash
           <Glyph name="chevronDown" size={9} color={colors.secondaryLabel} weight="bold" />
         </PressScale>
       </View>
-      <View style={styles.metrics}>
+      <View style={large ? styles.metricsStacked : styles.metrics}>
         {metrics.map((metric, index) => (
           <PressScale
             key={metric.label}
             accessibilityRole="button"
             accessibilityLabel={[metric.label, metric.value, metric.caption].filter(Boolean).join(", ")}
             onPress={() => router.push("/pipeline")}
-            style={[styles.metric, index > 0 ? [styles.metricDivider, { borderLeftColor: colors.separator }] : null]}
+            style={large ? styles.metricRow : [styles.metric, index > 0 ? [styles.metricDivider, { borderLeftColor: colors.separator }] : null]}
           >
             <Text variant="footnote" color="secondaryLabel" numberOfLines={1}>{metric.label}</Text>
             {/^\d+$/.test(metric.value)
-              ? <CountUp value={Number(metric.value)} durationMs={800} style={[styles.metricValue, styles.metricBold, { color: colors.label }]} />
+              ? <CountUp value={Number(metric.value)} variant="statSmall" durationMs={800} style={[styles.metricValue, styles.metricBold, { color: colors.label }]} />
               : <Text variant="statSmall" style={styles.metricValue}>{metric.value}</Text>}
             <View style={styles.metricFoot}>
               <Text variant="caption" color="secondaryLabel" numberOfLines={1} style={styles.shrink}>{metric.caption ?? " "}</Text>
@@ -182,12 +186,13 @@ const QUICK: { label: string; symbol: SymbolName; href: "/new-lead" | "/agenda" 
 export function QuickAccess() {
   const colors = useColors();
   const shadow = useCardShadow();
+  const large = useLargeText();
   return (
     <View style={[styles.card, { backgroundColor: colors.surface }, shadow]}>
       <Text variant="subhead" weight="600" accessibilityRole="header">Quick access</Text>
-      <View style={styles.quickRow}>
+      <View style={[styles.quickRow, large ? styles.quickWrap : null]}>
         {QUICK.map((item, index) => (
-          <PressScale key={item.label} accessibilityRole="button" accessibilityLabel={item.label} onPress={() => router.push(item.href)} style={styles.quickItem}>
+          <PressScale key={item.label} accessibilityRole="button" accessibilityLabel={item.label} onPress={() => router.push(item.href)} style={[styles.quickItem, large ? styles.quickHalf : null]}>
             <View style={[styles.quickCircle, { backgroundColor: index === 0 ? colors.tint : colors.circleFill }]}>
               <Glyph name={item.symbol} size={22} color={index === 0 ? colors.onTint : colors.tint} />
             </View>
@@ -203,7 +208,7 @@ export function QuickAccess() {
 export function SectionTitle({ title, onSeeAll, seeAllLabel }: { title: string; onSeeAll?: () => void; seeAllLabel?: string }) {
   return (
     <View style={styles.sectionTitle}>
-      <Text variant="title3" accessibilityRole="header">{title}</Text>
+      <Text variant="title3" accessibilityRole="header" style={styles.shrink}>{title}</Text>
       {onSeeAll ? (
         <PressScale accessibilityRole="button" accessibilityLabel={seeAllLabel ?? `See all ${title}`} onPress={onSeeAll} style={styles.seeAll}>
           <Text variant="subhead" weight="600" color="tint">See All</Text>
@@ -277,21 +282,23 @@ const styles = StyleSheet.create({
   // A glass panel on the aurora: a faint white sheet and a bright hairline rim.
   glassCard: { borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.22)", backgroundColor: "rgba(3,18,15,0.55)" },
   glassButton: { backgroundColor: "rgba(255,255,255,0.12)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.22)" },
-  search: { flexDirection: "row", alignItems: "center", gap: 8, height: 46, borderRadius: 23, paddingHorizontal: 16 },
+  search: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 46, borderRadius: 23, paddingHorizontal: 16, paddingVertical: 6 },
   onAurora: { color: "#FFFFFF" },
   onAuroraMuted: { color: "rgba(255,255,255,0.86)" },
-  heroHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  heroHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   livePill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.10)" },
   liveDot: { width: 6, height: 6, borderRadius: 3 },
-  heroValue: { flexDirection: "row", alignItems: "baseline", gap: 10 },
+  heroValue: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: 10 },
   heroNumber: { fontSize: 48, lineHeight: 54, fontWeight: "700", letterSpacing: -1.4 },
   bars: { flexDirection: "row", alignItems: "flex-end", gap: 4, height: 56 },
   bar: { flex: 1, borderRadius: 3 },
-  heroLabels: { flexDirection: "row", justifyContent: "space-between" },
+  heroLabels: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", columnGap: 12 },
   overview: { borderRadius: radius.richCard, borderCurve: "continuous", padding: 18, gap: 14 },
-  overviewHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  overviewHead: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
   chip: { flexDirection: "row", alignItems: "center", gap: 5, borderRadius: radius.pill, paddingHorizontal: 12, minHeight: 32 },
   metrics: { flexDirection: "row" },
+  metricsStacked: { gap: 14 },
+  metricRow: { gap: 2 },
   metric: { flex: 1, minWidth: 0, paddingHorizontal: 10, gap: 2 },
   metricDivider: { borderLeftWidth: StyleSheet.hairlineWidth },
   metricValue: { fontSize: 28, lineHeight: 34 },
@@ -299,9 +306,12 @@ const styles = StyleSheet.create({
   metricFoot: { flexDirection: "row", alignItems: "center", gap: 6 },
   card: { borderRadius: radius.richCard, borderCurve: "continuous", padding: 18, gap: 16 },
   quickRow: { flexDirection: "row", justifyContent: "space-between" },
+  // Two by two with large text: four names do not fit beside each other.
+  quickWrap: { flexWrap: "wrap", rowGap: 18 },
+  quickHalf: { width: "50%" },
   quickItem: { alignItems: "center", gap: 8, minWidth: 64 },
   quickCircle: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
-  sectionTitle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4 },
+  sectionTitle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingHorizontal: 4 },
   seeAll: { minHeight: size.touch, justifyContent: "center" },
   carousel: { gap: CARD_GAP, paddingHorizontal: 16 },
   photoCard: { width: CARD_WIDTH, height: 190, borderRadius: radius.photoCard, overflow: "hidden" },

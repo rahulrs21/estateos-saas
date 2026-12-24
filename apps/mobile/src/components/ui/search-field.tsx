@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
+import { MAX_TEXT_SCALE } from "@/lib/text-scale";
 import { useColors } from "@/theme";
 import { radius, size, inputText } from "@/theme/tokens";
 
@@ -25,6 +26,7 @@ export function SearchField({ value, onChangeText, placeholder = "Search", acces
     <View style={[styles.field, { backgroundColor: colors.fill }]}>
       <Glyph name="search" size={16} color={colors.secondaryLabel} weight="medium" />
       <TextInput
+        maxFontSizeMultiplier={MAX_TEXT_SCALE}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
@@ -46,7 +48,7 @@ export function SearchField({ value, onChangeText, placeholder = "Search", acces
 }
 
 const styles = StyleSheet.create({
-  field: { height: size.search, borderRadius: radius.search, borderCurve: "continuous", flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8 },
+  field: { minHeight: size.search, borderRadius: radius.search, borderCurve: "continuous", flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8 },
   // Text inputs ignore lineHeight well only without it; the field's height sets the line.
   input: { flex: 1, minWidth: 0, paddingVertical: 0 },
 });

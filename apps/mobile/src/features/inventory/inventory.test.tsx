@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { ActionSheetIOS } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { ApiError } from "@/api/client";
 import type { InventoryFilters } from "@/api/inventory";
 import InventoryScreen from "@/app/(app)/(tabs)/inventory/index";
 import { demoInventoryItems } from "@/mocks";
@@ -10,12 +11,13 @@ import { demoInventoryItems } from "@/mocks";
 import { heroLines, inventoryFilters, inventoryListItems, priceOf, rowLines, statusOf } from "./inventory-model";
 
 const mockPush = jest.fn();
+let mockRole = "AGENT";
 let mockFilters: InventoryFilters[] = [];
 let mockList: Record<string, unknown> & { data?: { pages: MobileInventoryList[] }; isPending: boolean; isError: boolean; error: unknown; refetch: jest.Mock };
 
 jest.mock("@/auth/session", () => ({}));
 jest.mock("expo-router", () => ({ router: { push: (...args: unknown[]) => mockPush(...args) }, Stack: { Screen: () => null }, useFocusEffect: () => undefined }));
-jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "AGENT" } }) }));
+jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: mockRole } }) }));
 jest.mock("@/api/inventory", () => ({
   ...jest.requireActual("@/api/inventory"),
   useInventory: (_companyId: string, filters: InventoryFilters) => { mockFilters.push(filters); return mockList; },
@@ -54,6 +56,7 @@ describe("Inventory screen", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockRole = "AGENT";
     mockFilters = [];
     mockList = { ...base, data: { pages: [page()] } };
   });
@@ -64,6 +67,25 @@ describe("Inventory screen", () => {
     expect(screen.getByText("OFF PLAN · YAS ISLAND")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "AED 1,335,000, Qasr Majaz Lakeside · 2 bd, Reserved" }));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/property/[propertyId]", params: { propertyId: "demo-p-009" } });
+  });
+
+  it("tells an agent why the list is empty, and everyone else where to add", async () => {
+    mockList = { ...base, data: { pages: [{ ...page([]), total: 0 }] } };
+    const { unmount } = await renderInventory();
+    expect(screen.getByText("Properties and listings appear here once they are assigned to you.")).toBeOnTheScreen();
+    await unmount();
+    mockRole = "OWNER";
+    await renderInventory();
+    expect(screen.getByText("Properties and listings are added on the EstateOS web app.")).toBeOnTheScreen();
+  });
+
+  it("says inventory is closed to a manager instead of offering to try again", async () => {
+    mockRole = "MANAGER";
+    mockList = { ...base, data: undefined, isError: true, error: new ApiError(403, "FORBIDDEN", "Inventory access requires a verified branch.") };
+    await renderInventory();
+    expect(screen.getByText("Not Available")).toBeOnTheScreen();
+    expect(screen.getByText(/not open to managers yet/)).toBeOnTheScreen();
+    expect(screen.queryByText("Try Again")).toBeNull();
   });
 
   it("switches to listings from the pills", async () => {

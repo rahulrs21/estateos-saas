@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { useLargeText } from "@/lib/text-scale";
 import { useColors } from "@/theme";
 import { PRESSED_OPACITY, radius, type ColorToken } from "@/theme/tokens";
 
@@ -79,6 +80,7 @@ export function barHeights(values: readonly number[], height: number) {
 /** Thin daily bars: the best day in the tint, other days with leads lighter, empty days grey. Decorative; the widget's text carries the numbers. */
 export function BarSparkline({ values, height = 52, labels }: BarSparklineProps) {
   const colors = useColors();
+  const large = useLargeText();
   const max = Math.max(0, ...values);
   const heights = barHeights(values, height);
   return (
@@ -91,7 +93,8 @@ export function BarSparkline({ values, height = 52, labels }: BarSparklineProps)
       </View>
       {labels ? (
         <View style={styles.labels}>
-          {labels.map((label, index) => <Text key={index} variant="caption" color="secondaryLabel">{label}</Text>)}
+          {/* With large text only the middle one, the best day, fits. */}
+          {labels.map((label, index) => large && index !== 1 ? null : <Text key={index} variant="caption" color="secondaryLabel">{label}</Text>)}
         </View>
       ) : null}
     </View>

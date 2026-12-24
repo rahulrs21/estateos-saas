@@ -4,13 +4,11 @@ import { useState } from "react";
 import { RefreshControl, ScrollView, Share, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ApiError } from "@/api/client";
 import { isPropertyId, useProperty, usePropertyLeads } from "@/api/inventory";
 import { useActionSheet } from "@/components/ui/action-sheet";
 import { Glyph } from "@/components/ui/glyph";
 import { GradientButton } from "@/components/ui/gradient-button";
-import { GroupedSection } from "@/components/ui/grouped-section";
-import { ListRow } from "@/components/ui/list-row";
+import { LoadProblem } from "@/components/ui/load-problem";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { DetailSkeleton } from "@/components/ui/skeleton";
@@ -80,19 +78,13 @@ export default function PropertyDetailScreen() {
   );
 
   if (!property) {
-    const missing = !isPropertyId(propertyId) || (detail.error instanceof ApiError && (detail.error.status === 404 || detail.error.status === 400));
+    const missing = !isPropertyId(propertyId);
     return (
       <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
         <View style={[styles.photoArea, { backgroundColor: colors.imagePlaceholder }]} />
         <View style={[styles.sheet, styles.padded, groundStyle(colors)]}>
-          {missing ? (
-            <GroupedSection footer="It may have been removed, or it is not available to you.">
-              <ListRow title="This property is unavailable" titleColor="secondaryLabel" />
-            </GroupedSection>
-          ) : detail.isError ? (
-            <GroupedSection footer={detail.error instanceof ApiError ? detail.error.message : "This property did not load."}>
-              <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void detail.refetch(); }} />
-            </GroupedSection>
+          {missing || detail.isError ? (
+            <LoadProblem record="property" missing={missing} error={detail.error} onRetry={() => { void detail.refetch(); }} />
           ) : <DetailSkeleton label="Loading property" />}
         </View>
         {buttons}

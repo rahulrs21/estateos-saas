@@ -34,14 +34,14 @@ function BaseButton({ title, onPress, size: height = "large", loading = false, d
       onPress={() => openingFrom(view.current, onPress)}
       style={({ pressed }) => [
         styles.button,
-        { height: height === "large" ? size.primaryButton : size.inlineButton, backgroundColor: background },
+        { minHeight: height === "large" ? size.primaryButton : size.inlineButton, backgroundColor: background },
         grow ? styles.grow : null,
         pressed ? styles.pressed : null,
         disabled ? styles.disabled : null,
         style,
       ]}
     >
-      {loading ? <ActivityIndicator color={foreground} /> : <Text variant="headline" style={{ color: foreground }} numberOfLines={1}>{title}</Text>}
+      {loading ? <ActivityIndicator color={foreground} /> : <Text variant="headline" style={[styles.title, { color: foreground }]} numberOfLines={1} adjustsFontSizeToFit={grow} minimumFontScale={0.5}>{title}</Text>}
     </Pressable>
   );
 }
@@ -88,7 +88,8 @@ export function HeaderButton({ onPress, title, symbol, accessibilityLabel, bold 
 }
 
 const styles = StyleSheet.create({
-  button: { borderRadius: radius.button, borderCurve: "continuous", alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
+  button: { borderRadius: radius.button, borderCurve: "continuous", alignItems: "center", justifyContent: "center", paddingHorizontal: 16, paddingVertical: 6 },
+  title: { textAlign: "center" },
   grow: { flex: 1 },
   pressed: { opacity: PRESSED_OPACITY },
   disabled: { opacity: 0.4 },

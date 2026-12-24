@@ -60,11 +60,11 @@ export function DrawnSegmentedControl({ values, selectedIndex, onChange, compact
             onPress={() => { if (!selected) onChange(index); }}
             style={[
               styles.segment,
-              { height: compact ? size.segmentedInForm : size.segmented },
+              { minHeight: compact ? size.segmentedInForm : size.segmented },
               selected ? [styles.selected, { backgroundColor: colors.segmentSelected }] : null,
             ]}
           >
-            <Text variant="footnote" weight={selected ? "600" : "500"} numberOfLines={1}>{value}</Text>
+            <Text variant="footnote" weight={selected ? "600" : "500"} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>{value}</Text>
           </Pressable>
         );
       })}
