@@ -107,6 +107,12 @@ export function useTabBarScroll(): ((event: NativeSyntheticEvent<NativeScrollEve
   }, [away]);
 }
 
+/** Brings the bar back for a view that does not scroll (the Inventory map), where nothing else would. */
+export function useShowTabBar() {
+  const away = useContext(ScrollAway);
+  useEffect(() => { away?.set(withTiming(0, { duration: 280, easing: Easing.out(Easing.cubic) })); }, [away]);
+}
+
 /** Springs for the lens: quick to arrive, a soft settle, never a wobble you wait for. */
 const LENS_SPRING = { damping: 20, stiffness: 260, mass: 0.9 } as const;
 

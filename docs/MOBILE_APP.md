@@ -244,6 +244,13 @@ The owner's new design replaces the earlier UI completely. Its source of truth i
 
 Both are built from the web's own inventory reads (`src/modules/inventory/server`), so tenant scope and role rules are unchanged; managers are refused, as on the web. `src/modules/mobile/inventory.ts` holds the schemas the app parses, shared through `@estateos/shared/mobile`. Unknown query parameters are refused, so a client cannot name an organization. Internal notes, raw coordinates and Google place IDs never leave the server. The location is the web's mode-aware display location: exact for owners and admins or when the property shows it exactly, an area when approximate, and nothing when hidden. Photos load from the existing `/api/inventory/media/[id]/content` with the bearer token. Tests: `tests/mobile-inventory.test.ts`.
 
+#### The Inventory map
+
+- `GET /api/mobile/inventory/map?view=&search=&propertyStatus=&listingStatus=[&south&north&west&east]` returns up to 500 pins through the web's own map read (`listInventoryMapPins`): the same tenant scope, roles, rate limit and display modes. Hidden locations are only counted, and approximate ones arrive as an area. The app asks again for the visible area only when `hasMore` says one answer could not carry every pin.
+- **Drawing:** MapLibre GL in the web view the app already has, so it needs no Google key and no new build. The background is OpenFreeMap (OpenStreetMap's data), because its place names come in English and Arabic. It is free, needs no key and allows business use, but promises no uptime; when it does not load, the pins still work and the map says so. `MAP_HOST` in `map-model.ts` is the one place to change it. The phone asks OpenFreeMap for the area on screen; no property, customer or sign-in is sent to it.
+- **The page** (`map-page.ts`) runs only code that ships in the app. `map-library.ts` is generated: after updating MapLibre, its right-to-left text plugin or Supercluster, run `node apps/mobile/scripts/build-map-library.mjs`.
+- **Screen readers** use Show List, which has the same results.
+
 ### Reports and Marketing
 
 View only (`src/modules/mobile/reports.ts`, `server/reports.ts`). The figures and who may see them are the web's own; the phone's shapes only leave out what it does not show.

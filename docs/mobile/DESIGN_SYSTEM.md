@@ -121,6 +121,9 @@ questions and switches stay Apple's own. A screen calls the same thing in both l
   to check it. Claude's words never vibrate the phone: nothing of the member's was saved.
 - **Lists:** `FilterPill` (filter tabs, with counts), `ListRow`, `GroupedSection`, `StageLabel`,
   `Monogram` (initials avatar).
+- **Swipe actions on a row:** `SwipeRow` (`swipe-row.tsx`), never Gesture Handler's own swipeable: it leaves
+  an up or down move to the list. Every swipe action also needs a button or a screen reader action.
+- **Over the map:** solid colours (`useSolidColors`), also with Liquid Glass on.
 - **Feedback:** `useToast` (`toast.tsx`; one short message at the top, swipe or tap to dismiss),
   `EmptyState`, `ErrorState`, `FullScreenLoader`, `BlockingScreen` (`states.tsx`).
 - **Brand:** `BrandMark`, `backgrounds/` (day circles and night aurora), `FloatingTabBar` (Liquid

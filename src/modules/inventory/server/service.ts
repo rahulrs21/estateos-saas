@@ -268,7 +268,7 @@ export async function listInventoryMapPins(resourceName: "properties" | "listing
   await enforceRateLimit(mapPinRateLimitChecks({membershipId: membership.id, clientIp}), "The map is refreshing too often. Wait a moment and try again.");
   const limit = mapPinQueryLimit();
   const shared = {
-    organizationId, limit, offset, ...(bounds ?? {}), search: filters.search, community: filters.community,
+    organizationId, limit, offset, ...(bounds ?? {}), search: filters.search ?? ANY_TEXT, community: filters.community,
     propertyType: filters.propertyType ? enumValue(sql.PropertyType, filters.propertyType) : undefined,
     marketType: filters.marketType ? enumValue(sql.MarketType, filters.marketType) : undefined,
     emirate: filters.emirate ? enumValue(sql.Emirate, filters.emirate) : undefined,
@@ -301,8 +301,8 @@ export async function listInventoryMapPins(resourceName: "properties" | "listing
   const data = membership.role === "AGENT"
     ? await executeWorkspaceOperation(() => sql.listAssignedPropertyListingMapPins(request.dc, {...listingFilters, assignedMembershipId: membership.id}, request.options), "ListAssignedPropertyListingMapPins")
     : await executeWorkspaceOperation(() => sql.listPropertyListingMapPins(request.dc, listingFilters, request.options), "ListPropertyListingMapPins");
-  return page(data, data.propertyListings.map(({property: {latitude, longitude, mapDisplayMode, ...property}, ...listing}) => ({
-    ...listing, property, location: display({latitude, longitude, mapDisplayMode}),
+  return page(data, data.propertyListings.map(({property: {latitude, longitude, mapDisplayMode, inventoryMedias_on_property, ...property}, ...listing}) => ({
+    ...listing, property: {...property, coverMediaId: inventoryMedias_on_property[0]?.id ?? null}, location: display({latitude, longitude, mapDisplayMode}),
   })));
 }
 

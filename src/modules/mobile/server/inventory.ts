@@ -1,12 +1,12 @@
 import "server-only";
 
 import type { ListPropertiesAdvancedData, ListPropertyListingsData } from "@dataconnect/admin-generated";
-import { listInventory } from "@/modules/inventory/server/service";
-import { getInventoryWorkspace, getPropertyDetailData } from "@/modules/inventory/server/views";
+import { listInventory, listInventoryMapPins } from "@/modules/inventory/server/service";
+import { getInventoryWorkspace, getPropertyDetailData, type ListingMapPin, type PropertyMapPin } from "@/modules/inventory/server/views";
 import { buildListingListOperationInput, buildPropertyListOperationInput } from "@/modules/inventory/validation";
 import { validateInput } from "@/modules/organizations/server/validation";
 
-import { mobileInventoryQuerySchema, toMobileInventoryList, toMobilePropertyDetail } from "../inventory";
+import { mobileInventoryMapQuerySchema, mobileInventoryQuerySchema, toMobileInventoryList, toMobileInventoryMap, toMobilePropertyDetail } from "../inventory";
 
 type Paged<T> = { total: number; hasNext: boolean } & T;
 type PropertyPage = Paged<{ properties: ListPropertiesAdvancedData["properties"] }>;
@@ -42,6 +42,21 @@ export async function mobileInventoryList(input: unknown) {
     properties: { rows: properties.properties, total: properties.total, hasNext: properties.hasNext },
     listings: { rows: listings.propertyListings, total: listings.total, hasNext: listings.hasNext },
   });
+}
+
+/**
+ * GET /api/mobile/inventory/map: the pins of one segment through the web's own map read, which
+ * applies the tenant scope, role rules, rate limit and each property's map display mode.
+ */
+export async function mobileInventoryMap(input: unknown, clientIp: string | null) {
+  const { view, propertyStatus, listingStatus, search, ...bounds } = validateInput(mobileInventoryMapQuerySchema, input);
+  const { company } = await getInventoryWorkspace();
+  const status = view === "properties" ? { inventoryStatus: propertyStatus } : { listingStatus };
+  const page = await listInventoryMapPins(view, { search: search || undefined, ...status, ...bounds }, clientIp);
+  const shared = { companyId: company.id, total: page.total, mappedAll: page.mappedAll, hasMore: page.hasMore };
+  return view === "properties"
+    ? toMobileInventoryMap({ ...shared, view, pins: page.pins as PropertyMapPin[] })
+    : toMobileInventoryMap({ ...shared, view, pins: page.pins as ListingMapPin[] });
 }
 
 /** GET /api/mobile/inventory/properties/[id]: the web's property detail read, trimmed for a phone. */

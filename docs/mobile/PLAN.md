@@ -235,7 +235,7 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
     - **Search and segments:** search (native on iPhone), and Properties and Listings with their counts.
     - **List:** the first result as the hero card with a 170 pt photo, then rows with 56 pt photos, price, project and beds, and the status in colour.
     - **Photos:** they load with the member's sign-in from `/api/inventory/media/[id]/content`.
-    - **Not yet:** the map and "+" buttons; there is no map list for the phone yet, and adding properties is web-only.
+    - **Not yet:** the "+" button; adding properties is web-only. The map came on 2026-12-25.
   - **10 Property detail, done.** It uses `GET /api/mobile/inventory/properties/[id]`, and draws its own top.
     - **Photos:** full-bleed and swipeable at 360 pt, with frosted back, share and more buttons.
     - **Heading:** the status line in colour, the price, title and place.
@@ -390,6 +390,12 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
   - **Suspending cannot be undone in EstateOS**, on the web or the phone (TEAM.md lists reactivation as not implemented). The app says so before it suspends; the website's question does not.
   - **Also:** Reports names the agent instead of "Whole company" while one is chosen.
   - **Checked on the Galaxy A73 (2026-12-24), local Demo Realty with made-up colleagues (removed again):** the list, a role changed both ways, a suspension, an invitation, the one-minute wait for a new link, a new link, revoking, dark with Liquid Glass and light without. With an agent in the company: the agent filter in Reports, and a lead assigned and unassigned. **Still to check:** sharing a real link and joining with it, an emailed invitation, what administrators, managers and agents see when signed in, a long list, large text, an iPhone.
+- **After hardening, first part (2026-12-25), done in code: Leads scrolling and the Inventory map.** No permission, database change or new development build. How it works: [MOBILE_APP.md](../MOBILE_APP.md#the-inventory-map).
+  - **Leads scrolling:** the old swipe component took over after 10 pt sideways however far the thumb had moved up or down, so a slightly slanted scroll stopped the list. `SwipeRow` (`components/ui/swipe-row.tsx`) decides once: an up or down move is a scroll for good. Measured on the Galaxy A73: with 60 px of drift the list used to move 48 px, now 448.
+  - **Inventory map** (`features/inventory/inventory-map.tsx`; the map button on the Inventory header): Properties or Listings with the list's own filters and search, grouped pins, cards with photos, and place names in English or Arabic (kept on the phone).
+  - **Fixed on the way, for the website's map too:** its search looked only at the reference (or a listing's title); it now finds what the list finds.
+  - **To release it:** deploy the SQL Connect connector to staging first (three changed map queries, no schema change), then update `main`, then the January app build.
+  - **Checked on the Galaxy A73 (2026-12-25), local Demo Realty:** pins, groups, cards and their photos, opening a property, dragging, English and Arabic, search, dark with Liquid Glass and light with it. **Still to check:** no internet, large text, an agent's view, more than 500 pins, an iPhone.
 - **Next, in order:** the remaining screens one at a time, on the server's data, then the final check against the screenshots. Remove the gallery and `src/design` when the screens are done.
 
 **Next:** the owner decisions marked **(check)** in STORE_LISTING.md; screenshots once the demo company exists.

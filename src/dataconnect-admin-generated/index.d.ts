@@ -5872,6 +5872,9 @@ export interface ListAssignedPropertyListingMapPinsData {
       project?: {
         projectName: string;
       };
+      inventoryMedias_on_property: ({
+        id: UUIDString;
+      })[];
     };
   })[];
   mapped: ({
@@ -5902,7 +5905,7 @@ export interface ListAssignedPropertyListingMapPinsVariables {
   north?: number | null;
   west?: number | null;
   east?: number | null;
-  search?: string | null;
+  search?: string;
 }
 
 export interface ListAssignedPropertyListingsData {
@@ -8058,6 +8061,9 @@ export interface ListPropertyListingMapPinsData {
       project?: {
         projectName: string;
       };
+      inventoryMedias_on_property: ({
+        id: UUIDString;
+      })[];
     };
   })[];
   mapped: ({
@@ -8087,7 +8093,7 @@ export interface ListPropertyListingMapPinsVariables {
   north?: number | null;
   west?: number | null;
   east?: number | null;
-  search?: string | null;
+  search?: string;
 }
 
 export interface ListPropertyListingsData {
@@ -8377,7 +8383,7 @@ export interface ListPropertyMapPinsVariables {
   north?: number | null;
   west?: number | null;
   east?: number | null;
-  search?: string | null;
+  search?: string;
 }
 
 export interface ListPublishedPagesForSitemapData {

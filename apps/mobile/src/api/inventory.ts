@@ -1,5 +1,6 @@
 import {
   mobileInventoryListSchema,
+  mobileInventoryMapSchema,
   mobilePropertyDetailSchema,
   propertyLeadsSchema,
   type MobileInventoryList,
@@ -29,12 +30,16 @@ export interface InventoryFilters {
   listingStatus: MobileInventoryQuery["listingStatus"] | null;
 }
 
+/** The area on screen. */
+export interface InventoryBounds { south: number; west: number; north: number; east: number }
+
 /** The design's default: "Available" properties and listings on the market. */
 export const DEFAULT_INVENTORY_FILTERS: InventoryFilters = { view: "properties", search: "", propertyStatus: "AVAILABLE", listingStatus: "ACTIVE" };
 
 export const inventoryKeys = {
   all: (companyId: string) => [companyId, "inventory"] as const,
   list: (companyId: string, filters: InventoryFilters) => [companyId, "inventory", "list", filters] as const,
+  map: (companyId: string, filters: InventoryFilters, bounds: InventoryBounds | null) => [companyId, "inventory", "map", filters, bounds] as const,
   property: (companyId: string, propertyId: string) => [companyId, "inventory", "property", propertyId] as const,
   leads: (companyId: string, propertyId: string) => [companyId, "inventory", "leads", propertyId] as const,
 };
@@ -46,6 +51,17 @@ export function inventoryListPath(filters: InventoryFilters, page: number) {
     propertyStatus: filters.propertyStatus,
     listingStatus: filters.listingStatus,
     page,
+  })}`;
+}
+
+export function inventoryMapPath(filters: InventoryFilters, bounds: InventoryBounds | null) {
+  const edge = (value: number | undefined) => value?.toFixed(4);
+  return `/api/mobile/inventory/map?${queryString({
+    view: filters.view,
+    search: filters.search.trim(),
+    propertyStatus: filters.propertyStatus,
+    listingStatus: filters.listingStatus,
+    south: edge(bounds?.south), north: edge(bounds?.north), west: edge(bounds?.west), east: edge(bounds?.east),
   })}`;
 }
 
@@ -67,6 +83,21 @@ export function useInventory(companyId: string, filters: InventoryFilters, enabl
       inCompany(await api.request(inventoryListPath(filters, pageParam), { schema: mobileInventoryListSchema, signal }), companyId, queryClient, uid),
     getNextPageParam: (last: MobileInventoryList) => (last.hasNext ? last.page + 1 : undefined),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** The pins of one segment: everywhere, or inside `bounds` when there are more than one answer carries. */
+export function useInventoryMap(companyId: string, filters: InventoryFilters, bounds: InventoryBounds | null, enabled = true) {
+  const { api } = useSession();
+  const { uid } = useIdentity();
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: inventoryKeys.map(companyId, filters, bounds),
+    enabled,
+    queryFn: async ({ signal }) => inCompany(await api.request(inventoryMapPath(filters, bounds), { schema: mobileInventoryMapSchema, signal }), companyId, queryClient, uid),
+    placeholderData: keepPreviousData,
+    // Moving back over the same area does not ask again.
+    staleTime: 60_000,
   });
 }
 

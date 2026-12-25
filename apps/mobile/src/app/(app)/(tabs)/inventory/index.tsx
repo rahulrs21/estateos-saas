@@ -22,6 +22,7 @@ import { useActiveCompany } from "@/features/company/active-company";
 import { RecentSearchChips } from "@/features/search/recent-search-chips";
 import { useRecentSearches } from "@/features/search/recent-searches";
 import { emptyInventory, INVENTORY_CLOSED, inventoryFilters, inventoryListItems, isForbidden, STATUS_CHOICES, type InventoryListItem, type StatusChoice } from "@/features/inventory/inventory-model";
+import { InventoryMap } from "@/features/inventory/inventory-map";
 import { InventoryHero, InventoryRow } from "@/features/inventory/inventory-parts";
 import { inventoryQuickActions } from "@/features/inventory/inventory-quick-look";
 import { countOf } from "@/lib/count";
@@ -50,6 +51,7 @@ export default function InventoryScreen() {
   const [searchText, setSearchText] = useState("");
   const search = useDebounced(searchText.trim());
   const [refreshing, setRefreshing] = useState(false);
+  const [onMap, setOnMap] = useState(false);
 
   const filters = useMemo(() => inventoryFilters(VIEWS[segment]?.view ?? "properties", status, search), [segment, status, search]);
   const list = useInventory(company.id, filters);
@@ -77,12 +79,20 @@ export default function InventoryScreen() {
     ? <View style={styles.heroWrap}><InventoryHero item={item.item} onPress={openProperty} onLongPress={peekItem} /></View>
     : <View style={styles.cardGap}><InventoryRow item={item.item} onPress={openProperty} onLongPress={peekItem} /></View>), [openProperty, peekItem]);
 
+  const views = (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={onMap ? null : styles.pillScroll} contentContainerStyle={styles.pills} accessibilityRole="tablist" accessibilityLabel="View">
+      {VIEWS.map((option, index) => (
+        <FilterPill key={option.view} label={option.label} count={counts?.[option.view]} selected={segment === index} onPress={() => setSegment(index)} />
+      ))}
+    </ScrollView>
+  );
+
   return (
     <GlassTarget tab="inventory" style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
       <HeroHeader
         title="Inventory"
         subtitle={counts ? `${countOf(counts.properties, "property", "properties")} · ${countOf(counts.listings, "listing")}` : " "}
-        actions={<><HeroButton symbol="building" label="Projects and developers" onPress={() => router.push("/projects")} /><HeroButton symbol="filter" label={`Status, ${statusLabel}`} active={status !== "available"} onPress={pickStatus} /></>}
+        actions={<><HeroButton symbol="map" label={onMap ? "Show list" : "Show map"} active={onMap} onPress={() => setOnMap(current => !current)} /><HeroButton symbol="building" label="Projects and developers" onPress={() => router.push("/projects")} /><HeroButton symbol="filter" label={`Status, ${statusLabel}`} active={status !== "available"} onPress={pickStatus} /></>}
       >
         <HeroSearch
           value={searchText}
@@ -95,7 +105,7 @@ export default function InventoryScreen() {
       </HeroHeader>
 
       <View style={[styles.sheet, groundStyle(colors)]}>
-        <FlashList
+        {onMap ? <InventoryMap companyId={company.id} filters={filters} onOpen={openProperty} onPeek={peekItem} onShowList={() => setOnMap(false)}>{views}</InventoryMap> : <FlashList
           onScroll={onTabBarScroll}
           scrollEventThrottle={16}
           data={list.isPending || (list.isError && !items.length) ? [] : items}
@@ -113,11 +123,7 @@ export default function InventoryScreen() {
           ListHeaderComponent={(
             <View style={styles.header}>
               {searchFocused && !searchText ? <RecentSearchChips terms={recentTerms} onPick={setSearchText} onClear={clearRecent} /> : null}
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillScroll} contentContainerStyle={styles.pills} accessibilityRole="tablist" accessibilityLabel="View">
-                {VIEWS.map((option, index) => (
-                  <FilterPill key={option.view} label={option.label} count={counts?.[option.view]} selected={segment === index} onPress={() => setSegment(index)} />
-                ))}
-              </ScrollView>
+              {views}
               <Text variant="footnote" color="secondaryLabel" style={styles.note}>{`Showing: ${statusLabel}`}</Text>
             </View>
           )}
@@ -140,7 +146,7 @@ export default function InventoryScreen() {
             />
           )}
           ListFooterComponent={list.isFetchingNextPage ? <View style={styles.footer}><ActivityIndicator color={colors.secondaryLabel} /></View> : null}
-        />
+        />}
       </View>
       {sheet}
       {quickLook.sheet}

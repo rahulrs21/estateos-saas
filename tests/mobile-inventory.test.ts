@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  formatMinorPrice, mobileInventoryListSchema, mobileInventoryQuerySchema, mobilePropertyDetailSchema, pricePerArea,
-  propertyTitle, toMobileInventoryList, toMobilePropertyDetail, type InventoryListingRow, type InventoryPropertyDetail, type InventoryPropertyRow,
+  formatMinorPrice, mobileInventoryListSchema, mobileInventoryMapQuerySchema, mobileInventoryMapSchema, mobileInventoryQuerySchema, mobilePropertyDetailSchema, pricePerArea,
+  propertyTitle, toMobileInventoryList, toMobileInventoryMap, toMobilePropertyDetail, type InventoryListingRow, type InventoryPropertyDetail, type InventoryPropertyRow,
 } from "../src/modules/mobile/inventory";
 
 const company = "11111111-1111-4111-8111-111111111111";
@@ -122,4 +122,41 @@ test("prices and titles", () => {
   assert.equal(pricePerArea(null, 2350), null);
   assert.equal(propertyTitle({ propertyType: "APARTMENT", bedrooms: 0, name: null }), "Studio apartment");
   assert.equal(propertyTitle({ propertyType: "OFFICE", bedrooms: null, name: "Bay Square" }), "Office, Bay Square");
+});
+
+test("GET /api/mobile/inventory/map query: the list's filters, and all four edges or none", () => {
+  assert.deepEqual(mobileInventoryMapQuerySchema.parse({ view: "listings", listingStatus: "ACTIVE" }), { view: "listings", listingStatus: "ACTIVE" });
+  assert.equal(mobileInventoryMapQuerySchema.parse({ south: "24.1", north: "25.4", west: "54.2", east: "55.6" }).north, 25.4);
+  assert.equal(mobileInventoryMapQuerySchema.safeParse({ south: "24.1", north: "25.4" }).success, false);
+  assert.equal(mobileInventoryMapQuerySchema.safeParse({ south: "24", north: "95", west: "54", east: "55" }).success, false);
+  assert.equal(mobileInventoryMapQuerySchema.safeParse({ organizationId: company }).success, false, "a client-supplied organization is refused");
+});
+
+test("GET /api/mobile/inventory/map keeps hidden locations and stored points out", () => {
+  const place = { mode: "APPROXIMATE" as const, precision: "APPROXIMATE" as const, latitude: 24.495, longitude: 54.605, radiusMeters: 800, placeId: null };
+  const view = toMobileInventoryMap({
+    companyId: company, view: "properties", total: 30, mappedAll: 27, hasMore: false,
+    pins: [
+      { ...propertyRow, coverMediaId: "cover-photo", location: place },
+      { ...propertyRow, id: "hidden", coverMediaId: null, location: { mode: "HIDDEN", precision: "NONE", latitude: null, longitude: null, radiusMeters: null, placeId: null } },
+    ],
+  });
+  assert.deepEqual(mobileInventoryMapSchema.parse(view), view);
+  assert.equal(view.pins.length, 1);
+  assert.equal(view.pins[0].item.coverMediaId, "cover-photo");
+  assert.deepEqual(view.pins[0].location, { precision: "APPROXIMATE", latitude: 24.495, longitude: 54.605, radiusMeters: 800 });
+  assert.deepEqual([view.total, view.mapped], [30, 27]);
+});
+
+test("GET /api/mobile/inventory/map listings open their property", () => {
+  const view = toMobileInventoryMap({
+    companyId: company, view: "listings", total: 1, mappedAll: 1, hasMore: false,
+    pins: [{ ...listingRow, property: { id: propertyId, propertyReference: "DEMO-P-031", propertyType: "APARTMENT", bedrooms: 2, emirate: "DUBAI", project: { projectName: "Qasr Majaz Lakeside" }, coverMediaId: "listing-cover" },
+      location: { mode: "EXACT", precision: "EXACT", latitude: 25.2, longitude: 55.3, radiusMeters: null, placeId: "secret-place" } }],
+  });
+  assert.deepEqual(mobileInventoryMapSchema.parse(view), view);
+  assert.equal(view.pins[0].item.propertyId, propertyId);
+  assert.equal(view.pins[0].item.kind, "listing");
+  assert.equal(view.pins[0].item.coverMediaId, "listing-cover");
+  assert.equal("placeId" in view.pins[0].location, false);
 });

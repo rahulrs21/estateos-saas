@@ -1,13 +1,13 @@
 import type { MobileLeadSummary } from "@estateos/shared/mobile";
 import { router } from "expo-router";
-import { memo, useMemo, useRef } from "react";
+import { memo, useMemo } from "react";
 import { Linking, StyleSheet, View } from "react-native";
-import ReanimatedSwipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, { interpolate, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 
 import { Glyph, type SymbolName } from "@/components/ui/glyph";
 import type { QuickAction } from "@/components/ui/quick-look";
 import { PressScale } from "@/components/ui/press-scale";
+import { SwipeRow } from "@/components/ui/swipe-row";
 import { Text } from "@/components/ui/text";
 import { placeCall } from "@/features/calls/place-call";
 import { askAbout } from "@/features/copilot/ask-subject";
@@ -72,29 +72,20 @@ function SwipeAction({ action, progress, onDone }: { action: Action; progress: S
 export const SwipeableLeadCard = memo(function SwipeableLeadCard({ lead, now, onPress, onLongPress }: {
   lead: MobileLeadSummary; now: Date; onPress: (leadId: string) => void; onLongPress?: (lead: MobileLeadSummary) => void;
 }) {
-  const swipeable = useRef<SwipeableMethods>(null);
   const { contact, work } = useMemo(() => leadSwipeActions(lead), [lead]);
-  const close = () => swipeable.current?.close();
   const actions = useMemo(() => [...contact, ...work].map(({ name, label, run }) => ({ name, label, run })), [contact, work]);
   return (
-    <ReanimatedSwipeable
-      ref={swipeable}
-      friction={1.6}
-      leftThreshold={48}
-      rightThreshold={48}
-      overshootLeft={false}
-      overshootRight={false}
-      containerStyle={styles.container}
-      renderLeftActions={contact.length ? progress => <View style={styles.actions}>{contact.map(action => <SwipeAction key={action.name} action={action} progress={progress} onDone={close} />)}</View> : undefined}
-      renderRightActions={work.length ? progress => <View style={styles.actions}>{work.map(action => <SwipeAction key={action.name} action={action} progress={progress} onDone={close} />)}</View> : undefined}
+    <SwipeRow
+      id={lead.id}
+      left={contact.length ? (progress, close) => <View style={styles.actions}>{contact.map(action => <SwipeAction key={action.name} action={action} progress={progress} onDone={close} />)}</View> : undefined}
+      right={work.length ? (progress, close) => <View style={styles.actions}>{work.map(action => <SwipeAction key={action.name} action={action} progress={progress} onDone={close} />)}</View> : undefined}
     >
       <LeadCard lead={lead} now={now} onPress={onPress} onLongPress={onLongPress} actions={actions} />
-    </ReanimatedSwipeable>
+    </SwipeRow>
   );
 });
 
 const styles = StyleSheet.create({
-  container: { overflow: "visible" },
   actions: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10 },
   action: { alignItems: "center", gap: 4, width: 62 },
   circle: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },

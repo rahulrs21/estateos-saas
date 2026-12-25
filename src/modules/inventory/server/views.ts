@@ -122,7 +122,7 @@ export type PropertyMapPin = {
 export type ListingMapPin = {
   id: string; listingReference: string; listingPurpose: string; marketType: string; title: string; askingPriceMinor: string;
   currency: string; rentalPeriod?: string | null; listingStatus: string; location: DisplayLocation;
-  property: {id: string; propertyReference: string; propertyType: string; bedrooms?: number | null; emirate?: string | null; city?: string | null; community?: string | null; project?: {projectName: string}};
+  property: {id: string; propertyReference: string; propertyType: string; bedrooms?: number | null; emirate?: string | null; city?: string | null; community?: string | null; project?: {projectName: string}; coverMediaId: string | null};
 };
 /** One page of sanitized pins; see listInventoryMapPins for the count semantics. */
 export type InventoryMapData<T> = {

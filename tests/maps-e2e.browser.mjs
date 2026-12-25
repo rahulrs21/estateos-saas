@@ -64,6 +64,9 @@ await dc.executeGraphql("mutation InsertMedia($data: [InventoryMedia_Data!]!) { 
   contentType: item.fileName.endsWith(".pdf") ? "application/pdf" : "image/png", byteSize: "68",
   mediaKind: item.fileName.endsWith(".pdf") ? "BROCHURE" : "PROPERTY_PHOTO", status: "ACTIVE", sortOrder: index, uploadedByUid: "owner-a",
 }))}});
+// Postgres collects table statistics by itself after a bulk load; the emulator never does. Without
+// them it plans the 620-listing map query badly (seconds instead of milliseconds).
+await dc.executeGraphql('mutation { _execute(sql: "ANALYZE", params: []) }');
 const storageApp = initializeApp({projectId: "demo-estateos-test", storageBucket: bucketName}, "maps-e2e-storage");
 const bucket = getStorage(storageApp).bucket(bucketName);
 await bucket.file(media.stored.storagePath).save(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64"), {contentType: "image/png"});

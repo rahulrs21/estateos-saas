@@ -168,5 +168,33 @@ export function registerMapCases({ sdk, run, forbidden }) {
       await forbidden(sdk.listAssignedPropertyListingMapPins, "agent-a", pinFilters({assignedMembershipId: f.memberOwnerA}));
       await forbidden(sdk.listPropertyListingMapPins, "owner-b", pinFilters());
     });
+
+    it("searches the same fields as the lists, inside the same role scope", async () => {
+      const unit = `U${suffix.slice(0, 8)}`;
+      const agentRow = (await run(sdk.getProperty, "owner-a", {organizationId: f.orgA, id: agentVilla})).property;
+      await run(sdk.updateProperty, "owner-a", {
+        organizationId: f.orgA, id: agentVilla, expectedInventoryStatus: agentRow.inventoryStatus, propertyReference: agentRow.propertyReference,
+        propertyType: agentRow.propertyType, marketType: agentRow.marketType, areaUnit: agentRow.areaUnit, occupancyStatus: agentRow.occupancyStatus,
+        inventoryStatus: agentRow.inventoryStatus, emirate: agentRow.emirate, community, unitNumber: unit, area: "Probe Quarter",
+        latitude: 25.085, longitude: 55.145, mapDisplayMode: sdk.MapDisplayMode.EXACT, assignedMembershipId: f.memberAgentA, referencePriceMinor: "300000000",
+      });
+      // [search, properties found, listings found]: project, unit, area and reference; a property without a project is still found.
+      const cases = [
+        ["%map project%", [exactVilla], [saleListing]], [`%${unit}%`, [agentVilla], [agentListing]],
+        ["%probe quarter%", [agentVilla], [agentListing]], [`%MAP-AGENT-${suffix}%`, [agentVilla], [agentListing]], ["%no such place%", [], []],
+      ];
+      for (const [search, properties, listings] of cases) {
+        const pins = await run(sdk.listPropertyMapPins, "owner-a", pinFilters({search}));
+        assert.deepEqual(ids(pins.properties), new Set(properties.map(key)), search);
+        const list = await run(sdk.listPropertiesAdvanced, "owner-a", pinFilters({search}));
+        assert.equal(pins.total[0]._count, list.total[0]._count, `${search}: the map counts what the list counts`);
+        const listingPins = await run(sdk.listPropertyListingMapPins, "owner-a", pinFilters({search}));
+        assert.deepEqual(ids(listingPins.propertyListings), new Set(listings.map(key)), search);
+      }
+      const agent = pinFilters({assignedMembershipId: f.memberAgentA, search: "%map project%"});
+      assert.equal((await run(sdk.listPropertyMapPins, "agent-a", agent)).total[0]._count, 0, "an agent's search stays inside their own records");
+      assert.equal((await run(sdk.listAssignedPropertyListingMapPins, "agent-a", agent)).total[0]._count, 0);
+      assert.ok(Array.isArray((await run(sdk.listPropertyListingMapPins, "owner-a", pinFilters())).propertyListings[0].property.inventoryMedias_on_property));
+    });
   });
 }

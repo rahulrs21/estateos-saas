@@ -89,6 +89,32 @@ const locationSchema = z.object({
   radiusMeters: z.number().nullable(),
 });
 
+/**
+ * Query parameters of GET /api/mobile/inventory/map: the list's filters, and the area on screen
+ * when there are more pins than one answer carries (all four edges, or none).
+ */
+export const mobileInventoryMapQuerySchema = mobileInventoryQuerySchema.omit({ page: true }).extend({
+  south: z.coerce.number().min(-90).max(90).optional(),
+  north: z.coerce.number().min(-90).max(90).optional(),
+  west: z.coerce.number().min(-180).max(180).optional(),
+  east: z.coerce.number().min(-180).max(180).optional(),
+}).refine(query => [query.south, query.north, query.west, query.east].filter(edge => edge !== undefined).length % 4 === 0,
+  { message: "Send all four map bounds or none.", path: ["south"] });
+
+/** GET /api/mobile/inventory/map: the pins of one segment, each with the row its card shows. */
+export const mobileInventoryMapSchema = z.object({
+  companyId: id,
+  view: z.enum(MOBILE_INVENTORY_VIEWS),
+  pins: z.array(z.object({ item: itemSchema, location: locationSchema })),
+  /** Every match, on the map or not. */
+  total: count,
+  /** Matches with a location that may be shown, anywhere. */
+  mapped: count,
+  /** There are more in this area than `pins`: zoom in, or narrow the filters. */
+  hasMore: z.boolean(),
+});
+export type MobileInventoryMap = z.infer<typeof mobileInventoryMapSchema>;
+
 /** GET /api/mobile/inventory/properties/[id]: everything Property detail shows. */
 export const mobilePropertyDetailSchema = z.object({
   companyId: id,
@@ -273,6 +299,40 @@ export function toMobileInventoryList(input: {
     page: input.page,
     hasNext: current.hasNext,
     counts: { properties: input.properties.total, listings: input.listings.total },
+  };
+}
+
+/** A pin as the web's map read returns it: the row's fields and the display location (never the raw point). */
+export type InventoryPropertyPin = Omit<InventoryPropertyRow, "inventoryMedias_on_property"> & { coverMediaId: string | null; location: DisplayLocation };
+export type InventoryListingPin = Omit<InventoryListingRow, "propertyId" | "property"> & {
+  location: DisplayLocation;
+  property: { id: string; propertyReference: string; propertyType: string; bedrooms?: number | null; emirate?: string | null; city?: string | null; community?: string | null; project?: { projectName: string } | null; coverMediaId: string | null };
+};
+
+function shownLocation({ precision, latitude, longitude, radiusMeters }: DisplayLocation): MobileInventoryMap["pins"][number]["location"] | null {
+  if (precision === "NONE" || latitude == null || longitude == null) return null;
+  return { precision, latitude, longitude, radiusMeters };
+}
+
+export function toMobileInventoryMap(input: { companyId: string; total: number; mappedAll: number; hasMore: boolean } & (
+  | { view: "properties"; pins: readonly InventoryPropertyPin[] }
+  | { view: "listings"; pins: readonly InventoryListingPin[] }
+)): MobileInventoryMap {
+  const rows = input.view === "properties"
+    ? input.pins.map(({ coverMediaId, location, ...row }) => ({
+      item: toMobilePropertyItem({ ...row, inventoryMedias_on_property: coverMediaId ? [{ id: coverMediaId }] : [] }), location: shownLocation(location),
+    }))
+    : input.pins.map(({ location, property: { coverMediaId, ...property }, ...row }) => ({
+      // The web's listing pins carry no size; the card shows the rest.
+      item: toMobileListingItem({ ...row, propertyId: property.id, property: { ...property, areaUnit: "SQFT", inventoryMedias_on_property: coverMediaId ? [{ id: coverMediaId }] : [] } }), location: shownLocation(location),
+    }));
+  return {
+    companyId: canonicalUuid(input.companyId),
+    view: input.view,
+    pins: rows.flatMap(({ item, location }) => (location ? [{ item, location }] : [])),
+    total: input.total,
+    mapped: input.mappedAll,
+    hasMore: input.hasMore,
   };
 }
 
