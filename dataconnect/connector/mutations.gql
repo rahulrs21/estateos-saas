@@ -164,6 +164,10 @@ mutation UpdateLead($organizationId: UUID!, $leadId: UUID, $fullName: String!, $
 
  activity: activity_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", kind: LEAD_UPDATED, leadId: $leadId, targetId: $leadId   , pipelineId_expr: "response.query.stage.pipelineId" , previousStageId_expr: "response.before.lead.pipelineStageId" , newStageId_expr: "response.query.stage.id"})
  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: LEAD_UPDATED, targetId: $leadId, targetType: LEAD })
+ # Phase 6E outbox: written in the same transaction as the change (docs/AUTOMATION_ENGINE.md#events).
+ # @include reads only variables, so an event for an unchanged status is removed again before the commit: no worker can see it.
+ statusEvent: automationEvent_insert(data: {organizationId: $organizationId, triggerType: "lead.status_changed", targetType: "LEAD", targetId: $leadId, actorUid_expr: "auth.uid", origin: "CRM", payload_expr: "{'previousStatus': response.before.lead.status, 'status': vars.status}"}) @redact
+ unchangedStatus: automationEvent_deleteMany(where: {organizationId: {eq: $organizationId}, id: {eq_expr: "response.before.lead.status == vars.status ? response.statusEvent.id : '00000000-0000-0000-0000-000000000000'"}}) @redact
 }
 mutation ChangeLeadStatus($organizationId: UUID!, $leadId: UUID!, $status: LeadStatus!) @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") @transaction {
  authorization: membership_update(first: { where: { organizationId: { eq: $organizationId }, userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE }, role: { in: [OWNER, ADMIN, MANAGER, AGENT] } } }, data: { status: ACTIVE }) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
@@ -178,7 +182,9 @@ mutation ChangeLeadStatus($organizationId: UUID!, $leadId: UUID!, $status: LeadS
  activity: activity_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", kind: LEAD_STATUS_CHANGED, leadId: $leadId, targetId: $leadId  , metadata_expr: "{'status': vars.status}" , pipelineId_expr: "response.query.stage.pipelineId" , previousStageId_expr: "response.before.lead.pipelineStageId" , newStageId_expr: "response.query.stage.id"})
  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: LEAD_STATUS_CHANGED, targetId: $leadId, targetType: LEAD , metadata_expr: "{'status': vars.status}"})
  # Phase 6E outbox: written in the same transaction as the change (docs/AUTOMATION_ENGINE.md#events).
- statusEvent: automationEvent_insert(data: {organizationId: $organizationId, triggerType: "lead.status_changed", targetType: "LEAD", targetId: $leadId, actorUid_expr: "auth.uid", origin: "CRM", payload_expr: "{'previousStatus': response.before.lead.status, 'status': vars.status}"})
+ # @include reads only variables, so an event for an unchanged status is removed again before the commit: no worker can see it.
+ statusEvent: automationEvent_insert(data: {organizationId: $organizationId, triggerType: "lead.status_changed", targetType: "LEAD", targetId: $leadId, actorUid_expr: "auth.uid", origin: "CRM", payload_expr: "{'previousStatus': response.before.lead.status, 'status': vars.status}"}) @redact
+ unchangedStatus: automationEvent_deleteMany(where: {organizationId: {eq: $organizationId}, id: {eq_expr: "response.before.lead.status == vars.status ? response.statusEvent.id : '00000000-0000-0000-0000-000000000000'"}}) @redact
 }
 mutation MoveLeadStage($organizationId: UUID!, $leadId: UUID!, $pipelineStageId: UUID!) @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") @transaction {
  authorization: membership_update(first: { where: { organizationId: { eq: $organizationId }, userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE }, role: { in: [OWNER, ADMIN, MANAGER, AGENT] } } }, data: { status: ACTIVE }) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
@@ -194,6 +200,10 @@ mutation MoveLeadStage($organizationId: UUID!, $leadId: UUID!, $pipelineStageId:
  firstResponse: lead_updateMany(where: {organizationId: {eq: $organizationId}, id: {eq: $leadId}, firstResponseAt: {isNull: true}, status: {ne: NEW}}, data: {firstResponseAt_expr: "request.time", firstResponseKind: "STAGE_CHANGED"})
  activity: activity_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", kind: LEAD_STATUS_CHANGED, leadId: $leadId, targetId: $leadId   , pipelineId_expr: "response.query.stage.pipelineId" , previousStageId_expr: "response.before.lead.pipelineStageId" , newStageId_expr: "response.query.stage.id"})
  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: LEAD_STATUS_CHANGED, targetId: $leadId, targetType: LEAD })
+ # Phase 6E outbox: written in the same transaction as the change (docs/AUTOMATION_ENGINE.md#events).
+ # @include reads only variables, so an event for an unchanged status is removed again before the commit: no worker can see it.
+ statusEvent: automationEvent_insert(data: {organizationId: $organizationId, triggerType: "lead.status_changed", targetType: "LEAD", targetId: $leadId, actorUid_expr: "auth.uid", origin: "CRM", payload_expr: "{'previousStatus': response.before.lead.status, 'status': response.query.stage.status}"}) @redact
+ unchangedStatus: automationEvent_deleteMany(where: {organizationId: {eq: $organizationId}, id: {eq_expr: "response.before.lead.status == response.query.stage.status ? response.statusEvent.id : '00000000-0000-0000-0000-000000000000'"}}) @redact
 }
 mutation AssignLead($organizationId: UUID!, $leadId: UUID!, $assignedMembershipId: UUID!, $expectedAssignedMembershipId: UUID, $expectedWasUnassigned: Boolean!, $reason: String! = "Manual assignment", $overrideClosed: Boolean! = false) @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.reason.size() >= 1 && vars.reason.size() <= 500") @transaction {
  authorization: membership_update(first: { where: { organizationId: { eq: $organizationId }, userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE }, role: { in: [OWNER, ADMIN, MANAGER] } } }, data: { status: ACTIVE }) @redact @check(expr: "this != null", message: "ASSIGNMENT_PERMISSION_REQUIRED")

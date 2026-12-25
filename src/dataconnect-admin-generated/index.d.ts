@@ -1888,7 +1888,6 @@ export interface ChangeLeadStatusData {
   firstResponse: number;
   activity: Activity_Key;
   auditLog_insert: AuditLog_Key;
-  statusEvent: AutomationEvent_Key;
 }
 
 export interface ChangeLeadStatusVariables {
