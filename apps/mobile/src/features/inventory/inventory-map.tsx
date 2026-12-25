@@ -4,7 +4,7 @@ import { ActivityIndicator, FlatList, Linking, StyleSheet, useWindowDimensions, 
 import { useReducedMotion } from "react-native-reanimated";
 import type { WebView as WebViewType } from "react-native-webview";
 
-import { ApiError } from "@/api/client";
+import { ApiError, OFFLINE_MESSAGE } from "@/api/client";
 import { useInventoryMap, type InventoryFilters } from "@/api/inventory";
 import { TintedButton } from "@/components/ui/buttons";
 import { useShowTabBar, useTabBarSpace } from "@/components/ui/floating-tab-bar";
@@ -22,17 +22,19 @@ import { MAP_LANGUAGES, useMapLanguage } from "./map-language";
 import { mapNavigation, mapSpots, mapStatus, pageMessage, pagePins, type MapBounds } from "./map-model";
 import { mapDocument, pageCall } from "./map-page";
 
-/** What the pills and the status line cover at the top, and a card at the bottom. */
-const TOP = 118, CARD = 118;
+/** What the pills and the status line cover at the top, and a card at the bottom, until they are measured. */
+const TOP = 118, CARD = 118, OVERLAY_TOP = 18, GAP = 10;
 
 /**
  * Properties or Listings on a map: move and pinch it, tap a group to zoom in, tap a pin for its
  * cards, tap a card to open the property. The same filters and search as the list, which stays the
  * way through for screen readers. Locations are drawn as each property allows: a point, or an area.
  */
-export function InventoryMap({ companyId, filters, onOpen, onPeek, onShowList, children }: {
+export function InventoryMap({ companyId, filters, onOpen, onPeek, onShowList, nothing, children }: {
   companyId: string; filters: InventoryFilters;
   onOpen: (propertyId: string) => void; onPeek: (item: MobileInventoryItem) => void; onShowList: () => void;
+  /** What to say when there is nothing at all, as the list says it. */
+  nothing: { title: string; message: string };
   /** The Properties / Listings pills, over the map. */
   children: ReactNode;
 }) {
@@ -42,7 +44,10 @@ export function InventoryMap({ companyId, filters, onOpen, onPeek, onShowList, c
   const still = useReducedMotion();
   const tabSpace = useTabBarSpace();
   useShowTabBar();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
+  // Both grow with the text size, so the page is told their real height.
+  const [top, setTop] = useState(TOP);
+  const [card, setCard] = useState(CARD);
   const web = useRef<WebViewType<object>>(null);
   const [ready, setReady] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -65,10 +70,13 @@ export function InventoryMap({ companyId, filters, onOpen, onPeek, onShowList, c
 
   const document = useMemo(() => {
     const { tint, onTint, surface, label, groupedBackground } = colors;
-    return mapDocument({ dark: scheme === "dark", tint, onTint, surface, label, ground: groupedBackground, top: TOP, bottom: tabSpace, bottomWithCard: CARD + tabSpace }, still);
-  }, [colors, scheme, still, tabSpace]);
+    return mapDocument({ dark: scheme === "dark", tint, onTint, surface, label, ground: groupedBackground, top: TOP, bottom: tabSpace, bottomWithCard: CARD + tabSpace, textScale: fontScale }, still);
+  }, [colors, scheme, still, tabSpace, fontScale]);
   const page = appConfig().apiUrl;
   const source = useMemo(() => ({ html: document, baseUrl: page }), [document, page]);
+
+  // Before the pins, so the first look at them leaves the right room.
+  useEffect(() => { if (ready) web.current?.injectJavaScript(pageCall("setSpace", top, card + tabSpace)); }, [ready, top, card, tabSpace]);
 
   const fitted = useRef<string | null>(null);
   useEffect(() => {
@@ -93,14 +101,17 @@ export function InventoryMap({ companyId, filters, onOpen, onPeek, onShowList, c
 
   const WebView = webViewPackage()?.WebView ?? null;
   const showList = <TintedButton title="Show List" size="inline" onPress={onShowList} />;
+  // Offline, a request waits instead of failing: say so rather than pass the last results off as these.
+  const waiting = everywhere.fetchStatus === "paused" && (!map || everywhere.isPlaceholderData);
   let instead: ReactNode = null;
   if (!WebView) instead = <EmptyState icon="map" title="Update the App" message="This version of the app cannot draw maps yet." action={showList} />;
   else if (broken) instead = <EmptyState icon="map" title="No Map on This Phone" message="This phone could not draw the map. Everything is in the list." action={showList} />;
   else if (!map && isForbidden(everywhere.error)) instead = <EmptyState icon="building" title="Not Available" message={INVENTORY_CLOSED} />;
+  else if (waiting) instead = <EmptyState icon="offline" title="No Internet" message={OFFLINE_MESSAGE} action={<TintedButton title="Try Again" size="inline" onPress={() => { void everywhere.refetch(); }} />} />;
   else if (!map && everywhere.isError) instead = <ErrorState message={everywhere.error instanceof ApiError ? everywhere.error.message : "The map did not load."} retrying={everywhere.isFetching} onRetry={() => { void everywhere.refetch(); }} />;
   else if (map && !everywhere.isPlaceholderData && map.mapped === 0) {
     instead = map.total === 0
-      ? <EmptyState icon="search" title="Nothing Matches" message="Try another status or search." action={showList} />
+      ? <EmptyState icon="search" title={nothing.title} message={nothing.message} action={showList} />
       : <EmptyState icon="map" title="No Locations to Show" message="These results have no location, or it is hidden. They are all in the list." action={showList} />;
   }
 
@@ -124,6 +135,7 @@ export function InventoryMap({ companyId, filters, onOpen, onPeek, onShowList, c
           overScrollMode="never"
           bounces={false}
           scrollEnabled={false}
+          textZoom={100}
           onLoadStart={() => setReady(false)}
           onMessage={event => onMessage(event.nativeEvent.data)}
           onContentProcessDidTerminate={() => web.current?.reload()}
@@ -136,7 +148,7 @@ export function InventoryMap({ companyId, filters, onOpen, onPeek, onShowList, c
         />
       ) : null}
 
-      <View style={styles.top} pointerEvents="box-none">
+      <View style={styles.top} pointerEvents="box-none" testID="map-top" onLayout={event => { if (!instead) setTop(Math.round(OVERLAY_TOP + event.nativeEvent.layout.height + GAP)); }}>
         {children}
         {map && !instead ? (
           <View style={styles.row} pointerEvents="box-none">
@@ -148,7 +160,7 @@ export function InventoryMap({ companyId, filters, onOpen, onPeek, onShowList, c
               containerStyle={styles.shrink}
               style={[styles.status, { backgroundColor: colors.surface }]}
             >
-              <Text variant="caption" weight="600" color="secondaryLabel">{offline ? "The map's background did not load. Pins still work." : mapStatus({ ...map, shown })}</Text>
+              <Text variant="caption" weight="600" color="secondaryLabel">{offline ? "Some of the map did not load. Pins still work." : mapStatus({ ...map, shown })}</Text>
             </PressScale>
             <View style={[styles.languages, { backgroundColor: colors.surface }]} accessibilityRole="radiogroup">
               {MAP_LANGUAGES.map(option => {
@@ -177,7 +189,7 @@ export function InventoryMap({ companyId, filters, onOpen, onPeek, onShowList, c
       ) : null}
 
       {spot && !instead ? (
-        <View style={[styles.cards, { bottom: tabSpace + 4 }]} pointerEvents="box-none">
+        <View style={[styles.cards, { bottom: tabSpace + 4 }]} pointerEvents="box-none" testID="map-cards" onLayout={event => setCard(Math.round(event.nativeEvent.layout.height + 4 + GAP))}>
           <FlatList
             key={spot.key}
             horizontal
@@ -198,7 +210,7 @@ export function InventoryMap({ companyId, filters, onOpen, onPeek, onShowList, c
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   instead: { justifyContent: "center", paddingTop: TOP },
-  top: { position: "absolute", top: 18, left: 0, right: 0, gap: 8, alignItems: "flex-start" },
+  top: { position: "absolute", top: OVERLAY_TOP, left: 0, right: 0, gap: 8, alignItems: "flex-start" },
   row: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingHorizontal: space.screen },
   shrink: { flexShrink: 1 },
   status: { borderRadius: 18, minHeight: 36, justifyContent: "center", paddingHorizontal: 12, paddingVertical: 6 },

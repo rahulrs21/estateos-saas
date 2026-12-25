@@ -79,6 +79,10 @@ export default function InventoryScreen() {
     ? <View style={styles.heroWrap}><InventoryHero item={item.item} onPress={openProperty} onLongPress={peekItem} /></View>
     : <View style={styles.cardGap}><InventoryRow item={item.item} onPress={openProperty} onLongPress={peekItem} /></View>), [openProperty, peekItem]);
 
+  /** The same words for an empty list and an empty map. */
+  const nothing = search || status !== "available"
+    ? { title: "Nothing Matches", message: "Try another reference, project or area, or show everything available." }
+    : { title: segment === 0 ? "No Properties Yet" : "No Listings Yet", message: emptyInventory(company.role) };
   const views = (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={onMap ? null : styles.pillScroll} contentContainerStyle={styles.pills} accessibilityRole="tablist" accessibilityLabel="View">
       {VIEWS.map((option, index) => (
@@ -105,7 +109,7 @@ export default function InventoryScreen() {
       </HeroHeader>
 
       <View style={[styles.sheet, groundStyle(colors)]}>
-        {onMap ? <InventoryMap companyId={company.id} filters={filters} onOpen={openProperty} onPeek={peekItem} onShowList={() => setOnMap(false)}>{views}</InventoryMap> : <FlashList
+        {onMap ? <InventoryMap companyId={company.id} filters={filters} onOpen={openProperty} onPeek={peekItem} onShowList={() => setOnMap(false)} nothing={nothing}>{views}</InventoryMap> : <FlashList
           onScroll={onTabBarScroll}
           scrollEventThrottle={16}
           data={list.isPending || (list.isError && !items.length) ? [] : items}
@@ -140,8 +144,8 @@ export default function InventoryScreen() {
           ) : (
             <EmptyState
               icon={search || status !== "available" ? "search" : "building"}
-              title={search || status !== "available" ? "Nothing Matches" : segment === 0 ? "No Properties Yet" : "No Listings Yet"}
-              message={search || status !== "available" ? "Try another reference, project or area, or show everything available." : emptyInventory(company.role)}
+              title={nothing.title}
+              message={nothing.message}
               action={search || status !== "available" ? <TintedButton title="Show Available" size="inline" onPress={() => { setSearchText(""); setStatus("available"); }} /> : undefined}
             />
           )}

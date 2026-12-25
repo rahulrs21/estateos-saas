@@ -13,6 +13,8 @@ export interface MapLook {
   tint: string; onTint: string; surface: string; label: string; ground: string;
   /** Points kept clear: at the top (the pills), at the bottom (the tab bar), and there with a card open. */
   top: number; bottom: number; bottomWithCard: number;
+  /** The phone's text size. Pins follow it; the credits do not, so they stay on one line and never cover a pin. */
+  textScale: number;
 }
 
 const PAGE_JS = `
@@ -23,7 +25,7 @@ const PAGE_JS = `
     en: ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name:latin"], ["get", "name"]],
     ar: ["coalesce", ["get", "name:ar"], ["get", "name"]]
   };
-  var language = "en", labels = [], pins = {}, index = null, selected = null, drawn = [], timer, loaded = false, map;
+  var language = "en", labels = [], pins = {}, index = null, selected = null, drawn = [], timer, again, styled = false, missing = false, told = null, map;
   var area = { type: "FeatureCollection", features: [] };
   // The approximate area is part of every style, so it survives the switch from the empty one.
   function withArea(style) {
@@ -45,7 +47,9 @@ const PAGE_JS = `
     else if (layer.type === "line" && from === "transportation") paint["line-color"] = /motorway|major|primary|trunk/.test(layer.id) && !/casing/.test(layer.id) ? "#56666A" : "#344044";
     else if (layer.type === "line" && from === "boundary") paint["line-color"] = "#6B7A7E";
   }
-  function failed() { if (!loaded) send({ type: "tiles", failed: true }); }
+  // Say so when a part of the map does not load (no internet, or the map's server), and keep trying.
+  function tell(failed) { if (failed !== told) { told = failed; send({ type: "tiles", failed: failed }); } }
+  function retry(what) { missing = true; tell(true); clearTimeout(again); again = setTimeout(function () { missing = false; what(); }, 8000); }
 
   try {
     maplibregl.setRTLTextPlugin(URL.createObjectURL(new Blob([window.RTL], { type: "text/javascript" })), true);
@@ -59,8 +63,12 @@ const PAGE_JS = `
   // For a screen reader the picture is one named stop, not a nameless region over the pins.
   map.getCanvas().setAttribute("role", "img"); map.getCanvas().setAttribute("aria-label", "Map picture"); map.getCanvas().tabIndex = -1;
   map.addControl(new maplibregl.AttributionControl({ compact: false }), "bottom-left");
-  map.on("error", failed);
-  map.on("sourcedata", function (event) { if (event.tile && event.sourceId === "openmaptiles" && !loaded) { loaded = true; send({ type: "tiles", failed: false }); } });
+  map.on("error", function (event) {
+    var source = event.sourceId;
+    if (!source || source === "area") return;
+    retry(event.tile ? function () { if (map.getSource(source)) map.refreshTiles(source); } : loadStyle);
+  });
+  map.on("idle", function () { if (styled && !missing) tell(false); });
 
   function loadStyle() {
     fetch(window.STYLE_URL).then(function (answer) { if (!answer.ok) throw new Error("style"); return answer.json(); }).then(function (style) {
@@ -70,8 +78,9 @@ const PAGE_JS = `
         var text = layer.layout && layer.layout["text-field"];
         if (text && JSON.stringify(text).indexOf('"name') > -1) { labels.push(layer.id); layer.layout["text-field"] = NAMES[language]; }
       });
+      styled = true;
       map.setStyle(withArea(style), { diff: false });
-    }).catch(function () { failed(); setTimeout(loadStyle, 8000); });
+    }).catch(function () { retry(loadStyle); });
   }
   loadStyle();
 
@@ -115,11 +124,10 @@ const PAGE_JS = `
   }
   // From the middle of the page to the middle of what the pills and the cards leave free.
   function middle() { return [0, (L.top - L.bottomWithCard) / 2]; }
-  function choose(key) {
-    selected = key; draw();
+  function choose(key) { selected = key; draw(); centre(key); send({ type: "select", key: key }); }
+  function centre(key) {
     // An area needs room around it to read as one.
     map.easeTo({ center: [pins[key].lng, pins[key].lat], zoom: pins[key].approximate ? Math.min(map.getZoom(), 13) : map.getZoom(), offset: middle(), animate: !STILL });
-    send({ type: "select", key: key });
   }
   map.on("click", function () { if (selected) { selected = null; draw(); send({ type: "clear" }); } });
   map.on("moveend", function (event) {
@@ -132,7 +140,11 @@ const PAGE_JS = `
   function button(text, name, change) {
     var element = document.createElement("button");
     element.textContent = text; element.setAttribute("aria-label", name);
-    element.addEventListener("click", function () { map.easeTo({ zoom: map.getZoom() + change, animate: !STILL }); });
+    element.addEventListener("click", function () {
+      // With a card open, zoom around its pin, so the pin does not slide out of view.
+      var pin = selected && pins[selected], seen = pin && map.getBounds().contains([pin.lng, pin.lat]);
+      map.easeTo(seen ? { zoom: map.getZoom() + change, around: [pin.lng, pin.lat], animate: !STILL } : { zoom: map.getZoom() + change, animate: !STILL });
+    });
     document.getElementById("zoom").appendChild(element);
   }
   button("+", "Zoom in", 1); button("\\u2212", "Zoom out", -1);
@@ -152,6 +164,14 @@ const PAGE_JS = `
     if (fit) window.showAll(false);
     draw();
   };
+  // The real size of what floats over the map: it grows with the phone's text size.
+  window.setSpace = function (top, bottomWithCard) {
+    var moved = Math.abs(bottomWithCard - L.bottomWithCard) > 12;
+    L.top = top; L.bottomWithCard = bottomWithCard;
+    document.documentElement.style.setProperty("--top", top + "px");
+    document.documentElement.style.setProperty("--card", bottomWithCard + "px");
+    if (moved && selected) centre(selected);
+  };
   window.setLanguage = function (next) {
     language = NAMES[next] ? next : "en";
     labels.forEach(function (id) { if (map.getLayer(id)) map.setLayoutProperty(id, "text-field", NAMES[language]); });
@@ -166,28 +186,30 @@ const safe = (color: string) => (/^(#[0-9a-f]{3,8}|rgba?\([\d., ]+\))$/i.test(co
 export function mapDocument(look: MapLook, still: boolean) {
   const tint = safe(look.tint), surface = safe(look.surface), label = safe(look.label), ground = safe(look.ground);
   const [top, bottom, bottomWithCard] = [look.top, look.bottom, look.bottomWithCard].map(Math.round);
+  const text = (size: number) => `${Math.round(size * Math.min(Math.max(look.textScale, 1), 2) * 10) / 10}px`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src ${MAP_HOST}; img-src ${MAP_HOST} blob: data:; worker-src blob:; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'">
 <style>${MAP_CSS}
+:root{--top:${top}px;--card:${bottomWithCard}px}
 html,body,#map{height:100%;margin:0;background:${ground}}
 body{font:600 13px/1 system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 .maplibregl-ctrl-bottom-left{bottom:${bottom}px;right:0}
-.chosen .maplibregl-ctrl-bottom-left{bottom:${bottomWithCard}px}
+.chosen .maplibregl-ctrl-bottom-left{bottom:var(--card)}
 .maplibregl-ctrl-attrib.maplibregl-ctrl{font:500 11px/1.5 system-ui,sans-serif;margin:0 12px 6px;padding:2px 8px;border-radius:9px;background:${surface};color:${label}}
 .maplibregl-ctrl-attrib a{color:${tint}}
-#zoom{position:absolute;top:${top}px;right:16px;z-index:3;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#zoom{position:absolute;top:var(--top);right:16px;z-index:3;display:flex;flex-direction:column;border-radius:22px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 #zoom button{width:44px;height:44px;border:0;padding:0;background:${surface};color:${tint};font:600 22px/1 system-ui,sans-serif}
 .holder{padding:7px;cursor:pointer;z-index:1}
-.pin{font:600 13px/1 system-ui,sans-serif;box-sizing:border-box;min-width:44px;height:32px;padding:0 10px;border-radius:16px;display:flex;align-items:center;justify-content:center;white-space:nowrap;background:${surface};color:${label};border:2px solid ${tint};box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.pin{font:600 ${text(13)}/1 system-ui,sans-serif;box-sizing:border-box;min-width:44px;height:32px;padding:0 10px;border-radius:16px;display:flex;align-items:center;justify-content:center;white-space:nowrap;background:${surface};color:${label};border:2px solid ${tint};box-shadow:0 2px 6px rgba(0,0,0,.3)}
 .many,.group{background:${tint};color:${safe(look.onTint)};border-color:${surface}}
-.group{width:44px;height:44px;border-radius:22px;padding:0;font-size:15px}
-.on{background:${label};color:${surface};border-color:${tint};height:38px;border-radius:19px;font-size:15px}
+.group{height:44px;border-radius:22px;padding:0 6px;font-size:${text(15)}}
+.on{background:${label};color:${surface};border-color:${tint};height:38px;border-radius:19px;font-size:${text(15)}}
 </style></head><body><div id="map"></div><div id="zoom"></div>
 <script>${MAP_JS}</script><script>${SUPERCLUSTER_JS}</script>
 <script>window.RTL=${JSON.stringify(RTL_JS)};window.STYLE_URL="${MAP_HOST}/styles/${look.dark ? "dark" : "liberty"}";window.STILL=${still};window.LOOK=${JSON.stringify({ dark: look.dark, tint, ground, top, bottom, bottomWithCard })};${PAGE_JS}</script></body></html>`;
 }
 
 /** A call into the page. The line separators would end a script line in older web views. */
-export const pageCall = (name: "showPins" | "showAll" | "setLanguage", ...values: unknown[]) =>
+export const pageCall = (name: "showPins" | "showAll" | "setLanguage" | "setSpace", ...values: unknown[]) =>
   `window.${name}&&window.${name}(${values.map(value => JSON.stringify(value)).join(",").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029")});true;`;

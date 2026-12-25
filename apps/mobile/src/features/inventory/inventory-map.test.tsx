@@ -42,7 +42,7 @@ const area = { precision: "APPROXIMATE" as const, latitude: 24.495, longitude: 5
 const point = { precision: "EXACT" as const, latitude: 25.2, longitude: 55.3, radiusMeters: null };
 const pins: MobileInventoryMap["pins"] = [{ item: first, location: area }, { item: second, location: area }, { item: third, location: point }];
 const result: MobileInventoryMap = { companyId: "c1", view: "properties", pins, total: 5, mapped: 3, hasMore: false };
-const base = { data: result, isError: false, error: null, isFetching: false, isPlaceholderData: false, refetch: jest.fn() };
+const base = { data: result, isError: false, error: null, isFetching: false, fetchStatus: "idle", isPlaceholderData: false, refetch: jest.fn() };
 
 describe("Inventory map model", () => {
   it("puts the units of one project in one place, and never mixes an area with a point", () => {
@@ -83,9 +83,10 @@ describe("Inventory map model", () => {
   });
 
   it("lets the page load the map and nothing else", () => {
-    const html = mapDocument({ dark: true, tint: "#6ED4BA", onTint: "#000000", surface: "red;}</style><script>", label: "#FFFFFF", ground: "#000000", top: 100, bottom: 80, bottomWithCard: 200 }, false);
+    const html = mapDocument({ dark: true, tint: "#6ED4BA", onTint: "#000000", surface: "red;}</style><script>", label: "#FFFFFF", ground: "#000000", top: 100, bottom: 80, bottomWithCard: 200, textScale: 2 }, false);
     expect(html).toContain("connect-src https://tiles.openfreemap.org;");
     expect(html).not.toContain("red;}");
+    expect(html).toContain(".pin{font:600 26px/1");
     expect(html.match(/<script>/g)).toHaveLength(3);
     expect(html.match(/<\/script>/g)).toHaveLength(3);
     expect(pageCall("showPins", [{ name: "a\u2028b" }], true)).toBe('window.showPins&&window.showPins([{"name":"a\\u2028b"}],true);true;');
@@ -95,7 +96,7 @@ describe("Inventory map model", () => {
 describe("Inventory map", () => {
   const onOpen = jest.fn(), onShowList = jest.fn();
   const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
-  const show = () => render(<SafeAreaProvider initialMetrics={metrics}><InventoryMap companyId="c1" filters={DEFAULT_INVENTORY_FILTERS} onOpen={onOpen} onPeek={jest.fn()} onShowList={onShowList}><Text>Pills</Text></InventoryMap></SafeAreaProvider>);
+  const show = () => render(<SafeAreaProvider initialMetrics={metrics}><InventoryMap companyId="c1" filters={DEFAULT_INVENTORY_FILTERS} onOpen={onOpen} onPeek={jest.fn()} onShowList={onShowList} nothing={{ title: "No Listings Yet", message: "They appear here once they are assigned to you." }}><Text>Pills</Text></InventoryMap></SafeAreaProvider>);
 
   beforeEach(() => { jest.clearAllMocks(); mockAsked.length = 0; mockHasWebView = true; mockMap = { ...base }; });
 
@@ -132,6 +133,35 @@ describe("Inventory map", () => {
     expect(mockAsked).toContainEqual(bounds);
   });
 
+  it("says when it is offline instead of showing the last results as these", async () => {
+    mockMap = { ...base, isPlaceholderData: true, fetchStatus: "paused" };
+    const { unmount } = await show();
+    expect(screen.getByText("No Internet")).toBeOnTheScreen();
+    expect(screen.queryByTestId("inventory-map")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Try Again" }));
+    expect(base.refetch).toHaveBeenCalled();
+    await unmount();
+    // Results it already has stay on the map.
+    mockMap = { ...base, fetchStatus: "paused" };
+    await show();
+    expect(screen.getByTestId("inventory-map")).toBeOnTheScreen();
+    await act(async () => { mockSend({ type: "tiles", failed: true }); });
+    expect(screen.getByText("Some of the map did not load. Pins still work.")).toBeOnTheScreen();
+  });
+
+  it("tells the page how much room the pills and a card really take, before the pins", async () => {
+    await show();
+    await fireEvent(screen.getByTestId("map-top"), "layout", { nativeEvent: { layout: { height: 140 } } });
+    await act(async () => { mockSend({ type: "ready" }); });
+    const calls = mockInject.mock.calls.flat() as string[];
+    expect(calls[0]).toContain("setSpace(168,");
+    expect(calls[1]).toContain("showPins(");
+    await act(async () => { mockSend({ type: "select", key: "24.495,54.605,a" }); });
+    mockInject.mockClear();
+    await fireEvent(screen.getByTestId("map-cards"), "layout", { nativeEvent: { layout: { height: 220 } } });
+    expect(mockInject).toHaveBeenCalledWith(expect.stringContaining("setSpace(168,"));
+  });
+
   it("explains itself when there is nothing to draw", async () => {
     mockMap = { ...base, data: { ...result, pins: [], mapped: 0 } };
     const { unmount } = await show();
@@ -139,6 +169,10 @@ describe("Inventory map", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Show List" }));
     expect(onShowList).toHaveBeenCalled();
     await unmount();
+    mockMap = { ...base, data: { ...result, pins: [], total: 0, mapped: 0 } };
+    const none = await show();
+    expect(screen.getByText("They appear here once they are assigned to you.")).toBeOnTheScreen();
+    await none.unmount();
     mockMap = { ...base, data: undefined, isError: true, error: new ApiError(403, "FORBIDDEN", "No.") };
     const closed = await show();
     expect(screen.getByText("Not Available")).toBeOnTheScreen();
