@@ -139,8 +139,8 @@ export interface TriggerDefinition {
 
 export const TRIGGERS = {
   "lead.created": {label: "Lead created", description: "A lead is created in the CRM, imported or captured from a website form.", target: "LEAD", facts: {...EVENT_FACTS, ...LEAD_FACTS}, source: "CreateLead, CreateLeadForContact, website capture"},
-  "lead.assigned": {label: "Lead assigned", description: "A lead is assigned or reassigned to an agent.", target: "LEAD", facts: {...EVENT_FACTS, ...LEAD_FACTS}, source: "AssignLead, CreateLead with an assignee"},
-  "lead.unassigned": {label: "Lead moved to the unassigned queue", description: "A lead's agent is removed.", target: "LEAD", facts: {...EVENT_FACTS, ...LEAD_FACTS}, source: "UnassignLead"},
+  "lead.assigned": {label: "Lead assigned", description: "A lead is assigned or reassigned to an agent.", target: "LEAD", facts: {...EVENT_FACTS, ...LEAD_FACTS}, source: "AssignLead, UpdateLead, CreateLead with an assignee"},
+  "lead.unassigned": {label: "Lead moved to the unassigned queue", description: "A lead's agent is removed.", target: "LEAD", facts: {...EVENT_FACTS, ...LEAD_FACTS}, source: "UnassignLead, UpdateLead"},
   "lead.status_changed": {label: "Lead status changed", description: "A lead moves to another status.", target: "LEAD", facts: {...EVENT_FACTS, ...LEAD_FACTS}, source: "ChangeLeadStatus, MoveLeadStage, UpdateLead"},
   "lead.followup_due": {label: "Lead follow-up due", description: "A lead's pending follow-up reaches its due time.", target: "LEAD", facts: {...EVENT_FACTS, ...LEAD_FACTS, ...TASK_FACTS}, source: "Worker scan of pending follow-ups"},
   "contact.created": {label: "Contact created", description: "A contact is added to the CRM.", target: "CONTACT", facts: {...EVENT_FACTS, ...CONTACT_FACTS}, source: "CreateContact"},

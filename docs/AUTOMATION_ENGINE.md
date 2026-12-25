@@ -26,8 +26,8 @@ Text fields (task titles, messages, notes, reasons, instructions) are plain text
 | Trigger | Emitted by | Target |
 | --- | --- | --- |
 | `lead.created` | `CreateLead`, `CreateLeadForContact`, website capture | Lead |
-| `lead.assigned` | `AssignLead`, creation with an assignee, automatic distribution, workflow assignment | Lead |
-| `lead.unassigned` | `UnassignLead` | Lead |
+| `lead.assigned` | `AssignLead`, `UpdateLead` (the lead editor) when the agent changes, creation with an assignee, automatic distribution, workflow assignment | Lead |
+| `lead.unassigned` | `UnassignLead`, `UpdateLead` when the agent is cleared | Lead |
 | `lead.status_changed` | `ChangeLeadStatus`, `MoveLeadStage` (the pipeline board), `UpdateLead` (the lead editor), only when the status really changes (payload: previous and new status) | Lead |
 | `lead.followup_due` | Worker scan of pending follow-ups | Follow-up and its lead |
 | `contact.created` | `CreateContact` | Contact |

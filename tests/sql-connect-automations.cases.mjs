@@ -114,6 +114,34 @@ export function registerAutomationCases({sdk, run, forbidden, dc}) {
       });
     });
 
+    it("UpdateLead writes lead.assigned and lead.unassigned only when the lead editor changes the agent", async () => {
+      const fullName = `Assignment lead ${randomUUID().slice(0, 8)}`;
+      const id = (await run(sdk.createLead, "owner-a", {organizationId: f.orgA, fullName})).lead.id;
+      // The flags the server derives from the current and requested agent (updateLead in leads/server/service.ts).
+      const save = (from, to, extra = {}) => ({organizationId: f.orgA, leadId: id, fullName, status: "NEW", assignedMembershipId: to,
+        recordAssignment: from !== to, notifyAssigned: from !== to && to !== null, notifyUnassigned: from !== to && to === null, ...extra});
+      const assertEvents = async (assigned, unassigned) => {
+        const rows = (await events(id)).filter(event => event.triggerType !== "lead.created");
+        const count = type => rows.filter(event => event.triggerType === type).length;
+        assert.deepEqual({assigned: count("lead.assigned"), unassigned: count("lead.unassigned"), all: rows.length}, {assigned, unassigned, all: assigned + unassigned});
+        assert.ok(rows.every(event => event.targetType === "LEAD" && event.origin === "CRM" && event.status === "PENDING" && event.actorUid === "owner-a"), JSON.stringify(rows));
+      };
+      await run(sdk.updateLead, "owner-a", save(null, null, {priority: "HIGH"}));
+      await assertEvents(0, 0);
+      await run(sdk.updateLead, "owner-a", save(null, f.memberAgentA));
+      await assertEvents(1, 0);
+      await run(sdk.updateLead, "owner-a", save(f.memberAgentA, f.memberAgentA, {priority: "LOW"}));
+      await assertEvents(1, 0);
+      await run(sdk.updateLead, "owner-a", save(f.memberAgentA, f.memberSharedA));
+      await assertEvents(2, 0);
+      await forbidden(sdk.updateLead, "owner-b", save(f.memberSharedA, f.memberAgentA));
+      await forbidden(sdk.updateLead, "agent-a", save(f.memberSharedA, f.memberAgentA));
+      await forbidden(sdk.updateLead, "owner-a", save(f.memberSharedA, f.memberManagerA));
+      await assertEvents(2, 0);
+      await run(sdk.updateLead, "owner-a", save(f.memberSharedA, null));
+      await assertEvents(2, 1);
+    });
+
     it("lets every member draft, keeps agents to their own workflows and isolates companies", async () => {
       const own = await create("agent-a", "Agent draft");
       assert.equal((await get("agent-a", own, "agent-a")).workflow.status, "DRAFT");

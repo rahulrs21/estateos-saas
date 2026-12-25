@@ -168,6 +168,8 @@ mutation UpdateLead($organizationId: UUID!, $leadId: UUID, $fullName: String!, $
  # @include reads only variables, so an event for an unchanged status is removed again before the commit: no worker can see it.
  statusEvent: automationEvent_insert(data: {organizationId: $organizationId, triggerType: "lead.status_changed", targetType: "LEAD", targetId: $leadId, actorUid_expr: "auth.uid", origin: "CRM", payload_expr: "{'previousStatus': response.before.lead.status, 'status': vars.status}"}) @redact
  unchangedStatus: automationEvent_deleteMany(where: {organizationId: {eq: $organizationId}, id: {eq_expr: "response.before.lead.status == vars.status ? response.statusEvent.id : '00000000-0000-0000-0000-000000000000'"}}) @redact
+ leadAssignedEvent: automationEvent_insert(data: {organizationId: $organizationId, triggerType: "lead.assigned", targetType: "LEAD", targetId: $leadId, actorUid_expr: "auth.uid", origin: "CRM"}) @redact @include(if: $notifyAssigned)
+ leadUnassignedEvent: automationEvent_insert(data: {organizationId: $organizationId, triggerType: "lead.unassigned", targetType: "LEAD", targetId: $leadId, actorUid_expr: "auth.uid", origin: "CRM"}) @redact @include(if: $notifyUnassigned)
 }
 mutation ChangeLeadStatus($organizationId: UUID!, $leadId: UUID!, $status: LeadStatus!) @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") @transaction {
  authorization: membership_update(first: { where: { organizationId: { eq: $organizationId }, userProfileUid: { eq_expr: "auth.uid" }, status: { eq: ACTIVE }, role: { in: [OWNER, ADMIN, MANAGER, AGENT] } } }, data: { status: ACTIVE }) @redact @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED")
