@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDeveloper } from "@/api/projects";
 import { HeroHeader } from "@/components/ui/hero-header";
 import { LoadProblem } from "@/components/ui/load-problem";
+import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { Text } from "@/components/ui/text";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
@@ -50,7 +51,7 @@ export default function DeveloperScreen() {
         <View style={detail.isError ? styles.state : styles.loadingArea}>
           {detail.isError ? (
             <LoadProblem record="developer" error={detail.error} onRetry={() => { void detail.refetch(); }} />
-          ) : <DetailSkeleton label="Loading the developer" />}
+          ) : waitsForInternet(detail) ? <NoInternet onRetry={() => { void detail.refetch(); }} /> : <DetailSkeleton label="Loading the developer" />}
         </View>
       </View>
     );
@@ -69,10 +70,11 @@ export default function DeveloperScreen() {
     <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
       <ScrollView
         contentContainerStyle={styles.page}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FFFFFF" progressBackgroundColor={colors.surface} />}
+        refreshControl={<RefreshControl refreshing={refreshing && detail.fetchStatus !== "paused"} onRefresh={refresh} tintColor="#FFFFFF" progressBackgroundColor={colors.surface} />}
       >
         <LeadHero name={developer.name} stage={developer.country ?? "Developer"} urgent={false} score={null} onEdit={null} />
         <View style={[styles.sheet, styles.sheetPadding, groundStyle(colors), { paddingBottom: 32 + insets.bottom }]}>
+          <OfflineNote query={detail} />
           <LeadActions actions={[
             { symbol: "phone", label: "call", accessibilityLabel: `Call ${developer.name}`, onPress: call },
             { symbol: "envelope", label: "mail", accessibilityLabel: `Email ${developer.name}`, onPress: email },

@@ -176,6 +176,16 @@ describe("Today screen", () => {
     expect(mockRanges.at(-1)).toBe("90d");
   });
 
+  it("does not call the figures live without internet, and says they are the last ones", async () => {
+    const online = await renderToday();
+    expect(screen.getByText("LIVE")).toBeOnTheScreen();
+    await online.unmount();
+    mockDashboard = { ...mockDashboard, fetchStatus: "paused" } as typeof mockDashboard;
+    await renderToday();
+    expect(screen.queryByText("LIVE")).toBeNull();
+    expect(screen.getByText("No internet. This is what loaded last.")).toBeOnTheScreen();
+  });
+
   it("keeps the cards' shape while loading, offers a retry when the figures fail, and hides listings without any", async () => {
     mockDashboard = { data: undefined, isError: true, error: new Error("offline"), refetch: jest.fn() };
     mockTasks = { data: undefined, isPending: true, isError: false, error: null, refetch: jest.fn() };

@@ -11,6 +11,7 @@ import { TintedButton } from "@/components/ui/buttons";
 import { Glyph } from "@/components/ui/glyph";
 import { HeroButton, HeroHeader } from "@/components/ui/hero-header";
 import { LoadProblem } from "@/components/ui/load-problem";
+import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { CardRow } from "@/components/ui/rich-form";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
@@ -51,11 +52,12 @@ export default function CallScreen() {
       <View style={[styles.sheet, groundStyle(colors)]}>
         <ScrollView
           contentContainerStyle={[styles.content, { paddingBottom: 32 + insets.bottom }]}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} enabled={Boolean(call)} tintColor={colors.secondaryLabel} />}
+          refreshControl={<RefreshControl refreshing={refreshing && detail.fetchStatus !== "paused"} onRefresh={refresh} enabled={Boolean(call)} tintColor={colors.secondaryLabel} />}
         >
+          <OfflineNote query={detail} />
           {call ? <Call call={call} /> : detail.isError ? (
             <LoadProblem record="call" error={detail.error} onRetry={() => { void detail.refetch(); }} />
-          ) : <DetailSkeleton label="Loading the call" />}
+          ) : waitsForInternet(detail) ? <NoInternet onRetry={() => { void detail.refetch(); }} /> : <DetailSkeleton label="Loading the call" />}
         </ScrollView>
       </View>
     </View>

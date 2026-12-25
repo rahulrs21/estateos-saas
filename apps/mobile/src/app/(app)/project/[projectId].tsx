@@ -7,6 +7,7 @@ import { useProject } from "@/api/projects";
 import { HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
 import { LoadProblem } from "@/components/ui/load-problem";
+import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { Text } from "@/components/ui/text";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
@@ -45,7 +46,7 @@ export default function ProjectScreen() {
         <View style={detail.isError ? styles.state : styles.loadingArea}>
           {detail.isError ? (
             <LoadProblem record="project" error={detail.error} onRetry={() => { void detail.refetch(); }} />
-          ) : <DetailSkeleton label="Loading the project" />}
+          ) : waitsForInternet(detail) ? <NoInternet onRetry={() => { void detail.refetch(); }} /> : <DetailSkeleton label="Loading the project" />}
         </View>
       </View>
     );
@@ -64,10 +65,11 @@ export default function ProjectScreen() {
     <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
       <ScrollView
         contentContainerStyle={styles.page}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FFFFFF" progressBackgroundColor={colors.surface} />}
+        refreshControl={<RefreshControl refreshing={refreshing && detail.fetchStatus !== "paused"} onRefresh={refresh} tintColor="#FFFFFF" progressBackgroundColor={colors.surface} />}
       >
         <LeadHero name={project.name} stage={stage.label} urgent={false} score={null} onEdit={null} onAsk={() => askAbout("project", project.name)} />
         <View style={[styles.sheet, styles.sheetPadding, groundStyle(colors), { paddingBottom: 32 + insets.bottom }]}>
+          <OfflineNote query={detail} />
           <Tiles>
             <Tile label="from" value={project.startingPrice?.replace(/^From /, "") ?? "On request"} />
             <Tile label="available" value={`${project.availableUnits}${project.totalUnits != null ? ` of ${project.totalUnits}` : ""}`} />

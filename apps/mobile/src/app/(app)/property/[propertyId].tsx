@@ -9,6 +9,7 @@ import { useActionSheet } from "@/components/ui/action-sheet";
 import { Glyph } from "@/components/ui/glyph";
 import { GradientButton } from "@/components/ui/gradient-button";
 import { LoadProblem } from "@/components/ui/load-problem";
+import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { DetailSkeleton } from "@/components/ui/skeleton";
@@ -85,7 +86,7 @@ export default function PropertyDetailScreen() {
         <View style={[styles.sheet, styles.padded, groundStyle(colors)]}>
           {missing || detail.isError ? (
             <LoadProblem record="property" missing={missing} error={detail.error} onRetry={() => { void detail.refetch(); }} />
-          ) : <DetailSkeleton label="Loading property" />}
+          ) : waitsForInternet(detail) ? <NoInternet onRetry={() => { void detail.refetch(); }} /> : <DetailSkeleton label="Loading property" />}
         </View>
         {buttons}
       </View>
@@ -100,7 +101,7 @@ export default function PropertyDetailScreen() {
     <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
       <ScrollView
         contentContainerStyle={styles.page}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+        refreshControl={<RefreshControl refreshing={refreshing && detail.fetchStatus !== "paused"} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
       >
         <View style={styles.photoArea}>
           <ScrollView
@@ -124,6 +125,7 @@ export default function PropertyDetailScreen() {
         </View>
 
         <View style={[styles.sheet, styles.body, groundStyle(colors), { paddingBottom: 56 + 24 + insets.bottom + 32 }]}>
+          <OfflineNote query={detail} />
           <View style={styles.heading}>
             <View style={[styles.statusPill, { backgroundColor: tinted(colors[status.color], dark) }]}>
               <Text variant="caption" weight="700" color={status.color} style={styles.status}>{status.text}</Text>

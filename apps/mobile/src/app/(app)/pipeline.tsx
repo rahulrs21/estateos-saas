@@ -10,6 +10,7 @@ import { NO_LEAD_FILTERS, useLeadList } from "@/api/leads";
 import { useActionSheet } from "@/components/ui/action-sheet";
 import { HeroButton, HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
+import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
 import { askAbout } from "@/features/copilot/ask-subject";
@@ -62,7 +63,9 @@ export default function PipelineScreen() {
         )}
       />
       <View style={[styles.sheet, groundStyle(colors)]}>
-        {all.isPending ? (
+        {waitsForInternet(all) ? (
+          <NoInternet onRetry={() => { void all.refetch(); }} />
+        ) : all.isPending ? (
           <View style={styles.state} accessible accessibilityLabel="Loading the pipeline"><ActivityIndicator color={colors.secondaryLabel} /></View>
         ) : all.isError && !first ? (
           <View style={styles.state}>
@@ -129,8 +132,11 @@ const StageColumn = memo(function StageColumn({ companyId, status, name, width, 
         nestedScrollEnabled
         onEndReachedThreshold={0.5}
         onEndReached={() => { if (column.hasNextPage && !column.isFetchingNextPage && !column.isError) void column.fetchNextPage(); }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
-        ListEmptyComponent={column.isPending ? (
+        refreshControl={<RefreshControl refreshing={refreshing && column.fetchStatus !== "paused"} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+        ListHeaderComponent={<OfflineNote query={column} />}
+        ListEmptyComponent={waitsForInternet(column) ? (
+          <Text variant="subhead" color="secondaryLabel" style={styles.empty}>No internet. These leads load once it is back.</Text>
+        ) : column.isPending ? (
           <ActivityIndicator color={colors.secondaryLabel} style={styles.empty} accessibilityLabel={`Loading ${name}`} />
         ) : column.isError ? (
           <ListRow title="Try Again" subtitle={column.error instanceof ApiError ? column.error.message : "These leads did not load."} subtitleVariant="footnote" titleColor="tint" accessory="none" onPress={() => { void column.refetch(); }} />

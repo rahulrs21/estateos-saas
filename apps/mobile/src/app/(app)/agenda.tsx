@@ -9,6 +9,7 @@ import { useCompleteTask, useTasks } from "@/api/tasks";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
+import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { agendaRow, agendaSections, completedSubtitle, dayTitle, monthHeading, sameWeekdayIn, todayNumber } from "@/features/agenda/agenda-model";
 import { AgendaHeading, EmptyDay, HeroWeekStrip, TaskCard } from "@/features/agenda/agenda-rich";
 import { useActiveCompany } from "@/features/company/active-company";
@@ -49,14 +50,17 @@ export default function AgendaScreen() {
     <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
       <ScrollView
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+        refreshControl={<RefreshControl refreshing={refreshing && tasks.fetchStatus !== "paused"} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
       >
         <HeroHeader title={heading.title} subtitle={heading.subtitle} onBack={() => router.back()}>
           <HeroWeekStrip now={now} selected={selected} onSelect={setSelected} onWeekChange={week => setSelected(current => sameWeekdayIn(week, current, now))} />
         </HeroHeader>
 
         <View style={[styles.sheet, groundStyle(colors)]}>
-          {tasks.isPending ? (
+          <OfflineNote query={tasks} />
+          {waitsForInternet(tasks) ? (
+            <NoInternet onRetry={() => { void tasks.refetch(); }} />
+          ) : tasks.isPending ? (
             <ActivityIndicator style={styles.loading} color={colors.secondaryLabel} accessibilityLabel="Loading tasks" />
           ) : tasks.isError && !tasks.data ? (
             <GroupedSection footer={tasks.error instanceof ApiError ? tasks.error.message : "Your tasks did not load."}>

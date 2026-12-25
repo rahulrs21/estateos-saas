@@ -14,6 +14,7 @@ import { useActionSheet } from "@/components/ui/action-sheet";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
 import { LoadProblem } from "@/components/ui/load-problem";
+import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { CallsCard } from "@/features/calls/calls-card";
@@ -84,7 +85,7 @@ export default function LeadDetailScreen() {
     if (!data || !lead) {
       return detail.isError ? (
         <LoadProblem record="lead" error={detail.error} onRetry={() => { void detail.refetch(); }} />
-      ) : <DetailSkeleton label="Loading lead" />;
+      ) : waitsForInternet(detail) ? <NoInternet onRetry={() => { void detail.refetch(); }} /> : <DetailSkeleton label="Loading lead" />;
     }
     const dial = (phone: string | null) => (callUrl(phone)
       ? () => placeCall({ subject: editable ? subject : null, name: lead.name, phone, doNotCall: numberChoice(calls.data, phone)?.doNotCall })
@@ -193,7 +194,7 @@ export default function LeadDetailScreen() {
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.page}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} enabled={Boolean(data)} tintColor={colors.secondaryLabel} />}
+        refreshControl={<RefreshControl refreshing={refreshing && detail.fetchStatus !== "paused"} onRefresh={refresh} enabled={Boolean(data)} tintColor={colors.secondaryLabel} />}
       >
         <LeadHero
           name={shown?.name ?? "Lead"}
@@ -205,7 +206,7 @@ export default function LeadDetailScreen() {
           avatarRef={flight.avatarRef}
           avatarHidden={flight.flying}
         />
-        <View style={[styles.sheet, styles.sheetPadding, groundStyle(colors), { paddingBottom: editable ? 100 + insets.bottom : 32 + insets.bottom }]}>{body()}</View>
+        <View style={[styles.sheet, styles.sheetPadding, groundStyle(colors), { paddingBottom: editable ? 100 + insets.bottom : 32 + insets.bottom }]}><OfflineNote query={detail} />{body()}</View>
       </ScrollView>
       {editable ? <LeadBottomBar onFollowUp={() => router.push({ pathname: "/lead-follow-up", params: { leadId } })} onMore={more} /> : null}
       {sheet}

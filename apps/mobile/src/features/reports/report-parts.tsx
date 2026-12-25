@@ -6,6 +6,7 @@ import { ApiError } from "@/api/client";
 import type { useActionSheet } from "@/components/ui/action-sheet";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
+import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { MenuPill } from "@/components/ui/pill";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
@@ -113,7 +114,7 @@ export function FilterRow({ children }: { children: ReactNode }) {
   );
 }
 
-interface Loaded { isError: boolean; error: unknown; refetch: () => Promise<unknown> }
+interface Loaded { data?: unknown; fetchStatus?: string; isPlaceholderData?: boolean; isError: boolean; error: unknown; refetch: () => Promise<unknown> }
 
 /** The scrolling page under the filters: its cards, or that they are loading or did not load. */
 export function ReportPage({ query, ready, label, failed, children }: { query: Loaded; ready: boolean; label: string; failed: string; children: ReactNode }) {
@@ -132,11 +133,12 @@ export function ReportPage({ query, ready, label, failed, children }: { query: L
   return (
     <ScrollView
       contentContainerStyle={[styles.page, { paddingBottom: 32 + insets.bottom }]}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} enabled={ready} tintColor={colors.secondaryLabel} />}
+      refreshControl={<RefreshControl refreshing={refreshing && query.fetchStatus !== "paused"} onRefresh={refresh} enabled={ready} tintColor={colors.secondaryLabel} />}
     >
       {/* Figures that could not be refreshed stay, and say so. */}
       {query.isError ? retry : null}
-      {ready ? children : query.isError ? null : <DetailSkeleton label={label} />}
+      <OfflineNote query={query} />
+      {ready ? children : query.isError ? null : waitsForInternet(query) ? <NoInternet onRetry={() => { void query.refetch(); }} /> : <DetailSkeleton label={label} />}
     </ScrollView>
   );
 }

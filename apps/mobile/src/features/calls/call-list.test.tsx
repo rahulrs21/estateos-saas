@@ -107,6 +107,17 @@ describe("Calls", () => {
     expect(screen.queryByRole("button", { name: "Status, any" })).toBeNull();
   });
 
+  it("says there is no internet instead of loading without end, and keeps what loaded last", async () => {
+    mockList = { ...loaded(page([])), data: undefined, isPending: true, fetchStatus: "paused" };
+    const waiting = await show(<CallsScreen />);
+    expect(screen.getByText("No Internet")).toBeOnTheScreen();
+    await waiting.unmount();
+    mockList = { ...loaded(page([call()])), fetchStatus: "paused" };
+    await show(<CallsScreen />);
+    expect(screen.getByText("No internet. This is what loaded last.")).toBeOnTheScreen();
+    expect(screen.queryByText("No Internet")).toBeNull();
+  });
+
   it("explains an empty list, and shows the server's reason and a retry when it fails", async () => {
     mockList = loaded(page([]));
     await show(<CallsScreen />);

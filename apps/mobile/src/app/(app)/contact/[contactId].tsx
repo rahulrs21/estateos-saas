@@ -11,6 +11,7 @@ import { TintedButton } from "@/components/ui/buttons";
 import { HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
 import { LoadProblem } from "@/components/ui/load-problem";
+import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { Text } from "@/components/ui/text";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
@@ -61,7 +62,7 @@ export default function ContactScreen() {
         <View style={detail.isError ? styles.state : styles.loadingArea}>
           {detail.isError ? (
             <LoadProblem record="contact" error={detail.error} onRetry={() => { void detail.refetch(); }} />
-          ) : <DetailSkeleton label="Loading the contact" />}
+          ) : waitsForInternet(detail) ? <NoInternet onRetry={() => { void detail.refetch(); }} /> : <DetailSkeleton label="Loading the contact" />}
         </View>
       </View>
     );
@@ -80,10 +81,11 @@ export default function ContactScreen() {
     <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
       <ScrollView
         contentContainerStyle={styles.page}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FFFFFF" progressBackgroundColor={colors.surface} />}
+        refreshControl={<RefreshControl refreshing={refreshing && detail.fetchStatus !== "paused"} onRefresh={refresh} tintColor="#FFFFFF" progressBackgroundColor={colors.surface} />}
       >
         <LeadHero name={contact.name} stage={contact.nationality ?? "Contact"} urgent={false} score={null} onEdit={null} onAsk={() => askAbout("contact", contact.name)} />
         <View style={[styles.sheet, styles.sheetPadding, groundStyle(colors), { paddingBottom: 32 + insets.bottom }]}>
+          <OfflineNote query={detail} />
           <LeadActions actions={[
             { symbol: "phone", label: "call", accessibilityLabel: `Call ${contact.name}`, onPress: call },
             { symbol: "message", label: "WhatsApp", accessibilityLabel: `WhatsApp ${contact.name}`, onPress: whatsApp },

@@ -10,6 +10,7 @@ import { useMeetings } from "@/api/meetings";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
+import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { FilterPill } from "@/components/ui/pill";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
@@ -59,8 +60,11 @@ export default function MeetingsScreen() {
           onEndReached={() => {
             if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
           }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
-          ListEmptyComponent={list.isPending ? (
+          refreshControl={<RefreshControl refreshing={refreshing && list.fetchStatus !== "paused"} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+          ListHeaderComponent={<OfflineNote query={list} />}
+          ListEmptyComponent={waitsForInternet(list) ? (
+            <NoInternet onRetry={() => { void list.refetch(); }} />
+          ) : list.isPending ? (
             <ListSkeleton label="Loading meetings" />
           ) : list.isError ? (
             <GroupedSection footer={list.error instanceof ApiError ? list.error.message : "Your meetings did not load."}>

@@ -71,7 +71,7 @@ export function TodaySearch() {
  * New leads in the period on a glass panel over the aurora: the total counts up, the daily average,
  * and a bar per day that grows in from left to right when the figures arrive.
  */
-export function HeroCard({ dashboard }: { dashboard: MobileDashboard | undefined }) {
+export function HeroCard({ dashboard, live = true }: { dashboard: MobileDashboard | undefined; /** False without internet: the figures are then only the last ones. */ live?: boolean }) {
   const large = useLargeText();
   const reduceMotion = useReducedMotion();
   const leads = dashboard?.leads.status === "ok" ? dashboard.leads.data : null;
@@ -91,10 +91,12 @@ export function HeroCard({ dashboard }: { dashboard: MobileDashboard | undefined
       <LinearGradient colors={["rgba(255,255,255,0.10)", "rgba(255,255,255,0.03)"]} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={[styles.hero, styles.glassCard]}>
         <View style={styles.heroHead}>
           <Text variant="footnote" weight="600" style={[styles.shrink, styles.onAuroraMuted]}>{`New leads · ${label}`}</Text>
-          <View style={styles.livePill}>
-            <View style={styles.liveDot} />
-            <Text variant="caption2" weight="700" style={styles.onAurora}>LIVE</Text>
-          </View>
+          {live ? (
+            <View style={styles.livePill}>
+              <View style={styles.liveDot} />
+              <Text variant="caption2" weight="700" style={styles.onAurora}>LIVE</Text>
+            </View>
+          ) : null}
         </View>
         <View style={styles.heroValue}>
           {widget ? <CountUp value={widget.total} variant="statLarge" style={[styles.heroNumber, styles.onAurora]} /> : <Text variant="statLarge" style={[styles.heroNumber, styles.onAurora]}>{DASH}</Text>}

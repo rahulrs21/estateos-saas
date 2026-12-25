@@ -6,7 +6,7 @@ import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ApiError } from "@/api/client";
+import { ApiError, OFFLINE_MESSAGE } from "@/api/client";
 import { useDashboard } from "@/api/dashboard";
 import { DEFAULT_INVENTORY_FILTERS, useInventory } from "@/api/inventory";
 import { useQuietLeads } from "@/api/leads";
@@ -17,6 +17,7 @@ import { GlassTarget } from "@/components/ui/glass-target";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { useLightStatusBar } from "@/lib/status-bar";
 import { ListRow } from "@/components/ui/list-row";
+import { OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { useActiveCompany } from "@/features/company/active-company";
 import { AuroraBand } from "@/features/today/aurora-band";
 import { AskAiBanner, HeroCard, ListingsCarousel, OverviewCard, QuickAccess, SectionTitle, TodayHeader, TodaySearch } from "@/features/today/today-cards";
@@ -66,8 +67,8 @@ export default function TodayScreen() {
   const quiet = useQuietLeads(company.id, nothingDue);
 
   const name = me.user.displayName?.trim() || me.user.email;
-  const figuresFailed = dashboard.isError || dashboard.data?.leads.status === "error" || dashboard.data?.pipeline.status === "error";
-  const figuresMessage = dashboard.isError
+  const figuresFailed = waitsForInternet(dashboard) || dashboard.isError || dashboard.data?.leads.status === "error" || dashboard.data?.pipeline.status === "error";
+  const figuresMessage = waitsForInternet(dashboard) ? OFFLINE_MESSAGE : dashboard.isError
     ? reason(dashboard.error, "The figures did not load.")
     : dashboard.data?.leads.status === "error" ? dashboard.data.leads.message
       : dashboard.data?.pipeline.status === "error" ? dashboard.data.pipeline.message : "";
@@ -89,7 +90,7 @@ export default function TodayScreen() {
         onScroll={onTabBarScroll}
         scrollEventThrottle={16}
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: 40 + tabSpace }]}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FFFFFF" progressBackgroundColor={colors.surface} />}
+        refreshControl={<RefreshControl refreshing={refreshing && dashboard.fetchStatus !== "paused"} onRefresh={refresh} tintColor="#FFFFFF" progressBackgroundColor={colors.surface} />}
       >
         <AuroraBand height={insets.top + 8 + band} />
         <View style={styles.padded}>
@@ -100,7 +101,7 @@ export default function TodayScreen() {
             <TodaySearch />
           </Animated.View>
           <Animated.View entering={enter(1)} onLayout={({ nativeEvent: { layout } }) => setBand(Math.max(BAND, Math.round(layout.y + layout.height) + BAND_BELOW))}>
-            <HeroCard dashboard={dashboard.data} />
+            <HeroCard dashboard={dashboard.data} live={dashboard.fetchStatus !== "paused"} />
           </Animated.View>
           <Animated.View entering={enter(2)}>
             <OverviewCard
@@ -113,14 +114,15 @@ export default function TodayScreen() {
               <ListRow title="Try Again" titleColor="tint" accessory="none" onPress={() => { void dashboard.refetch(); }} />
             </GroupedSection>
           ) : null}
+          <OfflineNote query={dashboard} />
           <Animated.View entering={enter(3)}>
             <QuickAccess />
           </Animated.View>
           <Animated.View entering={enter(4)}>
             <UpNext
               tasks={tasks.data?.tasks}
-              loading={tasks.isPending}
-              error={tasks.isError && !tasks.data ? { message: reason(tasks.error, "Your tasks did not load."), retry: () => { void tasks.refetch(); } } : null}
+              loading={tasks.isPending && !waitsForInternet(tasks)}
+              error={(tasks.isError || waitsForInternet(tasks)) && !tasks.data ? { message: tasks.isError ? reason(tasks.error, "Your tasks did not load.") : OFFLINE_MESSAGE, retry: () => { void tasks.refetch(); } } : null}
               now={now}
               quiet={quiet.data?.leads ?? []}
             />

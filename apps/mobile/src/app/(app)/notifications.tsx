@@ -8,6 +8,7 @@ import { ApiError } from "@/api/client";
 import { NOTIFICATIONS_SHOWN, useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications } from "@/api/notifications";
 import { Glyph, type SymbolName } from "@/components/ui/glyph";
 import { HeroButton, HeroHeader } from "@/components/ui/hero-header";
+import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { PressScale } from "@/components/ui/press-scale";
 import { ChipButton } from "@/components/ui/rich-form";
 import { Text } from "@/components/ui/text";
@@ -63,7 +64,9 @@ export default function NotificationsScreen() {
         actions={unread ? <HeroButton symbol="checkmark" label="Mark all as read" onPress={() => { if (!markAll.isPending) markAll.mutate(); }} /> : undefined}
       />
       <View style={[styles.sheet, groundStyle(colors)]}>
-        {list.isPending ? (
+        {waitsForInternet(list) ? (
+          <NoInternet onRetry={() => { void list.refetch(); }} />
+        ) : list.isPending ? (
           <View style={styles.loading}><ListSkeleton label="Loading notifications" /></View>
         ) : list.isError ? (
           <View style={styles.state}>
@@ -75,7 +78,8 @@ export default function NotificationsScreen() {
             data={list.data.notifications}
             keyExtractor={item => item.id}
             contentContainerStyle={[styles.list, { paddingBottom: 32 + insets.bottom }]}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+            refreshControl={<RefreshControl refreshing={refreshing && list.fetchStatus !== "paused"} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+            ListHeaderComponent={<OfflineNote query={list} />}
             ListEmptyComponent={(
               <View style={styles.state}>
                 <Glyph name="bellOutline" size={32} color={colors.secondaryLabel} />

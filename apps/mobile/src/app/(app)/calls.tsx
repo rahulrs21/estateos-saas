@@ -14,6 +14,7 @@ import { useActionSheet } from "@/components/ui/action-sheet";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
+import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { MenuPill } from "@/components/ui/pill";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
@@ -104,8 +105,11 @@ export default function CallsScreen() {
           onEndReached={() => {
             if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
           }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
-          ListEmptyComponent={list.isPending ? (
+          refreshControl={<RefreshControl refreshing={refreshing && list.fetchStatus !== "paused"} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+          ListHeaderComponent={<OfflineNote query={list} />}
+          ListEmptyComponent={waitsForInternet(list) ? (
+            <NoInternet onRetry={() => { void list.refetch(); }} />
+          ) : list.isPending ? (
             <ListSkeleton label="Loading calls" />
           ) : list.isError ? (
             <GroupedSection footer={list.error instanceof ApiError ? list.error.message : "Your calls did not load."}>

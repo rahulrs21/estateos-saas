@@ -285,6 +285,14 @@ describe("Lead detail screen", () => {
     expect(screen.queryByRole("button", { name: /Ask AI/ })).toBeNull();
   });
 
+  it("says there is no internet instead of loading a lead without end", async () => {
+    mockDetail = { data: undefined, isError: false, error: null, fetchStatus: "paused", refetch: jest.fn() } as typeof mockDetail;
+    await render(<Screen />);
+    expect(screen.getByText("No Internet")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Try Again" }));
+    expect(mockDetail.refetch).toHaveBeenCalled();
+  });
+
   it("offers a retry when the lead does not load", async () => {
     mockDetail = { data: undefined, isError: true, error: new Error("offline"), refetch: jest.fn() };
     await render(<Screen />);
