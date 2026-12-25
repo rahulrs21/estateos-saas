@@ -50,9 +50,11 @@ export default function TabsLayout() {
   useEffect(() => {
     if (isTab(tab)) navigation.setOptions({ title: TABS[tab] });
   }, [navigation, tab]);
-  // The floating bar follows the route; the last tab tapped covers the moment a pushed screen is on top.
-  const [tapped, setTapped] = useState<Tab>("(today)");
-  const current: Tab = isTab(tab) ? tab : tapped;
+  // The floating bar follows the route. While a pushed screen is on top it stays on the last tab
+  // shown, however that tab was opened (the bar, Quick Access, a link).
+  const [last, setLast] = useState<Tab>("(today)");
+  if (isTab(tab) && tab !== last) setLast(tab);
+  const current: Tab = isTab(tab) ? tab : last;
 
   const tabs = (
     <NativeTabs
@@ -105,9 +107,7 @@ export default function TabsLayout() {
           selected={selected}
           onSelect={index => {
             const target = FLOATING[index];
-            if (!target) return;
-            setTapped(target.key);
-            router.navigate(target.href);
+            if (target) router.navigate(target.href);
           }}
         />
       </View>

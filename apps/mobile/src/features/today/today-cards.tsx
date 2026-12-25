@@ -2,7 +2,7 @@ import type { MobileDashboard, MobileInventoryItem } from "@estateos/shared/mobi
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { FlatList, StyleSheet, View } from "react-native";
-import Animated from "react-native-reanimated";
+import Animated, { useReducedMotion } from "react-native-reanimated";
 
 import { Monogram } from "@/components/ui/avatar";
 import { Glyph, type SymbolName } from "@/components/ui/glyph";
@@ -12,8 +12,8 @@ import { InventoryPhoto } from "@/features/inventory/inventory-parts";
 import { priceOf } from "@/features/inventory/inventory-model";
 import { barHeights } from "@/components/ui/stat-widget";
 import { useLargeText } from "@/lib/text-scale";
-import { cardEdge, useColors, useScheme, useSolidColors } from "@/theme";
-import { radius, size, type ColorToken } from "@/theme/tokens";
+import { cardEdge, useColors, useScheme } from "@/theme";
+import { colors as palettes, radius, size, type ColorToken } from "@/theme/tokens";
 
 import { CountUp } from "./count-up";
 import { newLeadsWidget, outcomeCaptions } from "./today-model";
@@ -72,8 +72,8 @@ export function TodaySearch() {
  * and a bar per day that grows in from left to right when the figures arrive.
  */
 export function HeroCard({ dashboard }: { dashboard: MobileDashboard | undefined }) {
-  const colors = useSolidColors();
   const large = useLargeText();
+  const reduceMotion = useReducedMotion();
   const leads = dashboard?.leads.status === "ok" ? dashboard.leads.data : null;
   const widget = leads ? newLeadsWidget(leads) : null;
   const values = widget?.daily ?? EMPTY_DAYS;
@@ -92,7 +92,7 @@ export function HeroCard({ dashboard }: { dashboard: MobileDashboard | undefined
         <View style={styles.heroHead}>
           <Text variant="footnote" weight="600" style={[styles.shrink, styles.onAuroraMuted]}>{`New leads · ${label}`}</Text>
           <View style={styles.livePill}>
-            <View style={[styles.liveDot, { backgroundColor: colors.successText }]} />
+            <View style={styles.liveDot} />
             <Text variant="caption2" weight="700" style={styles.onAurora}>LIVE</Text>
           </View>
         </View>
@@ -107,7 +107,7 @@ export function HeroCard({ dashboard }: { dashboard: MobileDashboard | undefined
               style={[
                 styles.bar,
                 // Each bar starts a little after the one before, so the chart draws in from the left.
-                { ...BAR_TRANSITION, transitionDelay: index * 14 },
+                reduceMotion ? null : { ...BAR_TRANSITION, transitionDelay: index * 14 },
                 { height: heights[index], backgroundColor: value <= 0 ? "rgba(255,255,255,0.16)" : value === max ? MINT : "rgba(185,247,223,0.55)" },
               ]}
             />
@@ -287,7 +287,8 @@ const styles = StyleSheet.create({
   onAuroraMuted: { color: "rgba(255,255,255,0.86)" },
   heroHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   livePill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.10)" },
-  liveDot: { width: 6, height: 6, borderRadius: 3 },
+  // The panel is dark in both modes, so the dot is always dark mode's green.
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: palettes.dark.successText },
   heroValue: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: 10 },
   heroNumber: { fontSize: 48, lineHeight: 54, fontWeight: "700", letterSpacing: -1.4 },
   bars: { flexDirection: "row", alignItems: "flex-end", gap: 4, height: 56 },

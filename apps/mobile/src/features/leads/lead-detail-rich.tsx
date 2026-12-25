@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PrimaryButton, TintedButton } from "@/components/ui/buttons";
 import { Glyph, type SymbolName } from "@/components/ui/glyph";
-import { HeroActions, HeroButton, useLightStatusBar } from "@/components/ui/hero-header";
+import { HeroActions, HeroButton } from "@/components/ui/hero-header";
+import { useLightStatusBar } from "@/lib/status-bar";
 import { usePopover } from "@/components/ui/popover";
 import { Photo } from "@/components/ui/photo";
 import { PressScale } from "@/components/ui/press-scale";

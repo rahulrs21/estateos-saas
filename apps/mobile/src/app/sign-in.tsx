@@ -11,12 +11,14 @@ import { Glyph } from "@/components/ui/glyph";
 import { GradientButton } from "@/components/ui/gradient-button";
 import { FieldBox, FormCard } from "@/components/ui/rich-form";
 import { Text } from "@/components/ui/text";
+import { useLightStatusBar } from "@/lib/status-bar";
 import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
 /** Sign in with the EstateOS email and password, on the brand's green top and a rounded sheet. */
 export default function SignInScreen() {
   const colors = useColors();
+  useLightStatusBar();
   const insets = useSafeAreaInsets();
   const { state, signIn } = useSession();
   const [email, setEmail] = useState("");

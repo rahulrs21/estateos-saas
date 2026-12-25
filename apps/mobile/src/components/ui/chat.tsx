@@ -178,7 +178,7 @@ export function Composer({ value, onChangeText, placeholder, accessibilityLabel,
   if (variant === "ai") {
     // Ask AI in the rich look: one floating white pill with the mic and a round green send button.
     return (
-      <View style={[styles.aiBox, { backgroundColor: colors.surface }, dark ? { borderWidth: hairline, borderColor: colors.cardBorder } : bubbleShape.shadow]}>
+      <View style={[styles.aiBox, { backgroundColor: colors.surface }, dark ? { borderWidth: hairline, borderColor: colors.cardBorder } : cardEdge(colors, bubbleShape.shadow)]}>
         {input}
         {mic}
         {sending && onStop ? (

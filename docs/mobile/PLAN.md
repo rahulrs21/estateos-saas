@@ -154,7 +154,13 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
 - **Largest text:** the redesign had lost the caps, so text grew without limit while rows and buttons had fixed heights. Text now grows to 200% with lower caps for titles, and rows, tiles, dialogs and forms stack from 130% (`src/lib/text-scale.tsx`). Seen on the Galaxy A73 at double size, in dark mode with Liquid Glass.
 - **Long lists:** 1,000 made-up leads through a local test proxy: about 250 rows deep, 22 ms for a typical frame in the development build, no repeated rows. Projects, developers and the lead picker now drop repeats between pages (`uniqueById`); the inbox and chats refresh less often the more pages are loaded (`refreshAfter`); Notifications says that only the latest 50 are shown.
 - **Roles:** seen as Agent, Manager and Admin by changing the only member's role in the local database, then changed back. A record the member may not open says it is unavailable, without a useless Try Again (`LoadProblem`); Inventory and Projects say they are closed to managers; an agent's empty Inventory says that only assigned properties appear.
-- **Still to check on a phone:** the welcome, sign-in and app lock screens and a chat with messages at large text, large text in light mode, the phone's own text size setting (the check drew the text double), a TalkBack walkthrough, Reduce Motion, and an iPhone.
+- **Second round (2026-12-25, JavaScript only):** checked on the Galaxy A73 with the phone's own text size at 200%, in light mode, and with animations turned off. Found and fixed:
+  - Android icons grew with the phone's text size inside boxes that do not, so every icon was cut off. `Glyph` draws them itself at a fixed size (`glyph-codes.ts`, compared with expo-symbols by a test).
+  - In light mode the clock and battery were dark on green on the forms and Sign In, and on other screens after some moves between them. Screens with a green top are now counted (`src/lib/status-bar.ts`).
+  - Today's dark band follows the height of the new-leads panel; the LIVE dot and the Ask AI field are right in light mode.
+  - The footer jumped to Today while a record opened from a tab reached by a link or Quick Access; it stays on the last tab shown.
+  - With animations off, screens only fade and nothing moves in between; Today's bars now follow the setting too.
+- **Still to check on a phone:** the welcome, sign-in and app lock screens and a chat with messages at large text, the status bar on Sign In, App Lock and Copilot Voice in light mode, a TalkBack walkthrough, and an iPhone.
 
 **Done (part 5):** the welcome screen, the app's version of the website's landing page (details in [../MOBILE_APP.md](../MOBILE_APP.md#welcome-screen)), and the EstateOS mark on the sign-in form.
 

@@ -18,6 +18,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { AuroraBackground } from "@/components/ui/backgrounds/aurora-background";
 import { Glyph } from "@/components/ui/glyph";
 import { Text } from "@/components/ui/text";
+import { useLightStatusBarWhileShown } from "@/lib/status-bar";
 import { useColors } from "@/theme";
 import { RecordCards } from "@/features/copilot/ask-ai-items";
 import { EASE_IN_OUT } from "@/lib/motion";
@@ -63,6 +64,7 @@ export interface VoiceOverlayProps {
  */
 export function VoiceOverlay({ state, caption, notice, cards, muted, getLevel, onOrbPress, onToggleMute, onEnd }: VoiceOverlayProps) {
   const colors = useColors();
+  useLightStatusBarWhileShown();
   const insets = useSafeAreaInsets();
 
   return (

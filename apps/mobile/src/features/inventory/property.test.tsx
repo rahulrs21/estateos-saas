@@ -20,6 +20,7 @@ let mockDetail: { data?: MobilePropertyDetail; isError: boolean; error: unknown;
 jest.mock("@/auth/session", () => ({}));
 jest.mock("@/components/ui/toast", () => ({ useToast: () => jest.fn() }));
 jest.mock("expo-router", () => ({
+  useFocusEffect: () => undefined,
   router: { push: (...args: unknown[]) => mockPush(...args), back: () => mockBack() },
   useLocalSearchParams: () => ({ propertyId, title: "3-bed townhouse, Marisol Yas Gardens" }),
 }));

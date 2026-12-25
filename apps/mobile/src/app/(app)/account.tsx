@@ -9,7 +9,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePendingApprovalCount } from "@/api/approvals";
 import { useTaskCount } from "@/api/queries";
 import { useSession } from "@/auth/session";
-import { HeroButton, useLightStatusBar } from "@/components/ui/hero-header";
+import { HeroButton } from "@/components/ui/hero-header";
+import { useLightStatusBar } from "@/lib/status-bar";
 import { PressScale } from "@/components/ui/press-scale";
 import { CardRow, ChoicePills, FormCard, SwitchRow } from "@/components/ui/rich-form";
 import { Text } from "@/components/ui/text";
@@ -199,7 +200,7 @@ const styles = StyleSheet.create({
   avatar: { width: 76, height: 76, borderRadius: 38, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
   initials: { fontSize: 28, lineHeight: 34, fontWeight: "700" },
   profileText: { flex: 1, minWidth: 0, gap: 2, alignItems: "flex-start" },
-  roleChip: { marginTop: 6, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: "rgba(255,255,255,0.18)" },
+  roleChip: { marginTop: 6, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: "rgba(255,255,255,0.18)" },
   // The sheet reaches the end of the page, so its ground (Liquid Glass) never stops short.
   page: { flexGrow: 1 },
   sheet: { flexGrow: 1, marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderCurve: "continuous", paddingHorizontal: space.screen, paddingTop: 22, gap: 14 },

@@ -3,7 +3,8 @@ import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Glyph } from "@/components/ui/glyph";
-import { HeroButton, useLightStatusBar } from "@/components/ui/hero-header";
+import { HeroButton } from "@/components/ui/hero-header";
+import { useLightStatusBar } from "@/lib/status-bar";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { useColors } from "@/theme";

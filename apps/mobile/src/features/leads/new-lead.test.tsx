@@ -17,6 +17,7 @@ jest.mock("@/auth/session", () => ({}));
 jest.mock("@/components/ui/toast", () => ({ useToast: () => jest.fn() }));
 let mockScreenOptions: { gestureEnabled?: boolean }[] = [];
 jest.mock("expo-router", () => ({
+  useFocusEffect: () => undefined,
   router: { back: () => mockBack(), push: (...args: unknown[]) => mockPush(...args) },
   useLocalSearchParams: () => mockParams,
   usePreventRemove: () => () => undefined,

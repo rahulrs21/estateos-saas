@@ -18,6 +18,7 @@ import { navigationTheme } from "@/navigation/options";
 import { useColors, useScheme } from "@/theme";
 import { watchSolidSetting } from "@/theme/glass";
 import { appConfig } from "@/lib/app-config";
+import { useLightTop } from "@/lib/status-bar";
 import { TextScaleProvider } from "@/lib/text-scale";
 import { reportError, tagCrashReports } from "@/lib/crash-reporting";
 import { applyAppearance, readAppearance } from "@/features/appearance/appearance";
@@ -71,6 +72,7 @@ export default function RootLayout() {
 function RootNavigator() {
   const colors = useColors();
   const dark = useScheme() === "dark";
+  const lightTop = useLightTop();
   const { state } = useSession();
   const policy = useVersionPolicy();
   const ready = state.status !== "initializing";
@@ -92,7 +94,7 @@ function RootNavigator() {
 
   return (
     <ThemeProvider value={navigationTheme(colors, dark)}>
-      <StatusBar style={dark ? "light" : "dark"} />
+      <StatusBar style={dark || lightTop ? "light" : "dark"} />
       {required ? (
         <BlockingScreen
           icon="update"

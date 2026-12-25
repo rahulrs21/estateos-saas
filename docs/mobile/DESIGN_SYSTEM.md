@@ -19,6 +19,9 @@ screens use only what is described here; anything missing is added here first, t
   the app draws edge to edge, so Android no longer shrinks the window for the keyboard.
 - The phone vibrates only when the server accepts a change the member made: put `meta: SAVES`
   (`lib/haptics.ts`) on the mutation. Never call `expo-haptics` from a screen or component.
+- **Green or dark tops:** a screen whose top is not `HeroHeader` or `SheetHero` calls `useLightStatusBar()`
+  (`lib/status-bar.ts`); never set the status bar style directly.
+- **A new icon** goes in `SYMBOLS` (`glyph.tsx`) and, for Android, in `glyph-codes.ts`.
 - **Large text:** never give a box that holds text a fixed `height`; use `minHeight`. Where things sit
   side by side, stack them when `useLargeText()` is true (`src/lib/text-scale.tsx`, from 130%).
   `Text` caps its own growth and lets one-line text take two lines. In a place that cannot grow (a

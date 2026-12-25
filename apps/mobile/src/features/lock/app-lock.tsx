@@ -12,6 +12,7 @@ import { AuroraBackground } from "@/components/ui/backgrounds/aurora-background"
 import { Glyph } from "@/components/ui/glyph";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
+import { useLightStatusBarWhileShown } from "@/lib/status-bar";
 import { useColors } from "@/theme";
 
 import { lockedAtStart, lockEnabledFor, lockOnReturn, parseLockSettings, unlockFailure, type LockSettings, type UnlockOutcome } from "./lock-rules";
@@ -159,6 +160,7 @@ export function AppLockProvider({ uid, restored, children }: { uid: string; rest
 /** Covers everything, modals included, on the brand's green with a soft aurora. Locked, it asks straight away and offers sign-out. */
 function LockScreen({ locked, method, onUnlocked }: { locked: boolean; method: string | null; onUnlocked: () => void }) {
   const colors = useColors();
+  useLightStatusBarWhileShown();
   const insets = useSafeAreaInsets();
   const { signOut } = useSession();
   const [message, setMessage] = useState<string | null>(null);

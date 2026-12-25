@@ -8,6 +8,7 @@ import { HeroButton } from "./hero-header";
 import { PressScale } from "./press-scale";
 import { Text } from "./text";
 import { Toggle } from "./toggle";
+import { useLightStatusBar } from "@/lib/status-bar";
 import { MAX_TEXT_SCALE, useLargeText } from "@/lib/text-scale";
 import { cardEdge, useColors, useGlass, useScheme } from "@/theme";
 import { controlRim, PRESSED_OPACITY, radius, inputText } from "@/theme/tokens";
@@ -22,6 +23,7 @@ import { controlRim, PRESSED_OPACITY, radius, inputText } from "@/theme/tokens";
  */
 export function SheetHero({ title, subtitle, onClose, topInset = 0 }: { title: string; subtitle: string; onClose: () => void; topInset?: number }) {
   const colors = useColors();
+  useLightStatusBar();
   return (
     <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, topInset ? { paddingTop: styles.hero.paddingTop + topInset } : null]}>
       <View style={styles.heroText}>

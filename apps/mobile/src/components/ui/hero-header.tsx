@@ -1,10 +1,9 @@
-import { useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { setStatusBarStyle } from "expo-status-bar";
-import { createContext, useCallback, useContext, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useLightStatusBar } from "@/lib/status-bar";
 import { MAX_TEXT_SCALE } from "@/lib/text-scale";
 import { useColors, useGlass, useScheme } from "@/theme";
 import { controlRim, inputText, size } from "@/theme/tokens";
@@ -43,15 +42,6 @@ export function HeroHeader({ title, titleLines = 1, subtitle, actions, onBack, c
       {children}
     </LinearGradient>
   );
-}
-
-/** Light status bar text over a green hero while the screen is focused; the usual style after. */
-export function useLightStatusBar() {
-  const scheme = useScheme();
-  useFocusEffect(useCallback(() => {
-    setStatusBarStyle("light");
-    return () => setStatusBarStyle(scheme === "dark" ? "light" : "dark");
-  }, [scheme]));
 }
 
 const Grouped = createContext(false);

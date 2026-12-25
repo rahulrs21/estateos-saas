@@ -70,7 +70,8 @@ describe("The button a menu grows out of", () => {
     const pick = jest.fn();
     await render(<Screen onPick={pick} />);
     await fireEvent.press(screen.getByText("Filter"));
-    expect(screen.getByRole("menuitem", { name: "Urgent", selected: true })).toBeOnTheScreen();
+    // The library also counts the check, a letter of the icon font; Android leaves hidden children out.
+    expect(screen.getByRole("menuitem", { name: /^Urgent/, selected: true })).toBeOnTheScreen();
     await fireEvent.press(screen.getByText("All Leads"));
     expect(pick).toHaveBeenCalledWith("All Leads");
     await act(async () => { jest.advanceTimersByTime(CLOSE_MS + 20); });

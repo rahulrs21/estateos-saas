@@ -1,7 +1,12 @@
+import { isLoaded, loadAsync } from "expo-font";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
-import type { ColorValue } from "react-native";
+import materialFont from "expo-symbols/androidWeights/regular";
+import { useEffect, useState } from "react";
+import { Platform, Text, View, type ColorValue } from "react-native";
 
-type AndroidSymbol = NonNullable<Extract<SymbolViewProps["name"], object>["android"]>;
+import { GLYPH_CODES } from "./glyph-codes";
+
+type AndroidSymbol = NonNullable<Extract<SymbolViewProps["name"], object>["android"]> & keyof typeof GLYPH_CODES;
 
 /**
  * The symbols the design uses (DESIGN_SPEC.md, "Icons"): the SF Symbol on iOS, and the closest
@@ -87,6 +92,7 @@ export interface GlyphProps {
 
 /** A decorative glyph: hidden from screen readers (the control it sits in carries the label). */
 export function Glyph({ name, size = 17, color, weight = "regular" }: GlyphProps) {
+  if (Platform.OS === "android") return <MaterialGlyph symbol={SYMBOLS[name].android} size={size} color={color} />;
   return (
     <SymbolView
       name={SYMBOLS[name]}
@@ -96,5 +102,28 @@ export function Glyph({ name, size = 17, color, weight = "regular" }: GlyphProps
       accessibilityElementsHidden
       importantForAccessibility="no"
     />
+  );
+}
+
+/**
+ * Material Symbols are letters of a font. expo-symbols lets them grow with the phone's text size
+ * inside a box that does not, which cuts every icon off, so the app draws the letter itself.
+ */
+function MaterialGlyph({ symbol, size, color }: { symbol: keyof typeof GLYPH_CODES; size: number; color: ColorValue }) {
+  const [ready, setReady] = useState(() => isLoaded(materialFont.name));
+  useEffect(() => {
+    if (ready) return;
+    let shown = true;
+    loadAsync({ [materialFont.name]: materialFont.font }).then(() => { if (shown) setReady(true); }).catch(() => undefined);
+    return () => { shown = false; };
+  }, [ready]);
+  return (
+    <View collapsable={false} style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {ready ? (
+        <Text allowFontScaling={false} style={{ fontFamily: materialFont.name, color, fontSize: size, lineHeight: size }}>
+          {String.fromCharCode(GLYPH_CODES[symbol])}
+        </Text>
+      ) : null}
+    </View>
   );
 }

@@ -10,6 +10,7 @@ let mockForm: { data?: MobileLeadForm; isPending: boolean; isError: boolean; err
 jest.mock("@/auth/session", () => ({}));
 jest.mock("@/components/ui/toast", () => ({ useToast: () => jest.fn() }));
 jest.mock("expo-router", () => ({
+  useFocusEffect: () => undefined,
   router: { back: jest.fn(), push: jest.fn() },
   useLocalSearchParams: () => ({ leadId: "44444444-4444-4444-8444-444444444444" }),
   usePreventRemove: () => () => undefined,

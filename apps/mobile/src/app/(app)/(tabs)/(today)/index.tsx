@@ -15,7 +15,7 @@ import { useActionSheet } from "@/components/ui/action-sheet";
 import { useTabBarScroll, useTabBarSpace } from "@/components/ui/floating-tab-bar";
 import { GlassTarget } from "@/components/ui/glass-target";
 import { GroupedSection } from "@/components/ui/grouped-section";
-import { useLightStatusBar } from "@/components/ui/hero-header";
+import { useLightStatusBar } from "@/lib/status-bar";
 import { ListRow } from "@/components/ui/list-row";
 import { useActiveCompany } from "@/features/company/active-company";
 import { AuroraBand } from "@/features/today/aurora-band";
@@ -29,6 +29,10 @@ import { groundStyle, useColors } from "@/theme";
 import { space } from "@/theme/tokens";
 
 const reason = (error: unknown, fallback: string) => (error instanceof ApiError ? error.message : fallback);
+
+/** How far down the dark band reaches at the normal text size, and how far below the panel it ends. */
+const BAND = 394;
+const BAND_BELOW = 46;
 
 /** The sections rise in one after another the first time Today opens (it stays mounted, so tab switches do not replay it). */
 const ENTER = Array.from({ length: 6 }, (_, index) => FadeInDown.duration(420).easing(EASE_OUT).delay(80 + index * 70));
@@ -46,6 +50,8 @@ export default function TodayScreen() {
   const tabSpace = useTabBarSpace();
   const onTabBarScroll = useTabBarScroll();
   const insets = useSafeAreaInsets();
+  // The white text of the new-leads panel needs the dark band behind it, however tall large text makes it.
+  const [band, setBand] = useState(BAND);
   const { company, me } = useActiveCompany();
   const [range, setRange] = useState<MobileDashboardRange>("30d");
   const dashboard = useDashboard(company.id, range);
@@ -85,7 +91,7 @@ export default function TodayScreen() {
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: 40 + tabSpace }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FFFFFF" progressBackgroundColor={colors.surface} />}
       >
-        <AuroraBand height={insets.top + 8 + 394} />
+        <AuroraBand height={insets.top + 8 + band} />
         <View style={styles.padded}>
           <Animated.View entering={enter(0)}>
             <TodayHeader greeting={greeting(now)} name={name} initials={leadInitials(name) || null} onAccount={() => router.push("/account")} />
@@ -93,7 +99,7 @@ export default function TodayScreen() {
           <Animated.View entering={enter(0)}>
             <TodaySearch />
           </Animated.View>
-          <Animated.View entering={enter(1)}>
+          <Animated.View entering={enter(1)} onLayout={({ nativeEvent: { layout } }) => setBand(Math.max(BAND, Math.round(layout.y + layout.height) + BAND_BELOW))}>
             <HeroCard dashboard={dashboard.data} />
           </Animated.View>
           <Animated.View entering={enter(2)}>

@@ -12,6 +12,7 @@ const mockBrochure = normalizeTemplate({ name: "project_brochure", language: "en
   components: [{ type: "HEADER", format: "DOCUMENT" }, { type: "BODY", text: "Here is the brochure." }] })!;
 
 jest.mock("expo-router", () => ({
+  useFocusEffect: () => undefined,
   useIsFocused: () => true, router: { back: jest.fn() }, useLocalSearchParams: () => ({ conversationId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" }) }));
 jest.mock("@/components/ui/toast", () => ({ useToast: () => jest.fn() }));
 jest.mock("@/features/company/active-company", () => ({
