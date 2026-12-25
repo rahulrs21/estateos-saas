@@ -10,6 +10,7 @@ import { useContacts } from "@/api/contacts";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroHeader, HeroSearch } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
+import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { Text } from "@/components/ui/text";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { useActiveCompany } from "@/features/company/active-company";
@@ -32,7 +33,9 @@ export default function ContactsScreen() {
   const search = useDebounced(searchText.trim());
   const [refreshing, setRefreshing] = useState(false);
   const list = useContacts(company.id, search);
-  const total = list.data?.pages[0]?.total;
+  // Without internet a new search or filter waits; the last results must not pass for its answer.
+  const waiting = waitsForInternet(list);
+  const total = waiting ? undefined : list.data?.pages[0]?.total;
   const contacts = useMemo(() => {
     const seen = new Set<string>();
     return (list.data?.pages.flatMap(page => page.contacts) ?? []).filter(contact => !seen.has(contact.id) && Boolean(seen.add(contact.id)));
@@ -52,7 +55,7 @@ export default function ContactsScreen() {
       </HeroHeader>
       <View style={[styles.sheet, groundStyle(colors)]}>
         <FlashList
-          data={list.isPending || (list.isError && !contacts.length) ? [] : contacts}
+          data={waiting || list.isPending || (list.isError && !contacts.length) ? [] : contacts}
           keyExtractor={item => item.id}
           renderItem={renderItem}
           keyboardDismissMode="on-drag"
@@ -62,8 +65,11 @@ export default function ContactsScreen() {
           onEndReached={() => {
             if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
           }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
-          ListEmptyComponent={list.isPending ? (
+          refreshControl={<RefreshControl refreshing={refreshing && list.fetchStatus !== "paused"} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+          ListHeaderComponent={<OfflineNote query={list} />}
+          ListEmptyComponent={waiting ? (
+            <NoInternet onRetry={() => { void list.refetch(); }} />
+          ) : list.isPending ? (
             <ListSkeleton label="Loading contacts" />
           ) : list.isError ? (
             <GroupedSection footer={list.error instanceof ApiError ? list.error.message : "Your contacts did not load."}>

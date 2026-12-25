@@ -9,7 +9,7 @@ import ProjectsScreen from "@/app/(app)/projects";
 import { constructionOf, handoverLabel, unitLines } from "./project-parts";
 
 const mockPush = jest.fn();
-type MockList<T> = { data?: { pages: T[] }; isPending: boolean; isError: boolean; error: unknown; refetch: jest.Mock; hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: jest.Mock };
+type MockList<T> = { data?: { pages: T[] }; isPending: boolean; isError: boolean; error: unknown; refetch: jest.Mock; fetchStatus?: string; isPlaceholderData?: boolean; hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: jest.Mock };
 let mockProjects: MockList<MobileProjectList>;
 let mockDevelopers: MockList<MobileDeveloperList>;
 let mockProject: MobileProjectDetail | undefined;
@@ -78,6 +78,21 @@ describe("Projects model", () => {
 });
 
 describe("Projects screens", () => {
+  it("says there is no internet instead of passing the last results off as a new search's", async () => {
+    mockProjects = { ...mockProjects, fetchStatus: "paused", isPlaceholderData: true };
+    const waiting = await wrap(<ProjectsScreen />);
+    expect(screen.getByText("No Internet")).toBeOnTheScreen();
+    expect(screen.queryByText("Marisol Yas Gardens")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Try Again" }));
+    expect(mockProjects.refetch).toHaveBeenCalled();
+    await waiting.unmount();
+    // The right results that could not be refreshed stay, with a note.
+    mockProjects = { ...mockProjects, isPlaceholderData: false };
+    await wrap(<ProjectsScreen />);
+    expect(screen.getByText("Marisol Yas Gardens")).toBeOnTheScreen();
+    expect(screen.getByText("No internet. This is what loaded last.")).toBeOnTheScreen();
+  });
+
   it("lists projects with their facts, switches to developers, and opens each", async () => {
     await wrap(<ProjectsScreen />);
     expect(screen.getByText("10 projects · 5 developers")).toBeTruthy();

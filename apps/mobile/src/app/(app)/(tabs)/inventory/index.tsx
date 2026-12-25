@@ -12,6 +12,7 @@ import { GlassTarget } from "@/components/ui/glass-target";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroButton, HeroHeader, HeroSearch } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
+import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { FilterPill } from "@/components/ui/pill";
 import { Text } from "@/components/ui/text";
 import { useQuickLook } from "@/components/ui/quick-look";
@@ -55,7 +56,9 @@ export default function InventoryScreen() {
 
   const filters = useMemo(() => inventoryFilters(VIEWS[segment]?.view ?? "properties", status, search), [segment, status, search]);
   const list = useInventory(company.id, filters);
-  const counts = list.data?.pages[0]?.counts;
+  // Without internet a new search or filter waits; the last results must not pass for its answer.
+  const waiting = waitsForInternet(list);
+  const counts = waiting ? undefined : list.data?.pages[0]?.counts;
   const items = useMemo(() => {
     const seen = new Set<string>();
     return inventoryListItems((list.data?.pages.flatMap(page => page.items) ?? []).filter(item => !seen.has(`${item.kind}:${item.id}`) && Boolean(seen.add(`${item.kind}:${item.id}`))));
@@ -112,7 +115,7 @@ export default function InventoryScreen() {
         {onMap ? <InventoryMap companyId={company.id} filters={filters} onOpen={openProperty} onPeek={peekItem} onShowList={() => setOnMap(false)} nothing={nothing}>{views}</InventoryMap> : <FlashList
           onScroll={onTabBarScroll}
           scrollEventThrottle={16}
-          data={list.isPending || (list.isError && !items.length) ? [] : items}
+          data={waiting || list.isPending || (list.isError && !items.length) ? [] : items}
           keyExtractor={item => item.key}
           getItemType={item => item.type}
           renderItem={renderItem}
@@ -123,15 +126,18 @@ export default function InventoryScreen() {
           onEndReached={() => {
             if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
           }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+          refreshControl={<RefreshControl refreshing={refreshing && list.fetchStatus !== "paused"} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
           ListHeaderComponent={(
             <View style={styles.header}>
               {searchFocused && !searchText ? <RecentSearchChips terms={recentTerms} onPick={setSearchText} onClear={clearRecent} /> : null}
               {views}
+              <OfflineNote query={list} />
               <Text variant="footnote" color="secondaryLabel" style={styles.note}>{`Showing: ${statusLabel}`}</Text>
             </View>
           )}
-          ListEmptyComponent={list.isPending ? (
+          ListEmptyComponent={waiting ? (
+            <NoInternet onRetry={() => { void list.refetch(); }} />
+          ) : list.isPending ? (
             <ListSkeleton label="Loading inventory" kind="photo" count={3} />
           ) : isForbidden(list.error) ? (
             <EmptyState icon="building" title="Not Available" message={INVENTORY_CLOSED} />

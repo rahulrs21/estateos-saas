@@ -11,7 +11,7 @@ import { contactSubtitle } from "./contact-parts";
 
 const mockPush = jest.fn();
 let mockSearches: string[] = [];
-let mockList: { data?: { pages: MobileContactList[] }; isPending: boolean; isError: boolean; error: unknown; refetch: jest.Mock; hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: jest.Mock };
+let mockList: { data?: { pages: MobileContactList[] }; isPending: boolean; isError: boolean; error: unknown; refetch: jest.Mock; fetchStatus?: string; isPlaceholderData?: boolean; hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: jest.Mock };
 let mockContact: MobileContact | undefined;
 let mockLeads: MobileLeadSummary[] = [];
 
@@ -75,6 +75,21 @@ describe("Contacts list", () => {
     expect(screen.getByText("31 contacts")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Omar Haddad, +971501234567 · omar@example.test, Jordan" }));
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/contact/[contactId]", params: { contactId } });
+  });
+
+  it("says there is no internet instead of passing the last results off as a new search's", async () => {
+    mockList = { ...mockList, fetchStatus: "paused", isPlaceholderData: true };
+    const waiting = await renderList();
+    expect(screen.getByText("No Internet")).toBeOnTheScreen();
+    expect(screen.queryByText("Omar Haddad")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Try Again" }));
+    expect(mockList.refetch).toHaveBeenCalled();
+    await waiting.unmount();
+    // The right results that could not be refreshed stay, with a note.
+    mockList = { ...mockList, isPlaceholderData: false };
+    await renderList();
+    expect(screen.getByText("Omar Haddad")).toBeOnTheScreen();
+    expect(screen.getByText("No internet. This is what loaded last.")).toBeOnTheScreen();
   });
 
   it("explains an empty list", async () => {

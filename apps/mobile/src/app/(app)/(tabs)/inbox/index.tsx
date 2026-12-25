@@ -12,6 +12,7 @@ import { GlassTarget } from "@/components/ui/glass-target";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroButton, HeroHeader, HeroSearch } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
+import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { FilterPill } from "@/components/ui/pill";
 import { Text } from "@/components/ui/text";
 import { useQuickLook } from "@/components/ui/quick-look";
@@ -52,6 +53,8 @@ export default function InboxScreen() {
 
   const filters = useMemo(() => ({ view: inboxView(segment, filter), search }), [segment, filter, search]);
   const list = useInboxList(company.id, filters);
+  // Without internet a new search or filter waits; the last results must not pass for its answer.
+  const waiting = waitsForInternet(list);
   const counts = useInboxCounts(company.id).data;
   const now = useMemo(() => new Date(list.dataUpdatedAt), [list.dataUpdatedAt]);
   const rows = useMemo(() => {
@@ -110,7 +113,7 @@ export default function InboxScreen() {
         <FlashList
           onScroll={onTabBarScroll}
           scrollEventThrottle={16}
-          data={list.isPending || (list.isError && !rows.length) ? [] : rows}
+          data={waiting || list.isPending || (list.isError && !rows.length) ? [] : rows}
           keyExtractor={row => row.id}
           renderItem={renderItem}
           keyboardDismissMode="on-drag"
@@ -120,7 +123,7 @@ export default function InboxScreen() {
           onEndReached={() => {
             if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
           }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+          refreshControl={<RefreshControl refreshing={refreshing && list.fetchStatus !== "paused"} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
           ListHeaderComponent={(
             <View style={styles.header}>
               {searchFocused && !searchText ? <RecentSearchChips terms={recentTerms} onPick={setSearchText} onClear={clearRecent} /> : null}
@@ -138,10 +141,13 @@ export default function InboxScreen() {
                   );
                 })}
               </ScrollView>
+              <OfflineNote query={list} />
               {filterLabel ? <Text variant="footnote" color="secondaryLabel" style={styles.note}>{`Showing: ${filterLabel}`}</Text> : null}
             </View>
           )}
-          ListEmptyComponent={list.isPending ? (
+          ListEmptyComponent={waiting ? (
+            <NoInternet onRetry={() => { void list.refetch(); }} />
+          ) : list.isPending ? (
             <ListSkeleton label="Loading conversations" />
           ) : list.isError ? (
             <View style={styles.errorGroup}>

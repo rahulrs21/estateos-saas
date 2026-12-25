@@ -5,7 +5,7 @@ import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ApiError } from "@/api/client";
+import { ApiError, OFFLINE_MESSAGE } from "@/api/client";
 import { useContacts } from "@/api/contacts";
 import { useInventory } from "@/api/inventory";
 import { NO_LEAD_FILTERS, useLeadList } from "@/api/leads";
@@ -13,6 +13,7 @@ import { TintedButton } from "@/components/ui/buttons";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroHeader, HeroSearch } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
+import { NoInternet, waitsForInternet } from "@/components/ui/offline";
 import { FilterPill } from "@/components/ui/pill";
 import { PressScale } from "@/components/ui/press-scale";
 import { useQuickLook } from "@/components/ui/quick-look";
@@ -41,10 +42,13 @@ interface PagedQuery<P> {
   isPending: boolean;
   isError: boolean;
   error: unknown;
+  fetchStatus?: string;
+  isPlaceholderData?: boolean;
 }
 
 /** What one list answered, with repeats across pages removed. A 403 means this member has no such list. */
 function sourceOf<P extends { total: number }, T extends { id: string }>(query: PagedQuery<P>, itemsOf: (page: P) => T[], fallback: string): SearchSource<T> {
+  if (waitsForInternet(query)) return { items: [], total: null, loading: false, error: OFFLINE_MESSAGE, hidden: false };
   const seen = new Set<string>();
   const hidden = query.isError && query.error instanceof ApiError && query.error.status === 403;
   return {
@@ -86,7 +90,10 @@ export default function SearchScreen() {
     contacts: sourceOf(contacts, page => page.contacts, "The contacts did not load."),
     properties: sourceOf(properties, page => page.items, "The properties did not load."),
   };
-  const items = ready ? searchListItems(choice, sources) : [];
+  // Nothing asked for can be answered without internet: one message, not one for each kind.
+  const asked = choice === "all" ? SEARCH_KINDS.map(({ kind }) => queries[kind]) : [queries[choice]];
+  const waiting = ready && asked.every(waitsForInternet);
+  const items = ready && !waiting ? searchListItems(choice, sources) : [];
   const shown = choice === "all" ? null : queries[choice];
   const loadingOne = choice !== "all" && sources[choice].loading;
 
@@ -156,6 +163,8 @@ export default function SearchScreen() {
           ) : <RecentSearchChips terms={recentTerms} onPick={setText} onClear={clearRecent} />}
           ListEmptyComponent={!ready ? (
             <EmptyState icon="search" title="Search Everything" message="Find a lead or contact by name, phone or email, or a property by reference, project or area." />
+          ) : waiting ? (
+            <NoInternet onRetry={() => { for (const query of asked) void query.refetch(); }} />
           ) : loadingOne ? (
             <ListSkeleton label={`Searching ${choice}`} />
           ) : nothingFound(choice, sources) ? (

@@ -134,6 +134,21 @@ describe("Leads screen", () => {
     expect(screen.getByText("Showing: Assigned to Me")).toBeOnTheScreen();
   });
 
+  it("says there is no internet instead of passing the last results off as a new search's", async () => {
+    mockList = { ...mockList, fetchStatus: "paused", isPlaceholderData: true };
+    const waiting = await renderLeads();
+    expect(screen.getByText("No Internet")).toBeOnTheScreen();
+    expect(screen.queryByText("Huda Al Kaabi")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Try Again" }));
+    expect(mockList.refetch).toHaveBeenCalled();
+    await waiting.unmount();
+    // The right results that could not be refreshed stay, with a note.
+    mockList = { ...mockList, isPlaceholderData: false };
+    await renderLeads();
+    expect(screen.getByText("Huda Al Kaabi")).toBeOnTheScreen();
+    expect(screen.getByText("No internet. This is what loaded last.")).toBeOnTheScreen();
+  });
+
   it("says when nothing matches, and offers a retry when the list fails", async () => {
     mockList = { ...base, data: { pages: [page([])] } };
     const { rerender } = await renderLeads();

@@ -4,11 +4,12 @@ import { ActivityIndicator, FlatList, Linking, StyleSheet, useWindowDimensions, 
 import { useReducedMotion } from "react-native-reanimated";
 import type { WebView as WebViewType } from "react-native-webview";
 
-import { ApiError, OFFLINE_MESSAGE } from "@/api/client";
+import { ApiError } from "@/api/client";
 import { useInventoryMap, type InventoryFilters } from "@/api/inventory";
 import { TintedButton } from "@/components/ui/buttons";
 import { useShowTabBar, useTabBarSpace } from "@/components/ui/floating-tab-bar";
 import { PressScale } from "@/components/ui/press-scale";
+import { NoInternet, waitsForInternet } from "@/components/ui/offline";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Text } from "@/components/ui/text";
 import { webViewPackage } from "@/features/inbox/email-web-view";
@@ -102,12 +103,12 @@ export function InventoryMap({ companyId, filters, onOpen, onPeek, onShowList, n
   const WebView = webViewPackage()?.WebView ?? null;
   const showList = <TintedButton title="Show List" size="inline" onPress={onShowList} />;
   // Offline, a request waits instead of failing: say so rather than pass the last results off as these.
-  const waiting = everywhere.fetchStatus === "paused" && (!map || everywhere.isPlaceholderData);
+  const waiting = waitsForInternet(everywhere);
   let instead: ReactNode = null;
   if (!WebView) instead = <EmptyState icon="map" title="Update the App" message="This version of the app cannot draw maps yet." action={showList} />;
   else if (broken) instead = <EmptyState icon="map" title="No Map on This Phone" message="This phone could not draw the map. Everything is in the list." action={showList} />;
   else if (!map && isForbidden(everywhere.error)) instead = <EmptyState icon="building" title="Not Available" message={INVENTORY_CLOSED} />;
-  else if (waiting) instead = <EmptyState icon="offline" title="No Internet" message={OFFLINE_MESSAGE} action={<TintedButton title="Try Again" size="inline" onPress={() => { void everywhere.refetch(); }} />} />;
+  else if (waiting) instead = <NoInternet onRetry={() => { void everywhere.refetch(); }} />;
   else if (!map && everywhere.isError) instead = <ErrorState message={everywhere.error instanceof ApiError ? everywhere.error.message : "The map did not load."} retrying={everywhere.isFetching} onRetry={() => { void everywhere.refetch(); }} />;
   else if (map && !everywhere.isPlaceholderData && map.mapped === 0) {
     instead = map.total === 0

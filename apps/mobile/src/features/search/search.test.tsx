@@ -11,7 +11,7 @@ import { nothingFound, searchListItems, type SearchSource, type SearchSources } 
 const mockPush = jest.fn();
 const mockRemember = jest.fn();
 const mockAsked: { list: string; search: string; enabled: boolean }[] = [];
-type Query = { data?: { pages: Record<string, unknown>[] }; isPending: boolean; isError: boolean; error: unknown; hasNextPage: boolean; isFetchingNextPage: boolean; refetch: jest.Mock; fetchNextPage: jest.Mock };
+type Query = { data?: { pages: Record<string, unknown>[] }; isPending: boolean; isError: boolean; error: unknown; hasNextPage: boolean; isFetchingNextPage: boolean; refetch: jest.Mock; fetchStatus?: string; isPlaceholderData?: boolean; fetchNextPage: jest.Mock };
 let mockLeads: Query;
 let mockContacts: Query;
 let mockProperties: Query;
@@ -141,6 +141,24 @@ describe("Search screen", () => {
     expect(screen.getByText("You are offline.")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Try Again" }));
     expect(mockContacts.refetch).toHaveBeenCalled();
+  });
+
+  it("says there is no internet once, and never shows the last search's results as this one's", async () => {
+    const waiting = (from: Query): Query => ({ ...from, fetchStatus: "paused", isPlaceholderData: true });
+    mockLeads = waiting(mockLeads); mockContacts = waiting(mockContacts); mockProperties = waiting(mockProperties);
+    const all = await open();
+    await search("emma");
+    expect(screen.getAllByText("No Internet")).toHaveLength(1);
+    expect(screen.queryByText("Omar A")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Try Again" }));
+    for (const list of [mockLeads, mockContacts, mockProperties]) expect(list.refetch).toHaveBeenCalled();
+    await all.unmount();
+    // One kind already answered: it shows, and the others say why they do not.
+    mockLeads = query({ leads: fourLeads, total: 12 });
+    await open();
+    await search("omar");
+    expect(screen.getByText("Omar A")).toBeOnTheScreen();
+    expect(screen.queryByText("Omar Haddad")).toBeNull();
   });
 
   it("says when nothing matches", async () => {

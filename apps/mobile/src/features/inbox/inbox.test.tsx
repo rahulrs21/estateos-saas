@@ -109,6 +109,21 @@ describe("Inbox screen", () => {
     expect(screen.getByText("All caught up")).toBeOnTheScreen();
   });
 
+  it("says there is no internet instead of passing the last results off as a new search's", async () => {
+    mockList = { ...mockList, fetchStatus: "paused", isPlaceholderData: true };
+    const waiting = await renderInbox();
+    expect(screen.getByText("No Internet")).toBeOnTheScreen();
+    expect(screen.queryByText("Emma Johansson")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Try Again" }));
+    expect(mockList.refetch).toHaveBeenCalled();
+    await waiting.unmount();
+    // The right results that could not be refreshed stay, with a note.
+    mockList = { ...mockList, isPlaceholderData: false };
+    await renderInbox();
+    expect(screen.getByText("Emma Johansson")).toBeOnTheScreen();
+    expect(screen.getByText("No internet. This is what loaded last.")).toBeOnTheScreen();
+  });
+
   it("says when there is nothing, and offers a retry when the inbox fails", async () => {
     mockList = { ...base, data: { pages: [page([])] } };
     const { rerender } = await renderInbox();

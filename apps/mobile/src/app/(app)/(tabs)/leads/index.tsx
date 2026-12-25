@@ -12,6 +12,7 @@ import { GlassTarget } from "@/components/ui/glass-target";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroButton, HeroHeader, HeroSearch } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
+import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { FilterPill } from "@/components/ui/pill";
 import { Text } from "@/components/ui/text";
 import { useQuickLook } from "@/components/ui/quick-look";
@@ -56,6 +57,8 @@ export default function LeadsScreen() {
     [segment, quick, search, membershipId],
   );
   const list = useLeadList(company.id, filters);
+  // Without internet a new search or filter waits; the last results must not pass for its answer.
+  const waiting = waitsForInternet(list);
   const firstPage = list.data?.pages[0];
   if (firstPage && firstPage.membershipId !== membershipId) setMembershipId(firstPage.membershipId);
   const waitingForMember = quick === "mine" && !membershipId;
@@ -121,7 +124,7 @@ export default function LeadsScreen() {
         <FlashList
           onScroll={onTabBarScroll}
           scrollEventThrottle={16}
-          data={loading || (list.isError && !items.length) ? [] : items}
+          data={waiting || loading || (list.isError && !items.length) ? [] : items}
           keyExtractor={item => item.key}
           getItemType={item => item.type}
           renderItem={renderItem}
@@ -132,7 +135,7 @@ export default function LeadsScreen() {
           onEndReached={() => {
             if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage();
           }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+          refreshControl={<RefreshControl refreshing={refreshing && list.fetchStatus !== "paused"} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
           ListHeaderComponent={(
             <View style={styles.header}>
               {searchFocused && !searchText ? <RecentSearchChips terms={recentTerms} onPick={setSearchText} onClear={clearRecent} /> : null}
@@ -141,10 +144,13 @@ export default function LeadsScreen() {
                   <FilterPill key={option.label} label={option.label} count={metrics?.[option.metric]} selected={segment === index} onPress={() => setSegment(index)} />
                 ))}
               </ScrollView>
+              <OfflineNote query={list} />
               {quickLabel ? <Text variant="footnote" color="secondaryLabel" style={styles.note}>{`Showing: ${quickLabel}`}</Text> : null}
             </View>
           )}
-          ListEmptyComponent={loading ? (
+          ListEmptyComponent={waiting ? (
+            <NoInternet onRetry={() => { void list.refetch(); }} />
+          ) : loading ? (
             <ListSkeleton label="Loading leads" />
           ) : list.isError ? (
             <View style={styles.errorGroup}>

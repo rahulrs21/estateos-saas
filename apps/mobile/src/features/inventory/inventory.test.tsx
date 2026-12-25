@@ -88,6 +88,21 @@ describe("Inventory screen", () => {
     expect(screen.queryByText("Try Again")).toBeNull();
   });
 
+  it("says there is no internet instead of passing the last results off as a new search's", async () => {
+    mockList = { ...mockList, fetchStatus: "paused", isPlaceholderData: true };
+    const waiting = await renderInventory();
+    expect(screen.getByText("No Internet")).toBeOnTheScreen();
+    expect(screen.queryByText("AED 2,810,000")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Try Again" }));
+    expect(mockList.refetch).toHaveBeenCalled();
+    await waiting.unmount();
+    // The right results that could not be refreshed stay, with a note.
+    mockList = { ...mockList, isPlaceholderData: false };
+    await renderInventory();
+    expect(screen.getByText("AED 2,810,000")).toBeOnTheScreen();
+    expect(screen.getByText("No internet. This is what loaded last.")).toBeOnTheScreen();
+  });
+
   it("switches to listings from the pills", async () => {
     await renderInventory();
     expect(mockFilters.at(-1)?.view).toBe("properties");

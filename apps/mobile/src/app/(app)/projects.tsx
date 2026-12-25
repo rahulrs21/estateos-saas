@@ -10,6 +10,7 @@ import { useDevelopers, useProjects } from "@/api/projects";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { HeroHeader, HeroSearch } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
+import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { FilterPill } from "@/components/ui/pill";
 import { Text } from "@/components/ui/text";
 import { ListSkeleton } from "@/components/ui/skeleton";
@@ -40,12 +41,14 @@ export default function ProjectsScreen() {
   const projects = useProjects(company.id, view === "projects" ? search : "");
   const developers = useDevelopers(company.id, view === "developers" ? search : "");
   const list = view === "projects" ? projects : developers;
+  // Without internet a new search or filter waits; the last results must not pass for its answer.
+  const waiting = waitsForInternet(list);
 
   const rows = useMemo<Row[]>(() => (view === "projects"
     ? uniqueById(projects.data?.pages.flatMap(page => page.projects) ?? []).map(item => ({ kind: "project" as const, item }))
     : uniqueById(developers.data?.pages.flatMap(page => page.developers) ?? []).map(item => ({ kind: "developer" as const, item }))), [view, projects.data, developers.data]);
-  const projectTotal = projects.data?.pages[0]?.total;
-  const developerTotal = developers.data?.pages[0]?.total;
+  const projectTotal = waitsForInternet(projects) ? undefined : projects.data?.pages[0]?.total;
+  const developerTotal = waitsForInternet(developers) ? undefined : developers.data?.pages[0]?.total;
 
   const openProject = useCallback((projectId: string) => router.push({ pathname: "/project/[projectId]", params: { projectId } }), []);
   const openDeveloper = useCallback((developerId: string) => router.push({ pathname: "/developer/[developerId]", params: { developerId } }), []);
@@ -75,7 +78,7 @@ export default function ProjectsScreen() {
       </HeroHeader>
       <View style={[styles.sheet, groundStyle(colors)]}>
         <FlashList
-          data={list.isPending || (list.isError && !rows.length) ? [] : rows}
+          data={waiting || list.isPending || (list.isError && !rows.length) ? [] : rows}
           keyExtractor={row => `${row.kind}:${row.item.id}`}
           getItemType={row => row.kind}
           renderItem={renderItem}
@@ -84,14 +87,19 @@ export default function ProjectsScreen() {
           contentContainerStyle={{ ...styles.content, paddingBottom: 32 + insets.bottom }}
           onEndReachedThreshold={0.6}
           onEndReached={() => { if (list.hasNextPage && !list.isFetchingNextPage && !list.isError) void list.fetchNextPage(); }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
+          refreshControl={<RefreshControl refreshing={refreshing && list.fetchStatus !== "paused"} onRefresh={refresh} tintColor={colors.secondaryLabel} />}
           ListHeaderComponent={(
+            <>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillScroll} contentContainerStyle={styles.pills} accessibilityRole="tablist" accessibilityLabel="Show">
               <FilterPill label="Projects" count={projectTotal} selected={view === "projects"} onPress={() => setView("projects")} />
               <FilterPill label="Developers" count={developerTotal} selected={view === "developers"} onPress={() => setView("developers")} />
             </ScrollView>
+            <OfflineNote query={list} />
+            </>
           )}
-          ListEmptyComponent={list.isPending ? (
+          ListEmptyComponent={waiting ? (
+            <NoInternet onRetry={() => { void list.refetch(); }} />
+          ) : list.isPending ? (
             <ListSkeleton label={`Loading ${view}`} />
           ) : isForbidden(list.error) ? (
             <View style={styles.state}>
