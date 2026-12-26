@@ -22,6 +22,8 @@ let mockCalls: MobileCallHistory | undefined;
 const mockToast = jest.fn();
 const mockCalendar = jest.fn();
 const mockContact = jest.fn();
+const mockProperty = jest.fn();
+const mockFile = jest.fn();
 
 jest.mock("@/auth/session", () => ({}));
 jest.mock("expo-router", () => ({
@@ -31,7 +33,8 @@ jest.mock("expo-router", () => ({
   useFocusEffect: () => undefined,
 }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "OWNER" } }) }));
-jest.mock("@/api/inbox", () => ({ useLeadConversation: () => ({ data: mockConversation }) }));
+jest.mock("@/api/inbox", () => ({ useLeadConversation: () => ({ data: mockConversation }), useFileSource: (path: string | null) => mockFile(path) }));
+jest.mock("@/api/inventory", () => ({ inventoryMediaPath: (id: string) => `/media/${id}`, useProperty: (...args: unknown[]) => mockProperty(...args) }));
 jest.mock("@/api/calls", () => ({ useCallHistory: () => ({ data: mockCalls, refetch: jest.fn() }) }));
 jest.mock("@/api/meetings", () => ({ useMeetings: () => ({ data: undefined, isError: false, refetch: jest.fn() }) }));
 jest.mock("@/api/video-calls", () => ({ useSubjectVideoCalls: () => ({ data: undefined, isError: false, refetch: jest.fn() }) }));
@@ -135,6 +138,8 @@ describe("Lead detail screen", () => {
     mockCalendar.mockResolvedValue(undefined);
     mockContact.mockResolvedValue(undefined);
     mockAnalyzeState = { isPending: false, error: null };
+    mockProperty.mockReturnValue({ data: undefined });
+    mockFile.mockReturnValue({ data: undefined });
   });
 
   it("shows the lead as the design lays it out", async () => {
@@ -186,6 +191,18 @@ describe("Lead detail screen", () => {
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/lead-follow-up", params: { leadId } });
     await fireEvent.press(screen.getByRole("button", { name: "Schedule a viewing with Huda Al Kaabi" }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/lead-follow-up", params: { leadId, title: "Viewing with Huda Al Kaabi" } });
+  });
+
+  it("shows the best match's cover photo, and the grey slot without one", async () => {
+    await render(<Screen />);
+    expect(mockFile).toHaveBeenLastCalledWith(null);
+    expect(screen.getByText("Photo", { includeHiddenElements: true })).toBeTruthy();
+    mockProperty.mockReturnValue({ data: { property: { photoIds: ["cover", "second"] } } });
+    mockFile.mockReturnValue({ data: { uri: "https://estateos.test/media/cover" } });
+    await render(<Screen />);
+    expect(mockProperty).toHaveBeenLastCalledWith("c1", "22222222-2222-4222-8222-222222222222");
+    expect(mockFile).toHaveBeenLastCalledWith("/media/cover");
+    expect(screen.queryByText("Photo", { includeHiddenElements: true })).toBeNull();
   });
 
   it("hides the AI card on Not Now, and keeps the screen useful without insights", async () => {

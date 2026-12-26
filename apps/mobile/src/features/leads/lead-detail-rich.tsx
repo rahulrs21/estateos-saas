@@ -5,14 +5,16 @@ import { useRef, useState, type ComponentRef, type ReactNode, type RefObject } f
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useProperty } from "@/api/inventory";
 import { PrimaryButton, TintedButton } from "@/components/ui/buttons";
 import { Glyph, type SymbolName } from "@/components/ui/glyph";
 import { HeroActions, HeroButton } from "@/components/ui/hero-header";
 import { useLightStatusBar } from "@/lib/status-bar";
 import { usePopover } from "@/components/ui/popover";
-import { Photo } from "@/components/ui/photo";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
+import { useActiveCompany } from "@/features/company/active-company";
+import { InventoryPhoto } from "@/features/inventory/inventory-parts";
 import { MAX_TEXT_SCALE, useLargeText } from "@/lib/text-scale";
 import { cardEdge, useColors, useGlass, useScheme } from "@/theme";
 import { controlRim, radius, size, inputText } from "@/theme/tokens";
@@ -266,6 +268,13 @@ export function SuggestionCard({ insights, onDraft }: { insights: MobileLeadInsi
   );
 }
 
+/** The property's cover. The match itself names no photo, so it comes from the property, which then also opens at once. */
+function MatchPhoto({ propertyId }: { propertyId: string }) {
+  const { company } = useActiveCompany();
+  const property = useProperty(company.id, propertyId);
+  return <InventoryPhoto mediaId={property.data?.property.photoIds[0] ?? null} width={72} height={72} radius={14} />;
+}
+
 /** BEST MATCH · 1 OF 22 AVAILABLE, as a photo row that opens the property. */
 export function BestMatchCard({ match }: { match: NonNullable<MobileLeadInsights["match"]> }) {
   const colors = useColors();
@@ -279,7 +288,7 @@ export function BestMatchCard({ match }: { match: NonNullable<MobileLeadInsights
         onPress={() => router.push({ pathname: "/property/[propertyId]", params: { propertyId: best.propertyId } })}
         style={styles.match}
       >
-        <Photo width={72} height={72} radius={14} />
+        <MatchPhoto propertyId={best.propertyId} />
         <View style={styles.flex}>
           {best.price ? <Text variant="headline">{best.price}</Text> : null}
           <Text variant="subhead" color="secondaryLabel" numberOfLines={1}>{best.title}</Text>
