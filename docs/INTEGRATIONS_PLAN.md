@@ -1,0 +1,223 @@
+# Integrations plan (Phase 8)
+
+Connecting outside apps to EstateOS: Zapier, Gupshup WhatsApp, Mailchimp, and AI assistants through MCP.
+
+**Status:** plan written 2026-12-26. Provider facts were read from official documentation on that date ([sources](#sources)). Anything the documentation did not state is marked **to confirm**.
+
+## What we build on
+
+| Need | Already in EstateOS |
+| --- | --- |
+| Events to send out | The `AutomationEvent` outbox, written in the same transaction as each CRM change ([AUTOMATION_ENGINE.md](AUTOMATION_ENGINE.md)) |
+| Background work | One worker tick a minute, with leases and retries (`src/modules/automations/server/http.ts`) |
+| Encrypted credentials | AES-256-GCM vault, each value bound to its company and record (`src/modules/inbox/vault.ts`) |
+| OAuth connections | Sealed single-use state, membership checked again on return (`src/modules/lead-ads/server/connect.ts`) |
+| Acting as a member without a browser | `executorContext()`: re-reads the membership every time, so a suspended member stops working |
+| WhatsApp providers | The channel adapter interface (`src/modules/inbox/adapters/types.ts`) |
+| Read-only AI tools | Eight tools with role checks and privacy presenters ([AI_TOOLS.md](AI_TOOLS.md)) |
+| Rate limits, audit log | `src/lib/rate-limit`, `AuditLog` |
+
+**Two limits found in the review**
+
+- **The `example` connector is almost full:** 698,632 bytes, against our guard of 720,000 and the hosted limit of 800 KB. All integration operations go in a third connector, `integrations`. It must be deployed before the app.
+- **Provider connections are spread over several screens** (Inbox settings, Meta Lead Ads, Campaigns, Communications, Property portals). The new screen links to them and shows their status. It does not copy them.
+
+## Order
+
+| Phase | What ships | Needs an outside account? |
+| --- | --- | --- |
+| **8A** Foundation | Settings → Integrations, API keys, the third connector | No |
+| **8B** Public API and webhooks | API v1, signed outgoing webhooks | No |
+| **8C** Zapier | A private Zapier app on top of 8B | Zapier (free to build) |
+| **8D** MCP server | Claude and other assistants read the CRM | A Claude account, to test |
+| **8E** Mailchimp | OAuth, contact sync, tags, unsubscribes | Mailchimp (free plan works) |
+| **8F** Gupshup WhatsApp | A second WhatsApp provider | Gupshup account with a wallet and a spare number |
+| **8G** Copilot uses outside MCP servers | EstateOS's Copilot connects to other apps | The chosen apps |
+
+**Why this order:** 8B is used by 8C and 8D, so building it first avoids doing the work twice. It also works with Make, n8n and an agency's own scripts. Gupshup comes later because WhatsApp already works through Meta, and its account setup takes the longest.
+
+## 8A: foundation
+
+**Screen.** Settings → Integrations lists every app in three groups: connected, available, and planned. A planned app says so and has no Connect button. Each connected app shows its status, last activity, last error in plain words, and who connected it.
+
+**Who.** OWNER and ADMIN only, checked on the server and again in each database operation. MANAGER and AGENT do not see the page.
+
+**API keys**
+
+- 256 bits of randomness, shown once. Only a SHA-256 hash and a short prefix are stored.
+- Each key has a name, scopes, an optional expiry, last-used time, and can be revoked at once.
+- A key belongs to one company. The company is always taken from the key, never from the request.
+- A key acts as the member who created it. If that person is suspended, or is no longer an OWNER or ADMIN, the key stops working.
+- At most 20 active keys per company.
+
+| Scope | Allows |
+| --- | --- |
+| `leads:read` | Read leads, with contact details |
+| `leads:write` | Create leads, add notes |
+| `contacts:read` | Read contacts |
+| `inventory:read` | Read properties and listings |
+| `webhooks:manage` | Create and remove webhook subscriptions (Zapier needs it) |
+| `mcp:read` | Use the read-only MCP tools (8D) |
+
+**Audit.** Creating and revoking keys, connecting and disconnecting apps, and webhook changes are written to `AuditLog`. Secrets never are.
+
+## 8B: public API and webhooks
+
+**API v1** under `/api/v1`, with `Authorization: Bearer eos_…`:
+
+| Endpoint | Scope |
+| --- | --- |
+| `GET /me` | any valid key |
+| `GET /leads`, `GET /leads/{id}` | `leads:read` |
+| `POST /leads` | `leads:write` |
+| `POST /leads/{id}/notes` | `leads:write` |
+| `GET /contacts`, `GET /listings` | `contacts:read`, `inventory:read` |
+| `POST /webhooks`, `DELETE /webhooks/{id}`, `GET /webhooks/samples/{event}` | `webhooks:manage` |
+
+- Cursor paging, one error format, and rate limits per key, per company and per IP address.
+- `POST /leads` accepts an `Idempotency-Key`, so a retry never creates a second lead.
+- New leads follow the same rules as website leads: contact matching, round-robin assignment and workflows.
+- Keys work only on `/api/v1` and the MCP address, never on the app's own endpoints. Browser sessions do not work on `/api/v1`.
+
+**Events offered first:** `lead.created`, `lead.status_changed`, `lead.assigned`, `lead.unassigned`, `contact.created`, `viewing.scheduled`, `viewing.completed`, `listing.created`, `listing.status_changed`, `website_form.submitted`. Events produced only while a workflow is scanning (`lead.followup_due`, `task.overdue`) are not offered, because they would be missing for companies without such a workflow. Inbox and call events wait until we decide what content may leave EstateOS.
+
+**Delivery**
+
+- Each tick copies new outbox events into a delivery queue, one row per endpoint and event (unique). This is separate from the workflow engine, so a webhook problem never delays a workflow.
+- Retries after 1, 5, 30 minutes, 2, 6 and 24 hours. After that the delivery is marked failed and can be sent again by hand.
+- An endpoint that answers 410, or keeps failing for 3 days, is switched off and the screen says why.
+- Header `EstateOS-Signature: t=<time>,v1=<HMAC-SHA256 of "time.body">`, with a secret per endpoint, shown once and stored encrypted.
+- The worker runs every minute, so an event normally leaves within about a minute.
+
+**Protection against misuse of webhook addresses (SSRF):** https on port 443 only, no user name in the address, every resolved IP must be public, the request goes to the IP that was checked, no redirects, 10-second limit, response body ignored.
+
+## 8C: Zapier
+
+**What Zapier's documentation says**
+
+- Building and publishing are free. Agencies pay for their own Zapier plan.
+- Every integration starts **private**: up to 100 people invited by email, or a share link without a limit. Access through a link cannot be taken back.
+- Calls by all users of a private app count against the owner's plan: 100 per 60 seconds on Free and Professional.
+- A **public** listing requires that:
+  - EstateOS is fully launched, not beta or invite-only;
+  - production https addresses are used;
+  - API documentation is published;
+  - an admin uses an email address on EstateOS's own domain;
+  - Zapier gets a test account that does not expire;
+  - every trigger and action has run successfully in a live Zap.
+- Zapier says it answers within a week. The app is then in beta for 90 days.
+- Triggers use REST hooks: subscribe, unsubscribe, and a sample list (required for public apps).
+
+**What we build:** a Zapier CLI app in `integrations/zapier`, with API key sign-in.
+
+| Triggers | Actions | Searches |
+| --- | --- | --- |
+| New lead, lead status changed, lead assigned, new contact, viewing scheduled or completed, listing status changed | Create lead, add a note to a lead | Find a lead by email or phone |
+
+Staging is not a public launch, so the public listing waits for production.
+
+**Only you can do:** create the Zapier account, sign in to its command-line tool, and invite testers.
+
+## 8D: EstateOS as an MCP server
+
+**What it is:** an agency adds EstateOS to Claude (or another assistant) and asks, for example, "which leads have an overdue follow-up?".
+
+- One address, `/api/mcp`, over Streamable HTTP. Plain JSON answers are allowed, so no long-lived connection is needed.
+- **Versions:** the newest spec we found is 2026-07-28, which removes sessions and the `initialize` step. Claude's documentation lists authorization specs up to 2025-11-25. We support both.
+- **Tools:** the eight existing read-only Copilot tools, with their role checks and privacy rules. No customer phone numbers, email addresses or notes. Nothing can be changed.
+- **Sign-in, step 1:** an EstateOS API key with `mcp:read`. Claude's custom connectors accept a key sent as `Authorization: Bearer`. On Claude Team and Enterprise all members would share that key, so its creator's view applies to everyone.
+- **Sign-in, step 2:** OAuth, so each person sees only what their own role allows. This is required for Claude's public directory. It needs an authorization server with PKCE, client ID metadata documents, resource-bound tokens and refresh token rotation. It is a phase of its own.
+
+**Security:** tokens only in headers, never in the address; `Origin` is checked; each call is audited and rate-limited; tokens issued for other services are refused.
+
+**Cost:** none from EstateOS. The assistant's usage is paid by the person using it.
+
+## 8E: Mailchimp
+
+- **Connection:** OAuth. Tokens do not expire. The documentation describes no way to revoke one from our side, so disconnecting deletes our copy and tells the user how to remove EstateOS inside Mailchimp.
+- **Sync:** one way, EstateOS to one chosen Mailchimp audience: email, first and last name, phone, and tags for lead status, source and agent.
+- **Consent (the most important rule):**
+  - EstateOS records consent only for website forms today. A lead having an email address is not permission to send marketing.
+  - A contact is synced only with a recorded marketing consent. We add that field, with its source and date.
+  - New contacts are sent with `status_if_new` only. We never set `status`, so we can never re-subscribe somebody who unsubscribed.
+- **Unsubscribes:** Mailchimp's webhook, checked by its `X-Mailchimp-Signature` and an unguessable address, withdraws the consent in EstateOS. **To confirm:** how signing is switched on. A daily comparison catches missed messages.
+- **Limits:** 10 connections at the same time per Mailchimp user. Larger syncs use the batch endpoint.
+- **Cost:** the free plan allows 250 contacts and 500 emails a month. Paid plans start at $13 a month, paid by the agency.
+
+**Only you can do:** register the EstateOS app in Mailchimp and enter its client ID and secret.
+
+## 8F: Gupshup WhatsApp
+
+Two ways to connect, with an important security difference:
+
+| | Self-serve (each agency's own Gupshup account) | Partner (EstateOS becomes a Gupshup partner) |
+| --- | --- | --- |
+| Set-up | Agency pastes an API key and app name | EstateOS applies for partner access |
+| Message format | Gupshup's own | Same as Meta's, which our adapter already reads |
+| Webhook proof | **No signature or secret documented**, only an IP list on request | A secret header can be added to each callback |
+| Fee | $0.001 per message, plus Meta's charges | Not published |
+
+- **Recommendation:** the partner route, because we can verify its webhooks and reuse our Meta parser.
+- If self-serve is needed, its webhooks are treated as unproven: an unguessable address, the IP list, and account matching. That is weaker than our current channels, and the screen must say so.
+- **To confirm with Gupshup:** the exact shape of the secret header (two of its pages differ), the retry rules, and whether a number already on Meta's Cloud API must be moved. Plan on a **different number** from the live one.
+- Everything else stays as it is: approval before sending, opt-outs, test recipients, and the OWNER's switch for real customers.
+
+**Only you can do:** open the Gupshup account or partner application, add money to the wallet (minimum $10), and register a number.
+
+## 8G: EstateOS's Copilot connecting to outside MCP servers
+
+**What it is:** the reverse of 8D. A member asks EstateOS's own Copilot, and it uses another app, such as a calendar, a drive or a project tool.
+
+**It is riskier than 8D:**
+
+- Text returned by an outside server can contain hidden instructions to the AI.
+- CRM data can leave the company through a tool's inputs.
+- Some tools change things in the other app.
+
+**Rules:** a list of approved servers (no free-text addresses at first); an OWNER or ADMIN enables each one; each member signs in with their own account; tokens are encrypted; read-only tools first; every change needs the member's confirmation showing exactly what will be sent; outside text is always treated as untrusted data; limits on calls and size; an audit record for each call.
+
+It uses more of our Anthropic allowance, because outside tools add text to each question.
+
+## Tests for every phase
+
+- **Permissions:** each role, a suspended creator, revoked and expired keys, missing scopes.
+- **Isolation:** two companies, with each other's IDs, keys and webhooks.
+- **Signatures:** correct, wrong, old, and altered by one byte.
+- **Business rules:** duplicates, retries, consent, opt-outs.
+- **Outside services:** tested against local fakes. The screen and the documents say "not yet tested with a live account" until that has been done.
+
+## Costs
+
+| Item | Cost |
+| --- | --- |
+| 8A, 8B | No new paid service. A little more database and worker use |
+| Zapier | Free to build; agencies pay for their own plan |
+| Mailchimp | Free to 250 contacts, then from $13 a month, paid by the agency |
+| Gupshup | $0.001 per message plus Meta's charges; $10 minimum top-up |
+| MCP server | None for EstateOS |
+| Copilot with outside servers | More Anthropic usage |
+
+## Decisions
+
+| Decision | Recommendation | Status |
+| --- | --- | --- |
+| What "MCP" should mean first | EstateOS as a server (8D), then the Copilot as a client (8G) | Open |
+| Order of the first integration | Zapier first, through the public API | Open |
+| Gupshup self-serve or partner | Partner | Before 8F |
+| Marketing consent field | Add it; sync only with consent | Before 8E |
+
+## Release steps (each needs approval)
+
+1. Deploy the schema and the `integrations` connector to staging. Additive only: staging has no database backups.
+2. Push `main`, which starts the staging rollout.
+3. Check the screen, then create and revoke a test key.
+
+No new server secret is needed for 8A to 8D: the existing encryption key protects webhook secrets.
+
+## Sources
+
+- Zapier: [private and public integrations](https://docs.zapier.com/integrations/quickstart/private-vs-public-integrations), [publishing requirements](https://docs.zapier.com/integrations/publish/integration-publishing-requirements), [public listing](https://docs.zapier.com/platform/publish/public-integration), [REST hooks](https://docs.zapier.com/platform/build/cli-hook-trigger), [API keys](https://docs.zapier.com/platform/build/apikeyauth)
+- Gupshup: [webhooks](https://docs.gupshup.io/docs/what-is-a-webhook), [message events](https://docs.gupshup.io/docs/message-events), [templates](https://docs.gupshup.io/docs/template-messages), [partner passthrough](https://partner-docs.gupshup.io/docs/whatsapp-passthrough-apis-for-partners), [partner subscriptions](https://partner-docs.gupshup.io/reference/setsubscription-api-v3), [pricing](https://www.gupshup.ai/channels/self-serve/whatsapp/pricing)
+- Mailchimp: [OAuth](https://mailchimp.com/developer/marketing/api-concepts/authentication/oauth-2), [webhooks](https://mailchimp.com/developer/marketing/guides/sync-audience-data-webhooks/), [add or update a member](https://mailchimp.com/developer/marketing/api/list-members/add-or-update-list-member/), [batch operations](https://mailchimp.com/developer/marketing/api-concepts/batch-operations), [pricing](https://mailchimp.com/pricing/marketing/)
+- MCP: [authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http), [changes](https://modelcontextprotocol.io/specification/2026-07-28/changelog)
+- Claude: [connector sign-in](https://claude.com/docs/connectors/building/authentication), [building](https://claude.com/docs/connectors/building), [submission](https://claude.com/docs/connectors/building/submission), [custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
