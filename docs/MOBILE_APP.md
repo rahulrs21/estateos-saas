@@ -252,6 +252,10 @@ Both are built from the web's own inventory reads (`src/modules/inventory/server
 - **Offline and large text:** areas already seen still draw. A part that does not load is said on the map and tried again every 8 seconds; a new search without internet says so instead of keeping the old pins. The app measures what floats over the map and tells the page (`setSpace`), so it stays clear of the pins at any text size.
 - **Screen readers** use Show List, which has the same results.
 
+### Video calls
+
+The web's video calls, in the same rooms: [VIDEO_CALLS.md](VIDEO_CALLS.md#phone-app). Account → Shortcuts → Video Calls, and a card on each lead and contact. Joining needs a build with LiveKit's native library (any built after 2026-12-25).
+
 ### Reports and Marketing
 
 View only (`src/modules/mobile/reports.ts`, `server/reports.ts`). The figures and who may see them are the web's own; the phone's shapes only leave out what it does not show.

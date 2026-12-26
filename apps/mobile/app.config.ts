@@ -52,8 +52,9 @@ const KEEP_RULES = [
   "-keep class * extends androidx.work.InputMerger { <init>(); }",
 ].join("\n");
 
-/** Shown by iPhone when it asks for the microphone; the photo and voice libraries must say the same. */
-const MICROPHONE_REASON = "EstateOS uses the microphone only while you speak a question to the Copilot.";
+/** Shown by iPhone when it asks for the microphone or camera; every library that names them must say the same. */
+const MICROPHONE_REASON = "EstateOS uses the microphone while you are in a video call or speak a question to the Copilot.";
+const CAMERA_REASON = "EstateOS uses the camera in video calls, and when you take a photo for a chat or a property.";
 
 function variantFrom(value: string | undefined): Variant {
   const variant = value ?? "development";
@@ -101,8 +102,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       icon: "./assets/expo.icon",
       supportsTablet: true,
       // Push notifications (docs/MOBILE_APP.md#push). Sending to iPhones also needs an APNs key in the Firebase project.
+      // audio: a video call goes on when the member opens another app. Copilot voice still ends itself then.
       // CADisableMinimumFrameDurationOnPhone: animations run at 120 fps on ProMotion iPhones.
-      infoPlist: { UIBackgroundModes: ["remote-notification"], CADisableMinimumFrameDurationOnPhone: true },
+      infoPlist: { UIBackgroundModes: ["remote-notification", "audio"], CADisableMinimumFrameDurationOnPhone: true },
       entitlements: { "aps-environment": variant === "production" ? "production" : "development" },
     },
     android: {
@@ -116,7 +118,17 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       },
       predictiveBackGestureEnabled: false,
       // Android 13 and later ask before showing notifications; the app asks in context, never at launch.
-      permissions: ["android.permission.POST_NOTIFICATIONS"],
+      // The others are for video calls (docs/VIDEO_CALLS.md#phone-app); the app asks for the camera, the
+      // microphone and nearby devices (Bluetooth headsets) when someone joins a call.
+      permissions: [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.WAKE_LOCK",
+      ],
     },
     plugins: [
       "expo-router",
@@ -139,10 +151,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // taps Take Photo; choosing photos uses the phone's own picker, which needs no permission on Android.
       // microphonePermission is never false here: that would take the microphone away from Copilot voice.
       ["expo-image-picker", {
-        cameraPermission: "EstateOS uses the camera when you take a photo for a chat or a property.",
+        cameraPermission: CAMERA_REASON,
         photosPermission: "EstateOS uses the photos you choose for a chat or a property.",
         microphonePermission: MICROPHONE_REASON,
       }],
+      // Video calls (docs/VIDEO_CALLS.md#phone-app): LiveKit, in the same rooms as the website. "communication"
+      // plays the call like a phone call, with echo cancellation. No screen sharing from the phone.
+      ["@livekit/react-native-expo-plugin", { android: { audioType: "communication" } }],
       // Touch and hold the app icon (docs/MOBILE_APP.md#shortcuts-and-widget).
       "./plugins/with-app-shortcuts",
       // The Today widget: figures and shortcuts, never a customer's name.

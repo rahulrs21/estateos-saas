@@ -11,6 +11,7 @@ import { BlockingScreen, FullScreenLoader } from "@/components/ui/states";
 import { ToastProvider } from "@/components/ui/toast";
 import { CallReturn } from "@/features/calls/call-return";
 import { PushProvider } from "@/features/push/push-provider";
+import { VideoCallProvider } from "@/features/video/video-call-provider";
 import { HeroHeader } from "@/components/ui/hero-header";
 import { ActiveCompanyProvider } from "@/features/company/active-company";
 import { CompanyPicker } from "@/features/company/company-picker";
@@ -87,6 +88,8 @@ function Workspace() {
         <PushProvider companyId={data.activeCompany.id}>
           <CallReturn companyId={data.activeCompany.id} />
           <WidgetSync />
+          {/* A video call goes on over every screen, so it lives around them. */}
+          <VideoCallProvider companyId={data.activeCompany.id}>
           <Stack screenOptions={{ contentStyle: { backgroundColor: colors.groupedBackground } }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Today" }} />
             {/* Pushed over the tabs, so the tab bar hides (DESIGN_SPEC.md, section 2). */}
@@ -111,6 +114,8 @@ function Workspace() {
             <Stack.Screen name="calls" options={{ ...pushOptions(colors), title: "Calls", headerShown: false }} />
             <Stack.Screen name="call/[callId]" options={{ ...pushOptions(colors), title: "Call", headerShown: false }} />
             <Stack.Screen name="meetings" options={{ ...pushOptions(colors), title: "Meetings", headerShown: false }} />
+            <Stack.Screen name="video-calls" options={{ ...pushOptions(colors), title: "Video Calls", headerShown: false }} />
+            <Stack.Screen name="video-call/[callId]" options={{ ...pushOptions(colors), title: "Video Call", headerShown: false }} />
             <Stack.Screen name="approvals" options={{ ...pushOptions(colors), title: "Approvals", headerShown: false }} />
             {/* Reports and campaigns (Phase 5), view only. */}
             <Stack.Screen name="reports" options={{ ...pushOptions(colors), title: "Reports", headerShown: false }} />
@@ -187,10 +192,14 @@ function Workspace() {
             <Stack.Screen name="log-call" options={richSheetOptions(colors, "Log Call")} />
             <Stack.Screen name="call-edit" options={richSheetOptions(colors, "Edit Call")} />
             <Stack.Screen name="meeting-form" options={richSheetOptions(colors, "Meeting")} />
+            <Stack.Screen name="video-call-form" options={richSheetOptions(colors, "Video Call")} />
+            <Stack.Screen name="video-call-invite" options={richSheetOptions(colors, "Invite Colleagues")} />
+            <Stack.Screen name="video-call-notes" options={richSheetOptions(colors, "Notes")} />
             <Stack.Screen name="approval-reject" options={richSheetOptions(colors, "Reject Request")} />
             <Stack.Screen name="team-invite" options={richSheetOptions(colors, "Invite")} />
             <Stack.Screen name="meeting-held" options={richSheetOptions(colors, "Mark as Held")} />
           </Stack>
+          </VideoCallProvider>
         </PushProvider>
       </ToastProvider>
     </ActiveCompanyProvider>

@@ -14,4 +14,5 @@ export const GLYPH_CODES = {
   share: 0xe80d, stop: 0xe047, system_update: 0xe62a, track_changes: 0xe8e1, trending_up: 0xe8e5,
   unfold_more: 0xe5d7, verified: 0xef76, verified_user: 0xe8e8, videocam: 0xe04b, visibility: 0xe8f4,
   visibility_off: 0xe8f5, warning: 0xe002, water_drop: 0xe798, wifi_off: 0xe648,
+  back_hand: 0xe764, call_end: 0xe0b1, cameraswitch: 0xefeb, videocam_off: 0xe04c, volume_up: 0xe050,
 } as const;

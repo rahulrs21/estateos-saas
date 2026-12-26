@@ -115,7 +115,8 @@ export default function AccountScreen() {
           <FormCard symbol="sparkles" title="Shortcuts">
             <CardRow symbol="contacts" title="Contacts" onPress={() => router.push("/contacts")} />
             <CardRow symbol="phone" title="Calls" onPress={() => router.push("/calls")} />
-            <CardRow symbol="video" title="Meetings" onPress={() => router.push("/meetings")} />
+            <CardRow symbol="calendarFill" title="Meetings" onPress={() => router.push("/meetings")} />
+            <CardRow symbol="video" title="Video Calls" onPress={() => router.push("/video-calls")} />
             <CardRow symbol="building" title="Projects and developers" onPress={() => router.push("/projects")} />
             <CardRow symbol="calendar" title="Tasks and agenda" value={tasks == null ? null : tasks ? `${tasks} open` : "None open"} onPress={() => router.push("/agenda")} />
             {decides ? <CardRow symbol="shield" title="Approvals" value={approvals == null ? null : approvals ? `${approvals} waiting` : "None waiting"} onPress={() => router.push("/approvals")} /> : null}

@@ -67,6 +67,29 @@ export async function deliverPush(pending: readonly PendingNotification[], ports
   return summary;
 }
 
+/** A colleague a live call rings for, with the notification the invitation made. */
+export interface RungPhone { membershipId: string; notificationId: string }
+
+/**
+ * Rings the phones of those invited to a live video call. Their notifications are marked as handed over
+ * first, so the worker's round does not push the same invitation again a minute later.
+ */
+export async function ringPhones(rung: readonly RungPhone[], ports: {
+  markPushed: (notificationIds: string[]) => Promise<void>;
+  devicesFor: (membershipId: string) => Promise<PushDevice[]>;
+  send: (tokens: string[]) => Promise<{ unregistered: string[]; sent: number }>;
+  removeDevices: (ids: string[]) => Promise<void>;
+}): Promise<{ sent: number; removedDevices: number }> {
+  if (!rung.length) return { sent: 0, removedDevices: 0 };
+  const devices = (await Promise.all(rung.map(person => ports.devicesFor(person.membershipId)))).flat();
+  await ports.markPushed(rung.map(person => person.notificationId));
+  if (!devices.length) return { sent: 0, removedDevices: 0 };
+  const { sent, unregistered } = await ports.send(devices.map(device => device.token));
+  const stale = devices.filter(device => unregistered.includes(device.token)).map(device => device.id);
+  if (stale.length) await ports.removeDevices(stale);
+  return { sent, removedDevices: stale.length };
+}
+
 /** FCM's answers that mean the token will never work again. */
 export const UNREGISTERED_CODES = ["messaging/registration-token-not-registered", "messaging/invalid-registration-token"] as const;
 

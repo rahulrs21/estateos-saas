@@ -98,10 +98,34 @@ device, on the Video calls page or in the notification bell, and can send a test
   answered elsewhere, declined or over; then it says "Missed video call" if nobody answered. It handles notifications
   only and never stores pages. If EstateOS is on the screen, only its own card is shown.
 - The sound is the device's notification sound: a website cannot play its own ringtone on a locked phone, override
-  silent mode or Do Not Disturb, or show a full-screen call. Only the native app can.
+  silent mode or Do Not Disturb, or show a full-screen call. The phone app gets its own push ([Phone app](#phone-app)).
 - iPhone and iPad (iOS 16.4 or later): only after EstateOS is added to the home screen from Safari and opened from there.
 - Apple may stop the repeats early, so an iPhone can alert only once.
 - Not sent in local development. Deploy order: database, connector, app.
+
+## Phone app
+
+The EstateOS app joins the same calls, in the same rooms and through the same routes (`/api/video/...`), so every rule
+above holds there too. Code: `apps/mobile/src/features/video`, `src/api/video-calls.ts`, `app/(app)/video-call*`.
+
+- **Library:** `@livekit/react-native`, loaded with the first call and only if the installed build has it. An older build
+  can list, plan and share calls, but says to update instead of joining, and never starts a call that would ring people.
+- **Same rules as the web:** requests, limits and room messages (chat, raised hands) come from `video-calls/model.ts`
+  and `room-messages.ts`, shared through `packages/shared/src/video.ts`.
+- **The call lives above every screen** (`video-call-provider.tsx`): full screen or a small bar, so it goes on while the
+  member opens a lead. Android's Back makes it small and never hangs up. Another company or signing out leaves it.
+- **In the call:** microphone, camera, front or back camera, sound output, raised hand, chat, who is there, letting
+  guests in, muting and removing (for those who may), inviting, sharing the client link, leaving or ending for everyone.
+  Screens shared from a computer are shown large.
+- **Permissions** are asked when joining. Refusing the microphone or camera still joins, without it.
+- **The camera is off while the app is in the background** and comes back with it. iPhone keeps the sound going
+  (background mode `audio`). Android has no foreground service here, so it may silence the microphone after a while in
+  another app.
+- **Ringing:** a card with Answer, Audio Only and Decline; the phone vibrates and makes no sound of its own, which
+  Android would play even on silent. With the app closed, a push (`mobile/server/push.ts`, `ringMobileDevices`) goes out
+  at once, with fixed words and IDs only, and expires with the ring. It sounds like any other notification.
+- **Not on the phone:** background blur or office picture, sharing the phone's screen or photos, a full-screen call on a
+  locked phone.
 
 ## Testing
 

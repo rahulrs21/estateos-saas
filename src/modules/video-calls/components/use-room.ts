@@ -5,28 +5,18 @@ import { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track, type Local
 import { toast } from "sonner";
 import { BACKGROUND_PROBLEM, BackgroundError, backgroundMode, createBackground, rememberBackground, savedBackground, type BackgroundId } from "./background";
 import { mediaProblem, photoTrack, rememberDevices, type MediaChoice } from "./media";
+import { MAX_CHAT, readRoomMessage, ROOM_CHAT as CHAT, ROOM_HAND as HAND, ROOM_REFRESH as REFRESH, roleFrom, roomMessage, type ChatLine, type LeaveReason, type RoomRole as Role } from "../room-messages";
 import { cleanVolume, openMixer, outputFor, rememberVolume, savedVolume, type Output } from "./sound";
 
-export type LeaveReason = "left" | "ended" | "removed" | "elsewhere" | "failed" | "lost";
-export type Role = "HOST" | "MEMBER" | "GUEST";
+export { MAX_CHAT, type ChatLine, type LeaveReason, type Role };
 export interface Person {
   identity: string; name: string; role: Role; local: boolean; speaking: boolean; micOn: boolean; cameraOn: boolean; poor: boolean;
   camera: Track | null; screen: Track | null;
   /** Your own front camera is shown like a mirror. The back camera is not, or text in the room would read backwards. */
   mirror: boolean;
 }
-export interface ChatLine { id: string; from: string; name: string; role: Role; text: string; mine: boolean; at: number }
 
-const CHAT = "estateos.chat", HAND = "estateos.hand", REFRESH = "estateos.refresh";
-export const MAX_CHAT = 1000;
-
-/** The role comes from the signed token, so it can be shown as fact. Anything unexpected is a guest. */
-function roleOf(participant: Participant): Role {
-  try {
-    const role = (JSON.parse(participant.metadata ?? "{}") as {role?: unknown}).role;
-    return role === "HOST" || role === "MEMBER" ? role : "GUEST";
-  } catch { return "GUEST"; }
-}
+const roleOf = (participant: Participant): Role => roleFrom(participant.metadata);
 
 function describe(participant: Participant): Person {
   const camera = participant.getTrackPublication(Track.Source.Camera), screen = participant.getTrackPublication(Track.Source.ScreenShare);
@@ -130,7 +120,7 @@ export function useRoom({connection, media, onLeave, onRefresh}: {connection: {u
     }
     const leave = (reason: LeaveReason) => { if (!closed) { closed = true; handlers.current.onLeave(reason); } };
     const refresh = () => { if (!closed) { setPeople(everyone(next)); setAudio(audioTracks(next)); } };
-    const sendHand = (to?: string[]) => void next.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({up: handUp.current})), {reliable: true, topic: HAND, destinationIdentities: to}).catch(() => undefined);
+    const sendHand = (to?: string[]) => void next.localParticipant.publishData(roomMessage({up: handUp.current}), {reliable: true, topic: HAND, destinationIdentities: to}).catch(() => undefined);
 
     for (const event of [
       RoomEvent.TrackPublished, RoomEvent.TrackUnpublished, RoomEvent.TrackSubscribed, RoomEvent.TrackUnsubscribed, RoomEvent.TrackMuted, RoomEvent.TrackUnmuted, RoomEvent.LocalTrackPublished,
@@ -146,13 +136,11 @@ export function useRoom({connection, media, onLeave, onRefresh}: {connection: {u
     next.on(RoomEvent.Disconnected, reason => leave(reasonOf(reason)));
     next.on(RoomEvent.DataReceived, (payload, person, _kind, topic) => {
       if (topic === REFRESH) { handlers.current.onRefresh?.(); return; }
-      if (!person || payload.byteLength > 8192) return;
-      let data: {id?: unknown; text?: unknown; up?: unknown};
-      try { data = JSON.parse(new TextDecoder().decode(payload)); } catch { return; }
-      if (!data || typeof data !== "object") return;
-      if (topic === HAND) setHands(list => [...list.filter(identity => identity !== person.identity), ...(data.up === true ? [person.identity] : [])]);
-      if (topic === CHAT && typeof data.text === "string" && data.text.trim()) {
-        const line: ChatLine = {id: `${person.identity}:${String(data.id).slice(0, 40)}`, from: person.identity, name: person.name || "Participant", role: roleOf(person), text: data.text.slice(0, MAX_CHAT), mine: false, at: Date.now()};
+      const message = person ? readRoomMessage(topic, payload) : null;
+      if (!person || !message) return;
+      if (message.type === "hand") setHands(list => [...list.filter(identity => identity !== person.identity), ...(message.up ? [person.identity] : [])]);
+      else {
+        const line: ChatLine = {id: `${person.identity}:${message.id}`, from: person.identity, name: person.name || "Participant", role: roleOf(person), text: message.text, mine: false, at: Date.now()};
         setChat(list => list.some(item => item.id === line.id) ? list : [...list, line].slice(-500));
       }
     });
@@ -231,12 +219,12 @@ export function useRoom({connection, media, onLeave, onRefresh}: {connection: {u
     handUp.current = !handUp.current;
     const up = handUp.current, me = room.localParticipant.identity;
     setHands(list => [...list.filter(identity => identity !== me), ...(up ? [me] : [])]);
-    room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({up})), {reliable: true, topic: HAND}).catch(() => undefined);
+    room.localParticipant.publishData(roomMessage({up}), {reliable: true, topic: HAND}).catch(() => undefined);
   }, [room]);
   const sendChat = useCallback(async (text: string) => {
     if (!room) return false;
     const id = crypto.randomUUID(), me = room.localParticipant;
-    try { await me.publishData(new TextEncoder().encode(JSON.stringify({id, text})), {reliable: true, topic: CHAT}); } catch { toast.error("Your message was not sent. Try again."); return false; }
+    try { await me.publishData(roomMessage({id, text}), {reliable: true, topic: CHAT}); } catch { toast.error("Your message was not sent. Try again."); return false; }
     setChat(list => [...list, {id, from: me.identity, name: me.name || "You", role: roleOf(me), text, mine: true, at: Date.now()}].slice(-500));
     return true;
   }, [room]);

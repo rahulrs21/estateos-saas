@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCallHistory } from "@/api/calls";
 import { useContact, useContactLeads } from "@/api/contacts";
 import { useMeetings } from "@/api/meetings";
+import { useSubjectVideoCalls } from "@/api/video-calls";
 import { TintedButton } from "@/components/ui/buttons";
 import { HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
@@ -24,6 +25,7 @@ import { openLeadFromCard } from "@/features/leads/lead-transition";
 import { languageName } from "@/features/leads/lead-detail-model";
 import { ContactLine, LeadActions, LeadHero, RichCard, Tile, Tiles } from "@/features/leads/lead-detail-rich";
 import { MeetingsCard } from "@/features/meetings/meetings-card";
+import { VideoCallsCard } from "@/features/video/video-calls-card";
 import { callUrl, emailUrl, whatsAppUrl } from "@/lib/contact";
 import { saveToContacts } from "@/lib/phone-cards";
 import { groundStyle, useColors } from "@/theme";
@@ -46,13 +48,14 @@ export default function ContactScreen() {
   const subject = useMemo(() => ({ kind: "CONTACT" as const, id: contactId }), [contactId]);
   const calls = useCallHistory(company.id, subject);
   const meetings = useMeetings(company.id, "ALL", subject);
+  const videoCalls = useSubjectVideoCalls(company.id, subject);
   const toast = useToast();
   const [refreshing, setRefreshing] = useState(false);
   const [now] = useState(() => new Date());
 
   const refresh = async () => {
     setRefreshing(true);
-    try { await Promise.all([detail.refetch(), leads.refetch(), calls.refetch(), meetings.refetch()]); } finally { setRefreshing(false); }
+    try { await Promise.all([detail.refetch(), leads.refetch(), calls.refetch(), meetings.refetch(), videoCalls.refetch()]); } finally { setRefreshing(false); }
   };
 
   if (!contact) {
@@ -110,6 +113,7 @@ export default function ContactScreen() {
           <CallsCard history={calls.data} subject={subject} phone={contact.phone} now={now} />
 
           <MeetingsCard list={meetings} subject={subject} name={contact.name} canSchedule now={now} />
+          <VideoCallsCard list={videoCalls} subject={subject} name={contact.name} canStart now={now} />
 
           {contact.notes ? (
             <RichCard title="Notes" symbol="doc">

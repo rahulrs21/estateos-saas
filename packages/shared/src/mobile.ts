@@ -19,3 +19,4 @@ export * from "../../../src/modules/mobile/meetings";
 export * from "../../../src/modules/mobile/approvals";
 export * from "../../../src/modules/mobile/reports";
 export * from "../../../src/modules/mobile/team";
+export * from "../../../src/modules/mobile/video-calls";

@@ -19,6 +19,7 @@ screens use only what is described here; anything missing is added here first, t
   the app draws edge to edge, so Android no longer shrinks the window for the keyboard.
 - The phone vibrates only when the server accepts a change the member made: put `meta: SAVES`
   (`lib/haptics.ts`) on the mutation. Never call `expo-haptics` from a screen or component.
+  One exception: a colleague calling (`features/video/incoming-call.tsx`) vibrates like a phone, until answered or over.
 - **Green or dark tops:** a screen whose top is not `HeroHeader` or `SheetHero` calls `useLightStatusBar()`
   (`lib/status-bar.ts`); never set the status bar style directly.
 - **A new icon** goes in `SYMBOLS` (`glyph.tsx`) and, for Android, in `glyph-codes.ts`.

@@ -7,7 +7,7 @@ import { z } from "zod";
  * which the server authorizes again.
  */
 
-export const NOTIFICATION_TYPES = ["LEAD_ASSIGNED", "LEAD_UNASSIGNED", "AUTOMATION", "APPROVAL_REQUESTED", "INBOX_MESSAGE", "INBOX_ASSIGNED", "AI_CALL"] as const;
+export const NOTIFICATION_TYPES = ["LEAD_ASSIGNED", "LEAD_UNASSIGNED", "AUTOMATION", "APPROVAL_REQUESTED", "INBOX_MESSAGE", "INBOX_ASSIGNED", "AI_CALL", "VIDEO_CALL"] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 export const mobileNotificationsSchema = z.object({
@@ -35,6 +35,7 @@ export const PUSH_TITLES: Record<NotificationType, string> = {
   INBOX_MESSAGE: "New message in the inbox",
   INBOX_ASSIGNED: "A conversation was assigned to you",
   AI_CALL: "An AI call has an update",
+  VIDEO_CALL: "You are invited to a video call",
 };
 
 /** The data a push carries (strings only, as FCM requires). */
@@ -50,4 +51,14 @@ export type PushData = z.infer<typeof pushDataSchema>;
 export function pushMessage(notification: { id: string; organizationId: string; type: NotificationType; leadId?: string | null }) {
   const data: PushData = { notificationId: notification.id, organizationId: notification.organizationId, type: notification.type, ...(notification.leadId ? { leadId: notification.leadId } : {}) };
   return { title: PUSH_TITLES[notification.type], body: "Open EstateOS to see it.", data };
+}
+
+/** A ringing video call (docs/VIDEO_CALLS.md#push): pushed at once, not with the worker's round. The app reads the call itself. */
+export const callPushSchema = z.object({ kind: z.literal("call"), organizationId: z.string().min(1), callId: z.string().min(1), ringUntil: z.string().min(1) });
+export type CallPush = z.infer<typeof callPushSchema>;
+
+/** Fixed words and IDs only, as every push to the app: the caller's name and the call's title stay in EstateOS. It expires with the ring. */
+export function callPushMessage(call: { organizationId: string; callId: string; ringUntil: string }, now = Date.now()) {
+  const data: CallPush = { kind: "call", organizationId: call.organizationId, callId: call.callId, ringUntil: call.ringUntil };
+  return { title: "Video call now", body: "A colleague is calling you. Open EstateOS to answer.", data, seconds: Math.max(1, Math.min(120, Math.ceil((Date.parse(call.ringUntil) - now) / 1000))) };
 }

@@ -7,6 +7,8 @@ import { asMember, asServer, sdk, type Context } from "@/modules/communications/
 import { parseInput } from "@/modules/communications/server/validation";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
+import type { RungPhone } from "@/modules/mobile/push-delivery";
+import { ringMobileDevices } from "@/modules/mobile/server/push";
 import { callMessage, deliver, deviceId, deviceSchema, testMessage, type PushDevice, type PushMessage, type RingingPush } from "../model";
 
 /*
@@ -58,15 +60,17 @@ export async function testDevice(context: Context, body: unknown) {
   return {sent: true};
 }
 
-/** Rings the invited colleagues' browsers. Never throws and never holds up the call for long. */
-export async function ringDevices(membershipIds: string[], call: RingingPush) {
-  if (!membershipIds.length || emulated()) return;
-  const work = (async () => {
-    const {failed} = await send(call.organizationId, await devicesOf(call.organizationId, membershipIds), callMessage(call));
+/** Rings the invited colleagues' browsers and phones, each on its own. Never throws and never holds up the call for long. */
+export async function ringDevices(rung: readonly RungPhone[], call: RingingPush) {
+  if (!rung.length || emulated()) return;
+  const failure = (event: string) => (error: unknown) => { console.warn(JSON.stringify({event, codes: [error instanceof WorkspaceError ? error.code : "unavailable"]})); };
+  const browsers = async () => {
+    const {failed} = await send(call.organizationId, await devicesOf(call.organizationId, rung.map(person => person.membershipId)), callMessage(call));
     if (failed.length) console.warn(JSON.stringify({event: "push.ring_failed", codes: failed}));
-  })().catch(error => { console.warn(JSON.stringify({event: "push.ring_failed", codes: [error instanceof WorkspaceError ? error.code : "unavailable"]})); });
+  };
+  const work = Promise.all([browsers().catch(failure("push.ring_failed")), ringMobileDevices(rung, call).catch(failure("push.ring_phones_failed"))]);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([work, new Promise<void>(done => { timer = setTimeout(done, SEND_LIMIT_MS); })]);
+  await Promise.race([work, new Promise<unknown>(done => { timer = setTimeout(done, SEND_LIMIT_MS); })]);
   clearTimeout(timer);
 }
 

@@ -108,14 +108,16 @@ export function FieldBox({ label, invalid = false, error, leading, password = fa
  * One choice in a pick-one list (who to assign, which lead): a soft row with what leads it, a title
  * and line, and a round check; selected rows take the tint. Read out as a radio button.
  */
-export function SelectRow({ title, subtitle, leading, selected, disabled = false, onPress, accessibilityLabel }: {
+export function SelectRow({ title, subtitle, leading, selected, many = false, disabled = false, onPress, accessibilityLabel }: {
+  /** More than one can be chosen: read out as a checkbox. */
+  many?: boolean;
   title: string; subtitle?: string | null; leading?: ReactNode; selected: boolean; disabled?: boolean; onPress: () => void; accessibilityLabel?: string;
 }) {
   const colors = useColors();
   return (
     <PressScale
       scaleTo={0.98}
-      accessibilityRole="radio"
+      accessibilityRole={many ? "checkbox" : "radio"}
       accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}

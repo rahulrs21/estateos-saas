@@ -1,4 +1,4 @@
-import { pushDataSchema, type PushData } from "@estateos/shared/mobile";
+import { callPushSchema, pushDataSchema, type PushData } from "@estateos/shared/mobile";
 import { useQueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { router } from "expo-router";
@@ -25,9 +25,18 @@ const PushContext = createContext<PushValue | null>(null);
 export function pushDestination(data: PushData) {
   // Before the lead: a request to reassign a lead names it too, but the decision is what waits.
   if (data.type === "APPROVAL_REQUESTED") return { pathname: "/approvals" as const };
+  if (data.type === "VIDEO_CALL") return { pathname: "/video-calls" as const };
   if (data.leadId) return { pathname: "/lead/[leadId]" as const, params: { leadId: data.leadId } };
   if (data.type === "INBOX_MESSAGE" || data.type === "INBOX_ASSIGNED") return { pathname: "/inbox" as const };
   return { pathname: "/notifications" as const };
+}
+
+/** What a push is about: a ringing video call, which opens the call, or a notification. */
+export function readPush(raw: unknown) {
+  const call = callPushSchema.safeParse(raw);
+  if (call.success) return { organizationId: call.data.organizationId, ringing: true, destination: { pathname: "/video-call/[callId]" as const, params: { callId: call.data.callId } } };
+  const notification = pushDataSchema.safeParse(raw);
+  return notification.success ? { organizationId: notification.data.organizationId, ringing: false, destination: pushDestination(notification.data) } : null;
 }
 
 /**
@@ -54,13 +63,13 @@ export function PushProvider({ companyId, children }: { companyId: string; child
   }, [api, companyId]);
 
   const open = useCallback((raw: unknown) => {
-    const parsed = pushDataSchema.safeParse(raw);
-    if (!parsed.success) return;
-    if (parsed.data.organizationId !== companyId) {
+    const push = readPush(raw);
+    if (!push) return;
+    if (push.organizationId !== companyId) {
       toast("That notification is for another company. Switch company in Account to see it.", "error");
       return;
     }
-    router.navigate(pushDestination(parsed.data));
+    router.navigate(push.destination);
   }, [companyId, toast]);
 
   // Register this phone for the company when notifications are allowed.
@@ -85,7 +94,8 @@ export function PushProvider({ companyId, children }: { companyId: string; child
     const stops = [
       module.onTokenRefresh(messaging, token => { void register(token).catch(() => undefined); }),
       module.onMessage(messaging, message => {
-        if (message.notification?.title) toast(message.notification.title);
+        // A ringing call shows itself (features/video/incoming-call), once the refresh below has read it.
+        if (message.notification?.title && !readPush(message.data)?.ringing) toast(message.notification.title);
         void queryClient.invalidateQueries({ predicate: query => query.queryKey[0] === companyId });
       }),
       module.onNotificationOpenedApp(messaging, message => open(message.data)),

@@ -79,6 +79,12 @@ export const SYMBOLS = {
   micOff: { ios: "mic.slash.fill", android: "mic_off" },
   eye: { ios: "eye", android: "visibility" },
   eyeSlash: { ios: "eye.slash", android: "visibility_off" },
+  // Video calls
+  videoOff: { ios: "video.slash.fill", android: "videocam_off" },
+  hangUp: { ios: "phone.down.fill", android: "call_end" },
+  hand: { ios: "hand.raised.fill", android: "back_hand" },
+  flipCamera: { ios: "arrow.triangle.2.circlepath.camera.fill", android: "cameraswitch" },
+  speaker: { ios: "speaker.wave.2.fill", android: "volume_up" },
 } as const satisfies Record<string, { ios: SymbolViewProps["name"] & string; android: AndroidSymbol }>;
 
 export type SymbolName = keyof typeof SYMBOLS;

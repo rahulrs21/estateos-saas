@@ -12,6 +12,7 @@
     "./notifications": "./src/notifications.ts",
     "./tokens": "./src/tokens.ts",
     "./mobile": "./src/mobile.ts",
-    "./tasks": "./src/tasks.ts"
+    "./tasks": "./src/tasks.ts",
+    "./video": "./src/video.ts"
   }
 }

@@ -52,7 +52,7 @@ export const memberIdentity = (membershipId: string) => `member:${membershipId}`
 export const guestIdentity = (guestId: string) => `guest:${guestId}`;
 export function parseIdentity(identity: string): {type: "member" | "guest"; id: string} | null {
   const match = /^(member|guest):([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(identity);
-  return match ? {type: match[1] as "member" | "guest", id: match[2]} : null;
+  return match ? {type: match[1] as "member" | "guest", id: match[2]!} : null;
 }
 
 const ROOM_PREFIX = "estateos-";
