@@ -68,7 +68,7 @@
     "test:communications:verify": "node scripts/test-communications-verify.mjs",
     "test:inbox:e2e": "node scripts/test-ai-e2e.mjs inbox",
     "test:integrations:e2e": "node scripts/test-ai-e2e.mjs integrations",
-    "test:integrations": "node scripts/test-maps.mjs tests/integrations.test.ts",
+    "test:integrations": "node scripts/test-maps.mjs tests/integrations.test.ts tests/mailchimp.test.ts",
     "test:campaigns": "node scripts/test-maps.mjs tests/campaigns.test.ts tests/campaigns-google.test.ts"
   },
   "dependencies": {

@@ -95,3 +95,60 @@ type ApiIdempotencyKey @table(key: ["organization", "id"])
   leadId: UUID!
   createdAt: Timestamp! @default(expr: "request.time")
 }
+
+# Phase 8D: Mailchimp (docs/INTEGRATIONS_PLAN.md#8d-mailchimp). One account and one audience per company.
+enum MailchimpConnectionStatus { CHOOSE_AUDIENCE ACTIVE NEEDS_RECONNECT }
+
+type MailchimpConnection @table(key: ["organization"])
+  @unique(fields: ["webhookKeyHash"])
+  @index(fields: ["status"]) {
+  organizationId: UUID!
+  organization: Organization!
+  status: MailchimpConnectionStatus! @default(value: CHOOSE_AUDIENCE)
+  accountId: String! @col(dataType: "varchar(64)")
+  accountName: String! @col(dataType: "varchar(200)")
+  # The part of Mailchimp that holds the account ("us21"); null when Mailchimp did not say.
+  dataCenter: String @col(dataType: "varchar(10)")
+  # Encrypted (src/modules/inbox/vault.ts). Mailchimp's tokens do not expire.
+  tokenCiphertext: String! @col(dataType: "varchar(1024)")
+  tokenKeyId: String! @col(dataType: "varchar(16)")
+  audienceId: String @col(dataType: "varchar(40)")
+  audienceName: String @col(dataType: "varchar(200)")
+  # Mailchimp's messages about unsubscribes. Without them the audience is compared every hour instead of every day.
+  webhookId: String @col(dataType: "varchar(40)")
+  webhookKeyHash: String @col(dataType: "varchar(64)")
+  webhookSecretCiphertext: String @col(dataType: "varchar(512)")
+  webhookSecretKeyId: String @col(dataType: "varchar(16)")
+  leaseUntil: Timestamp
+  lastSyncedAt: Timestamp
+  # Unsubscribes up to this moment have been read from Mailchimp.
+  lastComparedAt: Timestamp
+  nextCompareAt: Timestamp
+  lastErrorCode: String @col(dataType: "varchar(80)")
+  connectedBy: UserProfile!
+  connectedAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# What Mailchimp holds for a contact, so only changes are sent and nobody who left is added again.
+type MailchimpMember @table(key: ["organizationId", "contactId"])
+  @index(fields: ["organizationId", "email"])
+  @index(fields: ["organizationId", "state"]) {
+  organizationId: UUID!
+  organization: Organization!
+  contactId: UUID!
+  contact: Contact! @ref(fields: ["organizationId", "contactId"], references: ["organizationId", "id"], constraintName: "mailchimp_member_contact_fkey")
+  # The address Mailchimp accepted; null until the first success.
+  email: String @col(dataType: "varchar(254)")
+  # SUBSCRIBED, PENDING, UNSUBSCRIBED, CLEANED, ARCHIVED, TRANSACTIONAL or REMOVED, as last seen in Mailchimp.
+  state: String @col(dataType: "varchar(20)")
+  stateAt: Timestamp
+  # The tags EstateOS set. Tags made in Mailchimp are never touched.
+  tags: [String!]
+  # Changes to the contact and its leads up to this moment have been handled.
+  checkedAt: Timestamp!
+  syncedAt: Timestamp
+  errorCode: String @col(dataType: "varchar(80)")
+  errorDetail: String @col(dataType: "varchar(300)")
+  nextAttemptAt: Timestamp
+}

@@ -120,6 +120,7 @@ export interface OverviewRows {
   webhooks: Array<{ url: string; status: string; lastDeliveredAt?: string | null }>;
   /** `working`: not revoked or expired, and its creator is still an owner or administrator. */
   keys: Array<{ name: string; working: boolean; lastUsedAt: string | null }>;
+  mailchimp?: { status: string; audienceName?: string | null; lastSyncedAt?: string | null; lastErrorCode?: string | null } | null;
 }
 
 const latest = (values: Array<string | null | undefined>) => values.filter((value): value is string => Boolean(value)).sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
@@ -166,7 +167,10 @@ export function integrationApps(rows: OverviewRows): IntegrationApp[] {
     { id: "portals", name: "Property portals", description: "Property Finder, Bayut and Dubizzle",
       state: stateOf(rows.portals.filter(row => row.status === "CONNECTED").length, rows.portals.filter(row => row.status === "ERROR").length),
       summary: null, lastActivityAt: null, href: "/settings/property-portals", note: "Listings can be checked for each portal. Publishing is not available yet." },
-    { id: "mailchimp", name: "Mailchimp", description: "Email lists for contacts who agreed to marketing", state: "PLANNED", summary: null, lastActivityAt: null, href: null, note: null },
+    { id: "mailchimp", name: "Mailchimp", description: "Email lists for contacts who agreed to marketing", 
+      state: !rows.mailchimp ? "NOT_CONNECTED" : rows.mailchimp.status === "ACTIVE" ? "CONNECTED" : "ATTENTION",
+      summary: rows.mailchimp ? rows.mailchimp.status === "ACTIVE" ? `audience ${rows.mailchimp.audienceName ?? ""}`.trim() : rows.mailchimp.status === "NEEDS_RECONNECT" ? "connect it again" : "choose an audience" : null,
+      lastActivityAt: rows.mailchimp?.lastSyncedAt ?? null, href: "/settings/integrations/mailchimp", note: null },
     { id: "gupshup", name: "Gupshup WhatsApp", description: "A second WhatsApp provider beside Meta", state: "PLANNED", summary: null, lastActivityAt: null, href: null, note: null },
   ];
 }

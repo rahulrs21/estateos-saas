@@ -1,0 +1,197 @@
+# Phase 8D: marketing consent and Mailchimp (docs/INTEGRATIONS_PLAN.md#8d-mailchimp). Server only (NO_ACCESS). Changes a
+# member starts re-check that the actor is an active OWNER or ADMIN. The worker's operations touch only their own company.
+
+# ---------------------------------------------------------------- Marketing consent
+
+# A contact's consent, with what Mailchimp holds. The server has already checked that the member may open the contact.
+query ContactMarketing($organizationId: UUID!, $contactId: UUID!) @auth(level: NO_ACCESS) {
+  contact(key: {organizationId: $organizationId, id: $contactId}) {
+    normalizedEmail marketingConsent marketingConsentAt marketingConsentEmail marketingConsentSource marketingConsentNote marketingConsentBy {displayName}
+  }
+  member: mailchimpMember(key: {organizationId: $organizationId, contactId: $contactId}) {email state errorCode errorDetail}
+  connection: mailchimpConnection(key: {organizationId: $organizationId}) {status audienceName}
+}
+
+# Records that the person agreed, or asked to stop, for the address the member saw. Stopping covers every contact of the
+# company with that address, because it is the person who asked.
+mutation SetContactMarketingConsent($organizationId: UUID!, $contactId: UUID!, $actorUid: String!, $given: Boolean!, $email: String!, $note: String) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}})
+      @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "MARKETING_CONSENT_FORBIDDEN") {role}
+    contact(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $contactId}}}) @check(expr: "this != null", message: "MARKETING_CONTACT_NOT_FOUND") {id}
+    current: contact(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $contactId}, normalizedEmail: {eq: $email}}}) @check(expr: "this != null", message: "MARKETING_EMAIL_CHANGED") {id}
+  }
+  given: contact_update(key: {organizationId: $organizationId, id: $contactId}, data: {marketingConsent: GIVEN, marketingConsentAt_expr: "request.time", marketingConsentEmail: $email, marketingConsentSource: "MEMBER",
+    marketingConsentNote: $note, marketingConsentByUid: $actorUid, updatedAt_expr: "request.time"}) @include(if: $given)
+  withdrawn: contact_updateMany(where: {_and: [{organizationId: {eq: $organizationId}, normalizedEmail: {eq: $email}}, {_or: [{id: {eq: $contactId}}, {marketingConsent: {eq: GIVEN}}]}]}, data: {marketingConsent: WITHDRAWN,
+    marketingConsentAt_expr: "request.time", marketingConsentEmail: $email, marketingConsentSource: "MEMBER", marketingConsentNote: $note, marketingConsentByUid: $actorUid, updatedAt_expr: "request.time"}) @skip(if: $given)
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: CONTACT_MARKETING_CONSENT_CHANGED, targetType: CONTACT, targetId: $contactId,
+    metadata_expr: "{'change': vars.given ? 'GIVEN' : 'WITHDRAWN', 'source': 'MEMBER', 'note': has(vars.note) && vars.note != null ? vars.note : ''}"})
+}
+
+# ---------------------------------------------------------------- Settings
+
+# The connection's state and counts. Never the token.
+query MailchimpOverview($organizationId: UUID!, $actorUid: String!) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}})
+    @check(expr: "this != null", message: "INTEGRATIONS_FORBIDDEN") {role}
+  connection: mailchimpConnection(key: {organizationId: $organizationId}) {status accountName audienceId audienceName webhookId lastSyncedAt lastComparedAt lastErrorCode connectedAt connectedBy {displayName}}
+  counts: _selectFirst(sql: """
+   SELECT count(*) FILTER (WHERE a.agreed)::int AS agreed,
+    count(*) FILTER (WHERE a.agreed AND m.state IN ('SUBSCRIBED', 'PENDING', 'TRANSACTIONAL') AND m.email = a.email)::int AS subscribed,
+    count(*) FILTER (WHERE a.agreed AND m.error_code IS NULL AND (m.state IS NULL OR m.state = 'SENDING' OR m.email IS DISTINCT FROM a.email))::int AS waiting,
+    count(*) FILTER (WHERE m.state IN ('UNSUBSCRIBED', 'CLEANED', 'ARCHIVED', 'REMOVED'))::int AS left_audience,
+    count(*) FILTER (WHERE a.agreed AND m.error_code IS NOT NULL)::int AS failed
+   FROM (SELECT c.id, c.normalized_email AS email, COALESCE(c.marketing_consent = 'GIVEN' AND c.marketing_consent_email = c.normalized_email, false) AS agreed FROM contact c WHERE c.organization_id = $1) a
+   LEFT JOIN mailchimp_member m ON m.organization_id = $1 AND m.contact_id = a.id
+  """, params: [$organizationId])
+  problems: mailchimpMembers(where: {organizationId: {eq: $organizationId}, errorCode: {isNull: false}}, orderBy: [{checkedAt: DESC}], limit: 20) {contactId contact {fullName} errorCode errorDetail}
+}
+
+# With the encrypted token, for the server's own calls to Mailchimp.
+query MailchimpCredentials($organizationId: UUID!) @auth(level: NO_ACCESS) {
+  connection: mailchimpConnection(key: {organizationId: $organizationId}) {status accountId dataCenter tokenCiphertext tokenKeyId audienceId webhookId lastComparedAt nextCompareAt}
+}
+
+# After the sign-in at Mailchimp. Signing in again to the same account keeps the audience; another account starts over.
+mutation SaveMailchimpConnection($organizationId: UUID!, $actorUid: String!, $accountId: String!, $accountName: String!, $dataCenter: String, $tokenCiphertext: String!, $tokenKeyId: String!, $sameAccount: Boolean!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}})
+      @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "INTEGRATIONS_FORBIDDEN") {role}
+    same: mailchimpConnection(first: {where: {organizationId: {eq: $organizationId}, accountId: {eq: $accountId}, audienceId: {isNull: false}}})
+      @check(expr: "vars.sameAccount == (this != null)", message: "MAILCHIMP_CHANGED_MEANWHILE") {accountId}
+  }
+  renewed: mailchimpConnection_update(key: {organizationId: $organizationId}, data: {status: ACTIVE, accountName: $accountName, dataCenter: $dataCenter, tokenCiphertext: $tokenCiphertext, tokenKeyId: $tokenKeyId,
+    lastErrorCode: null, nextCompareAt: null, connectedByUid: $actorUid, connectedAt_expr: "request.time", updatedAt_expr: "request.time"}) @include(if: $sameAccount)
+  members: mailchimpMember_deleteMany(where: {organizationId: {eq: $organizationId}}) @skip(if: $sameAccount)
+  old: mailchimpConnection_deleteMany(where: {organizationId: {eq: $organizationId}}) @skip(if: $sameAccount)
+  created: mailchimpConnection_insert(data: {organizationId: $organizationId, accountId: $accountId, accountName: $accountName, dataCenter: $dataCenter, tokenCiphertext: $tokenCiphertext, tokenKeyId: $tokenKeyId,
+    connectedByUid: $actorUid}) @skip(if: $sameAccount)
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: MAILCHIMP_CHANGED, targetType: MAILCHIMP_CONNECTION, targetId: $organizationId, metadata_expr: "{'change': 'CONNECTED', 'account': vars.accountName}"})
+}
+
+# Another audience starts over: what was sent to the old one says nothing about the new one.
+mutation ChooseMailchimpAudience($organizationId: UUID!, $actorUid: String!, $accountId: String!, $audienceId: String!, $audienceName: String!, $webhookId: String, $webhookKeyHash: String, $webhookSecretCiphertext: String, $webhookSecretKeyId: String) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}})
+      @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "INTEGRATIONS_FORBIDDEN") {role}
+    connection: mailchimpConnection(first: {where: {organizationId: {eq: $organizationId}, accountId: {eq: $accountId}}}) @check(expr: "this != null", message: "MAILCHIMP_NOT_CONNECTED") {accountId}
+  }
+  mailchimpMember_deleteMany(where: {organizationId: {eq: $organizationId}})
+  mailchimpConnection_update(key: {organizationId: $organizationId}, data: {status: ACTIVE, audienceId: $audienceId, audienceName: $audienceName, webhookId: $webhookId, webhookKeyHash: $webhookKeyHash,
+    webhookSecretCiphertext: $webhookSecretCiphertext, webhookSecretKeyId: $webhookSecretKeyId, lastSyncedAt: null, lastComparedAt_expr: "request.time", nextCompareAt: null, lastErrorCode: null, leaseUntil: null, updatedAt_expr: "request.time"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: MAILCHIMP_CHANGED, targetType: MAILCHIMP_CONNECTION, targetId: $organizationId, metadata_expr: "{'change': 'AUDIENCE_CHOSEN', 'audience': vars.audienceName}"})
+}
+
+mutation DisconnectMailchimp($organizationId: UUID!, $actorUid: String!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}})
+      @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "INTEGRATIONS_FORBIDDEN") {role}
+    connection: mailchimpConnection(key: {organizationId: $organizationId}) @check(expr: "this != null", message: "MAILCHIMP_NOT_CONNECTED") {accountName}
+  }
+  mailchimpMember_deleteMany(where: {organizationId: {eq: $organizationId}})
+  mailchimpConnection_delete(key: {organizationId: $organizationId})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: MAILCHIMP_CHANGED, targetType: MAILCHIMP_CONNECTION, targetId: $organizationId, metadata_expr: "{'change': 'DISCONNECTED', 'account': response.before.connection.accountName}"})
+}
+
+# ---------------------------------------------------------------- The worker
+
+query ActiveMailchimpConnections($now: Timestamp!, $limit: Int!) @auth(level: NO_ACCESS) {
+  connections: mailchimpConnections(where: {_and: [{status: {eq: ACTIVE}, audienceId: {isNull: false}}, {_or: [{leaseUntil: {isNull: true}}, {leaseUntil: {lt: $now}}]}]}, orderBy: [{lastSyncedAt: ASC}], limit: $limit) {organizationId}
+}
+
+# One worker per company at a time. Null when another one has it.
+mutation ClaimMailchimpSync($organizationId: UUID!, $now: Timestamp!, $leaseUntil: Timestamp!) @auth(level: NO_ACCESS) {
+  claimed: mailchimpConnection_update(first: {where: {_and: [{organizationId: {eq: $organizationId}, status: {eq: ACTIVE}}, {_or: [{leaseUntil: {isNull: true}}, {leaseUntil: {lt: $now}}]}]}}, data: {leaseUntil: $leaseUntil})
+}
+mutation ReleaseMailchimpSync($organizationId: UUID!, $synced: Boolean!, $errorCode: String) @auth(level: NO_ACCESS) {
+  released: mailchimpConnection_updateMany(where: {organizationId: {eq: $organizationId}}, data: {leaseUntil: null, lastErrorCode: $errorCode})
+  synced: mailchimpConnection_updateMany(where: {organizationId: {eq: $organizationId}}, data: {lastSyncedAt_expr: "request.time"}) @include(if: $synced)
+}
+
+# Contacts whose consent, details, or leads changed since they were last handled: people who agreed for their current
+# address, and people already sent whose consent or address no longer holds.
+query DueMailchimpContacts($organizationId: UUID!, $limit: Int!) @auth(level: NO_ACCESS) {
+  contacts: _select(sql: """
+   SELECT d.*, to_char(d.changed AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS changed_at FROM (
+    SELECT c.id::text AS id, c.full_name, c.normalized_email AS email, COALESCE(c.normalized_phone, c.phone) AS phone,
+     COALESCE(c.marketing_consent = 'GIVEN' AND c.marketing_consent_email = c.normalized_email, false) AS agreed,
+     to_char(c.marketing_consent_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS consent_at,
+     m.email AS sent_email, m.state, to_char(m.state_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS state_at, to_json(m.tags) AS sent_tags,
+     greatest(c.updated_at, l.changed) AS changed, m.checked_at, m.next_attempt_at, l.statuses, l.sources, l.agents
+    FROM contact c
+    LEFT JOIN mailchimp_member m ON m.organization_id = c.organization_id AND m.contact_id = c.id
+    LEFT JOIN LATERAL (
+     SELECT max(x.updated_at) AS changed, json_agg(DISTINCT x.status::text) FILTER (WHERE x.archived_at IS NULL) AS statuses,
+      json_agg(DISTINCT CASE WHEN s.source_type = 'API' THEN COALESCE(x.source, s.name) ELSE COALESCE(s.name, x.source) END) FILTER (WHERE x.archived_at IS NULL) AS sources,
+      json_agg(DISTINCT p.display_name) FILTER (WHERE x.archived_at IS NULL AND p.display_name IS NOT NULL) AS agents
+     FROM lead x
+     LEFT JOIN lead_source s ON s.organization_id = x.organization_id AND s.id = x.source_id
+     LEFT JOIN membership b ON b.organization_id = x.organization_id AND b.id = x.assigned_membership_id
+     LEFT JOIN user_profile p ON p.uid = b.user_profile_uid
+     WHERE x.organization_id = c.organization_id AND x.contact_id = c.id
+    ) l ON true
+    WHERE c.organization_id = $1 AND (c.marketing_consent = 'GIVEN' OR m.email IS NOT NULL)
+   ) d
+   WHERE (d.agreed OR d.sent_email IS NOT NULL)
+    AND (d.checked_at IS NULL OR d.changed > d.checked_at OR (d.next_attempt_at IS NOT NULL AND d.next_attempt_at <= now()))
+   ORDER BY d.changed ASC LIMIT $2
+  """, params: [$organizationId, $limit])
+}
+
+# What Mailchimp holds now. Written only while the same audience is still connected.
+mutation SaveMailchimpMember($organizationId: UUID!, $audienceId: String!, $contactId: UUID!, $email: String, $state: String, $stateAt: Timestamp, $tags: [String!], $checkedAt: Timestamp!, $syncedAt: Timestamp, $errorCode: String, $errorDetail: String, $nextAttemptAt: Timestamp) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    connection: mailchimpConnection(first: {where: {organizationId: {eq: $organizationId}, audienceId: {eq: $audienceId}}}) @check(expr: "this != null", message: "MAILCHIMP_NOT_CONNECTED") {audienceId}
+  }
+  mailchimpMember_upsert(data: {organizationId: $organizationId, contactId: $contactId, email: $email, state: $state, stateAt: $stateAt, tags: $tags, checkedAt: $checkedAt, syncedAt: $syncedAt,
+    errorCode: $errorCode, errorDetail: $errorDetail, nextAttemptAt: $nextAttemptAt})
+}
+
+# Contacts of the company that agreed for these addresses (reading Mailchimp's unsubscribes, and before unsubscribing one).
+query AgreedMailchimpAddresses($organizationId: UUID!, $emails: [String!]!) @auth(level: NO_ACCESS) {
+  contacts(where: {organizationId: {eq: $organizationId}, normalizedEmail: {in: $emails}, marketingConsent: {eq: GIVEN}}, limit: 1000) {id normalizedEmail marketingConsentEmail marketingConsentAt}
+}
+
+# The person left the list in Mailchimp: their consent ends in EstateOS, unless they agreed again after that moment.
+# One statement, so the consent and its audit entry change together. Raw SQL is not combined with other steps in a
+# @transaction: the local emulator fails on that.
+mutation WithdrawConsentFromMailchimp($organizationId: UUID!, $email: String!, $at: Timestamp!) @auth(level: NO_ACCESS) {
+  withdrawn: _execute(sql: """
+   WITH ended AS (
+    UPDATE contact c SET marketing_consent = 'WITHDRAWN', marketing_consent_at = $3::timestamptz, marketing_consent_email = c.normalized_email, marketing_consent_source = 'MAILCHIMP',
+     marketing_consent_note = NULL, marketing_consent_by_uid = NULL, updated_at = now()
+    FROM mailchimp_connection m
+    WHERE m.organization_id = c.organization_id AND c.organization_id = $1 AND c.normalized_email = $2 AND c.marketing_consent = 'GIVEN' AND c.marketing_consent_at < $3::timestamptz
+    RETURNING c.organization_id, c.id, m.connected_by_uid
+   )
+   INSERT INTO audit_log (organization_id, id, actor_uid, action, target_type, target_id, metadata, created_at)
+   SELECT e.organization_id, gen_random_uuid(), e.connected_by_uid, 'CONTACT_MARKETING_CONSENT_CHANGED', 'CONTACT', e.id, jsonb_build_object('change', 'WITHDRAWN', 'source', 'MAILCHIMP'), now() FROM ended e
+  """, params: [$organizationId, $email, $at])
+}
+mutation SetMailchimpMemberState($organizationId: UUID!, $email: String!, $state: String!) @auth(level: NO_ACCESS) {
+  members: mailchimpMember_updateMany(where: {organizationId: {eq: $organizationId}, email: {eq: $email}}, data: {state: $state, stateAt_expr: "request.time"})
+}
+
+mutation SaveMailchimpComparison($organizationId: UUID!, $audienceId: String!, $comparedAt: Timestamp!, $nextCompareAt: Timestamp!) @auth(level: NO_ACCESS) {
+  mailchimpConnection_updateMany(where: {organizationId: {eq: $organizationId}, audienceId: {eq: $audienceId}}, data: {lastComparedAt: $comparedAt, nextCompareAt: $nextCompareAt})
+}
+mutation SaveMailchimpWebhook($organizationId: UUID!, $audienceId: String!, $webhookId: String!, $webhookKeyHash: String!, $webhookSecretCiphertext: String!, $webhookSecretKeyId: String!) @auth(level: NO_ACCESS) {
+  saved: mailchimpConnection_update(first: {where: {organizationId: {eq: $organizationId}, audienceId: {eq: $audienceId}, webhookId: {isNull: true}}},
+    data: {webhookId: $webhookId, webhookKeyHash: $webhookKeyHash, webhookSecretCiphertext: $webhookSecretCiphertext, webhookSecretKeyId: $webhookSecretKeyId})
+}
+
+# Mailchimp refused the token, or the audience was deleted there: syncing stops and the administrators are told once.
+mutation StopMailchimpSync($organizationId: UUID!, $status: MailchimpConnectionStatus!, $errorCode: String!, $title: String!, $body: String!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    connection: mailchimpConnection(first: {where: {organizationId: {eq: $organizationId}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "MAILCHIMP_NOT_CONNECTED") {connectedByUid}
+  }
+  mailchimpConnection_update(key: {organizationId: $organizationId}, data: {status: $status, lastErrorCode: $errorCode, leaseUntil: null, updatedAt_expr: "request.time"})
+  inAppNotification_insert(data: {organizationId: $organizationId, audience: ADMIN, type: AUTOMATION, title: $title, body: $body, actorUid_expr: "response.before.connection.connectedByUid"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "response.before.connection.connectedByUid", action: MAILCHIMP_CHANGED, targetType: MAILCHIMP_CONNECTION, targetId: $organizationId, metadata_expr: "{'change': 'STOPPED', 'reason': vars.errorCode}"})
+}
+
+# The company a message from Mailchimp belongs to, by the hash of the secret part of its address.
+query MailchimpConnectionByWebhook($webhookKeyHash: String!) @auth(level: NO_ACCESS) {
+  connection: mailchimpConnection(first: {where: {webhookKeyHash: {eq: $webhookKeyHash}}}) {organizationId audienceId webhookSecretCiphertext webhookSecretKeyId}
+}

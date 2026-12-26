@@ -266,5 +266,8 @@ See [dev-data/README.md](../dev-data/README.md).
 - **Enum values:** `LeadSourceType` and `LeadChannel` gain `API`; `AuditTargetType` gains `API_KEY` and `WEBHOOK_ENDPOINT`; `ActivityKind` gains `API_KEY_CREATED`, `API_KEY_REVOKED`, `API_LEAD_CAPTURED` and `WEBHOOK_ENDPOINT_CHANGED`.
 - **Operations:** in the third connector, [connector-integrations](../dataconnect/connector-integrations), all NO_ACCESS.
 - **Kept for:** deliveries 30 days, idempotency keys 2 days. The worker removes older rows.
+- **8D consent:** `Contact` gains six nullable `marketingConsent…` columns. Empty means never recorded, so existing contacts count as not agreed.
+- **8D tables:** `MailchimpConnection` (one per company, encrypted token and signing secret) and `MailchimpMember` (what was last sent for each contact).
+- **8D enum values:** `ActivityKind` gains `CONTACT_MARKETING_CONSENT_CHANGED` and `MAILCHIMP_CHANGED`; `AuditTargetType` gains `MAILCHIMP_CONNECTION`.
 - **Local reset:** `ResetEstateOSIntegrations` runs before `ResetEstateOSWebsites`, because one mutation can hold at most 50 deletes.
 - **Hosted databases:** no hosted migration was performed.

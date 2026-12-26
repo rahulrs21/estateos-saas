@@ -155,6 +155,8 @@ export enum ActivityKind {
   API_KEY_REVOKED = "API_KEY_REVOKED",
   API_LEAD_CAPTURED = "API_LEAD_CAPTURED",
   WEBHOOK_ENDPOINT_CHANGED = "WEBHOOK_ENDPOINT_CHANGED",
+  CONTACT_MARKETING_CONSENT_CHANGED = "CONTACT_MARKETING_CONSENT_CHANGED",
+  MAILCHIMP_CHANGED = "MAILCHIMP_CHANGED",
 }
 export enum AdPlatform {
   GOOGLE = "GOOGLE",
@@ -304,6 +306,7 @@ export enum AuditTargetType {
   VIDEO_CALL = "VIDEO_CALL",
   API_KEY = "API_KEY",
   WEBHOOK_ENDPOINT = "WEBHOOK_ENDPOINT",
+  MAILCHIMP_CONNECTION = "MAILCHIMP_CONNECTION",
 }
 export enum AutomationApprovalStatus {
   PENDING = "PENDING",
@@ -8624,6 +8627,17 @@ export interface ListingStatusCountsData {
 
 export interface ListingStatusCountsVariables {
   organizationId: UUIDString;
+}
+
+export interface MailchimpConnection_Key {
+  organizationId: UUIDString;
+  __typename?: 'MailchimpConnection_Key';
+}
+
+export interface MailchimpMember_Key {
+  organizationId: UUIDString;
+  contactId: UUIDString;
+  __typename?: 'MailchimpMember_Key';
 }
 
 export interface MarkAdPlatformAccountSyncedData {

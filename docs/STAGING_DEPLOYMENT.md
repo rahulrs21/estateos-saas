@@ -130,6 +130,7 @@ The error names variables only, never their values. Local development (`ESTATEOS
 | `INBOX_GOOGLE_CLIENT_SECRET` | The Google OAuth client secret |
 | `INBOX_MICROSOFT_CLIENT_SECRET` | The Entra app client secret |
 | `INBOX_EMAIL_TEST_RECIPIENTS` | The test email addresses, comma-separated |
+| `MAILCHIMP_CLIENT_SECRET` | Optional, not created yet. Follow [Mailchimp: setting it up](INTEGRATIONS_PLAN.md#setting-it-up); add it to `apphosting.staging.yaml` only after the secret exists |
 
 **Plain values** are in `apphosting.staging.yaml`: the project, the Firebase web config, the client IDs and the origin.
 

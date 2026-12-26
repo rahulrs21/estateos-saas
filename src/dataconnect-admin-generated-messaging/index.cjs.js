@@ -93,6 +93,7 @@ const AuditTargetType = {
   VIDEO_CALL: "VIDEO_CALL",
   API_KEY: "API_KEY",
   WEBHOOK_ENDPOINT: "WEBHOOK_ENDPOINT",
+  MAILCHIMP_CONNECTION: "MAILCHIMP_CONNECTION",
 }
 exports.AuditTargetType = AuditTargetType;
 

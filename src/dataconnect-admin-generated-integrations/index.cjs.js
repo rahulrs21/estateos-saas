@@ -40,6 +40,19 @@ const CommunicationConnectionStatus = {
 }
 exports.CommunicationConnectionStatus = CommunicationConnectionStatus;
 
+const MailchimpConnectionStatus = {
+  CHOOSE_AUDIENCE: "CHOOSE_AUDIENCE",
+  ACTIVE: "ACTIVE",
+  NEEDS_RECONNECT: "NEEDS_RECONNECT",
+}
+exports.MailchimpConnectionStatus = MailchimpConnectionStatus;
+
+const MarketingConsentStatus = {
+  GIVEN: "GIVEN",
+  WITHDRAWN: "WITHDRAWN",
+}
+exports.MarketingConsentStatus = MarketingConsentStatus;
+
 const MembershipRole = {
   OWNER: "OWNER",
   ADMIN: "ADMIN",
@@ -145,6 +158,139 @@ function touchApiKey(dcOrVarsOrOptions, varsOrOptions, options) {
   return dcInstance.executeMutation('TouchApiKey', inputVars, inputOpts);
 }
 exports.touchApiKey = touchApiKey;
+
+function contactMarketing(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('ContactMarketing', inputVars, inputOpts);
+}
+exports.contactMarketing = contactMarketing;
+
+function setContactMarketingConsent(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SetContactMarketingConsent', inputVars, inputOpts);
+}
+exports.setContactMarketingConsent = setContactMarketingConsent;
+
+function mailchimpOverview(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('MailchimpOverview', inputVars, inputOpts);
+}
+exports.mailchimpOverview = mailchimpOverview;
+
+function mailchimpCredentials(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('MailchimpCredentials', inputVars, inputOpts);
+}
+exports.mailchimpCredentials = mailchimpCredentials;
+
+function saveMailchimpConnection(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SaveMailchimpConnection', inputVars, inputOpts);
+}
+exports.saveMailchimpConnection = saveMailchimpConnection;
+
+function chooseMailchimpAudience(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('ChooseMailchimpAudience', inputVars, inputOpts);
+}
+exports.chooseMailchimpAudience = chooseMailchimpAudience;
+
+function disconnectMailchimp(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('DisconnectMailchimp', inputVars, inputOpts);
+}
+exports.disconnectMailchimp = disconnectMailchimp;
+
+function activeMailchimpConnections(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('ActiveMailchimpConnections', inputVars, inputOpts);
+}
+exports.activeMailchimpConnections = activeMailchimpConnections;
+
+function claimMailchimpSync(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('ClaimMailchimpSync', inputVars, inputOpts);
+}
+exports.claimMailchimpSync = claimMailchimpSync;
+
+function releaseMailchimpSync(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('ReleaseMailchimpSync', inputVars, inputOpts);
+}
+exports.releaseMailchimpSync = releaseMailchimpSync;
+
+function dueMailchimpContacts(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('DueMailchimpContacts', inputVars, inputOpts);
+}
+exports.dueMailchimpContacts = dueMailchimpContacts;
+
+function saveMailchimpMember(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SaveMailchimpMember', inputVars, inputOpts);
+}
+exports.saveMailchimpMember = saveMailchimpMember;
+
+function agreedMailchimpAddresses(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('AgreedMailchimpAddresses', inputVars, inputOpts);
+}
+exports.agreedMailchimpAddresses = agreedMailchimpAddresses;
+
+function withdrawConsentFromMailchimp(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('WithdrawConsentFromMailchimp', inputVars, inputOpts);
+}
+exports.withdrawConsentFromMailchimp = withdrawConsentFromMailchimp;
+
+function setMailchimpMemberState(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SetMailchimpMemberState', inputVars, inputOpts);
+}
+exports.setMailchimpMemberState = setMailchimpMemberState;
+
+function saveMailchimpComparison(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SaveMailchimpComparison', inputVars, inputOpts);
+}
+exports.saveMailchimpComparison = saveMailchimpComparison;
+
+function saveMailchimpWebhook(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SaveMailchimpWebhook', inputVars, inputOpts);
+}
+exports.saveMailchimpWebhook = saveMailchimpWebhook;
+
+function stopMailchimpSync(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('StopMailchimpSync', inputVars, inputOpts);
+}
+exports.stopMailchimpSync = stopMailchimpSync;
+
+function mailchimpConnectionByWebhook(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('MailchimpConnectionByWebhook', inputVars, inputOpts);
+}
+exports.mailchimpConnectionByWebhook = mailchimpConnectionByWebhook;
 
 function apiLeads(dcOrVarsOrOptions, varsOrOptions, options) {
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);

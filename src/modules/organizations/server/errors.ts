@@ -56,6 +56,21 @@ export function mapWorkspaceDataError(error: unknown): WorkspaceError {
     if (/\b(?:API_KEY_NOT_FOUND|WEBHOOK_NOT_FOUND)\b/.test(message)) {
       return new WorkspaceError("NOT_FOUND", 404, "This record was not found, or it was already removed.");
     }
+    if (message.includes("MARKETING_CONSENT_FORBIDDEN")) {
+      return new WorkspaceError("PERMISSION_DENIED", 403, "Only company owners and administrators can change a contact’s marketing consent.");
+    }
+    if (message.includes("MARKETING_CONTACT_NOT_FOUND")) {
+      return new WorkspaceError("NOT_FOUND", 404, "This contact is unavailable.");
+    }
+    if (message.includes("MARKETING_EMAIL_CHANGED")) {
+      return new WorkspaceError("CONFLICT", 409, "The contact’s email address was changed meanwhile. Reload the page and try again.");
+    }
+    if (message.includes("MAILCHIMP_NOT_CONNECTED")) {
+      return new WorkspaceError("CONFLICT", 409, "Mailchimp is not connected. Reload the page.");
+    }
+    if (message.includes("MAILCHIMP_CHANGED_MEANWHILE")) {
+      return new WorkspaceError("CONFLICT", 409, "The Mailchimp connection was changed by a colleague. Reload the page and try again.");
+    }
     if (message.includes("WEBHOOK_DELIVERY_NOT_RESENDABLE")) {
       return new WorkspaceError("CONFLICT", 409, "Only a failed delivery of a webhook that is on can be sent again.");
     }

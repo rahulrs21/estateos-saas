@@ -96,6 +96,7 @@ export enum AuditTargetType {
   VIDEO_CALL = "VIDEO_CALL",
   API_KEY = "API_KEY",
   WEBHOOK_ENDPOINT = "WEBHOOK_ENDPOINT",
+  MAILCHIMP_CONNECTION = "MAILCHIMP_CONNECTION",
 }
 export enum CallConsentStatus {
   NOTICE_GIVEN = "NOTICE_GIVEN",
@@ -4917,6 +4918,17 @@ export interface MailboxesOverviewData {
 export interface MailboxesOverviewVariables {
   organizationId: UUIDString;
   actorUid: string;
+}
+
+export interface MailchimpConnection_Key {
+  organizationId: UUIDString;
+  __typename?: 'MailchimpConnection_Key';
+}
+
+export interface MailchimpMember_Key {
+  organizationId: UUIDString;
+  contactId: UUIDString;
+  __typename?: 'MailchimpMember_Key';
 }
 
 export interface MarkCallMediaFileDeletedData {

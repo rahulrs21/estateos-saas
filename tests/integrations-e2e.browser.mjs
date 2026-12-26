@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import { createRequire } from "node:module";
@@ -12,8 +12,8 @@ import { getAuth } from "firebase-admin/auth";
 import { localDataConnect } from "../scripts/sql-connect-local.mjs";
 import { fixture as f } from "./fixtures/sql-connect-fixtures.mjs";
 
-// Phase 8A to 8C against the real app: Settings → Integrations, API keys, the public API over HTTP, the Zapier app's
-// own code calling that API, and the webhook worker. Run through `npm run test:integrations:e2e`. Synthetic people on
+// Phase 8A to 8D against the real app: Settings → Integrations, API keys, the public API over HTTP, the Zapier app's
+// own code calling that API, the webhook worker, marketing consent, and Mailchimp against a fake Mailchimp in this file. Run through `npm run test:integrations:e2e`. Synthetic people on
 // isolated emulators. The test server's webhooks go to a receiver in this
 // file (fixtures/webhook-receiver-preload.mjs), so nothing is ever sent to another computer.
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -58,6 +58,55 @@ const receiver = createHttpServer((request, response) => {
   request.on("end", () => { received.push({host: request.headers.host, path: request.url, headers: request.headers, body}); response.writeHead(request.headers.host.startsWith("hooks.") ? answer : 200).end("ignored"); });
 });
 await new Promise(done => receiver.listen(0, "127.0.0.1", done));
+/** A small Mailchimp: one account, two audiences, members by the MD5 of their address, and one webhook with a signing secret. */
+const mailchimp = {members: new Map(), calls: [], webhook: null, webhookCheck: null, token: "e2e-mailchimp-token", accept: true, signingSecret: randomBytes(24).toString("hex")};
+const mailchimpServer = createHttpServer((request, response) => {
+  let raw = "";
+  request.on("data", chunk => { raw += chunk; });
+  request.on("end", async () => {
+    const url = new URL(request.url, "http://mailchimp"), send = (status, body) => { response.writeHead(status, {"Content-Type": "application/json"}); response.end(body === undefined ? "" : JSON.stringify(body)); };
+    const now = () => new Date().toISOString();
+    if (url.pathname === "/oauth2/authorize") {
+      const back = new URL(url.searchParams.get("redirect_uri"));
+      back.searchParams.set("state", url.searchParams.get("state")); back.searchParams.set("code", "e2e-code-1234567890");
+      return response.writeHead(302, {Location: back.toString()}).end();
+    }
+    if (url.pathname === "/oauth2/token") {
+      const form = new URLSearchParams(raw);
+      const right = form.get("code") === "e2e-code-1234567890" && form.get("client_id") === "123456789012" && form.get("client_secret") === "e2e-client-secret" && form.get("grant_type") === "authorization_code" && form.get("redirect_uri")?.endsWith("/api/integrations/mailchimp/callback");
+      return right ? send(200, {access_token: mailchimp.token}) : send(400, {error: "invalid_grant"});
+    }
+    if (url.pathname === "/oauth2/metadata") return send(200, {dc: "us21"});
+    if (!mailchimp.accept || request.headers.authorization !== `Bearer ${mailchimp.token}`) return send(401, {title: "API Key Invalid", status: 401, detail: "Your API key may be invalid."});
+    const path = url.pathname.replace(/^\/3\.0/, ""), body = raw ? JSON.parse(raw) : null;
+    if (request.method !== "GET") mailchimp.calls.push({method: request.method, path, body});
+    if (path === "/") return send(200, {account_id: "acc-e2e", account_name: "Demo Agency Mailchimp"});
+    const lists = [{id: "aud1e2e", name: "Buyers newsletter", stats: {member_count: 12}}, {id: "aud2e2e", name: "Tenants", stats: {member_count: 3}}];
+    if (path === "/lists") return send(200, {lists});
+    const [, , listId, kind, id, part] = path.split("/"), list = lists.find(item => item.id === listId);
+    if (!list) return send(404, {title: "Resource Not Found", status: 404});
+    if (!kind) return send(200, list);
+    if (kind === "webhooks" && request.method === "POST") {
+      mailchimp.webhookCheck = (await fetch(body.url)).status; mailchimp.webhook = {id: "wh1e2e", url: body.url};
+      return send(200, {id: "wh1e2e", url: body.url, signing_enabled: true, signing_secret: mailchimp.signingSecret});
+    }
+    if (kind === "webhooks" && request.method === "DELETE") { mailchimp.webhook = null; return send(204); }
+    if (kind === "members" && !id) return send(200, {total_items: 0, members: []});
+    const member = mailchimp.members.get(id);
+    if (kind === "members" && part === "tags") { for (const tag of body.tags) { if (tag.status === "active") member.tags.add(tag.name); else member.tags.delete(tag.name); } return send(204); }
+    if (request.method === "GET") return member ? send(200, {status: member.status, last_changed: member.changed}) : send(404, {title: "Resource Not Found", status: 404});
+    if (request.method === "PUT") {
+      if (body.email_address.startsWith("fake@")) return send(400, {title: "Invalid Resource", status: 400, detail: "fake@example.test looks fake or invalid, please enter a real email address."});
+      if (id !== createHash("md5").update(body.email_address).digest("hex")) return send(400, {title: "Bad Request", status: 400});
+      const next = member ?? {status: body.status_if_new, tags: new Set()};
+      Object.assign(next, {email: body.email_address, fields: body.merge_fields, changed: now()}); mailchimp.members.set(id, next);
+      return send(200, {status: next.status});
+    }
+    if (request.method === "PATCH" && member) { Object.assign(member, {status: body.status, changed: now()}); return send(200, {status: member.status}); }
+    return send(404, {title: "Resource Not Found", status: 404});
+  });
+});
+await new Promise(done => mailchimpServer.listen(0, "127.0.0.1", done));
 const preload = new URL("./fixtures/webhook-receiver-preload.mjs", import.meta.url).href;
 
 let serverLog = "";
@@ -67,6 +116,7 @@ const server = spawn(process.execPath, [join(root, "node_modules/next/dist/bin/n
     ...process.env, NEXT_TELEMETRY_DISABLED: "1", NODE_ENV: "test", __NEXT_PROCESSED_ENV: "true", ESTATEOS_NEXT_DIST_DIR: ".tmp/ai-e2e/next", ESTATEOS_TSCONFIG_PATH: ".tmp/ai-e2e/tsconfig.json",
     APP_ORIGIN: origin, FIREBASE_PROJECT_ID: "demo-estateos-test", NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-estateos-test", NEXT_PUBLIC_FIREBASE_API_KEY: "demo-key", NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "127.0.0.1", NEXT_PUBLIC_FIREBASE_APP_ID: "demo-app",
     RATE_LIMIT_BACKEND: "sql-connect", AUTOMATION_WORKER_SECRET: workerSecret, INBOX_TOKEN_ENCRYPTION_KEY: vaultSecret,
+    MAILCHIMP_CLIENT_ID: "123456789012", MAILCHIMP_CLIENT_SECRET: "e2e-client-secret", MAILCHIMP_TEST_BASE: `http://127.0.0.1:${mailchimpServer.address().port}`,
     ESTATEOS_E2E_RECEIVER_PORT: String(receiver.address().port), NODE_OPTIONS: `--import "${preload}"`,
   },
 });
@@ -202,7 +252,7 @@ try {
   // ------------------------------------------------------------ the screen
   await signIn("owner-a");
   await load("/settings/integrations", READY);
-  assert.ok(await evaluate("!document.querySelector('[data-testid=integration-mailchimp] button, [data-testid=integration-mailchimp] a')"), "a planned app has no button");
+  assert.ok(await evaluate("!document.querySelector('[data-testid=integration-gupshup] button, [data-testid=integration-gupshup] a') && !!document.querySelector('[data-testid=apps-available] [data-testid=integration-mailchimp] a')"), "a planned app has no button");
   await screenshot("integrations-empty");
   await click("zapier-setup");
   await waitFor(seenText("Tested with a live Zapier account"), "the Zapier steps");
@@ -360,6 +410,116 @@ try {
   await screenshot("integrations-revoked");
   pass("Revoking a key stops the app at once and switches its webhooks off");
 
+  // ------------------------------------------------------------ marketing consent and Mailchimp (8D)
+  const contactRow = async (fullName, email) => {
+    const response = await post("/api/contacts", {fullName, email, phone: "+971500000777"});
+    assert.equal(response.status, 201, JSON.stringify(response.body)); return {id: response.body.data.contact.id, email};
+  };
+  const sara = await contactRow("Sara Mailer", "sara@example.test"), silent = await contactRow("Silent Person", "silent@example.test"), fake = await contactRow("Fake Address", "fake@example.test");
+  const consentPath = person => `/api/contacts/${person.id}/marketing-consent`;
+  const shownConsent = "document.querySelector('[data-testid=marketing-consent-status]')?.textContent";
+  await load(`/contacts/${sara.id}`, `${shownConsent} === "Not recorded"`);
+  await click("marketing-consent-give");
+  await waitFor("!!document.querySelector('#marketing-note')", "the consent form");
+  await evaluate(`(()=>{const e=document.querySelector('#marketing-note');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(e,'Signed up at the open house');e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await screenshot("consent-form");
+  await click("marketing-consent-submit");
+  await waitFor(`${shownConsent} === "Agreed"`, "the recorded consent");
+  assert.ok(await evaluate(seenText("Signed up at the open house")));
+  await screenshot("consent-agreed");
+  assert.equal((await post(consentPath(fake), {given: true, email: fake.email, note: null})).status, 400, "how they agreed is required");
+  assert.equal((await post(consentPath(fake), {given: true, email: fake.email, note: "Signed the form"})).status, 200);
+  assert.equal((await post(consentPath({id: f.contactB ?? randomUUID()}), {given: true, email: fake.email, note: "Signed"})).status, 404);
+  pass("An owner records a consent with how it was given; without that it is refused");
+
+  await load("/settings/integrations/mailchimp", "!!document.querySelector('[data-testid=mailchimp-connect]')");
+  assert.ok(await evaluate(seenText("Not yet tested with a live Mailchimp account")));
+  await screenshot("mailchimp-not-connected");
+  const forged = await fetch(`${origin}/api/integrations/mailchimp/callback?code=e2e-code-1234567890&state=made-up`);
+  assert.equal(forged.status, 400);
+  await click("mailchimp-connect");
+  await waitFor("!!document.querySelector('[data-testid=mailchimp-audiences] select')", "the audiences after the sign-in");
+  await screenshot("mailchimp-choose-audience");
+  await evaluate(`(()=>{const e=document.querySelector('#mailchimp-audience');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,'aud1e2e');e.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await pause(200);
+  await click("mailchimp-save-audience");
+  await waitFor("!!document.querySelector('[data-testid=mailchimp-counts]')", "the connected state");
+  assert.equal(await evaluate("document.querySelector('[data-testid=mailchimp-audience-name]').textContent"), "Buyers newsletter");
+  assert.equal(mailchimp.webhookCheck, 200, "the webhook address answers Mailchimp's check");
+  assert.ok(!JSON.stringify((await api("/api/settings/integrations/mailchimp")).body).includes(mailchimp.token));
+  pass("An owner signs in to Mailchimp and chooses an audience; a forged return is refused and the token is never shown");
+
+  await tick();
+  const held = person => mailchimp.members.get(createHash("md5").update(person.email).digest("hex"));
+  assert.deepEqual([held(sara)?.status, held(sara)?.fields], ["subscribed", {FNAME: "Sara", LNAME: "Mailer", PHONE: "+971500000777"}]);
+  assert.equal(held(silent), undefined, "nobody without a consent");
+  assert.ok(mailchimp.calls.filter(item => item.method === "PUT").every(item => !("status" in item.body) && item.body.status_if_new === "subscribed"));
+  await load("/settings/integrations/mailchimp", "!!document.querySelector('[data-testid=mailchimp-problems]')");
+  assert.ok(await evaluate(seenText("looks fake or invalid")));
+  await screenshot("mailchimp-connected");
+  await load(`/contacts/${sara.id}`, `document.querySelector('[data-testid=marketing-mailchimp]')?.textContent.includes("Subscribed")`);
+  const quiet = mailchimp.calls.length; await tick(); assert.equal(mailchimp.calls.length, quiet, "nothing changed, nothing sent");
+  pass("The worker sends only people who agreed, once, and shows why Mailchimp refused one");
+
+  const deliver = (body, {secret: signWith = mailchimp.signingSecret, age = 0, url = mailchimp.webhook.url} = {}) => {
+    const seconds = Math.floor(Date.now() / 1000) - age;
+    return fetch(url, {method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded", "X-Mailchimp-Signature": `t=${seconds},v1=${createHmac("sha256", signWith).update(`${seconds}.${body}`).digest("hex")}`}, body});
+  };
+  const leaving = new URLSearchParams({type: "unsubscribe", fired_at: "2026-12-26 10:00:00", "data[list_id]": "aud1e2e", "data[email]": "Sara@example.test", "data[reason]": "manual"}).toString();
+  const consentOf = async person => { await load(`/contacts/${person.id}`, `!!${shownConsent}`); return evaluate(shownConsent); };
+  assert.equal((await deliver(leaving, {secret: "wrong"})).status, 401);
+  assert.equal((await deliver(leaving, {age: 600})).status, 401);
+  assert.equal((await deliver(leaving, {url: `${origin}/api/integrations/mailchimp/webhook/${"x".repeat(43)}`})).status, 404);
+  assert.equal((await deliver(leaving.replace("aud1e2e", "aud2e2e"))).status, 200, "another audience is ignored");
+  assert.equal(await consentOf(sara), "Agreed");
+  await pause(1100);
+  held(sara).status = "unsubscribed"; held(sara).changed = new Date().toISOString();
+  assert.equal((await deliver(leaving)).status, 200);
+  assert.equal(await consentOf(sara), "Do not send marketing");
+  assert.ok(await evaluate(seenText("Unsubscribed in Mailchimp")));
+  await screenshot("consent-unsubscribed");
+  assert.equal((await post(consentPath(sara), {given: true, email: sara.email, note: "Asked again by phone"})).status, 200);
+  await tick();
+  assert.equal(held(sara).status, "unsubscribed", "EstateOS never subscribes somebody again");
+  pass("A signed unsubscribe ends the consent; wrong, old and foreign messages change nothing; nobody is subscribed again");
+
+  assert.equal((await post(consentPath(silent), {given: true, email: silent.email, note: "Signed the form"})).status, 200);
+  await tick(); assert.equal(held(silent).status, "subscribed");
+  assert.equal((await post(consentPath(silent), {given: false, email: silent.email, note: null})).status, 200);
+  await tick(); assert.equal(held(silent).status, "unsubscribed");
+  pass("Withdrawing a consent in EstateOS unsubscribes the person in Mailchimp");
+
+  mailchimp.accept = false;
+  const late = await contactRow("Late Mailer", "late-mail@example.test");
+  assert.equal((await post(consentPath(late), {given: true, email: late.email, note: "Signed the form"})).status, 200);
+  await tick();
+  await load("/settings/integrations/mailchimp", seenText("Connect Mailchimp again"));
+  await screenshot("mailchimp-needs-reconnect");
+  mailchimp.accept = true;
+  await click("mailchimp-connect");
+  await waitFor("!!document.querySelector('[data-testid=mailchimp-counts]')", "the same audience after signing in again");
+  await tick(); assert.equal(held(late).status, "subscribed");
+  pass("Lost access stops the sync and says so; signing in again carries on with the same audience");
+
+  await signIn("agent-a");
+  assert.equal((await api("/api/settings/integrations/mailchimp")).status, 403);
+  assert.equal((await post(consentPath(late), {given: false, email: late.email, note: null})).status, 403);
+  await signIn("owner-b");
+  const theirMailchimp = (await api("/api/settings/integrations/mailchimp")).body.data;
+  assert.deepEqual([theirMailchimp.connection, theirMailchimp.counts.agreed], [null, 0]);
+  await signIn("owner-a");
+  await load("/settings/integrations/mailchimp", "!!document.querySelector('[data-testid=mailchimp-counts]')", {width: 390, height: 844, mobile: true});
+  assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "no sideways scrolling on a phone");
+  await screenshot("mailchimp-phone");
+  await click("mailchimp-disconnect");
+  await waitFor("!!document.querySelector('[data-testid=mailchimp-disconnect-confirm]')", "the confirmation");
+  await click("mailchimp-disconnect-confirm");
+  await waitFor(`${seenText("Connect Mailchimp")} && !document.querySelector('[data-testid=mailchimp-counts]')`, "the disconnected state");
+  assert.equal(mailchimp.webhook, null, "the webhook is removed at Mailchimp");
+  assert.equal(held(late).status, "subscribed", "people already there stay");
+  assert.equal(await consentOf(late), "Agreed");
+  pass("Agents and other companies are kept out; disconnecting removes the webhook and keeps the consents");
+
   await signIn("owner-b");
   const theirs = (await api("/api/settings/integrations")).body.data;
   assert.deepEqual([theirs.keys.length, theirs.webhooks.length], [0, 0]);
@@ -375,7 +535,7 @@ try {
   console.log(`\n${checks} integration end-to-end checks passed.`);
 } catch (error) { failure = error; } finally {
   try { socket?.close(); } catch { /* closed */ }
-  stop(browser); stop(server); receiver.close();
+  stop(browser); stop(server); receiver.close(); mailchimpServer.close();
   await deleteApp(authApp).catch(() => {}); for (const sqlApp of sqlApps) await deleteApp(sqlApp).catch(() => {});
 }
 if (failure) { console.error(failure); console.error(`--- Next.js server log (tail) ---
