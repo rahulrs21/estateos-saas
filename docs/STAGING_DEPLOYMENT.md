@@ -55,7 +55,7 @@ A hosted SQL Connect connector may hold at most **800 KB** of operation source. 
 - **Rules unchanged.** Every operation keeps its own `@auth` rules and impersonation.
 - **Which SDK.** Inbox and communications code uses the messaging SDK (`src/modules/communications/server/data.ts`). The few calls that cross over import from the other package.
 - **One internal app each.** firebase-admin keeps one handle per app and service, so the messaging and integrations connectors use their own internal admin apps with the same credentials.
-- **Deploy order.** Deploy the schema and all connectors before the app version that uses them. The `integrations` connector is **not deployed yet** (Phase 8).
+- **Deploy order.** Deploy the schema and all connectors before the app version that uses them. All three are deployed (`integrations` since 2026-12-26). Adding values to an enum makes Firebase list "breaking" changes and ask for `--force`: first check that every item only adds values, and get the owner's OK.
 
 `tests/connector-routing.test.mjs` checks three things:
 - each connector stays under 720 KB, so split again before reaching the limit;

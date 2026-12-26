@@ -77,8 +77,8 @@ Phase 8: integrations with outside apps.
 Plan, order and rules: docs/INTEGRATIONS_PLAN.md.
 Staging is live (estateos-staging on App Hosting).
 8A (API keys, Settings → Integrations), 8B (public API and
-signed webhooks) and 8C (Zapier app) are done in code, not
-deployed; the Zapier app is not tested with a live account.
+signed webhooks) and 8C (Zapier app) are live on staging;
+the Zapier app is not tested with a live Zapier account.
 Next, in order: 8D Mailchimp, 8E Gupshup WhatsApp. MCP is
 parked: do not build it until the owner asks.
 Phase 7 (lead ads, attribution, campaigns, WhatsApp media) is

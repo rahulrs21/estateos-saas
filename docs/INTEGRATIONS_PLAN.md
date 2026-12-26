@@ -2,7 +2,7 @@
 
 Connecting outside apps to EstateOS: Zapier, then Mailchimp and Gupshup WhatsApp. AI assistants through MCP are described here but parked.
 
-**Status:** 8A, 8B and 8C are built and tested locally (2026-12-26). They are not deployed, and the Zapier app has not been tried with a live Zapier account. Next is 8D. How it works: [PUBLIC_API.md](PUBLIC_API.md) and the [Zapier app](../integrations/zapier/README.md).
+**Status:** 8A, 8B and 8C are built, tested locally and live on staging (`d1faebb`, 2026-12-26). The signed-in screen, a real key and a real delivery are not yet checked on staging, and the Zapier app has not been tried with a live Zapier account. Next is 8D. How it works: [PUBLIC_API.md](PUBLIC_API.md) and the [Zapier app](../integrations/zapier/README.md).
 
 Plan written 2026-12-26. Provider facts were read from official documentation on that date ([sources](#sources)). Anything the documentation did not state is marked **to confirm**.
 

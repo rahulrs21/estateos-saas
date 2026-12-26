@@ -2,7 +2,7 @@
 
 How other systems read from and write to EstateOS: API keys, API version 1, and signed webhooks. The Zapier app uses the same API ([integrations/zapier](../integrations/zapier/README.md)).
 
-**Status:** built and tested locally (2026-12-26). Not deployed yet.
+**Status:** built and tested locally, and live on staging (2026-12-26).
 
 ## API keys
 
