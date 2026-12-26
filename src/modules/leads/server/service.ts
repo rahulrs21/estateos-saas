@@ -30,6 +30,7 @@ import { requireActiveOrganizationRequest } from "@/modules/organizations/server
 import { assertCanWriteLead } from "@/modules/organizations/server/permission-policy";
 import { validateInput } from "@/modules/organizations/server/validation";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
+import { sourceAfterEdit } from "../source-name";
 import { createLeadInputSchema, leadIdInputSchema, updateLeadInputSchema } from "./validation";
 import { leadListInputSchema, leadSorts, escapeLeadSearch, leadStatusInputSchema, leadAssignmentInputSchema, leadNoteInputSchema, leadFollowUpInputSchema } from "../validation";
 import { crmMutationContext as mutationContext, ensureLeadConfiguration, possibleDuplicates } from "./crm-service";
@@ -204,7 +205,7 @@ export async function updateLead(input: unknown, expectedOrganizationId: string 
     ...sqlCrmFields(parsed), email: parsed.email ?? null, phone: normalized.phone, normalizedPhone: normalized.normalizedPhone,
     alternatePhone: normalizedAlternate.phone, normalizedAlternatePhone: normalizedAlternate.normalizedPhone,
     nationality: parsed.nationality ?? null,
-    source: parsed.source ?? null, branchId: parsed.branchId ?? null,
+    source: sourceAfterEdit(parsed, current.lead), branchId: parsed.branchId ?? null,
     assignedMembershipId: parsed.assignedMembershipId ?? null,
     recordAssignment: (current.lead?.assignedMembershipId ? canonicalUuid(current.lead.assignedMembershipId) : null) !== (parsed.assignedMembershipId ?? null),
   };

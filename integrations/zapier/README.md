@@ -2,7 +2,10 @@
 
 The Zapier app for EstateOS. It calls the public API ([docs/PUBLIC_API.md](../../docs/PUBLIC_API.md)) with an API key.
 
-**Status:** tested on a computer against the real EstateOS API code. **Not uploaded to Zapier, and not tested with a live Zapier account.**
+**Status:** uploaded to Zapier as a private app.
+
+- **Tested with a live Zapier account on 2026-12-26 (version 1.0.0, staging):** connecting with a key, New Lead (a real event from a published Zap, and its webhook added and removed with the Zap), Create Lead (also repeated with the same Unique ID), Find Lead and Add Note to Lead.
+- **Not tested live yet:** Lead Status Changed, Lead Assigned, New Contact, Viewing Scheduled, Viewing Completed, Listing Status Changed, and Find or Create Lead. They are tested on a computer against the real EstateOS API code.
 
 | Triggers (instant) | Actions | Searches |
 | --- | --- | --- |
@@ -54,10 +57,11 @@ First, the EstateOS version with the public API must be live at the address you 
 6. In Zapier, connect EstateOS with that key. Try every trigger and action once with test data.
 7. Invite testers from the app's page on Zapier's developer site.
 
-After the live test, change the "not tested" notes here, in `src/modules/integrations/model.ts` and in `integrations-settings.tsx`.
+After testing more of it live, update the lists here, in `docs/INTEGRATIONS_PLAN.md` and in `integrations-settings.tsx`.
 
 ## Good to know
 
+- Zapier publishes a Zap only when it has a real action. New Lead with only a Formatter step is refused ("Please add an action"): add another step, such as Add Note to Lead.
 - Calls made by everyone who uses a **private** app count against your own Zapier plan.
 - Access given through a share link cannot be taken back. Invite people by email instead.
 - A public listing needs EstateOS to be fully launched. The requirements are in [docs/INTEGRATIONS_PLAN.md](../../docs/INTEGRATIONS_PLAN.md#8c-zapier).

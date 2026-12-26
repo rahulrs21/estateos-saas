@@ -10,7 +10,7 @@ import { AppsList } from "./apps-list";
 import { Webhooks } from "./webhooks";
 
 const ZAPIER_STEPS = [
-  "Create an API key for Zapier and copy it.",
+  "Create an API key for Zapier and copy it. Keep “Zapier” in its name, so its status can be shown here.",
   "Open the EstateOS invitation link for Zapier. Ask the EstateOS team for it, because the app is private.",
   "In Zapier, choose EstateOS, paste the key, and build your Zap.",
 ];
@@ -41,7 +41,7 @@ export function IntegrationsSettings({ organizationId }: { organizationId: strin
     <AppsList apps={data.apps} zapier={{ open: zapier, onToggle: () => setZapier(open => !open), panel: <section id="zapier" className="rounded-lg border bg-muted/30 px-4 py-3" aria-labelledby="zapier-title" data-testid="zapier-panel">
       <h3 id="zapier-title" className="text-sm font-semibold">Connect Zapier</h3>
       <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">{ZAPIER_STEPS.map(step => <li key={step}>{step}</li>)}</ol>
-      <p className="mt-2 text-xs text-muted-foreground">The Zapier app has not been tested with a live Zapier account yet. Try each Zap with test data first.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Tested with a live Zapier account: New Lead, Create Lead, Find Lead and Add Note to Lead. The other triggers are not tested live yet, so try them with test data first.</p>
       <Button size="sm" className="mt-3" onClick={() => setNewKey({ name: "Zapier", scopes: ZAPIER_SCOPES })} data-testid="zapier-key">Create a key for Zapier</Button>
     </section> }} />
     <ApiKeys keys={data.keys} organizationId={organizationId} onNew={() => setNewKey({ name: "", scopes: ["leads:read"] })} onChanged={() => void load()} />

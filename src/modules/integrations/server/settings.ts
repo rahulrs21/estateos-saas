@@ -40,7 +40,7 @@ export async function integrationsOverview(context: Context): Promise<Integratio
   const keyState = (key: (typeof data.apiKeys)[number]): KeyState => key.revokedAt ? "REVOKED" : key.expiresAt && Date.parse(key.expiresAt) <= now ? "EXPIRED"
     : administrators.has(key.createdByUid) ? "ACTIVE" : "CREATOR_INACTIVE";
   return {
-    apps: integrationApps(data),
+    apps: integrationApps({ ...data, keys: data.apiKeys.map(key => ({ name: key.name, working: keyState(key) === "ACTIVE", lastUsedAt: key.lastUsedAt ?? null })) }),
     keys: data.apiKeys.map(key => ({
       id: canonicalUuid(key.id), name: key.name, prefix: key.prefix, scopes: key.scopes.filter(isApiScope), state: keyState(key), expiresAt: key.expiresAt ?? null,
       lastUsedAt: key.lastUsedAt ?? null, createdAt: key.createdAt, createdBy: key.createdBy.displayName,

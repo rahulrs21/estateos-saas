@@ -118,6 +118,8 @@ export interface OverviewRows {
   callProviders: Array<{ connectionStatus: string; lastWebhookAt?: string | null }>;
   portals: Array<{ status: string }>;
   webhooks: Array<{ url: string; status: string; lastDeliveredAt?: string | null }>;
+  /** `working`: not revoked or expired, and its creator is still an owner or administrator. */
+  keys: Array<{ name: string; working: boolean; lastUsedAt: string | null }>;
 }
 
 const latest = (values: Array<string | null | undefined>) => values.filter((value): value is string => Boolean(value)).sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
@@ -127,6 +129,9 @@ const stateOf = (good: number, bad: number): AppState => bad ? "ATTENTION" : goo
 export function isZapierUrl(url: string) {
   try { return /(^|\.)zapier\.com$/.test(new URL(url).hostname); } catch { return false; }
 }
+
+/** Zapier's own keys, known by the name the Zapier steps give them: EstateOS is not told which app holds a key. */
+const isZapierKey = (name: string) => /zapier/i.test(name);
 
 /** The apps in the order they are shown, each with the state its own records say. */
 export function integrationApps(rows: OverviewRows): IntegrationApp[] {
@@ -142,9 +147,12 @@ export function integrationApps(rows: OverviewRows): IntegrationApp[] {
   const adsBad = ads.filter(row => row.status === "NEEDS_RECONNECT").length;
   const phone = { good: rows.callProviders.filter(row => row.connectionStatus === "VERIFIED").length, bad: rows.callProviders.filter(row => row.connectionStatus === "ERROR").length };
   const zaps = rows.webhooks.filter(row => row.status === "ACTIVE" && isZapierUrl(row.url));
+  // A Zap that only sends leads here has no webhook. Zapier tests a key when it is connected, so a used key is a connection.
+  const zapierKeys = rows.keys.filter(key => key.working && key.lastUsedAt && isZapierKey(key.name));
   return [
-    { id: "zapier", name: "Zapier", description: "Send leads to and from thousands of other apps", state: stateOf(zaps.length, 0), summary: count(zaps.length, "event subscription", "event subscriptions"),
-      lastActivityAt: latest(zaps.map(row => row.lastDeliveredAt)), href: null, note: "Private app. Not yet tested with a live Zapier account." },
+    { id: "zapier", name: "Zapier", description: "Send leads to and from thousands of other apps", state: stateOf(zaps.length + zapierKeys.length, 0),
+      summary: count(zaps.length, "event subscription", "event subscriptions") ?? count(zapierKeys.length, "key in use", "keys in use"),
+      lastActivityAt: latest([...zaps.map(row => row.lastDeliveredAt), ...zapierKeys.map(key => key.lastUsedAt)]), href: null, note: "Private app, by invitation." },
     { id: "whatsapp", name: "WhatsApp Business", description: "Customer messages in the shared inbox, through Meta", state: stateOf(whatsapp.good, whatsapp.bad),
       summary: count(whatsapp.good + whatsapp.bad, "number", "numbers"), lastActivityAt: whatsapp.lastActivityAt, href: "/inbox/settings", note: null },
     { id: "email", name: "Gmail and Microsoft 365", description: "Mailboxes in the shared inbox", state: stateOf(mail.good, mail.bad),

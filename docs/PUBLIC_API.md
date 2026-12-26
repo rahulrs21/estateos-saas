@@ -72,7 +72,7 @@ curl https://YOUR-ESTATEOS-ADDRESS/api/v1/me -H "Authorization: Bearer eos_..."
 
 - `utmMedium`, `utmContent` and `utmTerm` are also accepted. Budgets are in AED. An unknown field is refused, so a typing mistake is noticed.
 - The lead follows the same path as a website lead: it is linked to a matching contact, assigned by the company's distribution rules, and starts workflows.
-- It appears under the lead source **Connected apps (API)**. The `source` you send is shown in the lead's history.
+- It appears under the lead source **Connected apps (API)**. The `source` you send is shown as the lead's source and in its history. Without one, the key's name is shown.
 - A caller cannot choose the company, agent or status.
 - A key without `leads:read` gets back only the new lead's `id` and `url`.
 

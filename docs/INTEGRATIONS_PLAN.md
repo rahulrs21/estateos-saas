@@ -2,7 +2,7 @@
 
 Connecting outside apps to EstateOS: Zapier, then Mailchimp and Gupshup WhatsApp. AI assistants through MCP are described here but parked.
 
-**Status:** 8A, 8B and 8C are built, tested locally and live on staging (`d1faebb`, 2026-12-26). The signed-in screen, a real key and a real delivery are not yet checked on staging, and the Zapier app has not been tried with a live Zapier account. Next is 8D. How it works: [PUBLIC_API.md](PUBLIC_API.md) and the [Zapier app](../integrations/zapier/README.md).
+**Status:** 8A, 8B and 8C are built, tested locally and live on staging (`d1faebb`, 2026-12-26). The main Zapier steps passed with a live Zapier account on staging the same day; [8C](#8c-zapier) lists what is and is not tested live. Next is 8D. How it works: [PUBLIC_API.md](PUBLIC_API.md) and the [Zapier app](../integrations/zapier/README.md).
 
 Plan written 2026-12-26. Provider facts were read from official documentation on that date ([sources](#sources)). Anything the documentation did not state is marked **to confirm**.
 
@@ -117,6 +117,11 @@ Plan written 2026-12-26. Provider facts were read from official documentation on
 | New lead, lead status changed, lead assigned, new contact, viewing scheduled or completed, listing status changed | Create lead, add a note to a lead | Find a lead by email or phone |
 
 **As built:** the actions above, plus "find or create lead". Create lead has an optional **Unique ID** field, which stops a repeated Zap from adding the same lead twice.
+
+- **Tested with a live Zapier account on 2026-12-26 (version 1.0.0, staging):** connecting with a key, New Lead (a real event from a published Zap, and its webhook added and removed with the Zap), Create Lead (also repeated with the same Unique ID), Find Lead and Add Note to Lead.
+- **Not tested live yet:** Lead Status Changed, Lead Assigned, New Contact, Viewing Scheduled, Viewing Completed, Listing Status Changed, and Find or Create Lead. They are tested on a computer against the real EstateOS API code.
+
+**How "Connected" is decided:** Zapier shows as connected when a Zap has an active webhook, or when a working key with "Zapier" in its name has been used. EstateOS cannot see which app holds a key, so the name is what tells them apart.
 
 Staging is not a public launch, so the public listing waits for production.
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import type { RequestOptions } from "node:https";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -15,6 +16,7 @@ import { apiWebhookSchema, createApiLeadSchema, createKeySchema, createWebhookSc
 import { openSecret, sealSecret } from "../src/modules/inbox/vault";
 import { LEAD_CHANNEL_LABELS, LEAD_CHANNELS } from "../src/modules/lead-capture/attribution";
 import { leadActivityActor, leadActivityDescription, leadActivityLabel } from "../src/modules/leads/activity";
+import { leadSourceName, sourceAfterEdit } from "../src/modules/leads/source-name";
 
 const ORIGIN = "https://app.example.com";
 const NOW = Date.parse("2026-12-26T08:00:00Z");
@@ -228,11 +230,10 @@ describe("API input", () => {
 });
 
 describe("The Integrations screen", () => {
-  const none: OverviewRows = { channels: [], metaPages: [], metaAdAccounts: [], adPlatformAccounts: [], callProviders: [], portals: [], webhooks: [] };
+  const none: OverviewRows = { channels: [], metaPages: [], metaAdAccounts: [], adPlatformAccounts: [], callProviders: [], portals: [], webhooks: [], keys: [] };
   const find = (rows: Partial<OverviewRows>, id: string) => integrationApps({ ...none, ...rows }).find(app => app.id === id)!;
-  it("a planned app cannot be opened, and Zapier says it is not tested live", () => {
+  it("a planned app cannot be opened, and nothing is connected without a record", () => {
     for (const id of ["mailchimp", "gupshup"]) { assert.equal(find({}, id).state, "PLANNED"); assert.equal(find({}, id).href, null); }
-    assert.match(find({}, "zapier").note!, /Not yet tested with a live Zapier account/);
     assert.ok(!integrationApps(none).some(app => app.state === "CONNECTED"), "nothing is shown as connected without a record");
   });
   it("shows what the records say: saved but unverified details are not a connection, and one problem needs attention", () => {
@@ -246,6 +247,13 @@ describe("The Integrations screen", () => {
     for (const url of ["https://zapier.com.evil.test/", "https://notzapier.com/", "nonsense"]) assert.equal(isZapierUrl(url), false);
     assert.equal(find({ webhooks: [{ url: "https://example.com/", status: "ACTIVE" }, { url: "https://hooks.zapier.com/1", status: "OFF" }] }, "zapier").state, "NOT_CONNECTED");
   });
+  it("a Zapier key that works and has been used is a connection, even when no Zap listens for events", () => {
+    const key = { name: "My Zapier key", working: true, lastUsedAt: "2026-12-26T12:00:00Z" };
+    const app = find({ keys: [key] }, "zapier");
+    assert.deepEqual([app.state, app.summary, app.lastActivityAt], ["CONNECTED", "1 key in use", key.lastUsedAt]);
+    for (const change of [{ working: false }, { lastUsedAt: null }, { name: "Website form" }]) assert.equal(find({ keys: [{ ...key, ...change }] }, "zapier").state, "NOT_CONNECTED", JSON.stringify(change));
+    assert.equal(find({ keys: [key], webhooks: [{ url: "https://hooks.zapier.com/1", status: "ACTIVE", lastDeliveredAt: null }] }, "zapier").summary, "1 event subscription");
+  });
 });
 
 describe("Leads from connected apps in the CRM", () => {
@@ -255,6 +263,44 @@ describe("Leads from connected apps in the CRM", () => {
     assert.equal(leadActivityActor({ kind: "API_LEAD_CAPTURED", actor: null }), "From a connected app");
     assert.equal(leadActivityDescription({ kind: "API_LEAD_CAPTURED", metadata: { app: "Zapier", source: "Typeform" } }, []), "Sent by Zapier, source Typeform.");
     assert.equal(leadActivityDescription({ kind: "API_LEAD_CAPTURED", metadata: { app: "Zapier", source: "Zapier" } }, []), "Sent by Zapier.");
+  });
+  const sources = [{ id: "10000000-0000-4000-8000-000000000001", name: "Connected apps (API)", sourceType: "API" }, { id: "20000000-0000-4000-8000-000000000002", name: "Referral", sourceType: "MANUAL" }];
+  it("show the source the app sent; other leads keep the name from the source list", () => {
+    assert.equal(leadSourceName({ sourceId: sources[0].id, source: "Zapier test" }, sources), "Zapier test");
+    assert.equal(leadSourceName({ sourceId: sources[0].id, source: null }, sources), "Connected apps (API)");
+    assert.equal(leadSourceName({ sourceId: sources[1].id, source: "old text" }, sources), "Referral");
+    assert.equal(leadSourceName({ sourceId: null, source: "Walk-in" }, sources), "Walk-in");
+    assert.equal(leadSourceName({}, sources), null);
+  });
+  it("keep the sent source when the lead is edited, until another source is chosen", () => {
+    const current = { sourceId: sources[0].id.replaceAll("-", ""), source: "Zapier test", leadSource: { sourceType: "API" } };
+    assert.equal(sourceAfterEdit({ sourceId: sources[0].id, source: sources[0].name }, current), "Zapier test");
+    assert.equal(sourceAfterEdit({ sourceId: sources[1].id, source: "Referral" }, current), "Referral");
+    assert.equal(sourceAfterEdit({ sourceId: null, source: null }, current), null);
+    assert.equal(sourceAfterEdit({ sourceId: sources[1].id, source: "Referral" }, { sourceId: sources[1].id, source: "old text", leadSource: { sourceType: "MANUAL" } }), "Referral");
+  });
+});
+
+describe("Lead history", () => {
+  it("has a heading for every kind of entry the database writes for a lead", () => {
+    const kinds = new Set<string>();
+    for (const folder of ["connector", "connector-messaging", "connector-integrations"]) {
+      const path = join(process.cwd(), "dataconnect", folder);
+      for (const file of readdirSync(path).filter(name => name.endsWith(".gql"))) {
+        for (const insert of readFileSync(join(path, file), "utf8").split(/\bactivity_insert\(/).slice(1)) {
+          const kind = /^[^@]*?\bkind: ([A-Z_]+)/.exec(insert);
+          if (kind && /\bleadId(_expr)?:/.test(insert.split("})")[0])) kinds.add(kind[1]);
+        }
+      }
+    }
+    assert.ok(kinds.size > 20, `${kinds.size} kinds found`);
+    assert.deepEqual([...kinds].filter(kind => leadActivityLabel(kind) === "Lead activity"), []);
+  });
+  it("explains AI calls in words, and shows nothing for a reason it does not know", () => {
+    assert.equal(leadActivityDescription({ kind: "AI_CALL_SKIPPED", metadata: { reason: "NO_NUMBER" } }, []), "The lead has no valid phone number.");
+    assert.equal(leadActivityDescription({ kind: "AI_CALL_SKIPPED", metadata: { reason: "NEW_REASON" } }, []), null);
+    assert.equal(leadActivityDescription({ kind: "AI_CALL_COMPLETED", metadata: { outcome: "NO_ANSWER" } }, []), "No answer.");
+    assert.equal(leadActivityActor({ kind: "AI_CALL_SKIPPED", actor: { uid: "u", displayName: "Someone" } }), "AI calling");
   });
 });
 

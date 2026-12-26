@@ -4,6 +4,8 @@
  * (tests/dashboard-model.test.ts). Data access lives in server/dashboard-data.ts.
  */
 
+import { leadActivityLabel } from "../leads/activity";
+
 export const DASHBOARD_TIME_ZONE = "Asia/Dubai";
 
 export const DASHBOARD_RANGES = {
@@ -309,7 +311,7 @@ export function activityLabel(kind: string, metadata?: unknown): {title: string;
     case "LEAD_PROPERTY_VIEWING_UPDATED": return {title: "Viewing updated", tone: "property"};
     case "LEAD_PROPERTY_INTEREST_CHANGED": return {title: "Property shortlist updated", tone: "property"};
     case "LEAD_PRIMARY_INTEREST_CHANGED": return {title: "Interested property changed", tone: "property"};
-    default: return {title: "Lead activity", tone: "other"};
+    default: return {title: leadActivityLabel(kind), tone: "other"};
   }
 }
 

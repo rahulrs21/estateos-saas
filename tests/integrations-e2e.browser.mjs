@@ -205,7 +205,7 @@ try {
   assert.ok(await evaluate("!document.querySelector('[data-testid=integration-mailchimp] button, [data-testid=integration-mailchimp] a')"), "a planned app has no button");
   await screenshot("integrations-empty");
   await click("zapier-setup");
-  await waitFor(seenText("has not been tested with a live Zapier account yet"), "the Zapier steps");
+  await waitFor(seenText("Tested with a live Zapier account"), "the Zapier steps");
   await screenshot("integrations-zapier");
   await click("zapier-key");
   await waitFor("!!document.querySelector('#key-name')", "the key form");
@@ -247,7 +247,16 @@ try {
   assert.ok(leads.includes(first.body.data.id) && !leads.includes(f.leadB));
   for (const path of ["/contacts", "/listings"]) assert.equal((await call(path, {key})).status, 200, path);
   await load(`/leads/${first.body.data.id}`, seenText("Lead received from a connected app"));
+  const shownSource = "[...document.querySelectorAll('dt')].find(e=>e.textContent.trim()==='Lead source')?.nextElementSibling?.textContent.trim()";
+  assert.equal(await evaluate(shownSource), "Typeform");
   await screenshot("integrations-lead");
+  const saved = (await api(`/api/leads/${first.body.data.id}`)).body.data.lead;
+  const edited = await api(`/api/leads/${first.body.data.id}`, {method: "PATCH", headers: {"X-EstateOS-Organization": f.orgA}, body: JSON.stringify({
+    fullName: "Noor Edited", email: lead.email, phone: lead.phone, sourceId: saved.sourceId, source: "Connected apps (API)", status: saved.status,
+    transactionType: saved.transactionType, currency: saved.currency, priority: saved.priority, branchId: saved.branchId, assignedMembershipId: saved.assignedMembershipId})});
+  assert.equal(edited.status, 200, JSON.stringify(edited.body));
+  await load(`/leads/${first.body.data.id}`, seenText("Noor Edited"));
+  assert.equal(await evaluate(shownSource), "Typeform", "an edit keeps the source the app sent");
   pass("An app adds a lead once, adds a note, reads only its own company, and the lead's history says where it came from");
 
   const narrow = (await post("/api/settings/integrations/keys", {name: "Website form", scopes: ["leads:write"], expiresInDays: 30})).body.data.key;
@@ -312,6 +321,7 @@ try {
   pass("An event reaches its address signed with that address's secret, and the Zapier app reads it");
 
   await load("/settings/integrations", seenText("Failing since"));
+  assert.ok(await evaluate("!!document.querySelector('[data-testid=apps-connected] [data-testid=integration-zapier]')"), "a used Zapier key shows as connected");
   await screenshot("integrations-webhooks");
   const ours = async () => (await api("/api/settings/integrations")).body.data.webhooks.find(item => item.name === "Our own system");
   const webhookId = (await ours()).id;
@@ -346,6 +356,7 @@ try {
   const stopped = await call("/me", {key});
   assert.deepEqual([stopped.status, stopped.body.error.message], [401, "This API key was revoked."]);
   await assert.rejects(() => run(App.authentication.test, {authData}), /This API key was revoked/);
+  assert.ok(await evaluate("!!document.querySelector('[data-testid=apps-available] [data-testid=integration-zapier]')"), "a revoked key is no connection");
   await screenshot("integrations-revoked");
   pass("Revoking a key stops the app at once and switches its webhooks off");
 
