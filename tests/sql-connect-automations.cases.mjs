@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
-import { describe, it } from "node:test";
+import { before, describe, it } from "node:test";
 import { fixture as f } from "./fixtures/sql-connect-fixtures.mjs";
 
 /**
@@ -50,6 +50,96 @@ export function registerAutomationCases({sdk, run, forbidden, dc}) {
       await forbidden(sdk.changeLeadStatus, "owner-b", {organizationId: f.orgA, leadId: lead, status: sdk.LeadStatus.QUALIFIED});
       await forbidden(sdk.changeLeadStatus, "agent-a", {organizationId: f.orgA, leadId: lead, status: sdk.LeadStatus.QUALIFIED});
       assert.equal((await events(lead)).length, before, "a failed or forbidden change leaves no event");
+    });
+
+    describe("lead.status_changed is written by every route that changes a lead's status", {concurrency: false}, () => {
+      // Its own company, so the extra pipeline stage below does not reach the shared fixtures.
+      const suffix = randomUUID();
+      const owner = `automation-status-${suffix}`;
+      const secondContacted = randomUUID();
+      let org, stages;
+      before(async () => {
+        await run(sdk.upsertMyProfile, owner, {displayName: "Local status events"});
+        org = (await run(sdk.createOrganization, owner, {name: "Status events company", slug: `status-events-${suffix}`})).organization.id;
+        const pipeline = (await run(sdk.getLeadConfiguration, owner, {organizationId: org})).pipelines.find(row => row.isDefault);
+        stages = Object.fromEntries(pipeline.pipelineStages_on_pipeline.map(stage => [stage.status, stage.id]));
+        await dc.insert("pipelineStage", {organizationId: org, pipelineId: pipeline.id, id: secondContacted, name: "Contacted again", position: 90, stageType: "OPEN", status: "CONTACTED"});
+      });
+      const newLead = async () => {
+        const fullName = `Status lead ${randomUUID().slice(0, 8)}`;
+        return {id: (await run(sdk.createLead, owner, {organizationId: org, fullName})).lead.id, fullName};
+      };
+      const lead = async id => (await run(sdk.getLead, owner, {organizationId: org, leadId: id})).lead;
+      const statusEvents = async id => (await server(sdk.listAutomationEventsForTarget, {organizationId: org, targetId: id})).events.filter(event => event.triggerType === "lead.status_changed");
+      const assertOneEvent = async (id, previousStatus, status) => {
+        const rows = await statusEvents(id);
+        assert.equal(rows.length, 1, JSON.stringify(rows));
+        const [{targetType, origin, status: state, actorUid, payload}] = rows;
+        assert.deepEqual({targetType, origin, state, actorUid, payload}, {targetType: "LEAD", origin: "CRM", state: "PENDING", actorUid: owner, payload: {previousStatus, status}});
+      };
+
+      it("ChangeLeadStatus: one event for a change, none for the same status", async () => {
+        const {id} = await newLead();
+        await run(sdk.changeLeadStatus, owner, {organizationId: org, leadId: id, status: sdk.LeadStatus.NEW});
+        assert.deepEqual(await statusEvents(id), [], "the lead was already new");
+        await run(sdk.changeLeadStatus, owner, {organizationId: org, leadId: id, status: sdk.LeadStatus.CONTACTED});
+        await run(sdk.changeLeadStatus, owner, {organizationId: org, leadId: id, status: sdk.LeadStatus.CONTACTED});
+        await assertOneEvent(id, "NEW", "CONTACTED");
+      });
+
+      it("MoveLeadStage (the board): one event for a change, none between stages with the same status or for a refused move", async () => {
+        const {id} = await newLead();
+        await run(sdk.moveLeadStage, owner, {organizationId: org, leadId: id, pipelineStageId: stages.NEW});
+        assert.deepEqual(await statusEvents(id), [], "dropped back on its own stage");
+        await run(sdk.moveLeadStage, owner, {organizationId: org, leadId: id, pipelineStageId: stages.CONTACTED});
+        await assertOneEvent(id, "NEW", "CONTACTED");
+        await run(sdk.moveLeadStage, owner, {organizationId: org, leadId: id, pipelineStageId: secondContacted});
+        assert.equal(key((await lead(id)).pipelineStageId), key(secondContacted), "the lead did move");
+        await forbidden(sdk.moveLeadStage, "owner-b", {organizationId: org, leadId: id, pipelineStageId: stages.QUALIFIED});
+        await forbidden(sdk.moveLeadStage, owner, {organizationId: org, leadId: id, pipelineStageId: randomUUID()});
+        await assertOneEvent(id, "NEW", "CONTACTED");
+      });
+
+      it("UpdateLead (the lead editor): one event for a change, none when another field is edited or the save is refused", async () => {
+        const {id, fullName} = await newLead();
+        const save = (status, extra = {}) => ({organizationId: org, leadId: id, fullName, status, ...extra});
+        await run(sdk.updateLead, owner, save("NEW", {priority: "HIGH"}));
+        assert.equal((await lead(id)).priority, "HIGH");
+        assert.deepEqual(await statusEvents(id), [], "only the priority changed");
+        await run(sdk.updateLead, owner, save("QUALIFIED", {priority: "HIGH"}));
+        await assertOneEvent(id, "NEW", "QUALIFIED");
+        await run(sdk.updateLead, owner, save("QUALIFIED", {priority: "LOW"}));
+        await forbidden(sdk.updateLead, owner, save("WON", {budgetMin: 300, budgetMax: 200}));
+        await assertOneEvent(id, "NEW", "QUALIFIED");
+      });
+    });
+
+    it("UpdateLead writes lead.assigned and lead.unassigned only when the lead editor changes the agent", async () => {
+      const fullName = `Assignment lead ${randomUUID().slice(0, 8)}`;
+      const id = (await run(sdk.createLead, "owner-a", {organizationId: f.orgA, fullName})).lead.id;
+      // The flags the server derives from the current and requested agent (updateLead in leads/server/service.ts).
+      const save = (from, to, extra = {}) => ({organizationId: f.orgA, leadId: id, fullName, status: "NEW", assignedMembershipId: to,
+        recordAssignment: from !== to, notifyAssigned: from !== to && to !== null, notifyUnassigned: from !== to && to === null, ...extra});
+      const assertEvents = async (assigned, unassigned) => {
+        const rows = (await events(id)).filter(event => event.triggerType !== "lead.created");
+        const count = type => rows.filter(event => event.triggerType === type).length;
+        assert.deepEqual({assigned: count("lead.assigned"), unassigned: count("lead.unassigned"), all: rows.length}, {assigned, unassigned, all: assigned + unassigned});
+        assert.ok(rows.every(event => event.targetType === "LEAD" && event.origin === "CRM" && event.status === "PENDING" && event.actorUid === "owner-a"), JSON.stringify(rows));
+      };
+      await run(sdk.updateLead, "owner-a", save(null, null, {priority: "HIGH"}));
+      await assertEvents(0, 0);
+      await run(sdk.updateLead, "owner-a", save(null, f.memberAgentA));
+      await assertEvents(1, 0);
+      await run(sdk.updateLead, "owner-a", save(f.memberAgentA, f.memberAgentA, {priority: "LOW"}));
+      await assertEvents(1, 0);
+      await run(sdk.updateLead, "owner-a", save(f.memberAgentA, f.memberSharedA));
+      await assertEvents(2, 0);
+      await forbidden(sdk.updateLead, "owner-b", save(f.memberSharedA, f.memberAgentA));
+      await forbidden(sdk.updateLead, "agent-a", save(f.memberSharedA, f.memberAgentA));
+      await forbidden(sdk.updateLead, "owner-a", save(f.memberSharedA, f.memberManagerA));
+      await assertEvents(2, 0);
+      await run(sdk.updateLead, "owner-a", save(f.memberSharedA, null));
+      await assertEvents(2, 1);
     });
 
     it("lets every member draft, keeps agents to their own workflows and isolates companies", async () => {
