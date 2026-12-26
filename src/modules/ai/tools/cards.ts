@@ -33,6 +33,8 @@ export interface RecordCard {
   /** Price, starting price or budget, already formatted with its currency. */
   price: string | null;
   link: string;
+  /** Listings only: the property behind it, so the phone app can show its photo. */
+  propertyId?: string;
   fields: RecordCardFields;
 }
 
@@ -64,6 +66,13 @@ function card(kind: RecordCardKind, id: unknown, title: string | null, fields: R
   return {kind, id: safeId, title, subtitle, price: priceText, link: safeLink, fields};
 }
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+/** A listing's card, naming its property when the tool data does. */
+function ofProperty(listing: RecordCard | null, property: Obj): RecordCard | null {
+  const id = str(property.id, 36);
+  return listing && id && UUID.test(id) ? {...listing, propertyId: id} : listing;
+}
+
 function propertyCard(row: Obj) {
   const project = isObj(row.project) ? str(row.project.name, 80) : str(row.project, 80);
   return card("property", row.id, str(row.reference, 80) ?? "Property",
@@ -72,8 +81,8 @@ function propertyCard(row: Obj) {
 
 function listingCard(row: Obj) {
   const property = isObj(row.property) ? row.property : {};
-  return card("listing", row.listingId, str(row.title, 120) ?? str(row.listingReference, 80) ?? "Listing",
-    {beds: beds(property.bedrooms), type: str(property.type, 40), location: place(property.location), project: str(property.project, 80), status: str(row.status, 30)}, price(row.price), row.listingLink);
+  return ofProperty(card("listing", row.listingId, str(row.title, 120) ?? str(row.listingReference, 80) ?? "Listing",
+    {beds: beds(property.bedrooms), type: str(property.type, 40), location: place(property.location), project: str(property.project, 80), status: str(row.status, 30)}, price(row.price), row.listingLink), property);
 }
 
 function projectCard(row: Obj) {
@@ -91,8 +100,8 @@ function leadCard(row: Obj) {
 function matchCard(row: Obj) {
   const listing = isObj(row.listing) ? row.listing : {};
   const property = isObj(row.property) ? row.property : {};
-  return card("listing", listing.id, str(listing.title, 120) ?? str(property.reference, 80) ?? "Listing",
-    {beds: beds(property.bedrooms), type: str(property.type, 40), location: place(property.location), project: str(property.project, 80)}, price(listing.price), listing.link);
+  return ofProperty(card("listing", listing.id, str(listing.title, 120) ?? str(property.reference, 80) ?? "Listing",
+    {beds: beds(property.bedrooms), type: str(property.type, 40), location: place(property.location), project: str(property.project, 80)}, price(listing.price), listing.link), property);
 }
 
 const list = (value: unknown) => Array.isArray(value) ? value.filter(isObj) : [];
@@ -139,6 +148,7 @@ const storedCardSchema = z.object({
   subtitle: text(400),
   price: text(80),
   link: z.string().regex(LINK),
+  propertyId: z.string().regex(UUID).optional(),
   fields: z.object({type: text(40), beds: text(20), location: text(110), project: text(80), developer: text(80), status: text(60)}).partial().default({}),
 });
 

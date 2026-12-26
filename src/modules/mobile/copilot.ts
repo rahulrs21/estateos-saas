@@ -16,6 +16,8 @@ export const recordCardSchema = z.object({
   subtitle: z.string().nullable(),
   price: z.string().nullable(),
   link: z.string(),
+  /** Listings only: the property behind it, for its photo. Older answers do not name it. */
+  propertyId: z.string().optional(),
   fields: z.object({
     type: z.string().nullable().optional(),
     beds: z.string().nullable().optional(),

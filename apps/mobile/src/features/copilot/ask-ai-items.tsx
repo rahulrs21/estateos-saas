@@ -11,6 +11,7 @@ import { Glyph } from "@/components/ui/glyph";
 import { Photo } from "@/components/ui/photo";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
+import { PropertyPhoto } from "@/features/inventory/inventory-parts";
 import { leadRowInitials } from "@/features/leads/leads-model";
 import { cardEdge, useColors, useScheme } from "@/theme";
 import { radius } from "@/theme/tokens";
@@ -72,9 +73,17 @@ export function AnswerCard({ item, onRetry }: { item: CopilotItem; onRetry?: () 
   );
 }
 
-/** Records an answer names: a property row with its photo slot, or a lead with an avatar. Leads and properties open in the app. */
+/** Records an answer names: a property or listing with its photo, a project with its icon, or a lead with an avatar. Leads and properties open in the app. */
 export function RecordCards({ cards }: { cards: CopilotCard[] }) {
   return <View style={styles.cards}>{cards.map(card => <RecordRow key={`${card.kind}:${card.id}`} card={card} />)}</View>;
+}
+
+function RecordPicture({ card }: { card: CopilotCard }) {
+  const colors = useColors();
+  if (card.kind === "lead") return <Monogram initials={leadRowInitials(card.title)} size={48} tone="soft" />;
+  if (card.kind === "project") return <View style={[styles.projectIcon, { backgroundColor: colors.circleFill }]}><Glyph name="building" size={24} color={colors.tint} /></View>;
+  const propertyId = card.kind === "property" ? card.id : card.propertyId;
+  return propertyId ? <PropertyPhoto propertyId={propertyId} width={56} height={56} radius={14} /> : <Photo width={56} height={56} radius={14} />;
 }
 
 function RecordRow({ card }: { card: CopilotCard }) {
@@ -92,7 +101,7 @@ function RecordRow({ card }: { card: CopilotCard }) {
       onPress={() => { if (route) router.push(route); }}
       style={[styles.record, { backgroundColor: colors.inset }]}
     >
-      {card.kind === "lead" ? <Monogram initials={leadRowInitials(card.title)} size={48} tone="soft" /> : <Photo width={56} height={56} radius={14} />}
+      <RecordPicture card={card} />
       <View style={styles.recordText}>
         <Text variant="headline" numberOfLines={1}>{title}</Text>
         {detail ? <Text variant="footnote" color="secondaryLabel" numberOfLines={2}>{detail}</Text> : null}
@@ -115,6 +124,7 @@ const styles = StyleSheet.create({
   cards: { gap: 8 },
   record: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: radius.photoCard, borderCurve: "continuous" },
   arrow: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
+  projectIcon: { width: 56, height: 56, borderRadius: 14, borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
   recordText: { flex: 1, minWidth: 0 },
   failure: { gap: 8, alignItems: "flex-start" },
 });

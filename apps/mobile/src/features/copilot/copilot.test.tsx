@@ -14,6 +14,12 @@ jest.mock("expo-router", () => ({
   router: { navigate: (...args: unknown[]) => mockNavigate(...args), push: (...args: unknown[]) => mockPush(...args) },
 }));
 
+const mockProperty = jest.fn((_company: string, _id: string): { data?: unknown } => ({ data: undefined }));
+const mockFile = jest.fn((path: string | null) => ({ data: path ? { uri: `https://estateos.test${path}` } : undefined }));
+jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "OWNER" } }) }));
+jest.mock("@/api/inbox", () => ({ useFileSource: (path: string | null) => mockFile(path) }));
+jest.mock("@/api/inventory", () => ({ inventoryMediaPath: (id: string) => `/media/${id}`, useProperty: (company: string, id: string) => mockProperty(company, id) }));
+
 const lead = "33333333-3333-4333-8333-333333333333";
 const answer = (overrides: Partial<CopilotItem>): CopilotItem => ({ key: "a", role: "assistant", text: "", cards: [], tools: [], status: "streaming", error: null, ...overrides });
 
@@ -43,6 +49,24 @@ describe("Copilot answers", () => {
       { id: "m2", role: "ASSISTANT", content: "Two today.", cards: [], createdAt: "2026-12-11T06:00:05.000Z" },
     ] });
     expect(items.map(item => [item.role, item.status])).toEqual([["user", "done"], ["assistant", "done"]]);
+  });
+
+  it("show the photo of a property and of a listing's property; others have none", async () => {
+    const home = "44444444-4444-4444-8444-444444444444", flat = "55555555-5555-4555-8555-555555555555";
+    mockProperty.mockImplementation((_company, id) => ({ data: { property: { photoIds: [`cover-${id}`, "second"] } } }));
+    const card = { subtitle: null, price: null, fields: {} };
+    await render(<AskAiItem item={answer({ status: "done", cards: [
+      { ...card, kind: "property", id: home, title: "EST-1", link: `/properties/${home}` },
+      { ...card, kind: "listing", id: lead, title: "Marina Gate", link: `/listings/${lead}`, propertyId: flat },
+      { ...card, kind: "project", id: lead, title: "Creek Vista", link: `/projects/${lead}` },
+    ] })} />);
+    expect(mockFile.mock.calls.map(([path]) => path)).toEqual([`/media/cover-${home}`, `/media/cover-${flat}`]);
+    expect(screen.queryByText("Photo", { includeHiddenElements: true })).toBeNull();
+    // An answer saved before listings named their property keeps the grey slot, and asks for nothing.
+    mockProperty.mockClear();
+    await render(<AskAiItem item={answer({ status: "done", cards: [{ ...card, kind: "listing", id: lead, title: "Marina Gate", link: `/listings/${lead}` }] })} />);
+    expect(mockProperty).not.toHaveBeenCalled();
+    expect(screen.getByText("Photo", { includeHiddenElements: true })).toBeTruthy();
   });
 
   it("show progress, open lead and property cards in the app, and say what was not saved", async () => {

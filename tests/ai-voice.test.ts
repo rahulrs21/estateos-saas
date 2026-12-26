@@ -194,7 +194,7 @@ describe("Record cards", () => {
 
   it("builds listing, property, project and lead cards from presented tool data only", () => {
     const cards = recordCardsFor("searchProperties", {results: [listing(1)]});
-    assert.deepEqual(cards, [{kind: "listing", id: ID(1), title: "Marina Gate 1", subtitle: "2 bed · Apartment · Dubai Marina, Dubai · Marina Gate", price: "AED 1,200,000", link: `/listings/${ID(1)}`,
+    assert.deepEqual(cards, [{kind: "listing", id: ID(1), title: "Marina Gate 1", subtitle: "2 bed · Apartment · Dubai Marina, Dubai · Marina Gate", price: "AED 1,200,000", link: `/listings/${ID(1)}`, propertyId: ID(101),
       fields: {beds: "2 bed", type: "Apartment", location: "Dubai Marina, Dubai", project: "Marina Gate", status: null}}]);
     const property = recordCardsFor("searchProperties", {results: [{id: ID(2), reference: "P-2", link: `/properties/${ID(2)}`, type: "Villa", bedrooms: 0, location: {emirate: "Dubai", community: "JVC"},
       availability: "Available", referencePrice: {display: "AED 900,000"}}]});
@@ -209,6 +209,10 @@ describe("Record cards", () => {
     assert.ok(!JSON.stringify(lead).includes("+971") && !JSON.stringify(lead).includes("@example.com") && !JSON.stringify(lead).includes("private"), "no contact details or notes");
     const match = recordCardsFor("getMatchingPropertiesForLead", {matches: [{property: listing(5).property, listing: {id: ID(5), link: `/listings/${ID(5)}`, title: "JVC 2 bed", price: {display: "AED 80,000"}}}]});
     assert.equal(match[0].link, `/listings/${ID(5)}`);
+    assert.equal(match[0].propertyId, ID(105), "the listing's property, for its photo");
+    assert.deepEqual(parseRecordCards(serializeRecordCards([...cards, ...match])), [...cards, ...match], "saved and read back whole");
+    const {propertyId: _dropped, ...older} = match[0];
+    assert.deepEqual(parseRecordCards(serializeRecordCards([older])), [older], "answers saved before still open");
   });
 
   it("drops records without an internal record link, and tools without records give none", () => {

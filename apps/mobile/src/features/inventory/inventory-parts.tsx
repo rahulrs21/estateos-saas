@@ -4,11 +4,12 @@ import { memo } from "react";
 import { StyleSheet, View, type DimensionValue } from "react-native";
 
 import { useFileSource } from "@/api/inbox";
-import { inventoryMediaPath } from "@/api/inventory";
+import { inventoryMediaPath, useProperty } from "@/api/inventory";
 import { Glyph } from "@/components/ui/glyph";
 import { Photo } from "@/components/ui/photo";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
+import { useActiveCompany } from "@/features/company/active-company";
 import { useLargeText } from "@/lib/text-scale";
 import { cardEdge, useColors, useScheme } from "@/theme";
 import { colors as palette, radius, type ColorToken } from "@/theme/tokens";
@@ -21,6 +22,16 @@ export function InventoryPhoto({ mediaId, width, height, radius: corner, placeho
 }) {
   const source = useFileSource(mediaId ? inventoryMediaPath(mediaId) : null);
   return <Photo source={source.data ?? null} width={width} height={height} radius={corner} placeholder={placeholder} />;
+}
+
+/**
+ * A property's cover where only its ID is known: Best Match and Ask AI name no photo. It comes from
+ * the property's own request, so the property then opens at once. The grey slot without one.
+ */
+export function PropertyPhoto({ propertyId, width, height, radius: corner }: { propertyId: string; width: DimensionValue; height: DimensionValue; radius?: number }) {
+  const { company } = useActiveCompany();
+  const property = useProperty(company.id, propertyId);
+  return <InventoryPhoto mediaId={property.data?.property.photoIds[0] ?? null} width={width} height={height} radius={corner} />;
 }
 
 /** The status as a small tinted pill ("Available" in green, "Reserved" in orange, others grey). */
