@@ -151,6 +151,10 @@ export enum ActivityKind {
   VIDEO_CALL_ENDED = "VIDEO_CALL_ENDED",
   VIDEO_CALL_UPDATED = "VIDEO_CALL_UPDATED",
   VIDEO_CALL_GUEST_DECIDED = "VIDEO_CALL_GUEST_DECIDED",
+  API_KEY_CREATED = "API_KEY_CREATED",
+  API_KEY_REVOKED = "API_KEY_REVOKED",
+  API_LEAD_CAPTURED = "API_LEAD_CAPTURED",
+  WEBHOOK_ENDPOINT_CHANGED = "WEBHOOK_ENDPOINT_CHANGED",
 }
 export enum AdPlatform {
   GOOGLE = "GOOGLE",
@@ -298,6 +302,8 @@ export enum AuditTargetType {
   AI_CALL_SETTINGS = "AI_CALL_SETTINGS",
   AI_CALL_JOB = "AI_CALL_JOB",
   VIDEO_CALL = "VIDEO_CALL",
+  API_KEY = "API_KEY",
+  WEBHOOK_ENDPOINT = "WEBHOOK_ENDPOINT",
 }
 export enum AutomationApprovalStatus {
   PENDING = "PENDING",
@@ -533,6 +539,7 @@ export enum LeadChannel {
   EMAIL = "EMAIL",
   PORTAL = "PORTAL",
   OTHER = "OTHER",
+  API = "API",
 }
 export enum LeadDistributionMode {
   MANUAL = "MANUAL",
@@ -583,6 +590,7 @@ export enum LeadSourceType {
   PORTAL = "PORTAL",
   OTHER = "OTHER",
   META_LEAD_ADS = "META_LEAD_ADS",
+  API = "API",
 }
 export enum LeadStatus {
   NEW = "NEW",
@@ -1082,6 +1090,18 @@ export interface AiUsageRecord_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'AiUsageRecord_Key';
+}
+
+export interface ApiIdempotencyKey_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'ApiIdempotencyKey_Key';
+}
+
+export interface ApiKey_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'ApiKey_Key';
 }
 
 export interface AppendAiExchangeData {
@@ -10933,6 +10953,18 @@ export interface WebPushDevice_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'WebPushDevice_Key';
+}
+
+export interface WebhookDelivery_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'WebhookDelivery_Key';
+}
+
+export interface WebhookEndpoint_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'WebhookEndpoint_Key';
 }
 
 export interface WebsiteMedia_Key {

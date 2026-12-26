@@ -1,0 +1,16 @@
+{
+  "name": "estateos-zapier",
+  "version": "1.0.0",
+  "description": "The EstateOS app for Zapier. It calls the public EstateOS API (docs/PUBLIC_API.md).",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "zapier-platform-core": "19.4.0"
+  }
+}

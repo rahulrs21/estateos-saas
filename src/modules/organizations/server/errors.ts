@@ -44,6 +44,24 @@ export function mapWorkspaceDataError(error: unknown): WorkspaceError {
     if (/\b(?:LISTING_NOT_FOUND|PORTAL_MAPPING_NOT_FOUND)\b/.test(message)) {
       return new WorkspaceError("NOT_FOUND", 404, "This record was not found in your company.");
     }
+    if (message.includes("INTEGRATIONS_FORBIDDEN")) {
+      return new WorkspaceError("PERMISSION_DENIED", 403, "Only company owners and administrators can manage integrations.");
+    }
+    if (message.includes("API_KEY_LIMIT")) {
+      return new WorkspaceError("CONFLICT", 409, "Your company has 20 API keys, the most allowed. Revoke one you no longer use.");
+    }
+    if (message.includes("WEBHOOK_LIMIT")) {
+      return new WorkspaceError("CONFLICT", 409, "Your company has 50 active webhooks, the most allowed. Remove one you no longer use.");
+    }
+    if (/\b(?:API_KEY_NOT_FOUND|WEBHOOK_NOT_FOUND)\b/.test(message)) {
+      return new WorkspaceError("NOT_FOUND", 404, "This record was not found, or it was already removed.");
+    }
+    if (message.includes("WEBHOOK_DELIVERY_NOT_RESENDABLE")) {
+      return new WorkspaceError("CONFLICT", 409, "Only a failed delivery of a webhook that is on can be sent again.");
+    }
+    if (message.includes("API_KEY_UNAVAILABLE")) {
+      return new WorkspaceError("INVALID_API_KEY", 401, "This API key was revoked, has expired or no longer has this permission.");
+    }
     if (message.includes("DEVELOPER_HAS_ACTIVE_PROJECTS")) {
       return new WorkspaceError("CONFLICT", 409, "Archive or move this developer’s active projects before archiving the developer.");
     }

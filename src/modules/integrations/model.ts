@@ -1,0 +1,164 @@
+/*
+ * Integrations: the names, limits and rules shared by the server, the settings screen and the tests
+ * (docs/INTEGRATIONS_PLAN.md, docs/PUBLIC_API.md). Pure, no I/O.
+ */
+
+export const API_SCOPES = ["leads:read", "leads:write", "contacts:read", "inventory:read", "webhooks:manage"] as const;
+export type ApiScope = (typeof API_SCOPES)[number];
+export const API_SCOPE_LABELS: Record<ApiScope, { label: string; description: string }> = {
+  "leads:read": { label: "Read leads", description: "Leads and viewings, with contact details" },
+  "leads:write": { label: "Create leads", description: "Add leads, and notes on leads" },
+  "contacts:read": { label: "Read contacts", description: "Names, email addresses and phone numbers" },
+  "inventory:read": { label: "Read listings", description: "Listings and their properties, without unit numbers or internal notes" },
+  "webhooks:manage": { label: "Subscribe to events", description: "Lets the app receive the events its other permissions allow. Zapier needs it" },
+};
+export const isApiScope = (value: string): value is ApiScope => (API_SCOPES as readonly string[]).includes(value);
+
+/** The events an address can listen for. The first part names the record sent with the event. */
+export const WEBHOOK_EVENTS = [
+  "lead.created", "lead.status_changed", "lead.assigned", "lead.unassigned", "website_form.submitted", "contact.created",
+  "viewing.scheduled", "viewing.completed", "listing.created", "listing.status_changed",
+] as const;
+export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
+export const WEBHOOK_EVENT_LABELS: Record<WebhookEvent, string> = {
+  "lead.created": "New lead", "lead.status_changed": "Lead status changed", "lead.assigned": "Lead assigned", "lead.unassigned": "Lead unassigned",
+  "website_form.submitted": "Website form submitted", "contact.created": "New contact", "viewing.scheduled": "Viewing scheduled",
+  "viewing.completed": "Viewing completed", "listing.created": "New listing", "listing.status_changed": "Listing status changed",
+};
+export const isWebhookEvent = (value: string): value is WebhookEvent => (WEBHOOK_EVENTS as readonly string[]).includes(value);
+
+export type RecordKind = "lead" | "contact" | "viewing" | "listing";
+export function eventRecordKind(event: WebhookEvent): RecordKind {
+  if (event === "website_form.submitted") return "lead";
+  return event.slice(0, event.indexOf(".")) as RecordKind;
+}
+/** Listening to an event gives away its record, so it needs the scope that reads that record. */
+export function eventScope(event: WebhookEvent): ApiScope {
+  const kind = eventRecordKind(event);
+  return kind === "contact" ? "contacts:read" : kind === "listing" ? "inventory:read" : "leads:read";
+}
+/** What Zapier needs: every permission. */
+export const ZAPIER_SCOPES: readonly ApiScope[] = API_SCOPES;
+
+export const MAX_ACTIVE_KEYS = 20;
+export const KEY_EXPIRY_DAYS = [30, 90, 365] as const;
+
+/** Minutes to wait after each failed attempt; after the last one the delivery has failed. */
+export const RETRY_DELAYS_MINUTES = [1, 5, 30, 120, 360, 1440] as const;
+export const MAX_ATTEMPTS = RETRY_DELAYS_MINUTES.length + 1;
+export const FAILING_LIMIT_MS = 3 * 86_400_000;
+
+/** When to try again after the given attempt (1 is the first) failed, or null when it was the last. */
+export function nextAttemptAt(attempt: number, now: number): string | null {
+  const minutes = RETRY_DELAYS_MINUTES[attempt - 1];
+  return minutes === undefined ? null : new Date(now + minutes * 60_000).toISOString();
+}
+
+export type AttemptOutcome = { delivered: true; status: number } | { delivered: false; status: number | null; errorCode: string };
+/** What an address's answer means: any 2xx is a delivery; a redirect is never followed. */
+export function classifyResponse(status: number): AttemptOutcome {
+  if (status >= 200 && status < 300) return { delivered: true, status };
+  if (status >= 300 && status < 400) return { delivered: false, status, errorCode: "REDIRECT" };
+  if (status === 410) return { delivered: false, status, errorCode: "GONE" };
+  return { delivered: false, status, errorCode: `HTTP_${status}` };
+}
+/** Whether an address must be switched off after a failure: it said it is gone, or it has failed for three days. */
+export function switchOffReason(outcome: AttemptOutcome, failingSince: string | null, now: number): "GONE" | "FAILING" | null {
+  if (outcome.delivered) return null;
+  if (outcome.errorCode === "GONE") return "GONE";
+  return failingSince !== null && now - Date.parse(failingSince) >= FAILING_LIMIT_MS ? "FAILING" : null;
+}
+
+export interface DueDelivery { organizationId: string; id: string; endpointId: string; attempts: number }
+/** Due deliveries per address, in order and at most 20 each, so one busy address cannot hold up the others. */
+export function shareOut(rows: DueDelivery[], perEndpoint = 20): DueDelivery[][] {
+  const lanes = new Map<string, DueDelivery[]>();
+  for (const row of rows) {
+    const key = `${row.organizationId}:${row.endpointId}`, lane = lanes.get(key) ?? [];
+    if (lane.length < perEndpoint) lane.push(row);
+    lanes.set(key, lane);
+  }
+  return [...lanes.values()];
+}
+
+export function deliveryErrorLabel(code: string | null | undefined): string {
+  if (!code) return "Unknown error";
+  const http = /^HTTP_(\d{3})$/.exec(code);
+  if (http) return `The address answered with error ${http[1]}`;
+  return ({
+    GONE: "The address says it no longer exists", REDIRECT: "The address redirects elsewhere, which is not followed", TIMEOUT: "The address did not answer within 10 seconds",
+    DNS: "The address could not be found", PRIVATE_ADDRESS: "The address points to a private network, which is not allowed", CONNECTION: "The connection to the address failed",
+    TLS: "The address has no valid security certificate", ENDPOINT_OFF: "The webhook was off", KEY_UNAVAILABLE: "The app's key was revoked or has expired",
+    RECORD_UNAVAILABLE: "The record could no longer be read", SECRET_UNAVAILABLE: "The signing secret could not be read. Remove the webhook and add it again",
+    INTERNAL: "EstateOS could not prepare the message",
+  } as Record<string, string>)[code] ?? "The message could not be delivered";
+}
+export const OFF_REASON_LABELS: Record<string, string> = {
+  MANUAL: "Switched off by an administrator", GONE: "Switched off: the address says it no longer exists",
+  FAILING: "Switched off after 3 days of errors", KEY_REVOKED: "Switched off: the app's key was revoked",
+};
+
+/** One row of Settings → Integrations. Counts and dates only. */
+export type AppState = "CONNECTED" | "ATTENTION" | "NOT_CONNECTED" | "PLANNED";
+export interface IntegrationApp {
+  id: string; name: string; description: string; state: AppState;
+  /** "2 numbers", "1 Page"; null when there is nothing to count. */
+  summary: string | null;
+  lastActivityAt: string | null;
+  /** The screen that manages it; null for a planned app. */
+  href: string | null;
+  note: string | null;
+}
+
+export interface OverviewRows {
+  channels: Array<{ provider: string; connectionStatus: string; lastEventAt?: string | null }>;
+  metaPages: Array<{ status: string; lastLeadAt?: string | null }>;
+  metaAdAccounts: Array<{ status: string; lastSyncedAt?: string | null }>;
+  adPlatformAccounts: Array<{ platform: string; status: string; lastSyncedAt?: string | null }>;
+  callProviders: Array<{ connectionStatus: string; lastWebhookAt?: string | null }>;
+  portals: Array<{ status: string }>;
+  webhooks: Array<{ url: string; status: string; lastDeliveredAt?: string | null }>;
+}
+
+const latest = (values: Array<string | null | undefined>) => values.filter((value): value is string => Boolean(value)).sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
+const count = (total: number, one: string, many: string) => total ? `${total} ${total === 1 ? one : many}` : null;
+const stateOf = (good: number, bad: number): AppState => bad ? "ATTENTION" : good ? "CONNECTED" : "NOT_CONNECTED";
+
+export function isZapierUrl(url: string) {
+  try { return /(^|\.)zapier\.com$/.test(new URL(url).hostname); } catch { return false; }
+}
+
+/** The apps in the order they are shown, each with the state its own records say. */
+export function integrationApps(rows: OverviewRows): IntegrationApp[] {
+  const channel = (providers: string[]) => {
+    const list = rows.channels.filter(row => providers.includes(row.provider));
+    const good = list.filter(row => row.connectionStatus === "VERIFIED").length;
+    const bad = list.filter(row => row.connectionStatus === "ERROR").length;
+    return { good, bad, lastActivityAt: latest(list.map(row => row.lastEventAt)) };
+  };
+  const whatsapp = channel(["WHATSAPP_CLOUD"]), mail = channel(["GMAIL", "MICROSOFT_365"]);
+  const pages = { good: rows.metaPages.filter(row => row.status === "ACTIVE").length, bad: rows.metaPages.filter(row => row.status === "NEEDS_RECONNECT").length };
+  const ads = [...rows.metaAdAccounts, ...rows.adPlatformAccounts];
+  const adsBad = ads.filter(row => row.status === "NEEDS_RECONNECT").length;
+  const phone = { good: rows.callProviders.filter(row => row.connectionStatus === "VERIFIED").length, bad: rows.callProviders.filter(row => row.connectionStatus === "ERROR").length };
+  const zaps = rows.webhooks.filter(row => row.status === "ACTIVE" && isZapierUrl(row.url));
+  return [
+    { id: "zapier", name: "Zapier", description: "Send leads to and from thousands of other apps", state: stateOf(zaps.length, 0), summary: count(zaps.length, "event subscription", "event subscriptions"),
+      lastActivityAt: latest(zaps.map(row => row.lastDeliveredAt)), href: null, note: "Private app. Not yet tested with a live Zapier account." },
+    { id: "whatsapp", name: "WhatsApp Business", description: "Customer messages in the shared inbox, through Meta", state: stateOf(whatsapp.good, whatsapp.bad),
+      summary: count(whatsapp.good + whatsapp.bad, "number", "numbers"), lastActivityAt: whatsapp.lastActivityAt, href: "/inbox/settings", note: null },
+    { id: "email", name: "Gmail and Microsoft 365", description: "Mailboxes in the shared inbox", state: stateOf(mail.good, mail.bad),
+      summary: count(mail.good + mail.bad, "mailbox", "mailboxes"), lastActivityAt: mail.lastActivityAt, href: "/inbox/settings", note: null },
+    { id: "meta-lead-ads", name: "Meta Lead Ads", description: "Leads from Facebook and Instagram forms", state: stateOf(pages.good, pages.bad),
+      summary: count(pages.good + pages.bad, "Page", "Pages"), lastActivityAt: latest(rows.metaPages.map(row => row.lastLeadAt)), href: "/settings/meta-lead-ads", note: null },
+    { id: "ad-accounts", name: "Meta Ads and Google Ads", description: "Campaign spend, for cost per lead", state: stateOf(ads.length - adsBad, adsBad),
+      summary: count(ads.length, "ad account", "ad accounts"), lastActivityAt: latest(ads.map(row => row.lastSyncedAt)), href: "/workspace/marketing/ad-accounts", note: null },
+    { id: "phone", name: "Phone providers", description: "Business calls and AI calling", state: stateOf(phone.good, phone.bad),
+      summary: count(phone.good + phone.bad, "provider", "providers"), lastActivityAt: latest(rows.callProviders.map(row => row.lastWebhookAt)), href: "/communications/settings", note: null },
+    { id: "portals", name: "Property portals", description: "Property Finder, Bayut and Dubizzle",
+      state: stateOf(rows.portals.filter(row => row.status === "CONNECTED").length, rows.portals.filter(row => row.status === "ERROR").length),
+      summary: null, lastActivityAt: null, href: "/settings/property-portals", note: "Listings can be checked for each portal. Publishing is not available yet." },
+    { id: "mailchimp", name: "Mailchimp", description: "Email lists for contacts who agreed to marketing", state: "PLANNED", summary: null, lastActivityAt: null, href: null, note: null },
+    { id: "gupshup", name: "Gupshup WhatsApp", description: "A second WhatsApp provider beside Meta", state: "PLANNED", summary: null, lastActivityAt: null, href: null, note: null },
+  ];
+}

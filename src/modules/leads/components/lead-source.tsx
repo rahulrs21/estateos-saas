@@ -1,4 +1,4 @@
-import { Compass, FileText, Globe, Hand, Mail, Megaphone, MessageCircle, MousePointerClick, type LucideIcon } from "lucide-react";
+import { Compass, FileText, Globe, Hand, Mail, Megaphone, MessageCircle, MousePointerClick, Plug, type LucideIcon } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { LEAD_CHANNEL_LABELS, LEAD_PLATFORM_LABELS, type LeadChannel } from "@/modules/lead-capture/attribution";
@@ -12,7 +12,7 @@ import { formatLeadDate } from "./lead-ui";
 
 export const CHANNEL_ICONS: Record<LeadChannel, LucideIcon> = {
   MANUAL: Hand, WEBSITE_FORM: FileText, LANDING_PAGE: Globe, META_LEAD_AD: Megaphone, WHATSAPP_AD: Megaphone,
-  WHATSAPP: MessageCircle, EMAIL: Mail, PORTAL: Compass, OTHER: MousePointerClick,
+  WHATSAPP: MessageCircle, EMAIL: Mail, PORTAL: Compass, OTHER: MousePointerClick, API: Plug,
 };
 
 /** The channel, and the campaign under it, for a list row or a board card. */

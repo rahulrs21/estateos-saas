@@ -18,10 +18,13 @@ const eslintConfig = defineConfig([
     "dataconnect/.dataconnect/**",
     "src/dataconnect-admin-generated/**",
     "src/dataconnect-admin-generated-messaging/**",
+    "src/dataconnect-admin-generated-integrations/**",
     "src/dataconnect-generated/**",
     "next-env.d.ts",
     // The Expo app has its own ESLint config and dependencies (npm run mobile:lint).
     "apps/**",
+    // The Zapier app: CommonJS with its own dependencies and tests (integrations/zapier/README.md).
+    "integrations/zapier/**",
     // Copied from node_modules by scripts/copy-video-effects.mjs
     "public/video-effects/**",
   ]),

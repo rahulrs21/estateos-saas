@@ -42,25 +42,27 @@ All state is in PostgreSQL, with leases, idempotent steps and dead letters. No C
 
 ## Connectors
 
-A hosted SQL Connect connector may hold at most **800 KB** of operation source. EstateOS's operations reached 877 KB, so they are split into two connectors in the same service:
+A hosted SQL Connect connector may hold at most **800 KB** of operation source. EstateOS's operations are larger than that, so they are split into three connectors in the same service:
 
 | Connector | Folder | Holds | Generated SDK |
 | --- | --- | --- | --- |
 | `example` | `dataconnect/connector/` | CRM, inventory, AI, websites, automations, portals, rate limits | `@dataconnect/admin-generated` |
 | `messaging` | `dataconnect/connector-messaging/` | inbox, WhatsApp, email, calls and meetings | `@dataconnect/admin-generated-messaging` |
+| `integrations` | `dataconnect/connector-integrations/` | API keys, the public API, outgoing webhooks | `@dataconnect/admin-generated-integrations` |
 
 **How the app uses them:**
 - **One handle.** The server uses a single handle (`sqlConnectHandle()` in `src/lib/firebase/sql-connect-handle.ts`). It runs each operation on the connector that holds it, by operation name (`src/lib/firebase/connector-routing.mjs`).
 - **Rules unchanged.** Every operation keeps its own `@auth` rules and impersonation.
 - **Which SDK.** Inbox and communications code uses the messaging SDK (`src/modules/communications/server/data.ts`). The few calls that cross over import from the other package.
-- **Two internal apps.** firebase-admin keeps one handle per app and service, so the messaging connector uses a second internal admin app with the same credentials.
+- **One internal app each.** firebase-admin keeps one handle per app and service, so the messaging and integrations connectors use their own internal admin apps with the same credentials.
+- **Deploy order.** Deploy the schema and all connectors before the app version that uses them. The `integrations` connector is **not deployed yet** (Phase 8).
 
 `tests/connector-routing.test.mjs` checks three things:
 - each connector stays under 720 KB, so split again before reaching the limit;
 - the generated SDKs match the folders;
-- no operation is in both connectors.
+- no operation is in two connectors.
 
-When a new module adds many operations, add a third connector in the same way.
+When a new module adds many operations, add another connector in the same way.
 
 ## Sample data
 

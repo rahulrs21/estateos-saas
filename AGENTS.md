@@ -73,12 +73,17 @@ Avoid unnecessary animations.
 12. Never access or expose production secrets.
 
 ## Current Priority
-Phase 7: channels, lead capture and marketing.
+Phase 8: integrations with outside apps.
+Plan, order and rules: docs/INTEGRATIONS_PLAN.md.
 Staging is live (estateos-staging on App Hosting).
-Next, in order: 7D lead capture from ads (Meta Lead Ads first),
-7E lead source attribution, 7F campaigns, 7G WhatsApp media.
-Alongside: a polished, interactive UI for settings, leads and
-the lead detail page.
+8A (API keys, Settings → Integrations), 8B (public API and
+signed webhooks) and 8C (Zapier app) are done in code, not
+deployed; the Zapier app is not tested with a live account.
+Next, in order: 8D Mailchimp, 8E Gupshup WhatsApp. MCP is
+parked: do not build it until the owner asks.
+Phase 7 (lead ads, attribution, campaigns, WhatsApp media) is
+live on staging; 7H lead results to Meta is on branch
+feature/meta-conversions.
 
 Mobile app (in progress): an Expo React Native app in
 `apps/mobile`, sharing pure code through `packages/shared`.

@@ -89,6 +89,8 @@ export const AuditTargetType = {
   AI_CALL_SETTINGS: "AI_CALL_SETTINGS",
   AI_CALL_JOB: "AI_CALL_JOB",
   VIDEO_CALL: "VIDEO_CALL",
+  API_KEY: "API_KEY",
+  WEBHOOK_ENDPOINT: "WEBHOOK_ENDPOINT",
 }
 
 export const CallConsentStatus = {

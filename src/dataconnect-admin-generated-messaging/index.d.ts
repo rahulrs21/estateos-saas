@@ -94,6 +94,8 @@ export enum AuditTargetType {
   AI_CALL_SETTINGS = "AI_CALL_SETTINGS",
   AI_CALL_JOB = "AI_CALL_JOB",
   VIDEO_CALL = "VIDEO_CALL",
+  API_KEY = "API_KEY",
+  WEBHOOK_ENDPOINT = "WEBHOOK_ENDPOINT",
 }
 export enum CallConsentStatus {
   NOTICE_GIVEN = "NOTICE_GIVEN",
@@ -742,6 +744,18 @@ export interface AiUsageRecord_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'AiUsageRecord_Key';
+}
+
+export interface ApiIdempotencyKey_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'ApiIdempotencyKey_Key';
+}
+
+export interface ApiKey_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'ApiKey_Key';
 }
 
 export interface AppendInboxMessageData {
@@ -6428,6 +6442,18 @@ export interface WebPushDevicesForMembersData {
 export interface WebPushDevicesForMembersVariables {
   organizationId: UUIDString;
   membershipIds: UUIDString[];
+}
+
+export interface WebhookDelivery_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'WebhookDelivery_Key';
+}
+
+export interface WebhookEndpoint_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'WebhookEndpoint_Key';
 }
 
 export interface WebsiteMedia_Key {

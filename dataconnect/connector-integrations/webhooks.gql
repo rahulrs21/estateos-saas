@@ -1,0 +1,134 @@
+# Phase 8B: outgoing webhooks (docs/PUBLIC_API.md#webhooks). Server only (NO_ACCESS). Changes a member starts re-check
+# that the actor is an active OWNER or ADMIN. The worker's operations name no member; they only touch rows of the
+# endpoint's own company.
+
+# At most 50 addresses that are on per company. $apiKeyId is set when an app subscribes through the API.
+mutation CreateWebhookEndpoint($organizationId: UUID!, $id: UUID!, $actorUid: String!, $apiKeyId: UUID, $name: String!, $url: String!, $events: [String!]!, $secretCiphertext: String!, $secretKeyId: String!, $host: String!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}})
+      @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "INTEGRATIONS_FORBIDDEN") {role}
+    key: apiKey(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $apiKeyId}, revokedAt: {isNull: true}}})
+      @check(expr: "!has(vars.apiKeyId) || vars.apiKeyId == null || this != null", message: "API_KEY_UNAVAILABLE") {id}
+    active: webhookEndpoints(where: {organizationId: {eq: $organizationId}, status: {eq: ACTIVE}}, limit: 50) @check(expr: "this.size() < 50", message: "WEBHOOK_LIMIT") {id}
+  }
+  webhookEndpoint_insert(data: {organizationId: $organizationId, id: $id, name: $name, url: $url, events: $events, apiKeyId: $apiKeyId, secretCiphertext: $secretCiphertext, secretKeyId: $secretKeyId, createdByUid: $actorUid})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: WEBHOOK_ENDPOINT_CHANGED, targetType: WEBHOOK_ENDPOINT, targetId: $id, metadata_expr: "{'change': 'ADDED', 'host': vars.host, 'events': vars.events}"})
+}
+
+# Switches an address on or off. Switching it on sends only events from now on; the member who does it becomes the one
+# it acts for. One made by an app with a revoked key cannot be switched on again.
+mutation SetWebhookEndpointStatus($organizationId: UUID!, $id: UUID!, $actorUid: String!, $status: WebhookEndpointStatus!, $turnOn: Boolean!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}})
+      @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "INTEGRATIONS_FORBIDDEN") {role}
+    endpoint: webhookEndpoint(key: {organizationId: $organizationId, id: $id})
+      @check(expr: "this != null && (!vars.turnOn || this.apiKey == null || this.apiKey.revokedAt == null)", message: "WEBHOOK_NOT_FOUND") {id apiKey {revokedAt}}
+    active: webhookEndpoints(where: {organizationId: {eq: $organizationId}, status: {eq: ACTIVE}}, limit: 50) @check(expr: "!vars.turnOn || this.size() < 50", message: "WEBHOOK_LIMIT") {id}
+  }
+  on: webhookEndpoint_update(key: {organizationId: $organizationId, id: $id}, data: {status: $status, offReason: null, activatedAt_expr: "request.time", failingSince: null, lastErrorCode: null, createdByUid: $actorUid, updatedAt_expr: "request.time"}) @include(if: $turnOn)
+  off: webhookEndpoint_update(key: {organizationId: $organizationId, id: $id}, data: {status: $status, offReason: "MANUAL", updatedAt_expr: "request.time"}) @skip(if: $turnOn)
+  # What was still waiting is not sent later.
+  waiting: webhookDelivery_updateMany(where: {organizationId: {eq: $organizationId}, endpointId: {eq: $id}, status: {eq: PENDING}}, data: {status: FAILED, errorCode: "ENDPOINT_OFF"}) @skip(if: $turnOn)
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: WEBHOOK_ENDPOINT_CHANGED, targetType: WEBHOOK_ENDPOINT, targetId: $id, metadata_expr: "{'change': vars.turnOn ? 'ON' : 'OFF'}"})
+}
+
+# Removes an address and its delivery history. An app may remove only the ones made with its own key.
+mutation DeleteWebhookEndpoint($organizationId: UUID!, $id: UUID!, $actorUid: String!, $apiKeyId: UUID) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}})
+      @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "INTEGRATIONS_FORBIDDEN") {role}
+    endpoint: webhookEndpoint(key: {organizationId: $organizationId, id: $id})
+      @check(expr: "this != null && (!has(vars.apiKeyId) || vars.apiKeyId == null || this.apiKeyId == vars.apiKeyId)", message: "WEBHOOK_NOT_FOUND") {apiKeyId}
+  }
+  webhookEndpoint_delete(key: {organizationId: $organizationId, id: $id})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: WEBHOOK_ENDPOINT_CHANGED, targetType: WEBHOOK_ENDPOINT, targetId: $id, metadata_expr: "{'change': 'REMOVED'}"})
+}
+
+query WebhookDeliveries($organizationId: UUID!, $endpointId: UUID!, $actorUid: String!) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}})
+    @check(expr: "this != null", message: "INTEGRATIONS_FORBIDDEN") {role}
+  endpoint: webhookEndpoint(key: {organizationId: $organizationId, id: $endpointId}) @check(expr: "this != null", message: "WEBHOOK_NOT_FOUND") {id}
+  deliveries: webhookDeliveries(where: {organizationId: {eq: $organizationId}, endpointId: {eq: $endpointId}}, orderBy: [{createdAt: DESC}], limit: 30) {id eventType eventAt status attempts nextAttemptAt responseStatus errorCode deliveredAt}
+}
+
+# Sends a failed delivery again, starting its attempts over.
+mutation ResendWebhookDelivery($organizationId: UUID!, $id: UUID!, $actorUid: String!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}})
+      @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "INTEGRATIONS_FORBIDDEN") {role}
+    delivery: webhookDelivery(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: FAILED}, endpoint: {status: {eq: ACTIVE}}}}) @check(expr: "this != null", message: "WEBHOOK_DELIVERY_NOT_RESENDABLE") {endpointId}
+  }
+  webhookDelivery_update(key: {organizationId: $organizationId, id: $id}, data: {status: PENDING, attempts: 0, nextAttemptAt_expr: "request.time", errorCode: null, responseStatus: null})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: WEBHOOK_ENDPOINT_CHANGED, targetType: WEBHOOK_ENDPOINT, targetId_expr: "response.before.delivery.endpointId", metadata_expr: "{'change': 'RESENT', 'deliveryId': vars.id}"})
+}
+
+# ---------------------------------------------------------------- The worker
+
+# Copies new outbox events to every address that listens for them: only events from after the address was switched on
+# and at most a day old, only while the member it acts for is an active OWNER or ADMIN and its key (if any) is valid.
+# One row per address and event (unique), so running it twice, or twice at once, adds nothing.
+mutation QueueWebhookDeliveries($limit: Int!) @auth(level: NO_ACCESS) {
+  queued: _execute(sql: """
+   INSERT INTO webhook_delivery (organization_id, id, endpoint_id, event_id, event_type, target_id, payload, event_at, status, attempts, next_attempt_at, created_at)
+   SELECT e.organization_id, gen_random_uuid(), w.id, e.id, e.trigger_type, e.target_id, e.payload, e.created_at, 'PENDING', 0, now(), now()
+   FROM webhook_endpoint w
+   JOIN automation_event e ON e.organization_id = w.organization_id AND e.trigger_type = ANY(w.events) AND e.created_at >= w.activated_at AND e.created_at > now() - interval '24 hours'
+   LEFT JOIN api_key k ON k.organization_id = w.organization_id AND k.id = w.api_key_id
+   WHERE w.status = 'ACTIVE' AND (w.api_key_id IS NULL OR (k.revoked_at IS NULL AND (k.expires_at IS NULL OR k.expires_at > now())))
+    AND EXISTS (SELECT 1 FROM membership m WHERE m.organization_id = w.organization_id AND m.user_profile_uid = w.created_by_uid AND m.status = 'ACTIVE' AND m.role IN ('OWNER', 'ADMIN'))
+    AND NOT EXISTS (SELECT 1 FROM webhook_delivery d WHERE d.organization_id = w.organization_id AND d.endpoint_id = w.id AND d.event_id = e.id)
+   ORDER BY e.created_at ASC LIMIT $1
+   ON CONFLICT DO NOTHING
+  """, params: [$limit])
+}
+
+# Deliveries whose time has come, and ones whose sender stopped half way.
+query DueWebhookDeliveries($now: Timestamp!, $limit: Int!) @auth(level: NO_ACCESS) {
+  deliveries: webhookDeliveries(where: {_and: [{endpoint: {status: {eq: ACTIVE}}}, {_or: [{status: {eq: PENDING}, nextAttemptAt: {le: $now}}, {status: {eq: SENDING}, leaseUntil: {lt: $now}}]}]}, orderBy: [{nextAttemptAt: ASC}], limit: $limit) {
+    organizationId id endpointId attempts
+  }
+}
+
+# Takes a delivery for this worker (compare-and-set on its attempts). Null when another worker has it.
+mutation ClaimWebhookDelivery($organizationId: UUID!, $id: UUID!, $expectedAttempts: Int!, $now: Timestamp!, $leaseUntil: Timestamp!) @auth(level: NO_ACCESS) {
+  claimed: webhookDelivery_update(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}, attempts: {eq: $expectedAttempts}}, {_or: [{status: {eq: PENDING}, nextAttemptAt: {le: $now}}, {status: {eq: SENDING}, leaseUntil: {lt: $now}}]}]}},
+    data: {status: SENDING, attempts_update: {inc: 1}, leaseUntil: $leaseUntil})
+}
+
+query WebhookDeliveryContext($organizationId: UUID!, $id: UUID!) @auth(level: NO_ACCESS) {
+  delivery: webhookDelivery(key: {organizationId: $organizationId, id: $id}) {
+    id eventId eventType targetId payload eventAt status attempts
+    endpoint {id url status secretCiphertext secretKeyId createdByUid failingSince apiKey {revokedAt expiresAt}}
+  }
+}
+
+# The result of an attempt, written only while the delivery is still this worker's attempt.
+mutation FinishWebhookDelivery($organizationId: UUID!, $id: UUID!, $attempt: Int!, $status: WebhookDeliveryStatus!, $responseStatus: Int, $errorCode: String, $nextAttemptAt: Timestamp!, $deliveredAt: Timestamp) @auth(level: NO_ACCESS) {
+  finished: webhookDelivery_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, attempts: {eq: $attempt}, status: {eq: SENDING}}},
+    data: {status: $status, responseStatus: $responseStatus, errorCode: $errorCode, nextAttemptAt: $nextAttemptAt, leaseUntil: null, deliveredAt: $deliveredAt})
+}
+
+mutation MarkWebhookEndpointDelivered($organizationId: UUID!, $id: UUID!) @auth(level: NO_ACCESS) {
+  webhookEndpoint_update(key: {organizationId: $organizationId, id: $id}, data: {lastDeliveredAt_expr: "request.time", failingSince: null, lastErrorCode: null})
+}
+mutation MarkWebhookEndpointFailing($organizationId: UUID!, $id: UUID!, $failingSince: Timestamp!, $errorCode: String!) @auth(level: NO_ACCESS) {
+  webhookEndpoint_update(key: {organizationId: $organizationId, id: $id}, data: {failingSince: $failingSince, lastErrorCode: $errorCode})
+}
+
+# The worker switches an address off (it answered 410, or failed for 3 days) and tells the administrators.
+mutation SwitchOffWebhookEndpoint($organizationId: UUID!, $id: UUID!, $reason: String!, $errorCode: String!, $title: String!, $body: String!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    endpoint: webhookEndpoint(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "WEBHOOK_NOT_FOUND") {createdByUid}
+  }
+  webhookEndpoint_update(key: {organizationId: $organizationId, id: $id}, data: {status: OFF, offReason: $reason, lastErrorCode: $errorCode, updatedAt_expr: "request.time"})
+  waiting: webhookDelivery_updateMany(where: {organizationId: {eq: $organizationId}, endpointId: {eq: $id}, status: {eq: PENDING}}, data: {status: FAILED, errorCode: "ENDPOINT_OFF"})
+  inAppNotification_insert(data: {organizationId: $organizationId, audience: ADMIN, type: AUTOMATION, title: $title, body: $body, actorUid_expr: "response.before.endpoint.createdByUid"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "response.before.endpoint.createdByUid", action: WEBHOOK_ENDPOINT_CHANGED, targetType: WEBHOOK_ENDPOINT, targetId: $id, metadata_expr: "{'change': 'SWITCHED_OFF', 'reason': vars.reason}"})
+}
+
+# Delivery history is kept 30 days (longer than the one-day window above, so an event is never queued twice), and
+# remembered request keys 2 days.
+mutation PurgeIntegrationHistory($deliveriesBefore: Timestamp!, $requestsBefore: Timestamp!) @auth(level: NO_ACCESS) {
+  deliveries: webhookDelivery_deleteMany(where: {createdAt: {lt: $deliveriesBefore}})
+  requests: apiIdempotencyKey_deleteMany(where: {createdAt: {lt: $requestsBefore}})
+}

@@ -48,9 +48,11 @@ function resetSandbox() {
   cpSync(join(root, "dataconnect", "schema"), join(sandbox, "dataconnect-src", "schema"), { recursive: true });
   cpSync(join(root, "dataconnect", "connector"), join(sandbox, "dataconnect-src", "connector"), { recursive: true });
   cpSync(join(root, "dataconnect", "connector-messaging"), join(sandbox, "dataconnect-src", "connector-messaging"), { recursive: true });
+  cpSync(join(root, "dataconnect", "connector-integrations"), join(sandbox, "dataconnect-src", "connector-integrations"), { recursive: true });
   copyFileSync(join(root, "dataconnect", "dataconnect.yaml"), join(sandbox, "dataconnect-src", "dataconnect.yaml"));
   writeFileSync(join(sandbox, "dataconnect-src", "connector", "connector.yaml"), "connectorId: example\n");
   writeFileSync(join(sandbox, "dataconnect-src", "connector-messaging", "connector.yaml"), "connectorId: messaging\n");
+  writeFileSync(join(sandbox, "dataconnect-src", "connector-integrations", "connector.yaml"), "connectorId: integrations\n");
   copyFileSync(join(root, "storage.rules"), join(sandbox, "storage.rules"));
   writeFileSync(configPath, JSON.stringify({
     dataconnect: { source: "dataconnect-src" }, storage: { rules: "storage.rules" },
@@ -110,14 +112,16 @@ function dataConnect() {
   process.env.DATA_CONNECT_EMULATOR_HOST = `127.0.0.1:${ports.dataconnect}`;
   process.env.FIREBASE_STORAGE_EMULATOR_HOST = storageHost;
   const app = initializeApp({ projectId }, `persistence-${Date.now()}`);
-  // The "messaging" connector needs its own app (firebase-admin keeps one handle per app and service).
+  // Each other connector needs its own app (firebase-admin keeps one handle per app and service).
   const messagingApp = initializeApp({ projectId }, `${app.name}-messaging`);
-  return { app, dc: routedLocalHandle(app, messagingApp) };
+  const integrationsApp = initializeApp({ projectId }, `${app.name}-integrations`);
+  return { app, dc: routedLocalHandle(app, messagingApp, integrationsApp) };
 }
 /** Closes both apps of a dataConnect() handle. */
 async function release(app) {
   await deleteApp(app);
   try { await deleteApp(getApp(`${app.name}-messaging`)); } catch { /* already closed */ }
+  try { await deleteApp(getApp(`${app.name}-integrations`)); } catch { /* already closed */ }
 }
 const as = uid => ({ impersonate: { authClaims: { sub: uid, email: `${uid}@example.test`, email_verified: true, firebase: { sign_in_provider: "password" } } } });
 const owner = "persistence-owner";

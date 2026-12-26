@@ -1,0 +1,97 @@
+# Phase 8: integrations (docs/INTEGRATIONS_PLAN.md, docs/PUBLIC_API.md). Additive.
+# API keys, outgoing webhooks and the deduplication of API requests. No plaintext secret is ever stored: a key is kept
+# as its SHA-256 hash, a webhook's signing secret encrypted (src/modules/inbox/vault.ts).
+
+enum WebhookEndpointStatus { ACTIVE OFF }
+enum WebhookDeliveryStatus { PENDING SENDING DELIVERED FAILED }
+
+# A key acts as the member who created it: it stops working when they are suspended or no longer OWNER or ADMIN.
+type ApiKey @table(key: ["organization", "id"])
+  @unique(fields: ["keyHash"])
+  @index(fields: ["organizationId", "createdAt"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  name: String! @col(dataType: "varchar(60)")
+  # The first characters of the key, to recognise it in a list.
+  prefix: String! @col(dataType: "varchar(16)")
+  keyHash: String! @col(dataType: "varchar(64)")
+  scopes: [String!]!
+  expiresAt: Timestamp
+  lastUsedAt: Timestamp
+  revokedAt: Timestamp
+  revokedBy: UserProfile
+  createdBy: UserProfile!
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# An address that receives signed copies of the company's CRM events.
+type WebhookEndpoint @table(key: ["organization", "id"])
+  @index(fields: ["organizationId", "status"])
+  @index(fields: ["organizationId", "apiKeyId"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  name: String! @col(dataType: "varchar(80)")
+  url: String! @col(dataType: "varchar(2000)")
+  events: [String!]!
+  # Set when an app subscribed through the API (Zapier); null when added in settings.
+  apiKeyId: UUID
+  apiKey: ApiKey @ref(fields: ["organizationId", "apiKeyId"], references: ["organizationId", "id"], constraintName: "webhook_endpoint_api_key_fkey")
+  status: WebhookEndpointStatus! @default(value: ACTIVE)
+  # Why it is off: MANUAL, GONE (the address answered 410), FAILING (3 days of errors) or KEY_REVOKED.
+  offReason: String @col(dataType: "varchar(20)")
+  secretCiphertext: String! @col(dataType: "varchar(512)")
+  secretKeyId: String! @col(dataType: "varchar(16)")
+  # Only events from this moment on are sent (set again when it is switched back on).
+  activatedAt: Timestamp! @default(expr: "request.time")
+  lastDeliveredAt: Timestamp
+  failingSince: Timestamp
+  lastErrorCode: String @col(dataType: "varchar(64)")
+  createdBy: UserProfile!
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# One event for one endpoint. The record itself is read when it is sent, so no customer data is copied here.
+type WebhookDelivery @table(key: ["organization", "id"])
+  @unique(fields: ["organizationId", "endpointId", "eventId"])
+  @index(fields: ["status", "nextAttemptAt"])
+  @index(fields: ["organizationId", "endpointId", "createdAt"], order: [ASC, ASC, DESC])
+  @index(fields: ["createdAt"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  endpointId: UUID!
+  endpoint: WebhookEndpoint! @ref(fields: ["organizationId", "endpointId"], references: ["organizationId", "id"], constraintName: "webhook_delivery_endpoint_fkey")
+  # AutomationEvent.id (no reference: events may be removed first).
+  eventId: UUID!
+  eventType: String! @col(dataType: "varchar(60)")
+  targetId: UUID
+  # The event's small facts (for example the previous status), never contact details.
+  payload: Any
+  eventAt: Timestamp!
+  status: WebhookDeliveryStatus! @default(value: PENDING)
+  attempts: Int! @default(value: 0)
+  nextAttemptAt: Timestamp! @default(expr: "request.time")
+  leaseUntil: Timestamp
+  responseStatus: Int
+  errorCode: String @col(dataType: "varchar(64)")
+  deliveredAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# Remembers an Idempotency-Key, so a repeated "create lead" request returns the first lead.
+type ApiIdempotencyKey @table(key: ["organization", "id"])
+  @unique(fields: ["organizationId", "apiKeyId", "keyHash"])
+  @index(fields: ["createdAt"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  apiKeyId: UUID!
+  apiKey: ApiKey! @ref(fields: ["organizationId", "apiKeyId"], references: ["organizationId", "id"], constraintName: "api_idempotency_key_api_key_fkey")
+  keyHash: String! @col(dataType: "varchar(64)")
+  requestHash: String! @col(dataType: "varchar(64)")
+  leadId: UUID!
+  createdAt: Timestamp! @default(expr: "request.time")
+}

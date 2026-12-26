@@ -2,7 +2,9 @@
 
 Connecting outside apps to EstateOS: Zapier, then Mailchimp and Gupshup WhatsApp. AI assistants through MCP are described here but parked.
 
-**Status:** plan written 2026-12-26. Provider facts were read from official documentation on that date ([sources](#sources)). Anything the documentation did not state is marked **to confirm**.
+**Status:** 8A, 8B and 8C are built and tested locally (2026-12-26). They are not deployed, and the Zapier app has not been tried with a live Zapier account. Next is 8D. How it works: [PUBLIC_API.md](PUBLIC_API.md) and the [Zapier app](../integrations/zapier/README.md).
+
+Plan written 2026-12-26. Provider facts were read from official documentation on that date ([sources](#sources)). Anything the documentation did not state is marked **to confirm**.
 
 ## What we build on
 
@@ -87,6 +89,8 @@ Connecting outside apps to EstateOS: Zapier, then Mailchimp and Gupshup WhatsApp
 - Header `EstateOS-Signature: t=<time>,v1=<HMAC-SHA256 of "time.body">`, with a secret per endpoint, shown once and stored encrypted.
 - The worker runs every minute, so an event normally leaves within about a minute.
 
+**As built:** `POST /webhooks` also needs the permission that reads the event's record, so a key cannot receive data it may not read. Rate limits are per key and per company; only refused keys are counted per IP address, because Zapier calls for all its customers from shared addresses.
+
 **Protection against misuse of webhook addresses (SSRF):** https on port 443 only, no user name in the address, every resolved IP must be public, the request goes to the IP that was checked, no redirects, 10-second limit, response body ignored.
 
 ## 8C: Zapier
@@ -111,6 +115,8 @@ Connecting outside apps to EstateOS: Zapier, then Mailchimp and Gupshup WhatsApp
 | Triggers | Actions | Searches |
 | --- | --- | --- |
 | New lead, lead status changed, lead assigned, new contact, viewing scheduled or completed, listing status changed | Create lead, add a note to a lead | Find a lead by email or phone |
+
+**As built:** the actions above, plus "find or create lead". Create lead has an optional **Unique ID** field, which stops a repeated Zap from adding the same lead twice.
 
 Staging is not a public launch, so the public listing waits for production.
 
