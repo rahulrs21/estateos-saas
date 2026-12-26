@@ -70,6 +70,8 @@ function Call({ call, companyId }: { call: MobileVideoCallDetail; companyId: str
   const inIt = activeId === call.id;
   const client = call.client ? videoClient(call.client.href) : null;
   const guests = call.guests.filter(guest => guest.joinedAt);
+  // While the server answers, the switches show what was tapped.
+  const link = action.isPending && action.variables?.type === "link" ? action.variables : call;
 
   const act = (input: VideoCallAction, done: string) => action.mutate(input, {
     onSuccess: () => toast(done),
@@ -100,7 +102,7 @@ function Call({ call, companyId }: { call: MobileVideoCallDetail; companyId: str
           ])} />
         ) : null}
         {call.canManage && call.status === "SCHEDULED" ? (
-          <CardRow title="Cancel call" tone="destructive" onPress={() => ask("Cancel this video call?", "It cannot be undone, and the client link stops working. The client is not told, so let them know yourself.", [
+          <CardRow title="Cancel call" tone="destructive" onPress={() => ask("Cancel this video call?", call.link ? "It cannot be undone, and the client link stops working. The client is not told, so let them know yourself." : "It cannot be undone. Those invited see it as cancelled in EstateOS.", [
             { text: "Keep Call", style: "cancel" },
             { text: "Cancel Call", style: "destructive", onPress: () => act({ type: "cancel" }, "Call cancelled") },
           ])} />
@@ -113,8 +115,8 @@ function Call({ call, companyId }: { call: MobileVideoCallDetail; companyId: str
           {call.link ? <TintedButton title="Share Link" size="inline" onPress={() => shareLink(call)} accessibilityHint="Sends the invitation from an app you choose" /> : null}
           {call.canManage ? (
             <>
-              <SwitchRow title="Allow guests with the link" value={call.guestAccess} disabled={action.isPending} onValueChange={guestAccess => act({ type: "link", guestAccess, waitingRoom: call.waitingRoom }, guestAccess ? "Guests can join with the link" : "The link is off")} />
-              <SwitchRow title="Guests wait until you let them in" value={call.waitingRoom} disabled={action.isPending || !call.guestAccess} onValueChange={waitingRoom => act({ type: "link", guestAccess: call.guestAccess, waitingRoom }, waitingRoom ? "Guests wait to be let in" : "Guests join straight away")} />
+              <SwitchRow title="Allow guests with the link" value={link.guestAccess} disabled={action.isPending} onValueChange={guestAccess => act({ type: "link", guestAccess, waitingRoom: call.waitingRoom }, guestAccess ? "Guests can join with the link" : "The link is off")} />
+              <SwitchRow title="Guests wait until you let them in" value={link.waitingRoom} disabled={action.isPending || !call.guestAccess} onValueChange={waitingRoom => act({ type: "link", guestAccess: call.guestAccess, waitingRoom }, waitingRoom ? "Guests wait to be let in" : "Guests join straight away")} />
               {call.guestAccess ? (
                 <CardRow title="Replace the link" tone="tint" onPress={() => ask("Replace the link?", "The current link stops working for everyone who has it. People already in the call stay.", [
                   { text: "Keep Link", style: "cancel" },

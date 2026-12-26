@@ -17,7 +17,7 @@ export function MeetingsCard({ list, subject, name, canSchedule, now }: { list: 
   const page = list.data?.pages[0];
   if (!page) {
     return list.isError ? (
-      <RichCard title="Meetings" symbol="video">
+      <RichCard title="Meetings" symbol="calendar">
         <ListRow title="Try Again" subtitle="The meetings did not load." subtitleVariant="footnote" titleColor="tint" accessory="none" onPress={() => { void list.refetch(); }} />
       </RichCard>
     ) : null;
@@ -25,7 +25,7 @@ export function MeetingsCard({ list, subject, name, canSchedule, now }: { list: 
   const meetings = meetingsForCard(page.meetings, now);
   const params = { kind: subject.kind, id: subject.id, name };
   return (
-    <RichCard title="Meetings" symbol="video">
+    <RichCard title="Meetings" symbol="calendar">
       {meetings.slice(0, MEETINGS_SHOWN).map(meeting => <MeetingRow key={meeting.id} meeting={meeting} now={now} plain />)}
       {meetings.length ? null : <Text variant="subhead" color="secondaryLabel">No meetings yet</Text>}
       {meetings.length > MEETINGS_SHOWN ? <TintedButton title="See All Meetings" size="inline" onPress={() => router.push({ pathname: "/meetings", params })} /> : null}

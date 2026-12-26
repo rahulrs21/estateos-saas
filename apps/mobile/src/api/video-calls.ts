@@ -138,11 +138,15 @@ export function videoCallActionRequest(callId: string, action: VideoCallAction):
 /** Everything else a member does with a call. Quiet while talking: only what is saved for later vibrates. */
 export function useVideoCallAction(companyId: string, callId: string) {
   const { api } = useSession();
+  const queryClient = useQueryClient();
   const refresh = useRefreshVideo(companyId);
   return useMutation({
-    mutationFn: (action: VideoCallAction) => {
+    mutationFn: async (action: VideoCallAction) => {
       const request = videoCallActionRequest(callId, action);
-      return api.request(request.path, { method: "POST", body: request.body, schema: z.unknown(), organizationId: companyId });
+      const options = { method: "POST", body: request.body, organizationId: companyId } as const;
+      if (action.type !== "link") return void await api.request(request.path, { ...options, schema: z.unknown() });
+      // Answers with the changed call: shown at once, so the switches never jump back while the page loads again.
+      queryClient.setQueryData(videoKeys.detail(companyId, callId), await api.request(request.path, { ...options, schema: mobileVideoCallDetailSchema }));
     },
     onSettled: refresh,
   });

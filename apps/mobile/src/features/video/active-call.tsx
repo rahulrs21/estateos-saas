@@ -158,8 +158,10 @@ function CallStage({ library, room, staff, onMinimise }: { library: VideoLibrary
     <VideoTile key={item.key} tile={item} library={library} rear={room.rear} hand={room.hands.includes(item.person.identity)} pinned={pinned === item.key} compact={compact} onPin={tiles.length > 1 ? () => setPinned(pinned === item.key ? null : item.key) : undefined} />
   );
 
+  // The keyboard view sets its own bottom padding, so room for the home bar belongs to the controls.
+  const below = Math.max(insets.bottom, 12);
   return (
-    <KeyboardAvoidingView behavior="padding" accessibilityViewIsModal style={[styles.stage, { paddingTop: insets.top + 6, paddingBottom: Math.max(insets.bottom, 12) }]}>
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={12 - below} accessibilityViewIsModal style={[styles.stage, { paddingTop: insets.top + 6 }]}>
       <View style={styles.top}>
         <RoundButton symbol="chevronDown" label="Make the call small" onPress={onMinimise} />
         <View style={styles.titles}>
@@ -219,7 +221,7 @@ function CallStage({ library, room, staff, onMinimise }: { library: VideoLibrary
         ) : null}
       </View>
 
-      <View style={styles.controls}>
+      <View testID="call-controls" style={[styles.controls, { paddingBottom: below }]}>
         <RoundButton symbol={me?.micOn ? "mic" : "micOff"} label={me?.micOn ? "Mute" : "Unmute"} face={me?.micOn ? undefined : night.destructive} disabled={!connected} onPress={() => { void room.toggleMic(); }} />
         <RoundButton symbol={me?.cameraOn ? "video" : "videoOff"} label={me?.cameraOn ? "Stop video" : "Start video"} face={me?.cameraOn ? undefined : night.destructive} disabled={!connected} onPress={() => { void room.toggleCamera(); }} />
         <RoundButton symbol="hand" label={handUp ? "Lower hand" : "Raise hand"} face={handUp ? night.tint : undefined} ink={handUp ? night.onTint : undefined} selected={handUp} disabled={!connected} onPress={room.toggleHand} />

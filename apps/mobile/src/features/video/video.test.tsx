@@ -27,6 +27,7 @@ let mockList: Record<string, unknown>;
 let mockDetail: Record<string, unknown>;
 let mockRinging: unknown[] = [];
 let mockRoom: Record<string, unknown>;
+let mockSaving: Record<string, unknown>;
 
 jest.mock("@/auth/session", () => ({}));
 jest.mock("expo-keep-awake", () => ({ useKeepAwake: () => undefined }));
@@ -50,7 +51,7 @@ jest.mock("@/api/video-calls", () => ({
   useCreateVideoCall: () => ({ mutateAsync: mockCreate, isPending: false }),
   useUpdateVideoCall: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useJoinVideoCall: () => ({ mutateAsync: mockJoinRequest }),
-  useVideoCallAction: () => ({ mutate: mockAct, mutateAsync: mockActAsync, isPending: false, error: null }),
+  useVideoCallAction: () => ({ mutate: mockAct, mutateAsync: mockActAsync, isPending: false, error: null, ...mockSaving }),
 }));
 jest.mock("./native", () => ({ canJoinVideo: () => mockLibrary() !== null, videoLibrary: () => mockLibrary() }));
 jest.mock("./use-room", () => ({ useRoom: () => mockRoom }));
@@ -80,6 +81,7 @@ beforeEach(() => {
   mockList = page({ upcoming: [call()] });
   mockDetail = { data: detail(), isError: false, refetch: jest.fn() };
   mockRinging = [];
+  mockSaving = {};
   mockLibrary.mockReturnValue(library);
   mockRoom = { status: "connected", people: [person("member:m1", "Omar", true), person("guest:g1", "Huda")], chat: [], hands: [], rear: false, toggleMic: jest.fn(), toggleCamera: jest.fn(), flipCamera: jest.fn(), toggleHand: jest.fn(), sendChat: jest.fn(async () => true), leave: jest.fn() };
   mockJoinRequest.mockImplementation(async () => ({ connection: { url: "wss://video", token: "pass" }, call: detail({ status: "LIVE" }) }));
@@ -137,6 +139,20 @@ describe("A video call", () => {
     expect(mockAct).toHaveBeenCalledWith({ type: "end" }, expect.anything());
   });
 
+  it("shows the link switch as tapped while the server answers", async () => {
+    mockSaving = { isPending: true, variables: { type: "link", guestAccess: false, waitingRoom: true } };
+    await show(<VideoCallScreen />);
+    expect(screen.getByRole("switch", { name: "Allow guests with the link" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Guests wait until you let them in" })).toBeChecked();
+  });
+
+  it("warns about the client link only when there is one", async () => {
+    mockDetail = { data: detail({ kind: "TEAM", client: null, link: null, guestAccess: false }), isError: false, refetch: jest.fn() };
+    await show(<VideoCallScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Cancel call" }));
+    expect(alert.mock.calls[0]?.[1]).not.toMatch(/client/i);
+  });
+
   it("says to update when this build cannot hold a call, and rings nobody", async () => {
     mockLibrary.mockReturnValue(null);
     await show(<VideoCallScreen />);
@@ -158,6 +174,11 @@ describe("In the call", () => {
     await inCall();
     await fireEvent.press(screen.getByRole("button", { name: "Let Huda in" }));
     expect(mockActAsync).toHaveBeenCalledWith({ type: "guest", guestId: "g2", decision: "ADMIT" });
+  });
+
+  it("keeps its buttons above the phone's home bar", async () => {
+    await inCall();
+    expect(screen.getByTestId("call-controls")).toHaveStyle({ paddingBottom: metrics.insets.bottom });
   });
 
   it("becomes a small bar and comes back without leaving", async () => {
