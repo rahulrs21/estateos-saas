@@ -1,0 +1,140 @@
+# Phase 8B: what the public API reads and writes (docs/PUBLIC_API.md). Server only (NO_ACCESS). The company and the
+# member come from the API key. Every read repeats that the member is an active OWNER or ADMIN of that company, so a
+# key whose creator lost that role reads nothing. One query per record type serves lists, single records and webhooks.
+# Never returned: internal notes, nationality, unit numbers, exact addresses, owner and mandate references.
+
+query ApiLeads($organizationId: UUID!, $actorUid: String!, $leadId: UUID, $email: String, $phone: String, $status: String, $beforeAt: Timestamp, $beforeId: UUID, $limit: Int!) @auth(level: NO_ACCESS) {
+  leads: _select(sql: """
+   SELECT l.id::text AS id, l.full_name, l.email, l.phone, l.status::text AS status, l.priority::text AS priority, l.transaction_type::text AS transaction_type,
+    l.property_type, l.property_interest, l.preferred_location, l.bedroom_preference, l.budget_min::float8 AS budget_min, l.budget_max::float8 AS budget_max, l.currency,
+    COALESCE(s.name, l.source) AS source, a.channel::text AS channel, COALESCE(a.meta_campaign_name, a.utm_campaign, a.campaign_key) AS campaign,
+    l.contact_id::text AS contact_id, b.name AS branch, m.id::text AS agent_id, p.display_name AS agent_name, m.email AS agent_email, l.archived_at IS NOT NULL AS archived,
+    to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at, to_char(l.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at
+   FROM lead l
+   LEFT JOIN contact c ON c.organization_id = l.organization_id AND c.id = l.contact_id
+   LEFT JOIN lead_source s ON s.organization_id = l.organization_id AND s.id = l.source_id
+   LEFT JOIN lead_attribution a ON a.organization_id = l.organization_id AND a.lead_id = l.id
+   LEFT JOIN branch b ON b.organization_id = l.organization_id AND b.id = l.branch_id
+   LEFT JOIN membership m ON m.organization_id = l.organization_id AND m.id = l.assigned_membership_id
+   LEFT JOIN user_profile p ON p.uid = m.user_profile_uid
+   WHERE l.organization_id = $1
+    AND EXISTS (SELECT 1 FROM membership v WHERE v.organization_id = $1 AND v.user_profile_uid = $2 AND v.status = 'ACTIVE' AND v.role IN ('OWNER', 'ADMIN'))
+    AND ($3::uuid IS NULL OR l.id = $3::uuid) AND ($3::uuid IS NOT NULL OR l.archived_at IS NULL)
+    AND ($4::text IS NULL OR lower(l.email) = lower($4::text) OR lower(c.normalized_email) = lower($4::text))
+    AND ($5::text IS NULL OR l.phone = $5::text OR c.normalized_phone = $5::text OR c.normalized_alternate_phone = $5::text)
+    AND ($6::text IS NULL OR l.status::text = $6::text)
+    AND ($7::timestamptz IS NULL OR (l.created_at, l.id) < ($7::timestamptz, $8::uuid))
+   ORDER BY l.created_at DESC, l.id DESC LIMIT $9
+  """, params: [$organizationId, $actorUid, $leadId, $email, $phone, $status, $beforeAt, $beforeId, $limit])
+}
+
+query ApiContacts($organizationId: UUID!, $actorUid: String!, $contactId: UUID, $email: String, $phone: String, $beforeAt: Timestamp, $beforeId: UUID, $limit: Int!) @auth(level: NO_ACCESS) {
+  contacts: _select(sql: """
+   SELECT c.id::text AS id, c.full_name, c.email, c.phone, c.alternate_phone, c.preferred_language,
+    to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at, to_char(c.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at
+   FROM contact c
+   WHERE c.organization_id = $1
+    AND EXISTS (SELECT 1 FROM membership v WHERE v.organization_id = $1 AND v.user_profile_uid = $2 AND v.status = 'ACTIVE' AND v.role IN ('OWNER', 'ADMIN'))
+    AND ($3::uuid IS NULL OR c.id = $3::uuid)
+    AND ($4::text IS NULL OR lower(c.normalized_email) = lower($4::text))
+    AND ($5::text IS NULL OR c.normalized_phone = $5::text OR c.normalized_alternate_phone = $5::text)
+    AND ($6::timestamptz IS NULL OR (c.created_at, c.id) < ($6::timestamptz, $7::uuid))
+   ORDER BY c.created_at DESC, c.id DESC LIMIT $8
+  """, params: [$organizationId, $actorUid, $contactId, $email, $phone, $beforeAt, $beforeId, $limit])
+}
+
+query ApiListings($organizationId: UUID!, $actorUid: String!, $listingId: UUID, $status: String, $beforeAt: Timestamp, $beforeId: UUID, $limit: Int!) @auth(level: NO_ACCESS) {
+  listings: _select(sql: """
+   SELECT g.id::text AS id, g.listing_reference AS reference, g.title, g.description, g.listing_purpose::text AS purpose, g.market_type::text AS market_type,
+    (g.asking_price_minor / 100.0)::float8 AS price, g.currency, g.rental_period::text AS rental_period, g.listing_status::text AS status, g.advertising_permit_number AS permit_number,
+    p.id::text AS property_id, p.property_reference, p.property_type::text AS property_type, p.bedrooms, p.bathrooms::float8 AS bathrooms, p.built_up_area::float8 AS built_up_area,
+    p.area_unit::text AS area_unit, p.emirate::text AS emirate, p.community, j.project_name AS project, u.display_name AS agent_name, m.email AS agent_email, g.archived_at IS NOT NULL AS archived,
+    to_char(g.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at, to_char(g.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at
+   FROM property_listing g
+   JOIN property p ON p.organization_id = g.organization_id AND p.id = g.property_id
+   LEFT JOIN project j ON j.organization_id = p.organization_id AND j.id = p.project_id
+   LEFT JOIN membership m ON m.organization_id = g.organization_id AND m.id = g.assigned_membership_id
+   LEFT JOIN user_profile u ON u.uid = m.user_profile_uid
+   WHERE g.organization_id = $1
+    AND EXISTS (SELECT 1 FROM membership v WHERE v.organization_id = $1 AND v.user_profile_uid = $2 AND v.status = 'ACTIVE' AND v.role IN ('OWNER', 'ADMIN'))
+    AND ($3::uuid IS NULL OR g.id = $3::uuid) AND ($3::uuid IS NOT NULL OR g.archived_at IS NULL)
+    AND ($4::text IS NULL OR g.listing_status::text = $4::text)
+    AND ($5::timestamptz IS NULL OR (g.created_at, g.id) < ($5::timestamptz, $6::uuid))
+   ORDER BY g.created_at DESC, g.id DESC LIMIT $7
+  """, params: [$organizationId, $actorUid, $listingId, $status, $beforeAt, $beforeId, $limit])
+}
+
+# Viewings are sent in webhooks (and their samples) only.
+query ApiViewings($organizationId: UUID!, $actorUid: String!, $viewingId: UUID, $status: String, $limit: Int!) @auth(level: NO_ACCESS) {
+  viewings: _select(sql: """
+   SELECT w.id::text AS id, w.status::text AS status, w.customer_confirmation::text AS customer_confirmation, w.outcome::text AS outcome, w.lead_id::text AS lead_id,
+    l.full_name AS lead_name, l.email AS lead_email, l.phone AS lead_phone, w.property_id::text AS property_id, p.property_reference, p.community, u.display_name AS agent_name, m.email AS agent_email,
+    to_char(w.scheduled_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS scheduled_at, to_char(w.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
+   FROM lead_property_viewing w
+   JOIN lead l ON l.organization_id = w.organization_id AND l.id = w.lead_id
+   JOIN property p ON p.organization_id = w.organization_id AND p.id = w.property_id
+   LEFT JOIN membership m ON m.organization_id = w.organization_id AND m.id = w.assigned_membership_id
+   LEFT JOIN user_profile u ON u.uid = m.user_profile_uid
+   WHERE w.organization_id = $1
+    AND EXISTS (SELECT 1 FROM membership v WHERE v.organization_id = $1 AND v.user_profile_uid = $2 AND v.status = 'ACTIVE' AND v.role IN ('OWNER', 'ADMIN'))
+    AND ($3::uuid IS NULL OR w.id = $3::uuid) AND ($4::text IS NULL OR w.status::text = $4::text)
+   ORDER BY w.created_at DESC, w.id DESC LIMIT $5
+  """, params: [$organizationId, $actorUid, $viewingId, $status, $limit])
+}
+
+# ---------------------------------------------------------------- Creating a lead
+
+query ApiLeadSource($organizationId: UUID!) @auth(level: NO_ACCESS) {
+  source: leadSource(first: {where: {organizationId: {eq: $organizationId}, sourceType: {eq: API}, externalSourceId: {eq: "api"}}}) {id}
+}
+mutation RegisterApiLeadSource($organizationId: UUID!) @auth(level: NO_ACCESS) {
+  leadSource_insert(data: {organizationId: $organizationId, name: "Connected apps (API)", sourceType: API, externalSourceId: "api"})
+}
+
+query FindApiIdempotencyKey($organizationId: UUID!, $apiKeyId: UUID!, $keyHash: String!) @auth(level: NO_ACCESS) {
+  request: apiIdempotencyKey(first: {where: {organizationId: {eq: $organizationId}, apiKeyId: {eq: $apiKeyId}, keyHash: {eq: $keyHash}}}) {requestHash leadId}
+}
+
+# Creates one lead for an API request, with the same steps as website and Meta leads: contact matching, round-robin
+# assignment (compare-and-set on the cursor), history, notifications, workflow events and attribution. The key, its
+# scope and its creator's role are checked again here.
+mutation CaptureApiLead($organizationId: UUID!, $apiKeyId: UUID!, $sourceId: UUID!, $sourceLabel: String!, $fullName: String!, $email: String, $phone: String, $normalizedEmail: String, $normalizedPhone: String,
+  $contactId: UUID, $hasExistingContact: Boolean!, $propertyInterest: String, $preferredLocation: String, $propertyType: String, $transactionType: TransactionType, $budgetMin: Float, $budgetMax: Float,
+  $currency: String!, $bedroomPreference: String, $note: String, $hasNote: Boolean!, $assignedMembershipId: UUID, $distributionRuleId: UUID, $expectedCursorVersion: Int, $hasAutoAssignment: Boolean!, $hasDistributionAttempt: Boolean!,
+  $platform: String!, $utmSource: String, $utmMedium: String, $utmCampaign: String, $utmContent: String, $utmTerm: String, $campaignKey: String,
+  $hasIdempotencyKey: Boolean!, $idempotencyKeyHash: String! = "", $requestHash: String! = "") @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    key: apiKey(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $apiKeyId}, revokedAt: {isNull: true}}})
+      @check(expr: "this != null && 'leads:write' in this.scopes && (this.expiresAt == null || timestamp(this.expiresAt) > request.time)", message: "API_KEY_UNAVAILABLE") {createdByUid scopes expiresAt name}
+    source: leadSource(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $sourceId}, sourceType: {eq: API}}})
+      @check(expr: "this != null && vars.fullName.size() >= 2 && vars.fullName.size() <= 160 && ((has(vars.email) && vars.email != null) || (has(vars.phone) && vars.phone != null)) && (!has(vars.normalizedPhone) || vars.normalizedPhone == null || vars.normalizedPhone.matches('^[+][1-9][0-9]{6,14}$'))", message: "API_LEAD_INVALID") {id}
+    pipeline: pipeline(first: {where: {organizationId: {eq: $organizationId}, isDefault: {eq: true}, isActive: {eq: true}}}) @check(expr: "this != null", message: "ACTIVE_PIPELINE_UNAVAILABLE") {id}
+  }
+  creatorAndStage: query @redact {
+    creator: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "response.before.key.createdByUid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}) @check(expr: "this != null", message: "API_KEY_UNAVAILABLE") {id}
+    stage: pipelineStage(first: {where: {organizationId: {eq: $organizationId}, pipelineId: {eq_expr: "response.before.pipeline.id"}, status: {eq: NEW}, stageType: {eq: OPEN}}}) @check(expr: "this != null", message: "NEW_LEAD_STAGE_UNAVAILABLE") {id}
+  }
+  contactValidation: query @redact @check(expr: "!vars.hasExistingContact || (this.contact != null && ((has(vars.normalizedEmail) && vars.normalizedEmail != null && this.contact.normalizedEmail == vars.normalizedEmail) || (has(vars.normalizedPhone) && vars.normalizedPhone != null && this.contact.normalizedPhone == vars.normalizedPhone)))", message: "CONTACT_MATCH_CHANGED") {
+    contact: contact(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $contactId}}}) {id normalizedEmail normalizedPhone}
+  }
+  distributionValidation: query @redact @check(expr: "!vars.hasDistributionAttempt || (this.rule != null && this.rule.branchId == null && this.rule.projectId == null && (!vars.hasAutoAssignment || (vars.assignedMembershipId != null && this.cursor != null && this.cursor.version == vars.expectedCursorVersion && this.eligibleAgent != null && (!this.rule.skipUnavailable || this.availability == null || this.availability.status != 'UNAVAILABLE' || (has(this.availability.unavailableUntil) && timestamp(this.availability.unavailableUntil) <= request.time)))))", message: "DISTRIBUTION_RULE_CHANGED") {
+    rule: leadDistributionRule(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $distributionRuleId}, enabled: {eq: true}, mode: {eq: ROUND_ROBIN}}}) {id branchId projectId skipUnavailable}
+    cursor: distributionCursor(first: {where: {organizationId: {eq: $organizationId}, ruleId: {eq: $distributionRuleId}}}) {version}
+    eligibleAgent: membership(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $assignedMembershipId}, role: {eq: AGENT}, status: {eq: ACTIVE}, distributionEligible: {eq: true}, userProfileUid: {isNull: false}}}) {id}
+    availability: agentAvailability(first: {where: {organizationId: {eq: $organizationId}, membershipId: {eq: $assignedMembershipId}}}) {status unavailableUntil}
+  }
+  advanceCursor: distributionCursor_update(first: {where: {organizationId: {eq: $organizationId}, ruleId: {eq: $distributionRuleId}, version: {eq: $expectedCursorVersion}}}, data: {version_update: {inc: 1}, lastMembershipId: $assignedMembershipId, lastAssignedAt_expr: "request.time", updatedAt_expr: "request.time"}) @include(if: $hasAutoAssignment) @check(expr: "this != null", message: "DISTRIBUTION_CURSOR_CHANGED")
+  contact: contact_insert(data: {organizationId: $organizationId, fullName: $fullName, email: $email, normalizedEmail: $normalizedEmail, phone: $phone, normalizedPhone: $normalizedPhone, createdByUid_expr: "response.before.key.createdByUid"}) @skip(if: $hasExistingContact)
+  lead: lead_insert(data: {organizationId: $organizationId, contactId_expr: "vars.hasExistingContact ? response.contactValidation.contact.id : response.contact.id", fullName: $fullName, email: $email, phone: $phone, source: $sourceLabel, sourceId: $sourceId, pipelineId_expr: "response.before.pipeline.id", pipelineStageId_expr: "response.creatorAndStage.stage.id", assignedMembershipId: $assignedMembershipId, createdByUid_expr: "response.before.key.createdByUid", updatedByUid_expr: "response.before.key.createdByUid", status: NEW, propertyInterest: $propertyInterest, preferredLocation: $preferredLocation, propertyType: $propertyType, transactionType: $transactionType, budgetMin: $budgetMin, budgetMax: $budgetMax, currency: $currency, bedroomPreference: $bedroomPreference, priority: NORMAL})
+  # Fails on a repeated Idempotency-Key, which undoes the whole transaction; the server then returns the first lead.
+  idempotency: apiIdempotencyKey_insert(data: {organizationId: $organizationId, apiKeyId: $apiKeyId, keyHash: $idempotencyKeyHash, requestHash: $requestHash, leadId_expr: "response.lead.id"}) @include(if: $hasIdempotencyKey)
+  assignment: leadAssignmentHistory_insert(data: {organizationId: $organizationId, leadId_expr: "response.lead.id", previousAgentId: null, newAgentId_expr: "has(vars.assignedMembershipId) ? vars.assignedMembershipId : dyn(null)", distributionRuleId_expr: "vars.hasAutoAssignment ? vars.distributionRuleId : dyn(null)", assignedByUid_expr: "response.before.key.createdByUid", assignmentType_expr: "vars.hasAutoAssignment ? 'ROUND_ROBIN' : 'INITIAL'", reason: "Connected app"})
+  activity: activity_insert(data: {organizationId: $organizationId, actorUid_expr: "response.before.key.createdByUid", kind: API_LEAD_CAPTURED, leadId_expr: "response.lead.id", targetId_expr: "response.lead.id", metadata_expr: "{'app': response.before.key.name, 'source': vars.sourceLabel}", newStageId_expr: "response.creatorAndStage.stage.id", pipelineId_expr: "response.before.pipeline.id"})
+  noteActivity: activity_insert(data: {organizationId: $organizationId, actorUid_expr: "response.before.key.createdByUid", kind: LEAD_NOTE_ADDED, leadId_expr: "response.lead.id", targetId_expr: "response.lead.id", note: $note}) @include(if: $hasNote)
+  audit: auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "response.before.key.createdByUid", action: API_LEAD_CAPTURED, targetType: LEAD, targetId_expr: "response.lead.id", metadata_expr: "{'apiKeyId': vars.apiKeyId}"})
+  assignedNotification: inAppNotification_insert(data: {organizationId: $organizationId, audience: MEMBER, recipientMembershipId: $assignedMembershipId, leadId_expr: "response.lead.id", type: LEAD_ASSIGNED, title: "New lead from a connected app assigned", body: $fullName, actorUid_expr: "response.before.key.createdByUid"}) @include(if: $hasAutoAssignment)
+  unassignedNotification: inAppNotification_insert(data: {organizationId: $organizationId, audience: ADMIN, leadId_expr: "response.lead.id", type: LEAD_UNASSIGNED, title: "New lead from a connected app in the unassigned queue", body: $fullName, actorUid_expr: "response.before.key.createdByUid"}) @skip(if: $hasAutoAssignment)
+  leadCreatedEvent: automationEvent_insert(data: {organizationId: $organizationId, triggerType: "lead.created", targetType: "LEAD", targetId_expr: "response.lead.id", origin: "API"})
+  leadAssignedEvent: automationEvent_insert(data: {organizationId: $organizationId, triggerType: "lead.assigned", targetType: "LEAD", targetId_expr: "response.lead.id", origin: "API"}) @include(if: $hasAutoAssignment)
+  attribution: leadAttribution_insert(data: {organizationId: $organizationId, leadId_expr: "response.lead.id", channel: API, platform: $platform, utmSource: $utmSource, utmMedium: $utmMedium, utmCampaign: $utmCampaign, utmContent: $utmContent, utmTerm: $utmTerm, campaignKey: $campaignKey})
+}

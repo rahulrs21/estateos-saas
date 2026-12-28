@@ -14,6 +14,7 @@ import { formatLeadDate, LeadAvatar, LeadStatusBadge, leadStatusLabels } from ".
 import { enquiryFields, leadBudget, leadPriorityLabels } from "../presentation";
 import { cn } from "@/lib/utils";
 import { AiContentLink } from "@/modules/ai/content/components/ai-content-link";
+import { leadSourceName } from "../source-name";
 import { leadActivityActor, leadActivityDescription, leadActivityLabel } from "../activity";
 
 function DetailValue({ label, icon, children }: { label: string; icon?: ReactNode; children?: ReactNode }) {
@@ -44,7 +45,7 @@ export function LeadDetail({ data, propertySection, salesSection, callSection }:
   const currency = lead.currency ?? "AED";
   const amount = (value?: number | null) => value == null ? null : `${new Intl.NumberFormat("en-AE", { maximumFractionDigits: 2 }).format(value)} ${currency}`;
   const historyHref = (activity: number, followUp: number, anchor: string) => `/leads/${lead.id}?activityPage=${activity}&followUpPage=${followUp}#${anchor}`;
-  const sourceName = data.sources.find(source => source.id === lead.sourceId)?.name || lead.source;
+  const sourceName = leadSourceName(lead, data.sources);
   const agent = lead.assignedMembership?.userProfile?.displayName || lead.assignedMembership?.email;
   const priority = lead.priority ?? "NORMAL";
   const phoneHref = lead.phone ? `tel:${lead.phone.replace(/[^+0-9]/g, "")}` : null;

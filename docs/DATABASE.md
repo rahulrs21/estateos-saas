@@ -259,3 +259,12 @@ See [AI page builder](AI_PAGE_BUILDER.md#database-additive).
 - **Hosted databases:** a future approved hosted schema rollout would create the table empty and unused. No hosted change was made.
 
 See [dev-data/README.md](../dev-data/README.md).
+
+## Phase 8: integrations (additive)
+
+- **Tables:** `ApiKey`, `WebhookEndpoint`, `WebhookDelivery` and `ApiIdempotencyKey`, in [integrations.gql](../dataconnect/schema/integrations.gql). Keys are stored as hashes and signing secrets encrypted.
+- **Enum values:** `LeadSourceType` and `LeadChannel` gain `API`; `AuditTargetType` gains `API_KEY` and `WEBHOOK_ENDPOINT`; `ActivityKind` gains `API_KEY_CREATED`, `API_KEY_REVOKED`, `API_LEAD_CAPTURED` and `WEBHOOK_ENDPOINT_CHANGED`.
+- **Operations:** in the third connector, [connector-integrations](../dataconnect/connector-integrations), all NO_ACCESS.
+- **Kept for:** deliveries 30 days, idempotency keys 2 days. The worker removes older rows.
+- **Local reset:** `ResetEstateOSIntegrations` runs before `ResetEstateOSWebsites`, because one mutation can hold at most 50 deletes.
+- **Hosted databases:** no hosted migration was performed.

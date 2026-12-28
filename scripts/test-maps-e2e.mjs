@@ -27,6 +27,7 @@ mkdirSync(join(workspace, "dataconnect", "connector"), {recursive: true});
 cpSync(join(root, "dataconnect", "schema"), join(workspace, "dataconnect", "schema"), {recursive: true});
 cpSync(join(root, "dataconnect", "connector"), join(workspace, "dataconnect", "connector"), {recursive: true});
 cpSync(join(root, "dataconnect", "connector-messaging"), join(workspace, "dataconnect", "connector-messaging"), {recursive: true});
+cpSync(join(root, "dataconnect", "connector-integrations"), join(workspace, "dataconnect", "connector-integrations"), {recursive: true});
 copyFileSync(join(root, "dataconnect", "dataconnect.yaml"), join(workspace, "dataconnect", "dataconnect.yaml"));
 copyFileSync(join(root, "storage.rules"), join(workspace, "storage.rules"));
 // The test server's tsconfig extends the project one; Next adds its distDir
@@ -39,6 +40,7 @@ writeFileSync(join(workspace, "tsconfig.json"), JSON.stringify({
 // Without the SDK "generate" block the emulator does not rewrite src/.
 writeFileSync(join(workspace, "dataconnect", "connector", "connector.yaml"), "connectorId: example\n");
 writeFileSync(join(workspace, "dataconnect", "connector-messaging", "connector.yaml"), "connectorId: messaging\n");
+writeFileSync(join(workspace, "dataconnect", "connector-integrations", "connector.yaml"), "connectorId: integrations\n");
 writeFileSync(join(workspace, "firebase.json"), JSON.stringify({
   dataconnect: {source: "dataconnect"},
   storage: {rules: "storage.rules"},

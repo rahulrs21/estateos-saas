@@ -50,7 +50,7 @@ const LEAD_PRIORITIES = ["LOW", "NORMAL", "HIGH", "URGENT"] as const;
 const LISTING_STATUSES = ["DRAFT", "PENDING_REVIEW", "APPROVED", "ACTIVE", "PAUSED", "CLOSED", "ARCHIVED", "UNDER_OFFER", "SOLD", "RENTED", "WITHDRAWN", "EXPIRED"] as const;
 
 const EVENT_FACTS = {
-  "event.origin": {kind: "string", label: "Event origin", options: ["CRM", "WEBSITE", "WORKFLOW", "SCHEDULE", "MANUAL", "PROVIDER", "SIMULATOR"]},
+  "event.origin": {kind: "string", label: "Event origin", options: ["CRM", "WEBSITE", "WORKFLOW", "SCHEDULE", "MANUAL", "PROVIDER", "SIMULATOR", "API"]},
   "event.occurredAt": {kind: "date", label: "Event time"},
 } as const satisfies Record<string, FactDefinition>;
 const LEAD_FACTS = {

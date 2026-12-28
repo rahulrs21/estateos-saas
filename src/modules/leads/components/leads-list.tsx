@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { leadSourceName } from "../source-name";
 import type { LeadFilters, LeadListData, LeadRecord } from "../types";
 import { cn } from "@/lib/utils";
 import { leadBudget, leadDateRangeLabels, leadPriorityLabels, leadsHref } from "../presentation";
@@ -62,7 +63,7 @@ export function LeadsList({ data }: { data: LeadListData }) {
   const dated = filters.range !== "ALL";
   const pageCount = Math.max(1, Math.ceil(total / filters.pageSize));
   const navigate = (changes: Partial<LeadFilters>) => startTransition(() => router.push(leadsHref(filters, changes), { scroll: false }));
-  const sourceName = (lead: LeadRecord) => sources.find(source => source.id === lead.sourceId)?.name || lead.source || "—";
+  const sourceName = (lead: LeadRecord) => leadSourceName(lead, sources) ?? "—";
   // A click anywhere on a row opens the lead, except on its own links and buttons.
   const openRow = (event: MouseEvent, id: string) => { if (!(event.target as HTMLElement).closest("a,button,input,select")) router.push(`/leads/${id}`); };
 

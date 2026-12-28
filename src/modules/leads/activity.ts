@@ -1,3 +1,4 @@
+import { AI_CALL_OUTCOME_LABELS, AI_CALL_SKIP_MESSAGES, type AiCallOutcome, type AiCallSkipReason } from "../ai-calls/model";
 import { CALL_DIRECTION_LABELS, CALL_OUTCOME_LABELS, CALL_STATUS_LABELS, type CallDirection, type CallOutcome, type CallStatus } from "../communications/model";
 import { formatLeadDate } from "./format-date";
 import { leadStatusLabels } from "./status";
@@ -7,12 +8,17 @@ import type { LeadActivity, LeadAssignee } from "./types";
 export const leadActivityLabels: Record<string, string> = {
   WEBSITE_LEAD_CAPTURED: "Website enquiry received",
   AD_LEAD_CAPTURED: "Meta ad lead received",
+  API_LEAD_CAPTURED: "Lead received from a connected app",
   LEAD_CREATED: "Lead created", LEAD_UPDATED: "Lead details updated", LEAD_ARCHIVED: "Lead archived",
   LEAD_NOTE_ADDED: "Note added", LEAD_STATUS_CHANGED: "Pipeline changed", LEAD_ASSIGNED: "Assignment changed",
   FOLLOW_UP_SCHEDULED: "Follow-up scheduled", FOLLOW_UP_COMPLETED: "Follow-up completed",
   LEAD_PROPERTY_INTEREST_CHANGED: "Property shortlist updated", LEAD_PRIMARY_INTEREST_CHANGED: "Interested inventory updated",
   LEAD_PROPERTY_VIEWING_SCHEDULED: "Property viewing scheduled", LEAD_PROPERTY_VIEWING_UPDATED: "Property viewing updated",
-  CALL_LOGGED: "Call logged", CALL_UPDATED: "Call updated",
+  CALL_LOGGED: "Call logged", CALL_UPDATED: "Call updated", CALL_STARTED: "Call started",
+  AI_CALL_STARTED: "AI call started", AI_CALL_COMPLETED: "AI call finished", AI_CALL_SKIPPED: "AI call not placed",
+  LEAD_REQUIREMENT_SUGGESTION_DECIDED: "AI call suggestion reviewed", LEAD_RESPONSE_MARKED: "Marked as being handled",
+  LEAD_QUALIFICATION_UPDATED: "Qualification updated", INBOX_LINKED: "Conversation linked",
+  AUTOMATION_EXECUTION_CHANGED: "Note added by a workflow", MEETING_SCHEDULED: "Meeting scheduled", MEETING_COMPLETED: "Meeting completed",
   VIDEO_CALL_CREATED: "Video call created", VIDEO_CALL_STARTED: "Video call started", VIDEO_CALL_ENDED: "Video call ended",
 };
 
@@ -22,6 +28,8 @@ export const leadActivityLabel = (kind: string) => leadActivityLabels[kind] || "
 export function leadActivityActor(activity: Pick<LeadActivity, "kind" | "actor">) {
   if (activity.kind === "WEBSITE_LEAD_CAPTURED") return "From the website form";
   if (activity.kind === "AD_LEAD_CAPTURED") return "From a Facebook or Instagram lead ad";
+  if (activity.kind === "API_LEAD_CAPTURED") return "From a connected app";
+  if (activity.kind === "AI_CALL_STARTED" || activity.kind === "AI_CALL_COMPLETED" || activity.kind === "AI_CALL_SKIPPED") return "AI calling";
   return activity.actor?.displayName || "Company member";
 }
 
@@ -45,6 +53,14 @@ export function leadActivityDescription(activity: Pick<LeadActivity, "kind" | "m
     const form = typeof metadata.formName === "string" && metadata.formName.trim() ? metadata.formName.trim().slice(0, 200) : null;
     if (platform || form) return [platform && `Submitted on ${platform}`, form && `form ${form}`].filter(Boolean).join(", ") + ". The answers are in Lead ad enquiry.";
   }
+  if (activity.kind === "API_LEAD_CAPTURED") {
+    const name = (value: unknown) => typeof value === "string" && value.trim() ? value.trim().slice(0, 120) : null;
+    const app = name(metadata.app), source = name(metadata.source);
+    if (app) return source && source !== app ? `Sent by ${app}, source ${source}.` : `Sent by ${app}.`;
+  }
+  if (activity.kind === "AI_CALL_SKIPPED") return AI_CALL_SKIP_MESSAGES[metadata.reason as AiCallSkipReason] ?? null;
+  if (activity.kind === "AI_CALL_COMPLETED" && typeof metadata.outcome === "string" && metadata.outcome in AI_CALL_OUTCOME_LABELS) return `${AI_CALL_OUTCOME_LABELS[metadata.outcome as AiCallOutcome]}.`;
+  if (activity.kind === "LEAD_REQUIREMENT_SUGGESTION_DECIDED" && typeof metadata.accepted === "boolean") return metadata.accepted ? "The suggested detail was accepted." : "The suggested detail was dismissed.";
   if (activity.kind === "VIDEO_CALL_ENDED" && typeof metadata.minutes === "number") return metadata.minutes < 1 ? "It lasted less than a minute." : `It lasted ${metadata.minutes} ${metadata.minutes === 1 ? "minute" : "minutes"}.`;
   if (activity.kind === "CALL_UPDATED" && typeof metadata.outcome === "string") return `Outcome recorded: ${CALL_OUTCOME_LABELS[metadata.outcome as CallOutcome]?.toLowerCase() ?? "updated"}.`;
   return null;

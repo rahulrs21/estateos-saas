@@ -202,3 +202,18 @@ See [AI page builder](AI_PAGE_BUILDER.md#permissions).
 - **Pipeline summaries:** visible only to the member who generated them.
 
 See [AI sales intelligence](AI_SALES_INTELLIGENCE.md).
+
+## Phase 8: integrations access
+
+| Who | Settings → Integrations | API keys and webhooks |
+| --- | --- | --- |
+| OWNER, ADMIN | Open | Create, revoke, switch on and off, remove, send again |
+| MANAGER, AGENT | No access | No access |
+| An API key | No access | Only `/api/v1`, within its permissions, for its own company |
+
+- **Enforcement:** checked by the page, by each endpoint, and again inside each database operation. All of them are NO_ACCESS.
+- **A key acts as its creator.** Every API read repeats that the creator is an active OWNER or ADMIN of the key's company.
+- **Webhooks act for a member too.** Nothing is sent once that member loses the role.
+- **Audit:** creating and revoking keys and every webhook change are written to `AuditLog`. Keys and secrets never are.
+
+See [Public API and webhooks](PUBLIC_API.md).

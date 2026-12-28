@@ -3,6 +3,15 @@
 # Phase 6D and 6E tables reference leads, listings and lead forms, so they are emptied first, in
 # their own step: one mutation can hold at most 50 deletes (PostgreSQL allows
 # 100 function arguments for the combined result).
+# Phase 8 tables, in their own step: PostgreSQL accepts at most 50 tables in one reset mutation (100 arguments).
+# Runs before ResetEstateOSWebsites.
+mutation ResetEstateOSIntegrations @transaction {
+  apiIdempotencyKey_deleteMany(all: true)
+  webhookDelivery_deleteMany(all: true)
+  webhookEndpoint_deleteMany(all: true)
+  apiKey_deleteMany(all: true)
+}
+
 mutation ResetEstateOSWebsites @transaction {
   webPushDevice_deleteMany(all: true)
   # AI calling (docs/AI_CALLING_AGENT_PLAN.md) references leads, call records, lines and connections.

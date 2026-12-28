@@ -4,12 +4,12 @@
  * kept as host and path only (a query string can carry personal data), and click IDs must look like click IDs.
  */
 
-export const LEAD_CHANNELS = ["MANUAL", "WEBSITE_FORM", "LANDING_PAGE", "META_LEAD_AD", "WHATSAPP_AD", "WHATSAPP", "EMAIL", "PORTAL", "OTHER"] as const;
+export const LEAD_CHANNELS = ["MANUAL", "WEBSITE_FORM", "LANDING_PAGE", "META_LEAD_AD", "WHATSAPP_AD", "WHATSAPP", "EMAIL", "PORTAL", "OTHER", "API"] as const;
 export type LeadChannel = (typeof LEAD_CHANNELS)[number];
 /** Phase 7E.3: how each channel is named in the CRM. */
 export const LEAD_CHANNEL_LABELS: Record<LeadChannel, string> = {
   MANUAL: "Added by hand", WEBSITE_FORM: "Website form", LANDING_PAGE: "Landing page", META_LEAD_AD: "Meta lead ad",
-  WHATSAPP_AD: "WhatsApp ad", WHATSAPP: "WhatsApp", EMAIL: "Email", PORTAL: "Property portal", OTHER: "Other",
+  WHATSAPP_AD: "WhatsApp ad", WHATSAPP: "WhatsApp", EMAIL: "Email", PORTAL: "Property portal", OTHER: "Other", API: "Connected app",
 };
 export const LEAD_PLATFORM_LABELS: Record<string, string> = {
   meta: "Meta (Facebook, Instagram)", google: "Google", tiktok: "TikTok", snapchat: "Snapchat", linkedin: "LinkedIn",

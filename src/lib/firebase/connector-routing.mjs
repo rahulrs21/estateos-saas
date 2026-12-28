@@ -1,8 +1,9 @@
 /*
  * One database handle for several SQL Connect connectors (docs/STAGING_DEPLOYMENT.md#connectors).
  *
- * A hosted connector may hold at most 800 KB of operation source, so EstateOS's operations live in two connectors:
- * "example" (CRM, inventory, AI, websites, automations) and "messaging" (inbox, WhatsApp, email, calls). A generated
+ * A hosted connector may hold at most 800 KB of operation source, so EstateOS's operations live in three connectors:
+ * "example" (CRM, inventory, AI, websites, automations), "messaging" (inbox, WhatsApp, email, calls) and
+ * "integrations" (API keys, the public API, outgoing webhooks). A generated
  * admin function runs its operation by NAME on the handle it is given (`dc.executeQuery("CreateInboxReplyDraft", …)`),
  * so a handle that sends each name to the connector that holds it lets every caller keep passing one handle. Security
  * is unchanged: each operation's @auth rules run on its own connector, with the same impersonation options.

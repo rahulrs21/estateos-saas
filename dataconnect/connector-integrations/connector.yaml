@@ -1,0 +1,8 @@
+connectorId: integrations
+# API keys, the public API and outgoing webhooks (Phase 8): a third connector, because "example" is close to the
+# 800 KB a hosted connector may hold. The app routes each operation by name (src/lib/firebase/connector-routing.mjs).
+generate:
+  adminNodeSdk:
+    - outputDir: ../../src/dataconnect-admin-generated-integrations
+      package: "@dataconnect/admin-generated-integrations"
+      packageJsonDir: ../..

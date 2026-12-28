@@ -23,7 +23,7 @@ import "./copy-video-effects.mjs";
 const live = process.env.AI_E2E_LIVE === "1";
 // `node scripts/test-ai-e2e.mjs content` runs the Phase 6B Content Studio suite and `sales` the Phase 6C sales
 // intelligence suite, `websites` the Phase 6D landing page builder suite, `automations` the Phase 6E workflow suite and `communications` the Phase 6F communication hub suite instead of the Copilot suite.
-const suite = {content: "ai-content-e2e.browser.mjs", sales: "ai-sales-e2e.browser.mjs", websites: "websites-e2e.browser.mjs", automations: "automations-e2e.browser.mjs", communications: "communications-e2e.browser.mjs", inbox: "inbox-e2e.browser.mjs", video: "video-calls-e2e.browser.mjs"}[process.argv[2]] ?? "ai-e2e.browser.mjs";
+const suite = {content: "ai-content-e2e.browser.mjs", sales: "ai-sales-e2e.browser.mjs", websites: "websites-e2e.browser.mjs", automations: "automations-e2e.browser.mjs", communications: "communications-e2e.browser.mjs", inbox: "inbox-e2e.browser.mjs", video: "video-calls-e2e.browser.mjs", integrations: "integrations-e2e.browser.mjs"}[process.argv[2]] ?? "ai-e2e.browser.mjs";
 const workspace = join(root, ".tmp", "ai-e2e");
 const ports = {auth: 19899, dataconnect: 19999, postgres: 19932, storage: 19998, hub: 19990, logging: 19991};
 for (const generated of ["dataconnect", "next", "screens", "browser-profile", "tests-started", "tsconfig.json", "storage.rules"]) {
@@ -33,6 +33,7 @@ mkdirSync(join(workspace, "dataconnect", "connector"), {recursive: true});
 cpSync(join(root, "dataconnect", "schema"), join(workspace, "dataconnect", "schema"), {recursive: true});
 cpSync(join(root, "dataconnect", "connector"), join(workspace, "dataconnect", "connector"), {recursive: true});
 cpSync(join(root, "dataconnect", "connector-messaging"), join(workspace, "dataconnect", "connector-messaging"), {recursive: true});
+cpSync(join(root, "dataconnect", "connector-integrations"), join(workspace, "dataconnect", "connector-integrations"), {recursive: true});
 copyFileSync(join(root, "dataconnect", "dataconnect.yaml"), join(workspace, "dataconnect", "dataconnect.yaml"));
 copyFileSync(join(root, "storage.rules"), join(workspace, "storage.rules"));
 writeFileSync(join(workspace, "tsconfig.json"), JSON.stringify({
@@ -42,6 +43,7 @@ writeFileSync(join(workspace, "tsconfig.json"), JSON.stringify({
 }, null, 2));
 writeFileSync(join(workspace, "dataconnect", "connector", "connector.yaml"), "connectorId: example\n");
 writeFileSync(join(workspace, "dataconnect", "connector-messaging", "connector.yaml"), "connectorId: messaging\n");
+writeFileSync(join(workspace, "dataconnect", "connector-integrations", "connector.yaml"), "connectorId: integrations\n");
 writeFileSync(join(workspace, "firebase.json"), JSON.stringify({
   dataconnect: {source: "dataconnect"},
   storage: {rules: "storage.rules"},

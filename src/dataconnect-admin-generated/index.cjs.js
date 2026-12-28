@@ -144,6 +144,10 @@ const ActivityKind = {
   VIDEO_CALL_ENDED: "VIDEO_CALL_ENDED",
   VIDEO_CALL_UPDATED: "VIDEO_CALL_UPDATED",
   VIDEO_CALL_GUEST_DECIDED: "VIDEO_CALL_GUEST_DECIDED",
+  API_KEY_CREATED: "API_KEY_CREATED",
+  API_KEY_REVOKED: "API_KEY_REVOKED",
+  API_LEAD_CAPTURED: "API_LEAD_CAPTURED",
+  WEBHOOK_ENDPOINT_CHANGED: "WEBHOOK_ENDPOINT_CHANGED",
 }
 exports.ActivityKind = ActivityKind;
 
@@ -321,6 +325,8 @@ const AuditTargetType = {
   AI_CALL_SETTINGS: "AI_CALL_SETTINGS",
   AI_CALL_JOB: "AI_CALL_JOB",
   VIDEO_CALL: "VIDEO_CALL",
+  API_KEY: "API_KEY",
+  WEBHOOK_ENDPOINT: "WEBHOOK_ENDPOINT",
 }
 exports.AuditTargetType = AuditTargetType;
 
@@ -624,6 +630,7 @@ const LeadChannel = {
   EMAIL: "EMAIL",
   PORTAL: "PORTAL",
   OTHER: "OTHER",
+  API: "API",
 }
 exports.LeadChannel = LeadChannel;
 
@@ -692,6 +699,7 @@ const LeadSourceType = {
   PORTAL: "PORTAL",
   OTHER: "OTHER",
   META_LEAD_ADS: "META_LEAD_ADS",
+  API: "API",
 }
 exports.LeadSourceType = LeadSourceType;
 

@@ -2,18 +2,20 @@ import { readFile } from "node:fs/promises";
 import { initializeApp } from "firebase-admin/app";
 import { getDataConnect } from "firebase-admin/data-connect";
 import * as exampleSdk from "@dataconnect/admin-generated";
+import * as integrationsSdk from "@dataconnect/admin-generated-integrations";
 import * as messagingSdk from "@dataconnect/admin-generated-messaging";
 import { operationNames, routedDataConnect } from "../src/lib/firebase/connector-routing.mjs";
 import { assertResetAllowed } from "./local-db-lib.mjs";
 
 const { connectorConfig } = exampleSdk;
-/** Both connectors' generated functions and enums in one object, for the untyped tests and tooling. */
-export const sdk = { ...messagingSdk, ...exampleSdk };
+/** Every connector's generated functions and enums in one object, for the untyped tests and tooling. */
+export const sdk = { ...integrationsSdk, ...messagingSdk, ...exampleSdk };
 
-/** One handle that runs each operation on its own connector ("example" or "messaging"), as the app does. */
-export function routedLocalHandle(app, messagingApp) {
+/** One handle that runs each operation on its own connector ("example", "messaging" or "integrations"), as the app does. */
+export function routedLocalHandle(app, messagingApp, integrationsApp) {
   return routedDataConnect(getDataConnect(connectorConfig, app), [
     { names: operationNames(messagingSdk), dc: getDataConnect(messagingSdk.connectorConfig, messagingApp) },
+    { names: operationNames(integrationsSdk), dc: getDataConnect(integrationsSdk.connectorConfig, integrationsApp) },
   ]);
 }
 
@@ -40,9 +42,10 @@ export function localDataConnect() {
   }
   const projectId = localProjectIdFromEnvironment();
   const app = initializeApp({ projectId }, `estateos-local-${process.pid}`);
-  // firebase-admin keeps one SQL Connect handle per app and service, so the second connector needs its own app.
+  // firebase-admin keeps one SQL Connect handle per app and service, so each other connector needs its own app.
   const messagingApp = initializeApp({ projectId }, `estateos-local-${process.pid}-messaging`);
-  return { app, apps: [app, messagingApp], dc: routedLocalHandle(app, messagingApp) };
+  const integrationsApp = initializeApp({ projectId }, `estateos-local-${process.pid}-integrations`);
+  return { app, apps: [app, messagingApp, integrationsApp], dc: routedLocalHandle(app, messagingApp, integrationsApp) };
 }
 
 export async function seedLocalDatabase(dc) {
@@ -55,6 +58,7 @@ export async function seedLocalDatabase(dc) {
     confirmation: process.env.ESTATEOS_CONFIRM_LOCAL_RESET,
   });
   const source = await readFile(new URL("../dataconnect/seed_data.gql", import.meta.url), "utf8");
+  await dc.executeGraphql(source, { operationName: "ResetEstateOSIntegrations" });
   await dc.executeGraphql(source, { operationName: "ResetEstateOSWebsites" });
   await dc.executeGraphql(source, { operationName: "ResetEstateOS" });
   await dc.executeGraphql(source, { operationName: "SeedEstateOS" });
