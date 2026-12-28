@@ -1,0 +1,148 @@
+# Deals and commissions plan (Phase 9)
+
+A lead that makes an offer becomes a deal: which property, what price, which stage, which documents are in, and who earns what. It replaces the "planned" pages at **Deals** and **Finance**.
+
+**Status:** plan only, written 2026-12-28. Nothing is built. Building starts when the owner approves it.
+
+## Decided by the owner (2026-12-28)
+
+| Question | Answer |
+| --- | --- |
+| Deal types | Off-plan sales, ready property sales and rentals |
+| When a lead becomes a deal | The agent selects **Create deal** when an offer is made. The lead moves to Negotiation |
+| Agent's share | A fixed percentage per agent, filled in on each deal. An owner or administrator can change it on that deal |
+| Who sees commission | Owners and administrators see everything. An agent sees only their own share |
+
+## Stages
+
+Each type has its own fixed stages in the first version. **Confirm them with a working broker before D1 is built:** they come from published guides ([sources](#sources)), not from the Dubai Land Department itself.
+
+| Type | Stages | Won at |
+| --- | --- | --- |
+| Off-plan sale | Offer → Reserved → SPA signed → Registered (Oqood) | Registered |
+| Ready property sale | Offer → Form F signed → NOC received → Transferred | Transferred |
+| Rental | Offer → Contract signed → Ejari registered | Ejari registered |
+
+- **Any stage before the last can fall through.** The agent picks a reason, and chooses whether the lead is Lost or stays in Negotiation.
+- **Going back a stage** is allowed and kept in the history. A won or fallen-through deal can be reopened only by an owner or administrator.
+- **Commission is tracked separately,** because the money often arrives after the deal is won.
+
+## What a deal holds
+
+- **Client:** the lead and its contact. More people can be added: seller, landlord, tenant, partner broker, developer.
+- **Property:** one from our inventory, or typed in by hand (a developer's unit, or another agency's listing).
+- **Terms:** price or yearly rent in AED, deposit, expected completion date, notes.
+- **People:** one responsible agent, and any colleague with a share.
+- **History:** every stage, price, share and agent change, with who and when.
+
+**The lead**
+
+- Creating a deal moves an open lead to Negotiation. A lead that is already Won stays Won.
+- Winning the deal marks the lead Won through the change that exists today, so reports, workflows and the Meta results work (7H) keep working.
+- A lead can have several deals. It becomes Lost only when the agent says so and it has no other open deal.
+- Marking a lead Won by hand still works. The screen then offers to create the deal.
+- Reassigning the lead does not move the deal. The deal has its own agent.
+
+**The property** (only when it is in our inventory)
+
+- Leaving the Offer stage marks it Reserved, and its active listing Under offer. Winning marks both Sold or Rented. Falling through restores the previous status.
+- **One unit cannot be reserved twice.** The reservation succeeds only if the property is still Available, in the same transaction.
+- If someone changed the property by hand in the meantime, nothing is overwritten, and the deal says so.
+
+## Commission
+
+1. **Fee:** who pays it (buyer, seller, landlord, tenant or developer), as a percentage or a fixed amount. A deal can have more than one.
+2. **VAT:** shown separately and never shared out. 5% by default; a company that is not VAT-registered turns it off.
+3. **Partner broker:** their percentage comes off first.
+4. **Agent shares:** each agent's percentage of what is left. Together they cannot exceed 100%.
+5. **Agency:** keeps the rest, including any rounding.
+
+**Example:** a ready apartment sold for AED 2,000,000.
+
+| Step | AED |
+| --- | --- |
+| Fee: 2% from the buyer | 40,000 |
+| VAT 5%, on top | 2,000 |
+| Partner broker: 25% | −10,000 |
+| Left to share | 30,000 |
+| Agent: 50% | 15,000 |
+| Agency keeps | 15,000 |
+
+- **Fee status:** Expected → Invoiced → Received. **Agent share status:** Not due → Due → Paid. A share becomes due when the fee is received.
+- **These are records only.** EstateOS moves no money. Payment processing stays out of scope.
+- **Changing an agent's usual percentage** affects new deals only.
+- **After a fee is received,** changing amounts needs a reason and is audited.
+- **Calculation:** whole fils and basis points (1% = 100), never decimals.
+
+## Who can do what
+
+| Action | OWNER, ADMIN | MANAGER, AGENT |
+| --- | --- | --- |
+| See deals | All | Deals they are responsible for or have a share in |
+| Create a deal | From any lead | From leads assigned to them |
+| Edit terms, move stages | Yes | Deals they are responsible for |
+| Win a deal | Yes | Ask for approval (recommended, see [open decisions](#open-decisions)) |
+| Reopen, or change the responsible agent | Yes | No |
+| Set fees, shares and usual percentages | Yes | No |
+| See commission | Everything | Their own share: amount and status |
+| Finance page | Yes | Their own shares only |
+
+- MANAGER matches AGENT because managers see only their own leads today ([PERMISSIONS.md](PERMISSIONS.md)).
+- **Hiding is done on the server.** Totals and colleagues' shares are never sent to an agent's browser. An agent who knows the price and the usual fee can still estimate the total.
+- Picking a property follows inventory access: agents see only properties assigned to them, and managers none. They can type the property in.
+
+## How it is built
+
+- **A fourth SQL Connect connector, `deals`.** The main one holds 699,558 bytes against our guard of 720,000. It must be deployed before the app.
+- **New tables only:**
+
+| Table | Holds |
+| --- | --- |
+| `Deal` | Type, stage, status, lead, contact, property, price, responsible agent, revision |
+| `DealParty` | Other people and companies on the deal |
+| `DealEvent` | The history, append-only |
+| `DealFee` | Who pays, rate or amount, VAT, partner share, status |
+| `DealShare` | Agent, percentage, amount, status |
+| `AgentCommissionDefault` | Each agent's usual percentage. Kept off `Membership`, which many screens read |
+| `DealDocument` | Private files and the checklist item each one answers |
+
+- Every table is keyed by company, and every operation checks membership, role and record access again in the database. Each change carries the revision the person saw, so two people cannot overwrite each other.
+- Sensitive changes go to `AuditLog`. New list values there mean Firebase will probably ask for `--force` once, with the owner's approval.
+- Code lives in `src/modules/deals`. The commission calculation is pure code with no database, so it can be tested on its own and shared with the mobile app.
+
+## Phases
+
+Each phase is released to staging separately, with the owner's approval.
+
+| Phase | What ships |
+| --- | --- |
+| **D1** Deals | Create from a lead, board and list, deal page, stages, falling through, property status, history |
+| **D2** Commission | Usual percentages, fees, VAT, partner and agent shares, statuses, the Finance page, CSV export |
+| **D3** Documents | Private files on a deal, with a checklist for each type (for example SPA, Form F, NOC, Ejari) |
+| **D4** Connections | Deal value on the dashboard and reports, campaign revenue, workflow triggers, webhooks and Zapier, read-only Copilot questions |
+
+**Tests in each phase:** every role; two companies using each other's IDs; an agent never receiving totals or a colleague's share; reserving one unit twice at the same moment; calculations including rounding and 0% and 100%; stage rules; database, browser, lint, type and build checks.
+
+**Not in this plan:** payments, accounting, tiered commission, editable stages, other currencies, making or e-signing contracts, tenancy renewals, and mobile screens (they follow the web version).
+
+Official Dubai forms are stored, not produced: they are made and signed in the government's own systems.
+
+## Open decisions
+
+Building D1 needs the first two. The recommendation is used unless the owner says otherwise.
+
+| Decision | Recommendation | Needed before |
+| --- | --- | --- |
+| Are the stages right? | As above, after a broker has checked them | D1 |
+| Can an agent mark a deal Won alone? | No. An owner or administrator approves, because it marks the property Sold and the lead Won | D1 |
+| VAT | 5%, on by default, one switch per company | D2 |
+| Who can open identity documents (passport, Emirates ID)? | Owners, administrators and the responsible agent | D3 |
+| How long are identity documents kept? | Ask the agency's compliance adviser. Until then, only an owner or administrator can delete them | D3 |
+
+## Sources
+
+Read as search summaries on 2026-12-28, so confirm before relying on them.
+
+- Sale steps: [Form F (Meraas)](https://meraas.com/en/latest-post/journal/complete-guide-form-f-dubai), [transfer process (Engel & Völkers)](https://www.engelvoelkers.com/ae/en/resources/property-transfer-in-dubai-understanding-the-legal-process), [off-plan resale (Bayut)](https://www.bayut.com/mybayut/sell-off-plan-property-dubai)
+- Commission: [Dubai commission guide](https://realestateclubdubai.com/blog/buying-guide/dubai-real-estate-agent-commission-who-pays-how-much-is-it-negotiable-2026). It gives 2% plus 5% VAT as usual for sales and says the law sets no rate; other guides disagree
+- Official: [DLD brokerage practice guide 2024](https://dubailand.gov.ae/media/i31iv1n0/real_estate_brokerage_practice_guide_2024.pdf)
