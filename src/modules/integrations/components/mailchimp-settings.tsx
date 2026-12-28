@@ -11,6 +11,7 @@ import { leadRequest } from "@/modules/leads/client";
 import { formatLeadDate, LeadFormMessage, selectClassName } from "@/modules/leads/components/lead-ui";
 import type { MailchimpView } from "../server/mailchimp";
 import type { Audience } from "../server/mailchimp-api";
+import { AppLogo } from "./app-logo";
 import { StatePill } from "./apps-list";
 
 const PATH = "/api/settings/integrations/mailchimp";
@@ -105,7 +106,7 @@ export function MailchimpSettings({ organizationId }: { organizationId: string }
   return <div className="space-y-4">
     <Link href="/settings/integrations" className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground"><ArrowLeft className="size-3.5" aria-hidden="true" />Back to integrations</Link>
     <section className="overflow-hidden rounded-lg border bg-card" aria-labelledby="mailchimp-connection" data-testid="mailchimp-connection">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3"><h2 id="mailchimp-connection" className="text-sm font-semibold">Connection</h2>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3"><div className="flex items-center gap-3"><AppLogo id="mailchimp" /><h2 id="mailchimp-connection" className="text-sm font-semibold">Mailchimp account</h2></div>
         <StatePill state={!connection ? "NOT_CONNECTED" : active ? "CONNECTED" : "ATTENTION"} label={connection?.status === "CHOOSE_AUDIENCE" ? "Choose an audience" : undefined} /></header>
       {!connection ? <div className="space-y-3 px-4 py-4 text-sm">
         <p className="text-muted-foreground">Sign in to your company’s Mailchimp account, then choose the audience. EstateOS adds a contact only after a marketing consent is recorded on the contact’s page.</p>

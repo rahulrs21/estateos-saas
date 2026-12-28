@@ -59,7 +59,7 @@
     "test:video": "node scripts/test-maps.mjs tests/video-calls.test.ts tests/push.test.ts",
     "test:video:e2e": "node scripts/test-ai-e2e.mjs video",
     "test:lead-ads": "node scripts/test-maps.mjs tests/lead-ads.test.ts",
-    "test:dashboard": "node scripts/test-maps.mjs tests/dashboard-model.test.ts tests/search-model.test.ts",
+    "test:dashboard": "node scripts/test-maps.mjs tests/dashboard-model.test.ts tests/search-model.test.ts tests/settings-navigation.test.ts",
     "test:preferences": "node scripts/test-maps.mjs tests/preferences.test.ts",
     "test:inbox": "node scripts/test-maps.mjs tests/inbox.test.ts tests/inbox-adapters.test.ts tests/inbox-outbound.test.ts tests/inbox-security.test.ts tests/inbox-email.test.ts tests/inbox-media.test.ts",
     "test:websites:e2e": "node scripts/test-ai-e2e.mjs websites",

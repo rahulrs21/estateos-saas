@@ -10,8 +10,8 @@ export const metadata: Metadata = { title: "AI content settings" };
 /** Everyone can read the approved brand details; only owners and administrators can change them (enforced on the server). */
 async function Settings() {
   const { activeCompany } = await requireCompanyWorkspace();
-  return <div className="mx-auto max-w-4xl space-y-6">
-    <PageHeader title="AI content" eyebrow={activeCompany.name} description="Approved brand details and templates used by the AI Content Studio." />
+  return <div className="space-y-5">
+    <PageHeader title="AI content" eyebrow="Settings" description="Approved brand details and templates used by the AI Content Studio." />
     <ContentSettings organizationId={activeCompany.id} />
   </div>;
 }

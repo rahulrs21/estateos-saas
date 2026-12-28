@@ -29,7 +29,7 @@ async function PreviewContent({searchParams}: {searchParams: SearchParams}) {
     if (error instanceof WorkspaceError) return <InventoryAccessState error={error} backHref="/settings/property-portals" />;
     throw error;
   }
-  return <div className="space-y-6">
+  return <div className="space-y-5">
     <PageHeader eyebrow="Property portals" title="Export preview" description="Inspect normalized listing data, validation results and the draft JSON or XML payload for each portal.">
       <Link href="/settings/property-portals" className={buttonVariants({variant: "outline", size: "sm"})}><ArrowLeft aria-hidden="true" />Portal settings</Link>
     </PageHeader>

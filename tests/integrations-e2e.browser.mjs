@@ -266,8 +266,9 @@ try {
   assert.match(key, /^eos_[A-Za-z0-9_-]{43}$/);
   await screenshot("integrations-key-once");
   await clickText("Done", "[role=dialog] button");
+  await click("tab-keys");
   await waitFor("document.querySelectorAll('[data-testid=api-key-row]').length === 1", "the key in the list");
-  await load("/settings/integrations", "document.querySelectorAll('[data-testid=api-key-row]').length === 1");
+  await load("/settings/integrations?tab=keys", "document.querySelectorAll('[data-testid=api-key-row]').length === 1");
   assert.ok(!(await evaluate("document.documentElement.innerHTML")).includes(key), "the key is not on the page again");
   assert.ok(!JSON.stringify((await api("/api/settings/integrations")).body).includes(key));
   pass("An owner creates a key for Zapier, sees it once, and it never appears again");
@@ -342,7 +343,7 @@ try {
 
   // ------------------------------------------------------------ webhooks and the worker
   for (const url of ["http://example.com/", "https://127.0.0.1/", "https://localhost/", "https://169.254.169.254/latest"]) assert.equal((await post("/api/settings/integrations/webhooks", {name: "Bad", url, events: ["lead.created"]})).status, 400, url);
-  await load("/settings/integrations", "document.querySelectorAll('[data-testid=webhook-row]').length === 1");
+  await load("/settings/integrations?tab=webhooks", "document.querySelectorAll('[data-testid=webhook-row]').length === 1");
   await click("add-webhook");
   await waitFor("!!document.querySelector('#webhook-url')", "the webhook form");
   await fill("#webhook-name", "Our own system"); await fill("#webhook-url", "https://hooks.estateos-e2e.alt/estateos");
@@ -370,9 +371,12 @@ try {
   assert.deepEqual([Object.keys(zapItem), Object.keys(zapItem.lead)], [Object.keys(newLead.sample), Object.keys(newLead.sample.lead)], "a real event has the shape Zapier was promised");
   pass("An event reaches its address signed with that address's secret, and the Zapier app reads it");
 
-  await load("/settings/integrations", seenText("Failing since"));
-  assert.ok(await evaluate("!!document.querySelector('[data-testid=apps-connected] [data-testid=integration-zapier]')"), "a used Zapier key shows as connected");
+  await load("/settings/integrations?tab=webhooks", seenText("Failing since"));
   await screenshot("integrations-webhooks");
+  await click("tab-apps");
+  await waitFor("!!document.querySelector('[data-testid=apps-connected] [data-testid=integration-zapier]')", "a used Zapier key shown as connected");
+  await screenshot("integrations-connected");
+  await click("tab-webhooks");
   const ours = async () => (await api("/api/settings/integrations")).body.data.webhooks.find(item => item.name === "Our own system");
   const webhookId = (await ours()).id;
   const sent = async () => (await api(`/api/settings/integrations/webhooks/${webhookId}/deliveries`)).body.data.deliveries;
@@ -398,15 +402,17 @@ try {
   pass("A failed delivery waits, is retried with the same ID and says why; an address that is gone is switched off");
 
   // ------------------------------------------------------------ revoking
-  await load("/settings/integrations", "document.querySelectorAll('[data-testid=api-key-row]').length === 2");
+  await load("/settings/integrations?tab=keys", "document.querySelectorAll('[data-testid=api-key-row]').length === 2");
   await evaluate("[...document.querySelectorAll('[data-testid=api-key-row]')].find(row=>row.textContent.includes('Zapier')).querySelector('button').click()");
   await waitFor("!!document.querySelector('[data-testid=revoke-confirm]')", "the confirmation");
   await click("revoke-confirm");
+  await click("tab-webhooks");
   await waitFor(seenText("the app's key was revoked"), "the app's webhook is switched off");
   const stopped = await call("/me", {key});
   assert.deepEqual([stopped.status, stopped.body.error.message], [401, "This API key was revoked."]);
   await assert.rejects(() => run(App.authentication.test, {authData}), /This API key was revoked/);
-  assert.ok(await evaluate("!!document.querySelector('[data-testid=apps-available] [data-testid=integration-zapier]')"), "a revoked key is no connection");
+  await click("tab-apps");
+  await waitFor("!!document.querySelector('[data-testid=apps-available] [data-testid=integration-zapier]')", "a revoked key is no connection");
   await screenshot("integrations-revoked");
   pass("Revoking a key stops the app at once and switches its webhooks off");
 
@@ -568,6 +574,27 @@ try {
   assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "no sideways scrolling on a phone");
   await screenshot("integrations-phone");
   pass("The screen fits a phone");
+
+  // ------------------------------------------------------------ the Settings menu
+  const PAGES = ["company", "team", "team/invitations", "lead-distribution", "lead-forms", "meta-lead-ads", "integrations", "property-portals", "ai-content"];
+  const links = () => evaluate("[...document.querySelectorAll('[data-testid=settings-nav] a')].map(link=>link.getAttribute('href'))");
+  for (const page of PAGES) {
+    const heading = "!!document.querySelector('main h1') && !document.querySelector('main [aria-label=\"Loading page\"]')";
+    await load(`/settings/${page}`, heading);
+    const current = await evaluate("document.querySelector('[data-testid=settings-nav] [aria-current=page]')?.getAttribute('href')");
+    assert.equal(current, `/settings/${page.split("/")[0]}`, "the menu marks the open page");
+    await screenshot(`settings-${page.replace("/", "-")}`);
+    await load(`/settings/${page}`, heading, {width: 390, height: 844, mobile: true});
+    assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), `${page}: no sideways scrolling on a phone`);
+  }
+  assert.equal((await evaluate("document.querySelector('[data-testid=settings-menu]').getBoundingClientRect().height")) >= 40, true, "the phone menu is easy to tap");
+  await screenshot("settings-phone");
+  await load("/settings/company", "!!document.querySelector('[data-testid=settings-nav]')");
+  assert.ok((await links()).includes("/settings/integrations"));
+  await signIn("agent-a");
+  await load("/settings/company", "!!document.querySelector('[data-testid=settings-nav]')");
+  assert.deepEqual(await links(), ["/settings/company", "/inbox/settings", "/communications/settings", "/settings/ai-content"], "an agent sees only the pages an agent can open");
+  pass("The Settings menu marks the open page, fits a phone, and shows each role only its own pages");
 
   assert.deepEqual(exceptions.filter(message => !/ResizeObserver/.test(message)), [], "no uncaught browser exceptions");
   console.log(`\n${checks} integration end-to-end checks passed.`);

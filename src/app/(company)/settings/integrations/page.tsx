@@ -9,15 +9,16 @@ import { assertOrganizationAdministrator } from "@/modules/organizations/server/
 
 export const metadata: Metadata = { title: "Integrations" };
 
-async function IntegrationsContent() {
+async function IntegrationsContent({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }) {
   const context = await requireActiveOrganizationRequest();
   assertOrganizationAdministrator(context.membership);
-  return <div className="space-y-6">
-    <PageHeader eyebrow="Company settings" title="Integrations" description="The apps connected to EstateOS, and access for new ones." />
-    <IntegrationsSettings organizationId={canonicalUuid(context.organizationId)} />
+  const { tab } = await searchParams;
+  return <div className="space-y-5">
+    <PageHeader eyebrow="Settings" title="Integrations" description="The apps connected to EstateOS, and access for new ones." />
+    <IntegrationsSettings organizationId={canonicalUuid(context.organizationId)} initialTab={tab === "keys" || tab === "webhooks" ? tab : "apps"} />
   </div>;
 }
 
-export default function IntegrationsPage() {
-  return <Suspense fallback={<PageSkeleton />}><IntegrationsContent /></Suspense>;
+export default function IntegrationsPage(props: { searchParams: Promise<{ tab?: string | string[] }> }) {
+  return <Suspense fallback={<PageSkeleton />}><IntegrationsContent searchParams={props.searchParams} /></Suspense>;
 }

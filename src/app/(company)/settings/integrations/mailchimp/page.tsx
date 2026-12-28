@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Mailchimp" };
 async function MailchimpContent() {
   const context = await requireActiveOrganizationRequest();
   assertOrganizationAdministrator(context.membership);
-  return <div className="space-y-6">
+  return <div className="space-y-5">
     <PageHeader eyebrow="Integrations" title="Mailchimp" description="Sends contacts who agreed to marketing emails to one Mailchimp audience." />
     <MailchimpSettings organizationId={canonicalUuid(context.organizationId)} />
   </div>;

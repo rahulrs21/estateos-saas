@@ -238,9 +238,15 @@ describe("The Integrations screen", () => {
   });
   it("shows what the records say: saved but unverified details are not a connection, and one problem needs attention", () => {
     assert.equal(find({ channels: [{ provider: "WHATSAPP_CLOUD", connectionStatus: "CONFIGURED" }] }, "whatsapp").state, "NOT_CONNECTED");
-    const mail = find({ channels: [{ provider: "GMAIL", connectionStatus: "VERIFIED", lastEventAt: "2026-12-01T00:00:00Z" }, { provider: "MICROSOFT_365", connectionStatus: "ERROR", lastEventAt: "2026-12-02T00:00:00Z" }] }, "email");
-    assert.deepEqual([mail.state, mail.summary, mail.lastActivityAt], ["ATTENTION", "2 mailboxes", "2026-12-02T00:00:00Z"]);
+    const channels = [{ provider: "GMAIL", connectionStatus: "VERIFIED", lastEventAt: "2026-12-01T00:00:00Z" }, { provider: "MICROSOFT_365", connectionStatus: "ERROR", lastEventAt: "2026-12-02T00:00:00Z" }, { provider: "MICROSOFT_365", connectionStatus: "VERIFIED", lastEventAt: null }];
+    const gmail = find({ channels }, "gmail"), microsoft = find({ channels }, "microsoft-365");
+    assert.deepEqual([gmail.state, gmail.summary, gmail.lastActivityAt], ["CONNECTED", "1 mailbox", "2026-12-01T00:00:00Z"]);
+    assert.deepEqual([microsoft.state, microsoft.summary, microsoft.lastActivityAt], ["ATTENTION", "2 mailboxes", "2026-12-02T00:00:00Z"], "one app's problem is not shown on the other");
     assert.equal(find({ metaPages: [{ status: "ACTIVE" }] }, "meta-lead-ads").summary, "1 Page");
+  });
+  it("keeps Meta's and Google's ad accounts apart", () => {
+    const rows = { metaAdAccounts: [{ status: "NEEDS_RECONNECT" }], adPlatformAccounts: [{ platform: "GOOGLE", status: "CONNECTED" }, { platform: "TIKTOK", status: "NEEDS_RECONNECT" }] };
+    assert.deepEqual([find(rows, "meta-ads").state, find(rows, "google-ads").state, find(rows, "google-ads").summary], ["ATTENTION", "CONNECTED", "1 ad account"]);
   });
   it("counts only Zapier's own addresses as Zapier", () => {
     assert.ok(isZapierUrl("https://hooks.zapier.com/x"));

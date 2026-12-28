@@ -142,10 +142,13 @@ export function integrationApps(rows: OverviewRows): IntegrationApp[] {
     const bad = list.filter(row => row.connectionStatus === "ERROR").length;
     return { good, bad, lastActivityAt: latest(list.map(row => row.lastEventAt)) };
   };
-  const whatsapp = channel(["WHATSAPP_CLOUD"]), mail = channel(["GMAIL", "MICROSOFT_365"]);
+  const whatsapp = channel(["WHATSAPP_CLOUD"]), gmail = channel(["GMAIL"]), microsoft = channel(["MICROSOFT_365"]);
   const pages = { good: rows.metaPages.filter(row => row.status === "ACTIVE").length, bad: rows.metaPages.filter(row => row.status === "NEEDS_RECONNECT").length };
-  const ads = [...rows.metaAdAccounts, ...rows.adPlatformAccounts];
-  const adsBad = ads.filter(row => row.status === "NEEDS_RECONNECT").length;
+  const ads = (list: Array<{ status: string; lastSyncedAt?: string | null }>) => {
+    const bad = list.filter(row => row.status === "NEEDS_RECONNECT").length;
+    return { state: stateOf(list.length - bad, bad), summary: count(list.length, "ad account", "ad accounts"), lastActivityAt: latest(list.map(row => row.lastSyncedAt)) };
+  };
+  const mailbox = (mail: ReturnType<typeof channel>) => ({ state: stateOf(mail.good, mail.bad), summary: count(mail.good + mail.bad, "mailbox", "mailboxes"), lastActivityAt: mail.lastActivityAt });
   const phone = { good: rows.callProviders.filter(row => row.connectionStatus === "VERIFIED").length, bad: rows.callProviders.filter(row => row.connectionStatus === "ERROR").length };
   const zaps = rows.webhooks.filter(row => row.status === "ACTIVE" && isZapierUrl(row.url));
   // A Zap that only sends leads here has no webhook. Zapier tests a key when it is connected, so a used key is a connection.
@@ -156,12 +159,12 @@ export function integrationApps(rows: OverviewRows): IntegrationApp[] {
       lastActivityAt: latest([...zaps.map(row => row.lastDeliveredAt), ...zapierKeys.map(key => key.lastUsedAt)]), href: null, note: "Private app, by invitation." },
     { id: "whatsapp", name: "WhatsApp Business", description: "Customer messages in the shared inbox, through Meta", state: stateOf(whatsapp.good, whatsapp.bad),
       summary: count(whatsapp.good + whatsapp.bad, "number", "numbers"), lastActivityAt: whatsapp.lastActivityAt, href: "/inbox/settings", note: null },
-    { id: "email", name: "Gmail and Microsoft 365", description: "Mailboxes in the shared inbox", state: stateOf(mail.good, mail.bad),
-      summary: count(mail.good + mail.bad, "mailbox", "mailboxes"), lastActivityAt: mail.lastActivityAt, href: "/inbox/settings", note: null },
+    { id: "gmail", name: "Gmail", description: "Google mailboxes in the shared inbox", ...mailbox(gmail), href: "/inbox/settings", note: null },
+    { id: "microsoft-365", name: "Microsoft 365", description: "Outlook mailboxes in the shared inbox", ...mailbox(microsoft), href: "/inbox/settings", note: null },
     { id: "meta-lead-ads", name: "Meta Lead Ads", description: "Leads from Facebook and Instagram forms", state: stateOf(pages.good, pages.bad),
       summary: count(pages.good + pages.bad, "Page", "Pages"), lastActivityAt: latest(rows.metaPages.map(row => row.lastLeadAt)), href: "/settings/meta-lead-ads", note: null },
-    { id: "ad-accounts", name: "Meta Ads and Google Ads", description: "Campaign spend, for cost per lead", state: stateOf(ads.length - adsBad, adsBad),
-      summary: count(ads.length, "ad account", "ad accounts"), lastActivityAt: latest(ads.map(row => row.lastSyncedAt)), href: "/workspace/marketing/ad-accounts", note: null },
+    { id: "meta-ads", name: "Meta Ads", description: "Facebook and Instagram campaign spend, for cost per lead", ...ads(rows.metaAdAccounts), href: "/workspace/marketing/ad-accounts", note: null },
+    { id: "google-ads", name: "Google Ads", description: "Google campaign spend, for cost per lead", ...ads(rows.adPlatformAccounts.filter(row => row.platform === "GOOGLE")), href: "/workspace/marketing/ad-accounts", note: null },
     { id: "phone", name: "Phone providers", description: "Business calls and AI calling", state: stateOf(phone.good, phone.bad),
       summary: count(phone.good + phone.bad, "provider", "providers"), lastActivityAt: latest(rows.callProviders.map(row => row.lastWebhookAt)), href: "/communications/settings", note: null },
     { id: "portals", name: "Property portals", description: "Property Finder, Bayut and Dubizzle",

@@ -12,8 +12,8 @@ export const metadata: Metadata = { title: "Meta Lead Ads" };
 async function MetaLeadAdsContent() {
   const context = await requireActiveOrganizationRequest();
   assertOrganizationAdministrator(context.membership);
-  return <div className="space-y-6">
-    <PageHeader eyebrow="Company settings" title="Meta Lead Ads" description="Bring leads from Facebook and Instagram lead ads straight into EstateOS." />
+  return <div className="space-y-5">
+    <PageHeader eyebrow="Settings" title="Meta Lead Ads" description="Bring leads from Facebook and Instagram lead ads straight into EstateOS." />
     <MetaLeadAdsSettings organizationId={canonicalUuid(context.organizationId)} />
   </div>;
 }
