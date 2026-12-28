@@ -1,6 +1,6 @@
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
-import type { MobileInventoryItem } from "@estateos/shared/mobile";
+import { canManageInventory, type MobileInventoryItem } from "@estateos/shared/mobile";
 import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
@@ -14,6 +14,7 @@ import { HeroButton, HeroHeader, HeroSearch } from "@/components/ui/hero-header"
 import { ListRow } from "@/components/ui/list-row";
 import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { FilterPill } from "@/components/ui/pill";
+import { ChipButton } from "@/components/ui/rich-form";
 import { Text } from "@/components/ui/text";
 import { useQuickLook } from "@/components/ui/quick-look";
 import { ListSkeleton } from "@/components/ui/skeleton";
@@ -36,7 +37,7 @@ const VIEWS = [{ view: "properties", label: "Properties" }, { view: "listings", 
 /**
  * 09 Inventory in the rich look: the green header with the counts, a status filter and search; a
  * rounded sheet with the Properties / Listings pills, the first result as a large photo card and
- * the rest as soft cards. Read-only.
+ * the rest as soft cards. Owners and administrators can add a property.
  */
 export default function InventoryScreen() {
   const colors = useColors();
@@ -132,7 +133,10 @@ export default function InventoryScreen() {
               {searchFocused && !searchText ? <RecentSearchChips terms={recentTerms} onPick={setSearchText} onClear={clearRecent} /> : null}
               {views}
               <OfflineNote query={list} />
-              <Text variant="footnote" color="secondaryLabel" style={styles.note}>{`Showing: ${statusLabel}`}</Text>
+              <View style={styles.noteRow}>
+                <Text variant="footnote" color="secondaryLabel" style={styles.note}>{`Showing: ${statusLabel}`}</Text>
+                {canManageInventory(company.role) ? <ChipButton label="Add Property" accessibilityLabel="Add a property" onPress={() => router.push("/property-form")} /> : null}
+              </View>
             </View>
           )}
           ListEmptyComponent={waiting ? (
@@ -172,6 +176,7 @@ const styles = StyleSheet.create({
   // The pills scroll to the screen edges, not the list's padding, so the last one is not cut off mid-word.
   pillScroll: { marginHorizontal: -space.screen },
   pills: { gap: 8, paddingHorizontal: space.screen },
+  noteRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
   note: { marginHorizontal: 4 },
   heroWrap: { marginTop: 14, marginBottom: 12 },
   cardGap: { marginBottom: 10 },

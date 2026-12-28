@@ -233,3 +233,13 @@ test("inventory search is a contains pattern: trimmed, its own wildcards escaped
   assert.equal(normalizeInventorySearch("   "), undefined);
   assert.equal(normalizeInventorySearch(undefined), undefined);
 });
+
+test("a reference already in use is said as such, without the database's words", () => {
+  for (const constraint of ["property_organizationId_propertyReference_uidx", "propertyListing_organizationId_listingReference_uidx"]) {
+    const error = mapWorkspaceDataError({code: "data-connect/query-error", message: `violates SQL unique constraint: ${constraint}`});
+    assert.equal(error.status, 409);
+    assert.match(error.message, /already uses this reference/);
+    assert.doesNotMatch(error.message, /uidx|constraint/);
+  }
+  assert.equal(mapWorkspaceDataError({code: "data-connect/query-error", message: "violates SQL unique constraint: lead_x_uidx"}).status, 503);
+});

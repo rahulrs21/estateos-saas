@@ -35,33 +35,7 @@ export type ListingView = (typeof listingViews)[number];
 export const parseListingView = (value: string | undefined): ListingView => (listingViews as readonly string[]).includes(value ?? "") ? value as ListingView : "table";
 export const parseListingSort = (value: string | undefined): ListingSort => (listingSorts as readonly string[]).includes(value ?? "") ? value as ListingSort : "UPDATED_DESC";
 
-/**
- * Listing workflow. Agents may move their own listings between DRAFT and
- * PENDING_REVIEW; every other step is OWNER/ADMIN only. The stored mutations
- * enforce the same matrix.
- */
-export const listingTransitions: Record<string, readonly string[]> = {
-  DRAFT: ["PENDING_REVIEW", "ARCHIVED"],
-  PENDING_REVIEW: ["DRAFT", "APPROVED", "PAUSED", "ARCHIVED"],
-  APPROVED: ["ACTIVE", "PAUSED", "ARCHIVED"],
-  ACTIVE: ["PAUSED", "CLOSED", "ARCHIVED"],
-  PAUSED: ["ACTIVE", "CLOSED", "ARCHIVED"],
-  CLOSED: ["ARCHIVED"],
-  ARCHIVED: [],
-  // Legacy states remain readable during migration and may only move to the
-  // new workflow's closed/archived terminal states.
-  UNDER_OFFER: ["CLOSED", "ARCHIVED"], SOLD: ["CLOSED", "ARCHIVED"],
-  RENTED: ["CLOSED", "ARCHIVED"], WITHDRAWN: ["ARCHIVED"], EXPIRED: ["ARCHIVED"],
-};
-export const agentListingStatuses: readonly string[] = ["DRAFT", "PENDING_REVIEW"];
-
-/** Next statuses this viewer may choose for a listing (empty when none). */
-export function allowedListingTransitions(current: string, role: string, isAssignedAgent: boolean): string[] {
-  const next = listingTransitions[current] ?? [];
-  if (role === "OWNER" || role === "ADMIN") return [...next];
-  if (role === "AGENT" && isAssignedAgent) return next.filter(status => agentListingStatuses.includes(status));
-  return [];
-}
+export { agentListingStatuses, allowedListingTransitions, listingTransitions } from "./transitions";
 
 export const listingStatusInputSchema = z.strictObject({
   expectedStatus: z.enum(["DRAFT", "PENDING_REVIEW", "APPROVED", "ACTIVE", "PAUSED", "CLOSED", "ARCHIVED", "UNDER_OFFER", "SOLD", "RENTED", "WITHDRAWN", "EXPIRED"]),

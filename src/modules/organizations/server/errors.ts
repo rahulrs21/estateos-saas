@@ -29,6 +29,10 @@ export function mapWorkspaceDataError(error: unknown): WorkspaceError {
     if (/\b(?:SHORTLIST_CHANGED_RELOAD|LEAD_CHANGED_RELOAD|VIEWING_CHANGED_RELOAD|VIEWING_CHANGED_OR_FORBIDDEN)\b/.test(message)) {
       return new WorkspaceError("CONFLICT", 409, "This record changed or is no longer editable. Reload the lead and try again.");
     }
+    // Inside a transaction a duplicate arrives as a query error naming the constraint, not as already-exists.
+    if (/unique constraint[^\n]*(?:property|listing)_?reference/i.test(message)) {
+      return new WorkspaceError("CONFLICT", 409, "Another record in your company already uses this reference; it may be archived. Choose a different one.");
+    }
     if (message.includes("PROPERTY_UNAVAILABLE_OR_FORBIDDEN")) {
       return new WorkspaceError("PERMISSION_DENIED", 403, "This property is unavailable or outside your permitted inventory. Refresh the lead to see current availability.");
     }

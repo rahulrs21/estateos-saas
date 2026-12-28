@@ -426,6 +426,12 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
   - **Who sees it:** the server decides. Managers get WhatsApp and email drafts from their leads only. Owners and administrators can see the whole company's drafts and approve them.
   - **Checked on the Galaxy A73 (2026-12-28), dark with Liquid Glass, local Demo Realty, as the owner:** a real listing description by Claude in English and Arabic, an edit, a rewrite, using version 1 again, approving, the share sheet, deleting, and the form opened from a lead. The test draft was deleted. Fixed there: long titles were cut off, version names too, and check notes that quote Arabic were turned right to left.
   - **Not checked on the phone:** the other content types, Write an Alternative, Stop, the form from a property and a project, light mode, large text, no internet, as an agent or manager, and an iPhone.
+- **Property and listing editing (2026-12-28), at the owner's request:** how it works is in [MOBILE_APP.md](../MOBILE_APP.md#adding-and-editing-properties-and-listings). No database change.
+  - **Needs a staging release:** the forms ask `GET /api/mobile/inventory/options` for the agents. Without it an owner can still save, but not change the agent, and an agent cannot add a listing.
+  - **Website bug fixed with it:** an agent saving their own listing could be refused, because the server compared their membership ID with and without dashes (`isOwnMembership` in `inventory/server/service.ts`).
+  - **Checked on the A73** (dark, Liquid Glass, local Demo Realty): as owner, add and edit a property, add and edit a listing, Draft to Active, a wrong date, the closing and discard questions; as agent, only the assigned property, no Edit Property, an active listing locked, and adding, editing and submitting an own listing.
+  - **Fixed there:** a reference already in use said "Company data could not be loaded" (website too). Inside a transaction a duplicate arrives as a query error, not `already-exists`; `mapWorkspaceDataError` now names it.
+  - **Not checked on a phone:** closing or archiving a listing for real, changing the agent, buildings, light mode, large text, no internet, iPhone.
 
 ## Owner actions pending
 

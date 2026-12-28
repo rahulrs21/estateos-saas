@@ -1,12 +1,13 @@
 import "server-only";
 
 import type { ListPropertiesAdvancedData, ListPropertyListingsData } from "@dataconnect/admin-generated";
-import { listInventory, listInventoryMapPins } from "@/modules/inventory/server/service";
+import { getInventoryMembershipId, listEligibleInventoryAgents, listInventory, listInventoryMapPins } from "@/modules/inventory/server/service";
 import { getInventoryWorkspace, getPropertyDetailData, type ListingMapPin, type PropertyMapPin } from "@/modules/inventory/server/views";
 import { buildListingListOperationInput, buildPropertyListOperationInput } from "@/modules/inventory/validation";
 import { validateInput } from "@/modules/organizations/server/validation";
 
 import { mobileInventoryMapQuerySchema, mobileInventoryQuerySchema, toMobileInventoryList, toMobileInventoryMap, toMobilePropertyDetail } from "../inventory";
+import { toInventoryOptions } from "../inventory-forms";
 
 type Paged<T> = { total: number; hasNext: boolean } & T;
 type PropertyPage = Paged<{ properties: ListPropertiesAdvancedData["properties"] }>;
@@ -62,4 +63,14 @@ export async function mobileInventoryMap(input: unknown, clientIp: string | null
 /** GET /api/mobile/inventory/properties/[id]: the web's property detail read, trimmed for a phone. */
 export async function mobilePropertyDetail(id: string) {
   return toMobilePropertyDetail(await getPropertyDetailData(id));
+}
+
+/**
+ * GET /api/mobile/inventory/options: the member's own membership, and for owners and administrators
+ * the active agents, read as the web's forms read them. Managers are refused, as on the web.
+ */
+export async function mobileInventoryOptions() {
+  const { company, canManage } = await getInventoryWorkspace();
+  const [membershipId, agents] = await Promise.all([getInventoryMembershipId(), canManage ? listEligibleInventoryAgents() : []]);
+  return toInventoryOptions({ companyId: company.id, role: company.role, membershipId, agents });
 }

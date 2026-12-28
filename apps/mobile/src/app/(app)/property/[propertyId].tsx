@@ -1,3 +1,4 @@
+import { canAddListing, canManageInventory } from "@estateos/shared/mobile";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -19,6 +20,7 @@ import { askAbout } from "@/features/copilot/ask-subject";
 import { AddPhotosButton } from "@/features/inventory/add-photos";
 import { InventoryPhoto } from "@/features/inventory/inventory-parts";
 import { PropertyLeadsCard } from "@/features/inventory/property-leads-card";
+import { addListing, PropertyListingsCard } from "@/features/inventory/property-listings-card";
 import { detailRows, placeLine, shareMessage, statusLine } from "@/features/inventory/property-model";
 import { FrostedButton, FrostedGroup, InfoCard, InfoRow, InfoStrip, LocationMap } from "@/features/inventory/property-parts";
 import { groundStyle, useColors, useScheme, useSolidColors } from "@/theme";
@@ -30,7 +32,7 @@ const PHOTO_HEIGHT = 380;
  * 10 Property detail in the rich look: the photos run to the top with frosted buttons, a rounded
  * sheet slides over them with the status, price and place, mint fact tiles, and Details and
  * Location cards; a white bottom panel holds Share and Book Viewing. Owners and administrators
- * can add photos; everything else is read-only.
+ * can add photos and edit the property; its listings are added, edited and moved on from their card.
  */
 export default function PropertyDetailScreen() {
   const colors = useColors();
@@ -69,6 +71,8 @@ export default function PropertyDetailScreen() {
             onPress={() => show({
               title: property.reference,
               actions: [
+                ...(canManageInventory(company.role) ? [{ label: "Edit Property", onPress: () => router.push({ pathname: "/property-form", params: { propertyId: property.id } }) }] : []),
+                ...(canAddListing(company.role) ? [{ label: "Add Listing", onPress: () => addListing(property) }] : []),
                 { label: "Share", onPress: share },
                 { label: "Book Viewing", onPress: book },
                 { label: "Write with AI", onPress: () => writeAbout("PROPERTY_DESCRIPTION", "LISTING_DESCRIPTION", "property", property.id) },
@@ -149,6 +153,8 @@ export default function PropertyDetailScreen() {
               {detailRows(property).map((row, index) => <InfoRow key={row.label} label={row.label} value={row.value} first={index === 0} />)}
             </View>
           </InfoCard>
+
+          <PropertyListingsCard companyId={company.id} role={company.role} detail={detail.data!} show={show} />
 
           <PropertyLeadsCard query={leads} />
 

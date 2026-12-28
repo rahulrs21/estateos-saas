@@ -237,7 +237,18 @@ The owner's new design replaces the earlier UI completely. Its source of truth i
 - **Demo data:** `src/mocks/` holds the design's demo data, word for word. It is for the component gallery and tests only; screens read the server.
 - **Interested leads** on Property detail are not served yet. Reading shortlists from the property's side needs a new SQL Connect query and a connector deploy.
 
-### Inventory (read-only)
+### Adding and editing properties and listings
+
+Owners and administrators add and edit properties; they and agents add and edit listings (agents only their own, until approved). Managers have no inventory, as on the web.
+
+- **Screens:** `property-form.tsx` (Add Property on the Inventory list; Edit Property under More on a property) and `listing-form.tsx` (Add Listing and Edit Listing on the property's Listings card). The card also takes a listing's next step; closing and archiving ask first.
+- **Saves use the web's own endpoints:** `POST /api/inventory/{properties|listings}`, `PATCH …/[id]` and `POST /api/inventory/listings/[id]/status`. The one addition is `GET /api/mobile/inventory/options`: the member's own membership, and for owners and administrators the active agents.
+- **An edit never overwrites other people's work.** The web's PATCH takes the whole record, so the app reads it again just before saving and changes only the fields the member changed (`mergeChanges` in `src/modules/mobile/inventory-forms.ts`). A field someone else changed meanwhile is not overwritten: the form says which.
+- **Status steps** come from `src/modules/inventory/transitions.ts`, which the server, the web and the app all read.
+- **Stays on the web:** the map pin, amenities, features, payment plans, projects and buildings, and archiving a property. An address edited on the phone does not move the pin.
+- `tests/mobile-inventory-forms.test.ts` holds the form's rules to the server's schemas.
+
+### Inventory (reading)
 
 - `GET /api/mobile/inventory?view=properties|listings&search=&propertyStatus=&listingStatus=&page=` returns one page of one segment, and both segments' counts (the other segment is counted with a one-row read).
 - `GET /api/mobile/inventory/properties/[propertyId]` returns Property detail.

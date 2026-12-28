@@ -21,6 +21,7 @@ import {
   paymentPlanInputSchema, phaseInputSchema, projectInputSchema, propertyInputSchema, inventoryMediaUploadSchema,
   type InventoryResource,
 } from "../validation";
+import { inventoryTransitions } from "../transitions";
 import { uuidSchema } from "@/modules/organizations/server/validation";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 
@@ -96,16 +97,13 @@ function withAuthorizedMedia<T extends {assignedMembershipId?: string | null; in
 /** Administrators edit locations and see them as stored; other readers get them as the map display mode allows. */
 const revealsExactLocation = (membership: Context["membership"]) => membership.role === "OWNER" || membership.role === "ADMIN";
 
+/** Stored IDs may come back without dashes while submitted ones carry them, so they are compared in one form. */
+const isOwnMembership = (membershipId: string | null | undefined, membership: Context["membership"]) =>
+  Boolean(membershipId) && canonicalUuid(membershipId!) === canonicalUuid(membership.id);
+
 function safeResource(resource: string): InventoryResource {
   return parseInventory(inventoryResourceSchema, resource);
 }
-
-const inventoryTransitions: Record<string, readonly string[]> = {
-  DRAFT: ["AVAILABLE", "INACTIVE"],
-  AVAILABLE: ["RESERVED", "SOLD", "RENTED", "INACTIVE"],
-  RESERVED: ["AVAILABLE", "SOLD", "RENTED", "INACTIVE"],
-  SOLD: ["INACTIVE"], RENTED: ["AVAILABLE", "INACTIVE"], INACTIVE: ["AVAILABLE"],
-};
 
 async function authorizeListingUpdate(context: Context, id: string, requestedStatus: string, requestedMembershipId: string | null) {
   const {request, organizationId, membership} = context;
@@ -114,7 +112,7 @@ async function authorizeListingUpdate(context: Context, id: string, requestedSta
     : (await executeWorkspaceOperation(() => sql.getPropertyListing(request.dc, {organizationId, id}, request.options), "GetPropertyListing")).propertyListing;
   if (!current) throw new WorkspaceError("NOT_FOUND", 404, "This listing is unavailable.");
   if (membership.role === "AGENT") {
-    if (requestedMembershipId !== membership.id) throw new WorkspaceError("FORBIDDEN", 403, "Agents can manage only listings assigned to themselves.");
+    if (!isOwnMembership(requestedMembershipId, membership)) throw new WorkspaceError("FORBIDDEN", 403, "Agents can manage only listings assigned to themselves.");
     if (!["DRAFT", "PENDING_REVIEW"].includes(requestedStatus)) throw new WorkspaceError("FORBIDDEN", 403, "Agents may prepare a listing for review, but only an administrator can approve or publish it.");
   }
   if (current.listingStatus !== requestedStatus && !listingTransitions[current.listingStatus]?.includes(requestedStatus)) {
@@ -483,7 +481,7 @@ export async function createInventoryRecord(resourceName: string, input: unknown
     }
     case "listings": {
       const data = parseInventory(listingInputSchema, input);
-      if (membership.role === "AGENT" && data.assignedMembershipId !== membership.id) {
+      if (membership.role === "AGENT" && !isOwnMembership(data.assignedMembershipId, membership)) {
         throw new WorkspaceError("FORBIDDEN", 403, "Agents can create only listings assigned to themselves.");
       }
       if (membership.role === "AGENT" && !["DRAFT", "PENDING_REVIEW"].includes(data.listingStatus)) {
@@ -641,7 +639,7 @@ export async function updateInventoryRecord(resourceName: string, input: unknown
     }
     case "listings": {
       const data = parseInventory(listingInputSchema, without(raw, "id"));
-      if (membership.role === "AGENT" && data.assignedMembershipId !== membership.id) throw new WorkspaceError("FORBIDDEN", 403, "Agents can manage only listings assigned to themselves.");
+      if (membership.role === "AGENT" && !isOwnMembership(data.assignedMembershipId, membership)) throw new WorkspaceError("FORBIDDEN", 403, "Agents can manage only listings assigned to themselves.");
       const current = await authorizeListingUpdate(context, id, data.listingStatus, data.assignedMembershipId ?? null);
       return executeWorkspaceOperation(() => sql.updatePropertyListing(request.dc, {
         organizationId, id, expectedListingStatus: enumValue(sql.ListingStatus, current.listingStatus), ...data, listingPurpose: enumValue(sql.ListingPurpose, data.listingPurpose), marketType: enumValue(sql.MarketType, data.marketType),
