@@ -173,6 +173,13 @@ function setContactMarketingConsent(dcOrVarsOrOptions, varsOrOptions, options) {
 }
 exports.setContactMarketingConsent = setContactMarketingConsent;
 
+function applyFormMarketingConsents(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('ApplyFormMarketingConsents', inputVars, inputOpts);
+}
+exports.applyFormMarketingConsents = applyFormMarketingConsents;
+
 function mailchimpOverview(dcOrVarsOrOptions, varsOrOptions, options) {
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
   dcInstance.useGen(true);

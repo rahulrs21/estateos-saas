@@ -520,6 +520,44 @@ try {
   assert.equal(await consentOf(late), "Agreed");
   pass("Agents and other companies are kept out; disconnecting removes the webhook and keeps the consents");
 
+  // ------------------------------------------------------------ the marketing box on website forms (docs/LEAD_CAPTURE.md)
+  await load("/settings/lead-forms", "!!document.querySelector('[data-testid=lead-form-new]')");
+  await click("lead-form-new");
+  await waitFor("!!document.querySelector('[data-testid=lead-form-marketing]')", "the form panel");
+  assert.equal(await evaluate("!!document.querySelector('[data-testid=lead-form-marketing-text]')"), false, "off by default");
+  await evaluate("[...document.querySelectorAll('[role=dialog] [role=radio]')].find(e=>e.textContent.includes('Active')).click()");
+  await click("lead-form-marketing");
+  await waitFor("!!document.querySelector('[data-testid=lead-form-marketing-text]')", "the wording");
+  const wording = await evaluate("document.querySelector('[data-testid=lead-form-marketing-text]').value");
+  await evaluate("document.querySelector('[data-testid=lead-form-marketing-text]').scrollIntoView({block:'center'})");
+  await screenshot("form-marketing-setting");
+  await click("lead-form-save");
+  await waitFor("document.querySelectorAll('[data-testid=lead-form-row]').length > 0 && !document.querySelector('[data-testid=lead-form-save]')", "the saved form");
+  const publicUrl = (await api("/api/lead-capture/forms")).body.data.forms.find(item => item.name === "Website inquiry").publicUrl;
+  const enquire = async (person, tick) => {
+    await load(publicUrl, "!!document.querySelector('input[name=marketing]')", {width: 390, height: 844, mobile: true});
+    assert.deepEqual(await evaluate("(()=>{const e=document.querySelector('input[name=marketing]');return [e.checked,e.required]})()"), [false, false], "never ticked for the visitor, never required");
+    await evaluate(`(()=>{const set=(name,value)=>{const e=document.querySelector('[name='+name+']');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,value);e.dispatchEvent(new Event('input',{bubbles:true}));};
+      set('fullName','Form Visitor');set('email',${JSON.stringify(person.email)});document.querySelector('[name=consent]').click();${tick ? "document.querySelector('[name=marketing]').click();" : ""}})()`);
+    await pause(1200);
+    if (tick) { assert.equal(await evaluate("document.querySelector('[name=email]').required"), true); await screenshot("form-marketing-box"); }
+    await clickText("Send inquiry", "button");
+    await waitFor("document.body.innerText.includes('Your inquiry has been received')", "the thank-you message");
+  };
+  const visitor = await contactRow("Form Visitor", "form-visitor@example.test"), hushed = await contactRow("Quiet Visitor", "quiet-visitor@example.test");
+  await enquire(visitor, true); await enquire(hushed, false); await enquire(late, false); await enquire(silent, true);
+  await load(`/contacts/${visitor.id}`, `${shownConsent} === "Agreed"`);
+  assert.ok(await evaluate(seenText("Ticked the marketing box on the website form “Website inquiry”")) && await evaluate(seenText(wording)));
+  await screenshot("form-marketing-contact");
+  assert.equal(await consentOf(hushed), "Not recorded");
+  assert.equal(await consentOf(late), "Agreed", "an unticked box withdraws nothing");
+  assert.equal(await consentOf(silent), "Do not send marketing", "a tick does not undo a withdrawal");
+  assert.ok(await evaluate("!!document.querySelector('[data-testid=marketing-form-tick]')"), "the team is told about the tick");
+  await screenshot("form-marketing-stopped");
+  await signIn("agent-a");
+  assert.equal((await api("/api/lead-capture/forms")).status, 403);
+  pass("A visitor can agree to marketing on a website form; unticked changes nothing and an earlier stop stays");
+
   await signIn("owner-b");
   const theirs = (await api("/api/settings/integrations")).body.data;
   assert.deepEqual([theirs.keys.length, theirs.webhooks.length], [0, 0]);

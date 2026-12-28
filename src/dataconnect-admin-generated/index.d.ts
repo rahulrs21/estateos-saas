@@ -2390,6 +2390,7 @@ export interface CreateLeadCaptureFormVariables {
   projectId?: UUIDString | null;
   fields: unknown;
   consentText: string;
+  marketingText?: string | null;
   privacyPolicyUrl: string;
   successMessage: string;
 }
@@ -4108,6 +4109,7 @@ export interface GetLeadCaptureFormData {
     projectId?: UUIDString | null;
     fields: unknown;
     consentText: string;
+    marketingText?: string | null;
     privacyPolicyUrl: string;
     successMessage: string;
     createdByUid: string;
@@ -5165,6 +5167,7 @@ export interface GetPublishedPageFormData {
       projectId?: UUIDString | null;
       fields: unknown;
       consentText: string;
+      marketingText?: string | null;
       privacyPolicyUrl: string;
       successMessage: string;
       createdByUid: string;
@@ -5221,6 +5224,7 @@ export interface GetWebsiteLeadCaptureFormByIdData {
     projectId?: UUIDString | null;
     fields: unknown;
     consentText: string;
+    marketingText?: string | null;
     privacyPolicyUrl: string;
     successMessage: string;
   } & LeadCaptureForm_Key;
@@ -5393,6 +5397,7 @@ export interface GetWebsitePageData {
       name: string;
       status: LeadCaptureFormStatus;
       consentText: string;
+      marketingText?: string | null;
       privacyPolicyUrl: string;
       successMessage: string;
       fields: unknown;
@@ -6694,6 +6699,7 @@ export interface ListLeadCaptureFormsData {
     projectId?: UUIDString | null;
     fields: unknown;
     consentText: string;
+    marketingText?: string | null;
     privacyPolicyUrl: string;
     successMessage: string;
     createdAt: TimestampString;
@@ -9698,6 +9704,7 @@ export interface ResolveWebsiteLeadCaptureFormData {
     projectId?: UUIDString | null;
     fields: unknown;
     consentText: string;
+    marketingText?: string | null;
     privacyPolicyUrl: string;
     successMessage: string;
     createdByUid: string;
@@ -10325,6 +10332,7 @@ export interface SubmitWebsiteLeadCaptureVariables {
   gclid?: string | null;
   fbclid?: string | null;
   ttclid?: string | null;
+  marketingText?: string | null;
 }
 
 export interface SubmitWebsitePageForReviewData {
@@ -10578,6 +10586,7 @@ export interface UpdateLeadCaptureFormVariables {
   projectId?: UUIDString | null;
   fields: unknown;
   consentText: string;
+  marketingText?: string | null;
   privacyPolicyUrl: string;
   successMessage: string;
 }

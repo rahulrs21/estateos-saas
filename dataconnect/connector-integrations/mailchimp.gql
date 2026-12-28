@@ -10,6 +10,8 @@ query ContactMarketing($organizationId: UUID!, $contactId: UUID!) @auth(level: N
   }
   member: mailchimpMember(key: {organizationId: $organizationId, contactId: $contactId}) {email state errorCode errorDetail}
   connection: mailchimpConnection(key: {organizationId: $organizationId}) {status audienceName}
+  # The last time the marketing box was ticked on a website form, also when it could not change the consent.
+  formTicks: leadCaptureSubmissions(where: {organizationId: {eq: $organizationId}, marketingText: {isNull: false}, lead: {contactId: {eq: $contactId}}}, orderBy: [{submittedAt: DESC}], limit: 1) {submittedAt marketingEmail marketingPendingSince form {name}}
 }
 
 # Records that the person agreed, or asked to stop, for the address the member saw. Stopping covers every contact of the
@@ -27,6 +29,39 @@ mutation SetContactMarketingConsent($organizationId: UUID!, $contactId: UUID!, $
     marketingConsentAt_expr: "request.time", marketingConsentEmail: $email, marketingConsentSource: "MEMBER", marketingConsentNote: $note, marketingConsentByUid: $actorUid, updatedAt_expr: "request.time"}) @skip(if: $given)
   auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: CONTACT_MARKETING_CONSENT_CHANGED, targetType: CONTACT, targetId: $contactId,
     metadata_expr: "{'change': vars.given ? 'GIVEN' : 'WITHDRAWN', 'source': 'MEMBER', 'note': has(vars.note) && vars.note != null ? vars.note : ''}"})
+}
+
+# Website visitors who ticked the marketing box (docs/LEAD_CAPTURE.md#marketing-consent). Everything comes from the stored
+# submission, never from a caller. A form is anonymous, so a tick never undoes a withdrawal, also not one recorded on
+# another contact of the company with that address, and it counts only for a contact that has the submitted address. An
+# existing consent keeps its own evidence. One statement: the tick is handled, the consent changed and audited together.
+mutation ApplyFormMarketingConsents($limit: Int!) @auth(level: NO_ACCESS) {
+  given: _execute(sql: """
+   WITH due AS (
+    SELECT s.organization_id, s.id, s.form_id, s.marketing_text, s.marketing_email, s.submitted_at, l.contact_id, f.created_by_uid
+    FROM lead_capture_submission s
+    JOIN lead l ON l.organization_id = s.organization_id AND l.id = s.lead_id
+    JOIN lead_capture_form f ON f.organization_id = s.organization_id AND f.id = s.form_id
+    WHERE s.marketing_pending_since IS NOT NULL
+    ORDER BY s.marketing_pending_since LIMIT $1 FOR UPDATE OF s SKIP LOCKED
+   ), handled AS (
+    UPDATE lead_capture_submission s SET marketing_pending_since = NULL FROM due d WHERE s.organization_id = d.organization_id AND s.id = d.id
+   ), first_tick AS (
+    SELECT DISTINCT ON (d.organization_id, d.contact_id) d.* FROM due d ORDER BY d.organization_id, d.contact_id, d.submitted_at
+   ), agreed AS (
+    UPDATE contact c SET marketing_consent = 'GIVEN', marketing_consent_at = t.submitted_at, marketing_consent_email = t.marketing_email, marketing_consent_source = 'FORM',
+     marketing_consent_note = t.marketing_text, marketing_consent_by_uid = NULL, updated_at = now()
+    FROM first_tick t
+    WHERE c.organization_id = t.organization_id AND c.id = t.contact_id AND c.normalized_email = t.marketing_email
+     AND c.marketing_consent IS DISTINCT FROM 'WITHDRAWN'
+     AND NOT COALESCE(c.marketing_consent = 'GIVEN' AND c.marketing_consent_email = t.marketing_email, false)
+     AND NOT EXISTS (SELECT 1 FROM contact w WHERE w.organization_id = t.organization_id AND w.marketing_consent = 'WITHDRAWN' AND w.marketing_consent_email = t.marketing_email)
+    RETURNING c.organization_id, c.id, t.id AS submission_id, t.form_id, t.marketing_text, t.created_by_uid
+   )
+   INSERT INTO audit_log (organization_id, id, actor_uid, action, target_type, target_id, metadata, created_at)
+   SELECT a.organization_id, gen_random_uuid(), a.created_by_uid, 'CONTACT_MARKETING_CONSENT_CHANGED', 'CONTACT', a.id,
+    jsonb_build_object('change', 'GIVEN', 'source', 'FORM', 'formId', a.form_id::text, 'submissionId', a.submission_id::text, 'note', a.marketing_text), now() FROM agreed a
+  """, params: [$limit])
 }
 
 # ---------------------------------------------------------------- Settings

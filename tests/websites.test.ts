@@ -77,7 +77,7 @@ function generated(sections: Array<Partial<PageGenerationOutput["sections"][numb
 }
 
 const render = (data: PageData, linked = linkedFor(fullSources), mode: "editor" | "public" = "public", form = true) => renderToString(createElement(PageRenderer, {
-  mode, today: TODAY, page: {title: "Test page", data, linked, form: form ? {fields: [{key: "FULL_NAME", label: "Full name", required: true}, {key: "EMAIL", label: "Email", required: false}], consentText: "I agree to be contacted.", privacyPolicyUrl: "https://synthetic-realty.example/privacy", successMessage: "Thanks"} : null},
+  mode, today: TODAY, page: {title: "Test page", data, linked, form: form ? {fields: [{key: "FULL_NAME", label: "Full name", required: true}, {key: "EMAIL", label: "Email", required: false}], consentText: "I agree to be contacted.", marketingText: null, privacyPolicyUrl: "https://synthetic-realty.example/privacy", successMessage: "Thanks"} : null},
   publicContext: mode === "public" ? {enquiryEndpoint: "/api/public/sites/synthetic/test/enquiries", pageTitle: "Test page"} : null,
 }));
 

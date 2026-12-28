@@ -488,7 +488,7 @@ query ListLeadCaptureForms($organizationId: UUID!, $limit: Int! = 50, $offset: I
  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.limit >= 1 && vars.limit <= 100 && vars.offset >= 0 && vars.offset <= 10000") {
  ownMembership: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}) @redact @check(expr: "this != null", message: "ADMINISTRATOR_REQUIRED") {id role}
  forms: leadCaptureForms(where: {organizationId: {eq: $organizationId}}, limit: $limit, offset: $offset, orderBy: [{updatedAt: DESC}, {id: DESC}]) {
-  id organizationId publicId name status sourceId source {name sourceType} branchId branch {name} projectId fields consentText privacyPolicyUrl successMessage createdAt updatedAt
+  id organizationId publicId name status sourceId source {name sourceType} branchId branch {name} projectId fields consentText marketingText privacyPolicyUrl successMessage createdAt updatedAt
  }
  total: leadCaptureForms(where: {organizationId: {eq: $organizationId}}) {count: _count}
  leadSources: leadSources(where: {organizationId: {eq: $organizationId}}, limit: 100, orderBy: [{name: ASC}, {id: ASC}]) {id name sourceType}
@@ -498,7 +498,7 @@ query ListLeadCaptureForms($organizationId: UUID!, $limit: Int! = 50, $offset: I
 query GetLeadCaptureForm($organizationId: UUID!, $formId: UUID!)
  @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") {
  ownMembership: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}) @redact @check(expr: "this != null", message: "ADMINISTRATOR_REQUIRED") {id}
- form: leadCaptureForm(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $formId}}}) {id organizationId publicId name status sourceId source {name sourceType} branchId branch {name} projectId fields consentText privacyPolicyUrl successMessage createdByUid updatedAt}
+ form: leadCaptureForm(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $formId}}}) {id organizationId publicId name status sourceId source {name sourceType} branchId branch {name} projectId fields consentText marketingText privacyPolicyUrl successMessage createdByUid updatedAt}
 }
 
 # These lookup operations are server-only. The public HTTP endpoint calls them
@@ -506,7 +506,7 @@ query GetLeadCaptureForm($organizationId: UUID!, $formId: UUID!)
 query ResolveWebsiteLeadCaptureForm($publicId: String!) @auth(level: NO_ACCESS) {
  form: leadCaptureForm(first: {where: {publicId: {eq: $publicId}}})
   @check(expr: "this != null && this.status == 'ACTIVE'", message: "FORM_UNAVAILABLE") {
-   id organizationId publicId name status sourceId source {name sourceType} branchId projectId fields consentText privacyPolicyUrl successMessage createdByUid
+   id organizationId publicId name status sourceId source {name sourceType} branchId projectId fields consentText marketingText privacyPolicyUrl successMessage createdByUid
    organization {id}
   }
 }

@@ -2,7 +2,7 @@
 
 Connecting outside apps to EstateOS: Zapier, then Mailchimp and Gupshup WhatsApp. AI assistants through MCP are described here but parked.
 
-**Status:** 8A, 8B and 8C are built, tested locally and live on staging (`d1faebb`, 2026-12-26). The main Zapier steps passed with a live Zapier account on staging the same day; [8C](#8c-zapier) lists what is and is not tested live. 8D (marketing consent and Mailchimp) is built and tested locally on 2026-12-26, but not on staging yet and **not tested with a live Mailchimp account**. After it comes 8E. How it works: [PUBLIC_API.md](PUBLIC_API.md) and the [Zapier app](../integrations/zapier/README.md).
+**Status:** 8A, 8B and 8C are built, tested locally and live on staging (`d1faebb`, 2026-12-26). The main Zapier steps passed with a live Zapier account on staging the same day; [8C](#8c-zapier) lists what is and is not tested live. 8D (marketing consent, also on website forms, and Mailchimp) is built and tested locally on 2026-12-26, but not on staging yet and **not tested with a live Mailchimp account**. After it comes 8E. How it works: [PUBLIC_API.md](PUBLIC_API.md) and the [Zapier app](../integrations/zapier/README.md).
 
 Plan written 2026-12-26. Provider facts were read from official documentation on that date ([sources](#sources)). Anything the documentation did not state is marked **to confirm**.
 
@@ -133,10 +133,10 @@ Staging is not a public launch, so the public listing waits for production.
 
 ### Marketing consent
 
-An enquiry, or having an email address, is not permission to send marketing. Consent is recorded per contact, on the contact's page.
+An enquiry, or having an email address, is not permission to send marketing. Consent is recorded per contact: by a member on the contact's page, or by the person ticking the optional box on a website form ([rules](LEAD_CAPTURE.md#marketing-consent)).
 
 - **What is stored:** agreed or withdrawn, when, by whom, how the person agreed (required), and the exact address it covers. Every change is in the audit log.
-- **Unknown stays unknown:** existing contacts, website forms, lead ads, the API and Zapier never set a consent.
+- **Unknown stays unknown:** existing contacts, website enquiries without that tick, lead ads, the API and Zapier never set a consent.
 - **One address only:** when a contact's email address changes, the old consent does not cover the new address.
 - **Withdrawing** covers every contact of the company with that address, because it is the person who asked.
 - **Who:** OWNER and ADMIN change it, like other contact details. Anyone who may open the contact sees it.

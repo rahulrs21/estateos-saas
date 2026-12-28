@@ -267,6 +267,7 @@ See [dev-data/README.md](../dev-data/README.md).
 - **Operations:** in the third connector, [connector-integrations](../dataconnect/connector-integrations), all NO_ACCESS.
 - **Kept for:** deliveries 30 days, idempotency keys 2 days. The worker removes older rows.
 - **8D consent:** `Contact` gains six nullable `marketingConsent…` columns. Empty means never recorded, so existing contacts count as not agreed.
+- **8D website forms:** `LeadCaptureForm.marketingText` (null: the form does not ask) and three nullable columns on `LeadCaptureSubmission`: `marketingText`, `marketingEmail` and `marketingPendingSince`, which is set until the tick was handled.
 - **8D tables:** `MailchimpConnection` (one per company, encrypted token and signing secret) and `MailchimpMember` (what was last sent for each contact).
 - **8D enum values:** `ActivityKind` gains `CONTACT_MARKETING_CONSENT_CHANGED` and `MAILCHIMP_CHANGED`; `AuditTargetType` gains `MAILCHIMP_CONNECTION`.
 - **Local reset:** `ResetEstateOSIntegrations` runs before `ResetEstateOSWebsites`, because one mutation can hold at most 50 deletes.

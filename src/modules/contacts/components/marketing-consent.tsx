@@ -20,11 +20,12 @@ const MAILCHIMP_STATES: Record<string, string> = {
 };
 
 function status(marketing: MarketingView) {
-  const { consent, email, consentEmail, at, by, fromMailchimp } = marketing;
+  const { consent, email, consentEmail, at, by, source, formTick } = marketing;
   const when = at ? formatLeadDate(at, true) : "";
   if (consent === "GIVEN" && consentEmail !== email) return { title: "New consent needed", line: `The consent from ${when} was for ${consentEmail}, not for the current address.` };
+  if (consent === "GIVEN" && source === "FORM") return { title: "Agreed", line: `Ticked the marketing box on ${formTick && formTick.at === at ? `the website form “${formTick.form}”` : "a website form"}, ${when}.` };
   if (consent === "GIVEN") return { title: "Agreed", line: `Recorded ${when}${by ? ` by ${by}` : ""}.` };
-  if (consent === "WITHDRAWN") return { title: "Do not send marketing", line: fromMailchimp ? `Unsubscribed in Mailchimp, ${when}.` : `Recorded ${when}${by ? ` by ${by}` : ""}.` };
+  if (consent === "WITHDRAWN") return { title: "Do not send marketing", line: source === "MAILCHIMP" ? `Unsubscribed in Mailchimp, ${when}.` : `Recorded ${when}${by ? ` by ${by}` : ""}.` };
   return { title: "Not recorded", line: "Having an email address is not permission to send marketing." };
 }
 
@@ -50,6 +51,8 @@ export function MarketingConsentCard({ contactId, organizationId, canManage, mar
   }
   const view = marketing && status(marketing);
   const covered = marketing?.consent === "GIVEN" && marketing.consentEmail === marketing.email;
+  // A form is anonymous, so a tick never undoes an earlier "stop" or covers another address. The team is told, and can ask the person.
+  const refusedTick = marketing?.formTick && !covered && (marketing.consent !== "WITHDRAWN" || !marketing.at || marketing.formTick.at > marketing.at) ? marketing.formTick : null;
   return <Card className="shadow-xs" data-testid="marketing-consent">
     <CardHeader><CardTitle className="text-base">Email marketing</CardTitle><CardDescription>Whether this person agreed to receive marketing emails.</CardDescription></CardHeader>
     <CardContent className="space-y-4">
@@ -65,6 +68,9 @@ export function MarketingConsentCard({ contactId, organizationId, canManage, mar
             {marketing.consent !== "WITHDRAWN" && <Button size="sm" variant="ghost" onClick={() => open("WITHDRAWN")} data-testid="marketing-consent-withdraw">{covered ? "Withdraw" : "Do not send"}</Button>}
           </div>}
         </div>
+        {refusedTick && <p className="border-t pt-3 text-sm text-muted-foreground" data-testid="marketing-form-tick">
+          The marketing box was ticked for this address on the website form “{refusedTick.form}”, {formatLeadDate(refusedTick.at, true)}. This did not change the consent, because marketing to this address was stopped before, or the contact had another address then. If the person confirms it, record their consent.
+        </p>}
         {!marketing.email && <p className="text-sm text-muted-foreground">Add an email address to the contact first.</p>}
         {marketing.mailchimp && (covered || marketing.mailchimp.state) && <p className="border-t pt-3 text-sm text-muted-foreground" data-testid="marketing-mailchimp">
           Mailchimp, {marketing.mailchimp.audience}: {marketing.mailchimp.problem ? `not accepted. ${marketing.mailchimp.problem}` : marketing.mailchimp.state ? MAILCHIMP_STATES[marketing.mailchimp.state] ?? marketing.mailchimp.state : "waiting to be sent"}

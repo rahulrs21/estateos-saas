@@ -80,7 +80,7 @@ Staging is live (estateos-staging on App Hosting).
 signed webhooks) and 8C (Zapier app) are live on staging;
 the Zapier app passed its main live tests (what is left:
 integrations/zapier/README.md).
-8D (marketing consent on contacts, Mailchimp) is built and
+8D (marketing consent on contacts and website forms, Mailchimp) is built and
 tested locally; it is not on staging yet and not tested with a
 live Mailchimp account. Next: 8E Gupshup WhatsApp. MCP is
 parked: do not build it until the owner asks.

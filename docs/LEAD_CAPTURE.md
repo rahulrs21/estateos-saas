@@ -20,6 +20,34 @@ A submission associates an exact normalized email/phone match only if exactly on
 
 **On the lead page.** The visitor's message is stored with the capture activity (`WEBSITE_LEAD_CAPTURED`), which is always the lead's first activity. The lead page shows it in a **Website enquiry** card under the customer information, with when and through which source it arrived, and every detail the form sent into the lead (name, email, phone, property interest, preferred location, property type, buy/rent/invest, budget, bedrooms; empty ones left out, `enquiryFields`). Those details are read from the lead as saved now: EstateOS keeps no separate copy of the submitted values, so team edits show there too. The message is read from the loaded timeline page or with one extra one-entry read (`oldestActivityPlace`, `leadEnquiryFrom` in `leads/presentation.ts`). In the timeline the entry reads "Website enquiry received · From the website form": the activity's technical actor is the form's creator, which is not shown as its author.
 
+## Marketing consent
+
+A form can show a second, optional box where the visitor agrees to marketing emails. It is separate from the form's consent notice, which only covers answering the enquiry. Hosted forms, embedded forms and landing pages all show it.
+
+- **Off by default.** An owner or administrator turns it on per form in **Settings → Website lead forms → Marketing emails** and writes the wording (8 to 300 characters). The form must show the email address field.
+- **For the visitor:** never ticked in advance and never required. Ticking it makes the email address needed; unticking it undoes that.
+- **An unticked box changes nothing.** It is not stored, and it never withdraws an earlier consent.
+- **What is stored:** the exact wording, the address, the form and the time, on the submission. The contact's consent gets the source `FORM` with the wording as its evidence, and the audit log gets an entry naming the form and the submission.
+- **The wording must match.** The browser sends back the wording it showed. If the form's wording changed since then, the enquiry is accepted without a marketing consent.
+
+**Rules for contacts EstateOS already knows.** Anyone can type another person's address into a form, so a tick has limits:
+
+| The contact | A tick |
+| --- | --- |
+| Has no consent recorded | Gives consent |
+| Agreed already for this address | Changes nothing; the first evidence stays |
+| Agreed for an older address, and now has the address entered | Gives consent for the current address |
+| Withdrew, or shares the address with a contact of the company that withdrew | Changes nothing |
+| Has another address than the one entered (matched by phone) | Changes nothing |
+
+- When a tick changed nothing, the contact's page says so. A member can ask the person and record the consent by hand.
+- The visitor always gets the same answer, so a form never reveals whether a contact exists or withdrew.
+- The company, contact and address come from the stored submission, never from the request.
+- **How it runs:** the tick is saved in the same transaction as the lead. `ApplyFormMarketingConsents` applies it straight afterwards, and the worker applies any left over every minute.
+- **Pending enquiries** keep the tick. It counts at the retry if the form still has the same wording, with the time of the retry.
+
+**Limit:** the address is not confirmed by email, so a tick shows what was entered, not who entered it. EstateOS sends no confirmation email, and adds people to Mailchimp as subscribed.
+
 ## Shared ingestion and pending enquiries (Phase 6D)
 
 Hosted forms (`/forms/{publicId}`) and landing pages (`/site/…`) use one ingestion function, `captureWebsiteSubmission` in `lead-capture/server/service.ts`. Landing pages add only the server-built page URL, the page's project or listing as the property interest, and a `WebsitePageEnquiry` link.

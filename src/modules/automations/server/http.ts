@@ -30,6 +30,7 @@ import {
 } from "./workflows";
 import { deliverPushNotifications } from "@/modules/mobile/server/push";
 import { runWebhookTick } from "@/modules/integrations/server/deliver";
+import { applyFormMarketingConsents } from "@/modules/integrations/server/marketing";
 import { runMailchimpTick } from "@/modules/integrations/server/mailchimp-sync";
 
 /*
@@ -211,6 +212,8 @@ export async function tickResponse(request: Request) {
     if (aiCalls?.errors.length) console.error(JSON.stringify({event: "ai_calls.tick_errors", count: aiCalls.errors.length, first: aiCalls.errors[0]?.slice(0, 300)}));
     // Phase 8B: the CRM's events to the companies' webhooks (docs/PUBLIC_API.md#delivery), after the workflows so what they changed goes out too; its failure never fails the tick.
     // Phase 8D: contacts who agreed to marketing go to Mailchimp (docs/INTEGRATIONS_PLAN.md#8d-mailchimp), beside the webhooks; neither can fail the tick.
+    // Marketing boxes ticked on website forms that could not be applied at once go first (docs/LEAD_CAPTURE.md#marketing-consent).
+    await applyFormMarketingConsents().catch(error => console.error(JSON.stringify({event: "form_marketing.tick_failed", name: error instanceof Error ? error.name : typeof error})));
     const [webhooks, mailchimp] = await Promise.all([
       runWebhookTick().catch(error => {
         console.error(JSON.stringify({event: "webhooks.tick_failed", name: error instanceof Error ? error.name : typeof error}));

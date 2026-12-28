@@ -319,6 +319,14 @@ export interface ApiViewingsVariables {
   limit: number;
 }
 
+export interface ApplyFormMarketingConsentsData {
+  given?: number | null;
+}
+
+export interface ApplyFormMarketingConsentsVariables {
+  limit: number;
+}
+
 export interface AuditLog_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -602,6 +610,14 @@ export interface ContactMarketingData {
     status: MailchimpConnectionStatus;
     audienceName?: string | null;
   };
+  formTicks: ({
+    submittedAt: TimestampString;
+    marketingEmail?: string | null;
+    marketingPendingSince?: TimestampString | null;
+    form: {
+      name: string;
+    };
+  })[];
 }
 
 export interface ContactMarketingVariables {
@@ -1676,6 +1692,11 @@ export function contactMarketing(vars: ContactMarketingVariables, options?: Oper
 export function setContactMarketingConsent(dc: DataConnect, vars: SetContactMarketingConsentVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetContactMarketingConsentData>>;
 /** Generated Node Admin SDK operation action function for the 'SetContactMarketingConsent' Mutation. Allow users to pass in custom DataConnect instances. */
 export function setContactMarketingConsent(vars: SetContactMarketingConsentVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetContactMarketingConsentData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ApplyFormMarketingConsents' Mutation. Allow users to execute without passing in DataConnect. */
+export function applyFormMarketingConsents(dc: DataConnect, vars: ApplyFormMarketingConsentsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ApplyFormMarketingConsentsData>>;
+/** Generated Node Admin SDK operation action function for the 'ApplyFormMarketingConsents' Mutation. Allow users to pass in custom DataConnect instances. */
+export function applyFormMarketingConsents(vars: ApplyFormMarketingConsentsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ApplyFormMarketingConsentsData>>;
 
 /** Generated Node Admin SDK operation action function for the 'MailchimpOverview' Query. Allow users to execute without passing in DataConnect. */
 export function mailchimpOverview(dc: DataConnect, vars: MailchimpOverviewVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MailchimpOverviewData>>;

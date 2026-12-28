@@ -49,7 +49,7 @@ query GetWebsitePage($organizationId: UUID!, $id: UUID!, $createdByUid: String)
   id versionNumber pageSlug status sourceFingerprint publishedAt publishedBy {displayName} unpublishedAt unpublishedBy {displayName}
  }
  binding: pageLeadFormBinding(first: {where: {organizationId: {eq: $organizationId}, pageId: {eq: $id}, page: {createdByUid: {eq: $createdByUid}}}}) {
-  formId updatedAt form {id name status consentText privacyPolicyUrl successMessage fields}
+  formId updatedAt form {id name status consentText marketingText privacyPolicyUrl successMessage fields}
  }
  enquiries: websitePageEnquiries(where: {organizationId: {eq: $organizationId}, pageId: {eq: $id}, page: {createdByUid: {eq: $createdByUid}}}) {count: _count}
 }
@@ -370,14 +370,14 @@ query CheckPublishedSourcesEligibility($organizationId: UUID!, $listingIds: [UUI
 
 query GetPublishedPageForm($organizationId: UUID!, $pageId: UUID!) @auth(level: NO_ACCESS) {
  binding: pageLeadFormBinding(key: {organizationId: $organizationId, pageId: $pageId}) {
-  formId form {id organizationId publicId name status sourceId branchId projectId fields consentText privacyPolicyUrl successMessage createdByUid}
+  formId form {id organizationId publicId name status sourceId branchId projectId fields consentText marketingText privacyPolicyUrl successMessage createdByUid}
  }
 }
 
 # Pending-enquiry retries re-read the form by ID (it may have been renamed or rescoped since).
 query GetWebsiteLeadCaptureFormById($organizationId: UUID!, $formId: UUID!) @auth(level: NO_ACCESS) {
  form: leadCaptureForm(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $formId}}}) {
-  id organizationId publicId name status branchId projectId fields consentText privacyPolicyUrl successMessage
+  id organizationId publicId name status branchId projectId fields consentText marketingText privacyPolicyUrl successMessage
  }
 }
 

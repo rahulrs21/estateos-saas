@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, Clipboard, Code2, ExternalLink, FileText, LoaderCircle, MoreHorizontal, Pencil, Plus, Save, Search, ShieldCheck, Sparkles } from "lucide-react";
+import { Check, ChevronDown, Clipboard, Code2, ExternalLink, FileText, LoaderCircle, Mail, MoreHorizontal, Pencil, Plus, Save, Search, ShieldCheck, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -24,9 +24,12 @@ type ManagerData = { organizationId: string; forms: FormSummary[]; branches: { i
 
 const initial: CaptureFormInput = {
   name: "Website inquiry", status: "DRAFT", branchId: null, projectId: null,
-  fields: defaultCaptureFields, consentText: "I agree that this agency may contact me about my property inquiry.",
+  fields: defaultCaptureFields, consentText: "I agree that this agency may contact me about my property inquiry.", marketingText: null,
   privacyPolicyUrl: "https://example.com/privacy", successMessage: "Thank you. Your inquiry has been received.",
 };
+
+/** Where the owner starts from when turning the box on; they can change every word. */
+const MARKETING_TEXT = "Send me property news and offers from this agency by email. I can unsubscribe at any time.";
 
 const fieldHelp: Record<CaptureFieldKey, string> = {
   FULL_NAME: "Customer name", EMAIL: "Email address", PHONE: "Phone number", MESSAGE: "Inquiry message",
@@ -85,7 +88,7 @@ export function LeadFormManager({ data, origin }: { data: ManagerData; origin: s
       setForm({
         name: String(current.name), status: current.status as CaptureFormInput["status"],
         branchId: (current.branchId as string | null) ?? null, projectId: (current.projectId as string | null) ?? null,
-        fields: current.fields as CaptureFormInput["fields"], consentText: String(current.consentText),
+        fields: current.fields as CaptureFormInput["fields"], consentText: String(current.consentText), marketingText: (current.marketingText as string | null) ?? null,
         privacyPolicyUrl: String(current.privacyPolicyUrl), successMessage: String(current.successMessage),
       });
       setEditingId(id);
@@ -244,6 +247,12 @@ export function LeadFormManager({ data, origin }: { data: ManagerData; origin: s
             <Section icon={<ShieldCheck className="size-4" aria-hidden="true" />} title="Consent and privacy" description="Shown above the submit button; a snapshot is kept with every enquiry.">
               <div className="space-y-2"><Label htmlFor={`${prefix}-consent`}>Consent notice</Label><textarea id={`${prefix}-consent`} className="min-h-20 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" value={form.consentText} onChange={(event) => set("consentText", event.target.value)} maxLength={1000} required /></div>
               <div className="space-y-2"><Label htmlFor={`${prefix}-privacy`}>Privacy policy URL</Label><Input id={`${prefix}-privacy`} type="url" value={form.privacyPolicyUrl} onChange={(event) => set("privacyPolicyUrl", event.target.value)} maxLength={2048} required /><p className="text-xs text-muted-foreground">Use your agency’s HTTPS privacy-policy page.</p></div>
+            </Section>
+
+            <Section icon={<Mail className="size-4" aria-hidden="true" />} title="Marketing emails" description="An optional box where visitors can agree to marketing emails. It is never ticked for them, and an enquiry goes through without it.">
+              <label className="flex items-center gap-2.5 text-sm"><Switch checked={form.marketingText != null} onCheckedChange={(on) => set("marketingText", on ? MARKETING_TEXT : null)} aria-label="Ask for marketing consent" data-testid="lead-form-marketing" />Ask visitors if they want marketing emails</label>
+              {form.marketingText != null && <div className="space-y-2"><Label htmlFor={`${prefix}-marketing`}>Wording next to the box</Label><textarea id={`${prefix}-marketing`} className="min-h-20 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" value={form.marketingText} onChange={(event) => set("marketingText", event.target.value)} maxLength={300} required data-testid="lead-form-marketing-text" />
+                <p className="text-xs text-muted-foreground">Say who sends the emails and what about. The exact wording is kept with each person’s consent. Someone who stopped marketing before stays stopped, even if the box is ticked.</p></div>}
             </Section>
 
             <Section icon={<Sparkles className="size-4" aria-hidden="true" />} title="After submitting" description="What the visitor sees once the enquiry is received.">

@@ -221,10 +221,12 @@ See [AI sales intelligence](AI_SALES_INTELLIGENCE.md).
 | --- | --- | --- |
 | OWNER, ADMIN | See, record, withdraw | Connect, choose the audience, sync, disconnect |
 | MANAGER, AGENT | See it on contacts they may open | No access |
-| An API key, a website form, a lead ad | Cannot set it | No access |
+| A website visitor | Can only give it, by ticking a form's marketing box; never undoes a withdrawal | No access |
+| An API key, a lead ad | Cannot set it | No access |
 | A signed message from Mailchimp | Can only end a consent recorded earlier, in the company that owns that webhook address | No access |
 
 - **Audited:** every consent change, and each connect, audience change and disconnect.
+- **The box on a website form:** only OWNER and ADMIN turn it on and write its wording ([rules](LEAD_CAPTURE.md#marketing-consent)).
 - **The Mailchimp token** is encrypted and never sent to a browser.
 - **Audit:** creating and revoking keys and every webhook change are written to `AuditLog`. Keys and secrets never are.
 

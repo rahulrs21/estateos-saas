@@ -135,7 +135,7 @@ It returns automatically when the issue is fixed, with the same snapshot. Other 
 **Tenancy:** comes only from the ACTIVE publication matching both slugs. A slug of another company, an unknown slug, a draft, an unpublished or archived page, or an invalid slug format returns 404.
 
 **What is rendered:** the snapshot only.
-- **Client component props:** only the form view (enabled fields, consent, privacy link), the display location and the countdown date.
+- **Client component props:** only the form view (enabled fields, consent, the optional marketing box, privacy link), the display location and the countdown date.
 - **Never in the HTML:** form IDs, storage paths, record IDs of linked records, exact coordinates for APPROXIMATE or HIDDEN locations, addresses, unit numbers, notes or other companies' data. The browser test asserts this against the real page.
 
 **Images:** served by `/api/public/site-media/{publicationId}/{mediaId}`.
