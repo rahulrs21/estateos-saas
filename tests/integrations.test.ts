@@ -232,8 +232,11 @@ describe("API input", () => {
 describe("The Integrations screen", () => {
   const none: OverviewRows = { channels: [], metaPages: [], metaAdAccounts: [], adPlatformAccounts: [], callProviders: [], portals: [], webhooks: [], keys: [] };
   const find = (rows: Partial<OverviewRows>, id: string) => integrationApps({ ...none, ...rows }).find(app => app.id === id)!;
-  it("a planned app cannot be opened, and nothing is connected without a record", () => {
-    assert.deepEqual([find({}, "gupshup").state, find({}, "gupshup").href], ["PLANNED", null]);
+  it("nothing is connected without a record, and the two WhatsApp providers are told apart", () => {
+    assert.deepEqual([find({}, "gupshup").state, find({}, "gupshup").href], ["NOT_CONNECTED", "/inbox/settings"]);
+    assert.match(find({}, "gupshup").note!, /Not tested with a live Gupshup account/);
+    const one = { channels: [{ provider: "GUPSHUP", connectionStatus: "VERIFIED" }] };
+    assert.deepEqual([find(one, "gupshup").state, find(one, "gupshup").summary, find(one, "whatsapp").state], ["CONNECTED", "1 number", "NOT_CONNECTED"]);
     assert.ok(!integrationApps(none).some(app => app.state === "CONNECTED"), "nothing is shown as connected without a record");
   });
   it("shows what the records say: saved but unverified details are not a connection, and one problem needs attention", () => {

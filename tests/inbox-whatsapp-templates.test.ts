@@ -12,7 +12,7 @@ test("a failed WhatsApp message explains Meta's reason in plain words", () => {
   assert.equal(whatsappErrorCode("failed:<script>"), null);
   assert.match(whatsappFailureReason("failed:131042")!, /payment method.*\(WhatsApp error 131042\)$/);
   assert.match(whatsappFailureReason("failed:131026")!, /not be on WhatsApp/);
-  assert.equal(whatsappFailureReason("failed:999999"), "Meta did not deliver it. (WhatsApp error 999999)", "an unknown code still shows the code");
+  assert.equal(whatsappFailureReason("failed:999999"), "WhatsApp did not deliver it. (WhatsApp error 999999)", "an unknown code still shows the code");
   assert.equal(whatsappFailureReason(null), null);
 });
 

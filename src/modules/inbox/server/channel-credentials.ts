@@ -3,6 +3,7 @@ import "server-only";
 import { asMember, asServer, sdk, type Context } from "@/modules/communications/server/data";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
+import { randomBytes } from "node:crypto";
 import { TokenVaultError, openSecret, sealSecret, vaultConfigured, type VaultBinding } from "../vault";
 import { readInboxSecret } from "./connections";
 
@@ -20,6 +21,24 @@ export const PLATFORM_APP_SECRET = "INBOX_WHATSAPP_APP_SECRET";
 const binding = (organizationId: string, connectionId: string): VaultBinding => ({purpose: "whatsapp-access-token", organizationId: canonicalUuid(organizationId), recordId: canonicalUuid(connectionId)});
 /** A Meta access token: one line, no spaces, of a plausible length (it is never logged or returned). */
 export const ACCESS_TOKEN_PATTERN = /^[A-Za-z0-9._|-]{40,2048}$/;
+
+/** Gupshup (Phase 8E): the channel's API key and a new random key for its webhook address, both sealed for this channel only. */
+const webhookBinding = (organizationId: string, connectionId: string): VaultBinding => ({...binding(organizationId, connectionId), purpose: "gupshup-webhook-key"});
+export function sealGupshupKeys(organizationId: string, connectionId: string, apiKey: string) {
+  const token = sealSecret(apiKey, binding(organizationId, connectionId));
+  const webhook = sealSecret(randomBytes(32).toString("base64url"), webhookBinding(organizationId, connectionId));
+  return {tokenCiphertext: token.ciphertext, tokenKeyId: token.keyId, webhookKeyCiphertext: webhook.ciphertext, webhookKeyKeyId: webhook.keyId};
+}
+/** The key a Gupshup channel's webhook address ends with, or null when there is none this server can read. */
+export async function channelWebhookKey(organizationId: string, connectionId: string): Promise<string | null> {
+  const {credential} = await asServer("ChannelWebhookKey", dc => sdk.channelWebhookKey(dc, {organizationId, id: canonicalUuid(connectionId)}));
+  if (!credential?.webhookKeyCiphertext) return null;
+  try { return openSecret(credential.webhookKeyCiphertext, credential.webhookKeyKeyId, webhookBinding(organizationId, connectionId)); }
+  catch (error) {
+    if (error instanceof TokenVaultError) { console.warn(JSON.stringify({event: "inbox.webhook_key_unreadable", code: error.code})); return null; }
+    throw error;
+  }
+}
 
 /** Encrypts and saves a channel's access token as the signed-in owner or administrator (the database checks the role). */
 export async function saveChannelAccessToken(context: Context, connectionId: string, expectedRevision: number, token: string) {

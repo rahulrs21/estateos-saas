@@ -30,17 +30,17 @@ Normalized events (`NormalizedEvent`):
 
 States: **SUPPORTED** (built and tested), **PLANNED** (designed for a later phase; refused now), **UNSUPPORTED** (the provider or channel has no such operation).
 
-| Capability | WhatsApp Cloud | Gmail | Microsoft 365 | Website form | Developer simulator |
-| --- | --- | --- | --- | --- | --- |
-| Validate connection | SUPPORTED (7B.1) | SUPPORTED (7C.1, Google sign-in) | SUPPORTED (7C.2, Microsoft sign-in) | UNSUPPORTED | UNSUPPORTED |
-| Receive events | SUPPORTED | SUPPORTED (polled every minute) | PLANNED | SUPPORTED | SUPPORTED |
-| Normalize message | SUPPORTED | SUPPORTED | PLANNED | SUPPORTED | SUPPORTED |
-| Sync history | UNSUPPORTED | PLANNED | PLANNED | UNSUPPORTED | UNSUPPORTED |
-| Send message | SUPPORTED (7B.1; real customers from 7B.2 when the owner switches the channel) | SUPPORTED (7C.1, test addresses only) | SUPPORTED (7C.2, test addresses only) | UNSUPPORTED | SUPPORTED (simulated conversations only) |
-| Delivery receipts | SUPPORTED | UNSUPPORTED (email has none) | PLANNED | UNSUPPORTED | SUPPORTED |
-| Resolve provider message ID | SUPPORTED | SUPPORTED | PLANNED | UNSUPPORTED | UNSUPPORTED |
-| Health check | PLANNED | PLANNED | PLANNED | UNSUPPORTED | UNSUPPORTED |
-| Disconnect | PLANNED | SUPPORTED (revokes the grant) | PLANNED | UNSUPPORTED | UNSUPPORTED |
+| Capability | WhatsApp Cloud | Gupshup WhatsApp | Gmail | Microsoft 365 | Website form | Developer simulator |
+| --- | --- | --- | --- | --- | --- | --- |
+| Validate connection | SUPPORTED (7B.1) | SUPPORTED (8E) | SUPPORTED (7C.1, Google sign-in) | SUPPORTED (7C.2, Microsoft sign-in) | UNSUPPORTED | UNSUPPORTED |
+| Receive events | SUPPORTED | SUPPORTED | SUPPORTED (polled every minute) | PLANNED | SUPPORTED | SUPPORTED |
+| Normalize message | SUPPORTED | SUPPORTED | SUPPORTED | PLANNED | SUPPORTED | SUPPORTED |
+| Sync history | UNSUPPORTED | UNSUPPORTED | PLANNED | PLANNED | UNSUPPORTED | UNSUPPORTED |
+| Send message | SUPPORTED (7B.1; real customers from 7B.2 when the owner switches the channel) | SUPPORTED (8E: text and text templates) | SUPPORTED (7C.1, test addresses only) | SUPPORTED (7C.2, test addresses only) | UNSUPPORTED | SUPPORTED (simulated conversations only) |
+| Delivery receipts | SUPPORTED | SUPPORTED | UNSUPPORTED (email has none) | PLANNED | UNSUPPORTED | SUPPORTED |
+| Resolve provider message ID | SUPPORTED | SUPPORTED | SUPPORTED | PLANNED | UNSUPPORTED | UNSUPPORTED |
+| Health check | PLANNED | PLANNED | PLANNED | PLANNED | UNSUPPORTED | UNSUPPORTED |
+| Disconnect | PLANNED | PLANNED | SUPPORTED (revokes the grant) | PLANNED | UNSUPPORTED | UNSUPPORTED |
 
 `canSend(provider)` in `adapters/index.ts` is true only for `DEVELOPMENT_SIMULATOR`. The settings page shows the matrix for each connection.
 
@@ -52,7 +52,7 @@ A `ChannelConnection` row is a company's account with a provider. Managed at **I
 
 | Field | Meaning |
 | --- | --- |
-| `provider` | WHATSAPP_CLOUD here; GMAIL and MICROSOFT_365 mailboxes are created only by signing in (Phases 7C.1 and 7C.2); the simulator connection only by developer tools |
+| `provider` | WHATSAPP_CLOUD, or GUPSHUP ([below](#gupshup)); GMAIL and MICROSOFT_365 mailboxes are created only by signing in (Phases 7C.1 and 7C.2); the simulator connection only by developer tools |
 | `externalAccountReference` | The provider account, for example the WhatsApp phone number ID. Unique across EstateOS: one account belongs to one company |
 | `credentialReference` | The **name** of a server secret, matching `^INBOX_[A-Z0-9_]{3,56}$`. Never the value |
 | `connectionStatus` | NOT_CONFIGURED, CONFIGURED, VERIFIED, DISABLED, ERROR. Phase 7A stops at CONFIGURED |
@@ -132,9 +132,27 @@ Without them, the button is disabled. Staff see which names are missing, never v
 
 **Who can use it.** Until App Review approves `whatsapp_business_management` and `whatsapp_business_messaging`, only the app's own admins and developers can complete the flow. **Version 4** is used (`extras: {setup: {}}`), because v5 turns on Business-app onboarding by default.
 
+### Gupshup
+
+A second WhatsApp provider (Phase 8E), through a company's ordinary Gupshup account. **Not tested with a live account yet.** Scope, limits and the owner's steps: [INTEGRATIONS_PLAN.md](INTEGRATIONS_PLAN.md#8e-gupshup-whatsapp).
+
+| Field | For Gupshup |
+| --- | --- |
+| `externalAccountReference` | The app's name. Gupshup names the app by it in every webhook |
+| `businessAccountReference` | The App ID |
+| `senderNumber` | The WhatsApp number messages are sent from |
+| `ChannelCredential` | The App API Key and the webhook key, each encrypted |
+
+- **Its own operations.** `CreateGupshupChannel` and `UpdateGupshupChannel` are server-only and check for an OWNER or ADMIN. Meta's create, edit and token operations refuse a Gupshup channel.
+- **Editing** turns sending off and asks for a new check. A new API key also makes a new webhook key, so the old address stops working at once.
+- **Check connection** lists one template with the key and App ID. It proves the key opens the app, not the app's name or number.
+- **Webhook.** On hosted servers the check adds it in Gupshup (version 2 format, modes 87: sent, delivered, read, other events, messages). If Gupshup refuses, an administrator selects **Show webhook address** and adds it by hand.
+- **Receipts** match on `gsId`, or `id` before WhatsApp has given its own. `enqueued` is stored but does not move a message to SENT.
+- **Code:** `adapters/gupshup.ts` (webhooks), `gupshup.ts` (pure rules), `server/gupshup.ts` (API). `INBOX_GUPSHUP_API_BASE` points tests at a local stand-in; it is ignored in production and refused on hosted servers.
+
 ## Webhooks
 
-Route: `GET|POST /api/inbox/webhooks/{provider}/{connectionId}`, where `{provider}` is `whatsapp`, `gmail` or `microsoft-365`. No session: the provider's signature authenticates the request. Implementation: `src/modules/inbox/server/webhooks.ts`.
+Route: `GET|POST /api/inbox/webhooks/{provider}/{connectionId}`, where `{provider}` is `whatsapp`, and `POST /api/inbox/webhooks/gupshup/{connectionId}/{key}` for [Gupshup](#gupshup). No session: the provider's signature authenticates the request (for Gupshup, the secret key in the address). Implementation: `src/modules/inbox/server/webhooks.ts`.
 
 POST, in order:
 
@@ -195,7 +213,7 @@ Adapters that can send implement `send(request)`, which returns the provider's a
 
 - **The developer simulator** implements it. It refuses any conversation that is not simulated and answers with a `simwamid.…` ID; nothing leaves EstateOS.
 - **WhatsApp Cloud (Phase 7B.1)** sends through the server-only `server/whatsapp-cloud.ts`, never through the shared adapter. It needs a VERIFIED connection (a live check with Meta), sending turned on by an administrator, and a recipient on the server's test list (`INBOX_WHATSAPP_TEST_RECIPIENTS`), unless the company owner switched the channel to real customers on a server that allows it (Phase 7B.2). See [WHATSAPP_INTEGRATION_PLAN.md](WHATSAPP_INTEGRATION_PLAN.md#phase-7b2-templates-media-and-real-customers-built).
-- **The database adds its own guard.** `QueueInboxReply` (`inbox-delivery.gql`) queues only approved replies on conversations that are not opted out, and only on either a `DEVELOPMENT_SIMULATOR` connection (simulated conversations) or a VERIFIED `WHATSAPP_CLOUD` connection with sending on (real conversations).
+- **The database adds its own guard.** `QueueInboxReply` (`inbox-delivery.gql`) queues only approved replies on conversations that are not opted out, and only on either a `DEVELOPMENT_SIMULATOR` connection (simulated conversations) or a VERIFIED `WHATSAPP_CLOUD` or `GUPSHUP` connection with sending on (real conversations).
 - **Outcome.**
   - Acknowledged: the reply becomes SENT under the provider's ID, which receipts match on.
   - Refused: it becomes FAILED, with the `inbox.message.failed` event.
@@ -215,6 +233,6 @@ Provider attachments arrive as references (`providerMediaId`) with `storagePath`
 
 ## Tests
 
-- Unit: `tests/inbox-adapters.test.ts` (signatures, handshake, normalization, refusals, capability matrix, receipts, retries, attachment checks).
+- Unit: `tests/inbox-gupshup.test.ts` (Gupshup) and `tests/inbox-adapters.test.ts` (signatures, handshake, normalization, refusals, capability matrix, receipts, retries, attachment checks).
 - Emulator: `tests/sql-connect-inbox.cases.mjs` (connections, event deduplication and retry compare-and-set, receipts, attachment access).
-- End to end: `tests/inbox-e2e.browser.mjs` (`npm run test:inbox:e2e`): the settings page, signed webhooks with a per-run test secret, refusals, duplicates, the worker retry, disabled channels and protected downloads.
+- End to end: `tests/inbox-e2e.browser.mjs` (`npm run test:inbox:e2e`): the settings page, signed webhooks with a per-run test secret, refusals, duplicates, the worker retry, disabled channels and protected downloads. `INBOX_E2E_ONLY=gupshup` runs only the Gupshup part.

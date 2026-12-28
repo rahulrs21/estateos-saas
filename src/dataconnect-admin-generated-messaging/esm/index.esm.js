@@ -174,6 +174,7 @@ export const ChannelProvider = {
   WEBSITE_FORM: "WEBSITE_FORM",
   INTERNAL: "INTERNAL",
   DEVELOPMENT_SIMULATOR: "DEVELOPMENT_SIMULATOR",
+  GUPSHUP: "GUPSHUP",
 }
 
 export const CommunicationConnectionStatus = {
@@ -1371,6 +1372,24 @@ export function channelAccessToken(dcOrVarsOrOptions, varsOrOptions, options) {
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
   dcInstance.useGen(true);
   return dcInstance.executeQuery('ChannelAccessToken', inputVars, inputOpts);
+}
+
+export function createGupshupChannel(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CreateGupshupChannel', inputVars, inputOpts);
+}
+
+export function updateGupshupChannel(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('UpdateGupshupChannel', inputVars, inputOpts);
+}
+
+export function channelWebhookKey(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('ChannelWebhookKey', inputVars, inputOpts);
 }
 
 export function setChannelConnectionEnabled(dcOrVarsOrOptions, varsOrOptions, options) {

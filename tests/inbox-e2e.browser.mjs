@@ -257,6 +257,32 @@ const graph = createHttpServer((request, response) => {
 await new Promise(done => graph.listen(0, "127.0.0.1", done));
 const graphPort = graph.address().port;
 
+// ---------------------------------------------------------------- a fake Gupshup API (Phase 8E)
+// The test server talks to this local stand-in, never to Gupshup. It answers in the formats of Gupshup's documentation.
+const GUPSHUP = {key: "e2e_gupshup_" + randomBytes(16).toString("hex"), appId: randomUUID(), app: "FictionalRealty" + String(Date.now()).slice(-6)};
+const gupshupRequests = [];
+const gupshupTemplates = [
+  {id: randomUUID(), elementName: "viewing_reminder", languageCode: "en", status: "APPROVED", category: "UTILITY", templateType: "TEXT", data: "Hello {{1}}, your viewing is at {{2}}.",
+    containerMeta: JSON.stringify({appId: GUPSHUP.appId, data: "Hello {{1}}, your viewing is at {{2}}.", footer: "Fictional Realty"})},
+  {id: randomUUID(), elementName: "brochure_photo", languageCode: "en", status: "APPROVED", category: "MARKETING", templateType: "IMAGE", data: "Here is the brochure", containerMeta: JSON.stringify({data: "Here is the brochure"})},
+];
+const gupshup = createHttpServer((request, response) => {
+  let raw = "";
+  request.on("data", chunk => { raw += chunk; });
+  request.on("end", () => {
+    const url = new URL(request.url, "http://fake.gupshup"), form = Object.fromEntries(new URLSearchParams(raw));
+    gupshupRequests.push({method: request.method, path: url.pathname, form, apikey: request.headers.apikey ?? null});
+    const reply = (status, value) => { response.writeHead(status, {"Content-Type": "application/json"}); response.end(JSON.stringify(value)); };
+    if (url.pathname.startsWith("/media/")) { response.writeHead(200, {"Content-Type": "image/png"}); return response.end(graphMedia.get("MEDIA-PHOTO-1").bytes); }
+    if (request.headers.apikey !== GUPSHUP.key) return reply(401, {status: "error", message: "Authentication Failed"});
+    if (request.method === "GET" && url.pathname === `/wa/app/${GUPSHUP.appId}/template`) return reply(200, {status: "success", templates: gupshupTemplates.slice(0, Number(url.searchParams.get("pageSize")))});
+    if (request.method === "POST" && (url.pathname === "/wa/api/v1/msg" || url.pathname === "/wa/api/v1/template/msg")) return reply(202, {status: "submitted", messageId: randomUUID()});
+    reply(400, {status: "error", message: "Invalid app id provided"});
+  });
+});
+await new Promise(done => gupshup.listen(0, "127.0.0.1", done));
+const gupshupOrigin = `http://127.0.0.1:${gupshup.address().port}`;
+
 // ---------------------------------------------------------------- a fake Google OAuth and Gmail API (Phase 7C.1)
 // The test server talks to this local stand-in, never to Google. OAuth runs on "localhost" while the app runs
 // on 127.0.0.1, so the return from "Google" is a cross-site navigation exactly as in production: the strict
@@ -553,7 +579,7 @@ function startNext() {
       INBOX_META_APP_ID: META_APP_ID, INBOX_META_EMBEDDED_SIGNUP_CONFIG_ID: SIGNUP_CONFIG_ID, INBOX_WHATSAPP_APP_SECRET: platformSecret, INBOX_WHATSAPP_APP_SECRET_VERIFY_TOKEN: platformVerify,
       // Phase 7B.1: the fake Graph API, a test access token (and a wrong one), and two fictional test recipients.
       INBOX_WHATSAPP_GRAPH_BASE: `http://127.0.0.1:${graphPort}`, INBOX_E2E_WA_TOKEN: graphToken, INBOX_E2E_WA_BADTOKEN: "e2e-wrong-token-0000000000",
-      INBOX_WHATSAPP_TEST_RECIPIENTS: "+447700900703, +447700900704",
+      INBOX_WHATSAPP_TEST_RECIPIENTS: "+447700900703, +447700900704", INBOX_GUPSHUP_API_BASE: gupshupOrigin,
       // Phase 7B.2: this isolated server allows channels an owner switches to real customers (the fake Graph only), with a small daily cost guard.
       INBOX_WHATSAPP_LIVE_SENDING: "enabled", INBOX_WHATSAPP_DAILY_TEMPLATE_LIMIT: "8",
       // Phase 7C.1: the fake Google (OAuth on localhost, so the return is cross-site), a per-run client and encryption key, and fictional test addresses.
@@ -823,6 +849,7 @@ try {
   assert.equal((await api("/api/inbox/conversations")).status, 401);
   assert.equal((await post("/api/inbox/conversations/" + randomUUID() + "/notes", {body: "x"})).status, 401);
   pass("Unauthenticated inbox reads and changes are rejected");
+  if (process.env.INBOX_E2E_ONLY === "gupshup") { await gupshupChecks(); throw ONLY_DONE; }
   if (process.env.INBOX_E2E_ONLY === "mailboxes") { await mailboxChecks(); await microsoftChecks(); throw ONLY_DONE; }
 
   // ------------------------------------------------------------ Phase 7D.2: connecting Facebook Pages
@@ -2866,10 +2893,149 @@ try {
     await signIn("owner-a");
     pass("Phase 7C.2: disconnecting a Microsoft mailbox wipes its grant and stops sending and importing (Microsoft offers no per-app revocation; the member is told where to remove access)");
   }
+  // ------------------------------------------------------------ Phase 8E: a WhatsApp number through Gupshup
+  async function gupshupChecks() {
+    const CUSTOMER = "447700900704";
+    const row = async () => (await api("/api/inbox/connections")).body.data.connections.find(item => item.provider === "GUPSHUP");
+    const details = {provider: "GUPSHUP", displayName: "Gupshup sales", appName: GUPSHUP.app, appId: GUPSHUP.appId, senderNumber: "+44 7700 900801", apiKey: GUPSHUP.key};
+    await signIn("agent-a");
+    assert.equal((await post("/api/inbox/connections", details)).status, 403, "agents cannot add a Gupshup channel");
+    await signIn("owner-a");
+    for (const [name, wrong] of [["a key with spaces", {apiKey: "two words 0123456789"}], ["no key", {apiKey: null}], ["an app name with a space", {appName: "Fictional Realty"}], ["an App ID that is not one", {appId: "../../x"}], ["a number without digits", {senderNumber: "call me"}]]) {
+      assert.equal((await post("/api/inbox/connections", {...details, ...wrong})).status, 400, name);
+    }
+    const FORM = "[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Connect Gupshup')";
+    await load("/inbox/settings", FORM);
+    await clickText("Connect Gupshup", "button");
+    await waitFor("!!document.querySelector('[role=dialog] [data-testid=gupshup-limits]')", "the Gupshup form");
+    assert.match(await evaluate("document.querySelector('[data-testid=gupshup-limits]').innerText"), /Not tested with a live Gupshup account.*only send text.*does not sign/s, "its limits are said before anything is entered");
+    assert.equal(await evaluate("document.querySelector('[role=dialog] [name=apiKey]').type"), "password");
+    await screenshot("gupshup-form");
+    for (const [name, value] of Object.entries(details)) if (name !== "provider") await setField(name, name === "apiKey" ? "e2e_wrong_key_0123456789" : value);
+    await evaluate("document.querySelector('[role=dialog] button[type=submit]').click()");
+    const CARD = `[...document.querySelectorAll('[data-testid=inbox-connection]')].find(e=>e.innerText.includes('Gupshup app: ${GUPSHUP.app}'))`;
+    await waitFor(`!!${CARD}`, "the Gupshup channel");
+    let channel = await row();
+    const hookBase = `${origin}/api/inbox/webhooks/gupshup/${channel.id}`;
+    const refused = await post(`/api/inbox/connections/${channel.id}/check`);
+    assert.equal(refused.status, 409);
+    assert.match(refused.body.error.message, /Authentication Failed.*App API Key/s);
+    channel = await row();
+    assert.equal(channel.connectionStatus, "ERROR");
+    assert.equal((await post(`/api/inbox/connections/${channel.id}/sending`, {expectedRevision: channel.revision, enabled: true})).status, 400, "an unchecked channel cannot send");
+    const address = async () => (await post(`/api/inbox/connections/${channel.id}/webhook-address`)).body.data.url;
+    const oldHook = await address();
+    const {provider: _provider, ...edit} = details;
+    assert.equal((await post(`/api/inbox/connections/${channel.id}`, {...edit, expectedRevision: channel.revision}, f.orgA, "PUT")).status, 200);
+    const checked = await post(`/api/inbox/connections/${channel.id}/check`);
+    assert.equal(checked.status, 200, JSON.stringify(checked.body));
+    assert.match(checked.body.data.notes[0], /not connected from this server/, "a local server never points a live Gupshup app at itself");
+    assert.ok(!gupshupRequests.some(item => item.path.endsWith("/subscription")));
+    const hook = await address();
+    assert.ok(hook.startsWith(`${hookBase}/`) && hook !== oldHook, "a new API key brings a new webhook address");
+    const listed = JSON.stringify((await api("/api/inbox/connections")).body);
+    for (const secret of [GUPSHUP.key, hook.split("/").at(-1), oldHook.split("/").at(-1)]) assert.ok(!listed.includes(secret), "no key is ever listed");
+    channel = await row();
+    assert.equal((await post(`/api/inbox/connections/${channel.id}/sending`, {expectedRevision: channel.revision, enabled: true})).status, 200);
+    await load("/inbox/settings", `!!${CARD}?.querySelector('[data-testid=connection-verified]')`);
+    await evaluate(`${CARD}.scrollIntoView({block:'center'})`);
+    await screenshot("gupshup-channel");
+    await evaluate(`[...${CARD}.querySelectorAll('button')].find(b=>b.textContent.includes('Show webhook address')).click()`);
+    await waitFor("!!document.querySelector('[data-testid=gupshup-webhook-address]')", "the webhook address");
+    await screenshot("gupshup-webhook-address");
+    await load("/inbox/settings", `!!${CARD}`, {width: 390, height: 844, mobile: true});
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), true, "the settings fit a phone");
+    await evaluate(`${CARD}.scrollIntoView()`);
+    await screenshot("gupshup-phone");
+    await signIn("agent-a");
+    assert.equal((await post(`/api/inbox/connections/${channel.id}/webhook-address`)).status, 403, "agents cannot see the address");
+    await signIn("owner-b");
+    assert.notEqual((await post(`/api/inbox/connections/${channel.id}/webhook-address`, {}, f.orgB)).status, 200, "nor can another company");
+    assert.equal((await post("/api/inbox/connections", details, f.orgB)).status, 409, "or claim the same Gupshup app");
+    await signIn("owner-a");
+    pass("Phase 8E: an administrator connects a Gupshup number in Settings; a wrong key is explained; neither the key nor the secret webhook address is ever listed; agents and other companies get nothing");
+
+    const event = (type, payload, extra = {}) => JSON.stringify({app: GUPSHUP.app, timestamp: Date.now(), version: 2, type, payload, ...extra});
+    const inbound = (id, type, payload) => event("message", {id, source: CUSTOMER, type, payload, sender: {phone: CUSTOMER, name: "Fictional Gupshup customer", country_code: "44", dial_code: "7700900704"}});
+    const deliver = (body, url = hook) => fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body, signal: AbortSignal.timeout(120000)}).then(result => result.status);
+    const messages = async () => (await sql(`query M($org: UUID!, $id: UUID!) { inboxMessages(where: {organizationId: {eq: $org}, conversation: {channelConnectionId: {eq: $id}}}, orderBy: [{createdAt: ASC}]) { id conversationId direction deliveryStatus providerStatusRaw externalMessageId messageType content } }`, {org: f.orgA, id: channel.id})).inboxMessages;
+    const hello = inbound("GS-E2E-1", "text", {text: "Is the Marina apartment still available?"});
+    assert.equal(await deliver(hello, oldHook), 401, "the replaced address no longer works");
+    assert.equal(await deliver(hello, `${hookBase}/${"A".repeat(43)}`), 401, "a guessed key is refused");
+    assert.equal(await deliver(hello, hookBase), 401, "and so is an address without one");
+    assert.equal(await deliver(hello, hook.replace("/gupshup/", "/whatsapp/")), 404);
+    assert.equal(await deliver(hello.replace(GUPSHUP.app, "AnotherApp")), 403, "another app's events are refused even here");
+    assert.equal((await messages()).length, 0);
+    assert.equal(await deliver(event("platform-event", {type: "connectivity-check", initiator: "gupshup"})), 200, "Gupshup's address check is answered");
+    assert.equal(await deliver(hello), 200);
+    assert.equal(await deliver(hello), 200, "a repeat is accepted");
+    assert.equal(await deliver(inbound("GS-E2E-2", "image", {url: `${gupshupOrigin}/media/photo`, contentType: "image/png", caption: "This one"})), 200);
+    assert.equal(await deliver(inbound("GS-E2E-3", "image", {url: "http://169.254.169.254/latest/meta-data", contentType: "image/png"})), 200);
+    const received = await messages();
+    assert.deepEqual(received.map(item => [item.direction, item.messageType, item.content]).slice(0, 2), [["INBOUND", "TEXT", "Is the Marina apartment still available?"], ["INBOUND", "IMAGE", "This one"]], "each message once");
+    const conversationId = received[0].conversationId;
+    let files = [];
+    for (let attempt = 0; attempt < 60; attempt++) {
+      files = (await sql(`query A($org: UUID!, $id: UUID!) { inboxAttachments(where: {organizationId: {eq: $org}, conversationId: {eq: $id}}) { mimeType storagePath mediaError } }`, {org: f.orgA, id: conversationId})).inboxAttachments;
+      if (files.length === 2 && files.every(file => file.storagePath || file.mediaError)) break;
+      await pause(500);
+    }
+    assert.equal(files.filter(file => file.storagePath && file.mimeType === "image/png").length, 1, JSON.stringify(files));
+    assert.equal(files.filter(file => file.mediaError === "URL_NOT_ALLOWED").length, 1, "a file is fetched only from Gupshup's own host");
+    assert.ok(gupshupRequests.filter(item => item.path.startsWith("/media/")).every(item => item.apikey === null), "the API key is never sent with a file request");
+    pass("Phase 8E: messages arrive only at the secret address, each once; a wrong, old or missing key and another app's events are refused; files are fetched only from Gupshup's host");
+
+    const replies = async () => (await api(`/api/inbox/conversations/${conversationId}/replies`)).body.data;
+    const view = await replies();
+    assert.deepEqual([view.sendMode, view.templateOnly, view.mediaAllowed], ["WHATSAPP", false, false], "files are not offered on a Gupshup channel");
+    const send = async (body, id = conversationId) => {
+      const created = await post(`/api/inbox/conversations/${id}/replies`, body);
+      assert.equal(created.status, 201, JSON.stringify(created.body));
+      const step = async (action, extra = {}) => {
+        const {revision} = (await api(`/api/inbox/conversations/${id}/replies`)).body.data.replies.find(item => item.id === created.body.data.id);
+        return post(`/api/inbox/conversations/${id}/replies/${created.body.data.id}/${action}`, {expectedRevision: revision, ...extra});
+      };
+      const check = await step("check");
+      assert.equal(check.body.data?.valid, true, JSON.stringify(check.body));
+      await step("submit");
+      assert.equal((await step("send")).status, 409, "nothing is sent before approval");
+      assert.equal((await step("decide", {decision: "APPROVE"})).status, 200);
+      const result = await step("send");
+      assert.equal(result.body.data?.stage, "SENT", JSON.stringify(result.body));
+      return gupshupRequests.filter(item => item.method === "POST").at(-1);
+    };
+    const text = await send({content: "Yes, it is. Shall I arrange a viewing?"});
+    assert.deepEqual([text.path, text.apikey, {...text.form, message: JSON.parse(text.form.message)}], ["/wa/api/v1/msg", GUPSHUP.key,
+      {channel: "whatsapp", source: "447700900801", destination: CUSTOMER, "src.name": GUPSHUP.app, message: {type: "text", text: "Yes, it is. Shall I arrange a viewing?", previewUrl: false}}]);
+    const offered = (await api(`/api/inbox/conversations/${conversationId}/templates`)).body.data;
+    assert.deepEqual([offered.templates.map(item => item.name), offered.others.map(item => item.name)], [["viewing_reminder"], ["brochure_photo"]], "only text templates are offered");
+    const template = await send({template: {name: "viewing_reminder", language: "en", values: {"BODY:1": "Layla", "BODY:2": "4:30 PM"}}});
+    assert.deepEqual([template.path, JSON.parse(template.form.template)], ["/wa/api/v1/template/msg", {id: gupshupTemplates[0].id, params: ["Layla", "4:30 PM"]}]);
+    const outbound = async () => (await messages()).filter(item => item.direction === "OUTBOUND");
+    const [first, second] = await outbound();
+    assert.equal(first.deliveryStatus, "SENT");
+    assert.equal(await deliver(event("message-event", {id: "wamid-like", gsId: first.externalMessageId, type: "delivered", destination: CUSTOMER, payload: {ts: Math.floor(Date.now() / 1000)}})), 200);
+    assert.equal(await deliver(event("message-event", {id: second.externalMessageId, type: "failed", destination: CUSTOMER, payload: {code: 1003, reason: "Unable to send message"}})), 200);
+    assert.deepEqual((await outbound()).map(item => [item.deliveryStatus, item.providerStatusRaw]), [["DELIVERED", "delivered"], ["FAILED", "failed:1003"]]);
+    await load(`/inbox/${conversationId}`, "Boolean(document.querySelector('[data-testid=delivery-failure]'))");
+    assert.match(await evaluate("document.querySelector('[data-testid=delivery-failure]').innerText"), /Gupshup wallet balance is too low/);
+    await screenshot("gupshup-conversation");
+    assert.equal((await post("/api/inbox/whatsapp/start", {connectionId: channel.id, phone: "+44 7700 900799", template: {name: "viewing_reminder", language: "en", values: {"BODY:1": "A", "BODY:2": "B"}}})).status, 409, "in test mode only the server's test numbers");
+    // STOP is honoured the same way, and a disabled channel accepts nothing.
+    assert.equal(await deliver(inbound("GS-E2E-4", "text", {text: "STOP"})), 200);
+    const stopped = await post(`/api/inbox/conversations/${conversationId}/replies`, {content: "One more thing"});
+    const {revision} = (await replies()).replies.find(item => item.id === stopped.body.data.id);
+    assert.equal((await post(`/api/inbox/conversations/${conversationId}/replies/${stopped.body.data.id}/check`, {expectedRevision: revision})).body.data.valid, false, "a customer who said STOP is not messaged");
+    channel = await row();
+    assert.equal((await post(`/api/inbox/connections/${channel.id}/enabled`, {expectedRevision: channel.revision, enabled: false})).status, 200);
+    assert.equal(await deliver(inbound("GS-E2E-5", "text", {text: "Hello?"})), 404, "a disabled channel accepts nothing");
+    pass("Phase 8E: approved replies and text templates go out through Gupshup's API; receipts move them forward and a failure is explained; test mode, STOP and disabling work as for Meta");
+  }
   await mailboxChecks();
   await microsoftChecks();
   await metaLeadAdsChecks();
   await metaConnectChecks();
+  await gupshupChecks();
   assert.equal((await post("/api/dev/communication-tests/reset")).status, 200);
 
   assert.deepEqual(exceptions.filter(message => !/ResizeObserver/.test(message)), [], "no uncaught browser exceptions");
@@ -2880,7 +3046,7 @@ try {
   else console.log(`\n${checks} live Claude inbox checks passed.`);
 } finally {
   try { socket?.close(); } catch { /* closed */ }
-  stop(browser); stop(server); graph.close(); google.close(); microsoft.close();
+  stop(browser); stop(server); graph.close(); gupshup.close(); google.close(); microsoft.close();
   await deleteApp(authApp).catch(() => {}); for (const sqlApp of sqlApps) await deleteApp(sqlApp).catch(() => {});
 }
 if (failure) { console.error(failure); console.error(`--- Next.js server log (tail) ---

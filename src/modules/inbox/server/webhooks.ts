@@ -10,8 +10,9 @@ import { readBody } from "@/modules/communications/server/webhooks";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { ADAPTERS, WEBHOOK_SLUGS } from "../adapters";
 import { WebhookPayloadError, type NormalizedEvent, type WebhookRequest } from "../adapters/types";
-import type { ChannelProvider, DeliveryStatus } from "../model";
+import { isWhatsAppProvider, type ChannelProvider, type DeliveryStatus } from "../model";
 import { deliveryTransition, eventRetry } from "../policy";
+import { channelWebhookKey } from "./channel-credentials";
 import { VERIFY_TOKEN_SUFFIX, readInboxSecret } from "./connections";
 import { ingestInbound } from "./ingest";
 import { fetchPendingWhatsAppMedia } from "./whatsapp-media";
@@ -72,6 +73,8 @@ export async function inboxWebhookHandshake(request: Request, slug: string, rawC
   const connection = await findConnection(slug, rawConnectionId);
   if (!connection) return reject(404);
   if (await limited(request, connection.id)) return reject(429);
+  // Gupshup makes no handshake: its address answers only to POST.
+  if (connection.provider === "GUPSHUP") return reject(405);
   const token = readInboxSecret(connection.credentialReference ? `${connection.credentialReference}${VERIFY_TOKEN_SUFFIX}` : null);
   if (!token) { log("verify_token_missing", {connectionId: connection.id}); return reject(503); }
   const challenge = ADAPTERS[connection.provider].handshake(new URL(request.url), token);
@@ -86,7 +89,8 @@ export async function inboxWebhookResponse(request: Request, slug: string, rawCo
   const rawBody = await readBody(request, MAX_BODY_BYTES);
   if (rawBody === null) return reject(413);
   const adapter = ADAPTERS[connection.provider];
-  const secret = readInboxSecret(connection.credentialReference);
+  // Meta signs with the app secret; Gupshup signs nothing, so its proof is the random key at the end of the address.
+  const secret = connection.provider === "GUPSHUP" ? await channelWebhookKey(connection.organizationId, connection.id) : readInboxSecret(connection.credentialReference);
   if (!secret) { log("secret_missing", {connectionId: connection.id}); return reject(503); }
 
   const url = new URL(request.url);
@@ -105,7 +109,7 @@ export async function inboxWebhookResponse(request: Request, slug: string, rawCo
   // Recording failures (the database is unreachable) give 500, so the provider delivers again.
   for (const event of events) await receiveEvent(connection, event, {payloadDigest: digest, simulated: false});
   // Phase 7B.2: photos and documents are downloaded just after Meta has its answer (the worker retries anything left).
-  if (connection.provider === "WHATSAPP_CLOUD" && events.some(event => event.kind === "MESSAGE" && event.attachments.length > 0)) {
+  if (isWhatsAppProvider(connection.provider) && events.some(event => event.kind === "MESSAGE" && event.attachments.length > 0)) {
     after(() => fetchPendingWhatsAppMedia().then(() => undefined, error => console.warn(JSON.stringify({event: "inbox.media.after_failed", name: error instanceof Error ? error.name : typeof error}))));
   }
   return new Response(null, {status: 200, headers: {"Cache-Control": "no-store"}});

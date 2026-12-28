@@ -105,7 +105,7 @@ npm run seed:demo -- --target staging --project estateos-staging --confirm estat
 
 When `ESTATEOS_ENVIRONMENT` is `staging` or `production`, the server refuses to start (`src/lib/environment/hosted-guard.ts`, called from `src/instrumentation.ts`) if:
 - any emulator variable is set;
-- a local-only switch is set: `ESTATEOS_DEV_TOOLS`, `INBOX_WHATSAPP_GRAPH_BASE`, or the test build variables;
+- a local-only switch is set: `ESTATEOS_DEV_TOOLS`, `INBOX_WHATSAPP_GRAPH_BASE`, `INBOX_GUPSHUP_API_BASE`, or the test build variables;
 - the server and browser Firebase projects differ, or a project is a `demo-` project;
 - `APP_ORIGIN` is not the hosted https origin;
 - a `REPLACE_ME` placeholder is still set;

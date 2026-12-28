@@ -25,6 +25,7 @@ export const ChannelProvider = {
   WEBSITE_FORM: "WEBSITE_FORM",
   INTERNAL: "INTERNAL",
   DEVELOPMENT_SIMULATOR: "DEVELOPMENT_SIMULATOR",
+  GUPSHUP: "GUPSHUP",
 }
 
 export const CommunicationConnectionStatus = {

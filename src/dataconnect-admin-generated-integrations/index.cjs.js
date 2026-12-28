@@ -28,6 +28,7 @@ const ChannelProvider = {
   WEBSITE_FORM: "WEBSITE_FORM",
   INTERNAL: "INTERNAL",
   DEVELOPMENT_SIMULATOR: "DEVELOPMENT_SIMULATOR",
+  GUPSHUP: "GUPSHUP",
 }
 exports.ChannelProvider = ChannelProvider;
 

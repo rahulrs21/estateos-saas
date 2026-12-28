@@ -28,10 +28,24 @@ const REASONS: Record<string, string> = {
   "132016": "Meta has disabled this template.",
   "130472": "Meta held this message back as part of an experiment on this customer's account.",
   "368": "Meta has temporarily blocked this account for breaking its policies.",
+  // Gupshup's own codes (Phase 8E), for messages it stops before they reach WhatsApp.
+  "1002": "This number is not on WhatsApp.",
+  "1003": "The Gupshup wallet balance is too low. Top it up in Gupshup, then send again.",
+  "1004": "Template messages are switched off in Gupshup, and the customer has not written in the last 24 hours.",
+  "1005": "The template did not match one approved in Gupshup.",
+  "1006": "Gupshup has no opt-in for this customer. Add the opt-in in Gupshup, then send again.",
+  "1007": "Gupshup has no opt-in for this customer, and the template did not match.",
+  "1008": "The customer has not opted in and has not written in the last 24 hours.",
+  "1012": "The customer opted out.",
+  "4003": "The template did not match one approved in Gupshup.",
+  "4005": "Meta has paused this template.",
   "470": "More than 24 hours have passed since the customer last wrote, so only an approved template can be sent.",
 };
 
-/** The Meta error code inside a stored status such as "failed:131042", or null. */
+/** Gupshup's own codes, which are not WhatsApp's: a support search needs the right name. */
+const GUPSHUP_CODE = /^(100[2-8]|1012|400[35])$/;
+
+/** The error code inside a stored status such as "failed:131042", or null. */
 export function whatsappErrorCode(raw: string | null | undefined) {
   const match = /^failed:([0-9]{1,10})$/.exec(raw ?? "");
   return match ? match[1] : null;
@@ -41,5 +55,5 @@ export function whatsappErrorCode(raw: string | null | undefined) {
 export function whatsappFailureReason(raw: string | null | undefined) {
   const code = whatsappErrorCode(raw);
   if (!code) return null;
-  return `${REASONS[code] ?? "Meta did not deliver it."} (WhatsApp error ${code})`;
+  return `${REASONS[code] ?? "WhatsApp did not deliver it."} (${GUPSHUP_CODE.test(code) ? "Gupshup" : "WhatsApp"} error ${code})`;
 }

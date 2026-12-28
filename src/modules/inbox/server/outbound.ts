@@ -9,7 +9,7 @@ import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { ADAPTERS, canSend } from "../adapters";
 import type { CheckedInsight } from "../assistant";
-import type { ChannelProvider, InboxChannel, Role } from "../model";
+import { isWhatsAppProvider, type ChannelProvider, type InboxChannel, type Role } from "../model";
 import {
   CANCELLABLE_STAGES, EDITABLE_STAGES, MAX_OUTBOUND_CHARS, STAGE_LABELS, TEMPLATE_NAME, nextVersions, outboundApproval, parseTemplate, validateOutbound, whatsappDelivery,
   type OutboundSource, type OutboundStage, type ValidationResult,
@@ -29,6 +29,8 @@ import { outlookFindSentReply, outlookReply, outlookReplyReference } from "./mic
 import { HEADER_MEDIA_TYPES, headerFileProblem, renderTemplate, templateComponents, templateValueProblems, templateValues } from "../whatsapp-templates";
 import { approvedTemplate } from "./whatsapp-templates";
 import { uploadWhatsAppMedia } from "./whatsapp-cloud";
+import { gupshupTemplateParams } from "../gupshup";
+import { sendGupshupMessage } from "./gupshup";
 import { createMediaReply, deleteOutboundFile, readOutboundFile, type MediaInput } from "./outbound-media";
 import { MEDIA_LIMITS, mediaPreviewText, type MediaKind } from "../outbound-media";
 
@@ -45,6 +47,9 @@ import { MEDIA_LIMITS, mediaPreviewText, type MediaKind } from "../outbound-medi
 
 const id = (value: string | null | undefined) => value ? canonicalUuid(value) : null;
 const uid = (context: Context) => context.request.user.uid;
+
+/** Who carries a WhatsApp channel's messages, for what members read. */
+const carrier = (provider: ChannelProvider | null) => provider === "GUPSHUP" ? "Gupshup" : "Meta";
 
 export type SendMode = "SIMULATOR" | "WHATSAPP" | "EMAIL";
 /**
@@ -70,7 +75,7 @@ export function deliveryOf(input: {provider: ChannelProvider | null; connectionS
     if (!emailRecipientAllowed(input.identity)) return {mode: null, note: `Email test mode: this server sends email only to its test addresses, and ${input.identity} is not one of them. To test with it, add it to INBOX_EMAIL_TEST_RECIPIENTS on the server and restart.`};
     return {mode: "EMAIL", note: null};
   }
-  if (provider !== "WHATSAPP_CLOUD") return {mode: null, note: null};
+  if (!isWhatsAppProvider(provider)) return {mode: null, note: null};
   return whatsappDelivery({connectionStatus: input.connectionStatus, sendingEnabled: input.sendingEnabled, liveSending: Boolean(input.liveSending), serverAllowsLive: realCustomersAllowed(),
     testConfigured: liveSendingConfigured(), testRecipient: recipientAllowed(input.identity)});
 }
@@ -107,9 +112,9 @@ export async function listReplies(context: Context, rawConversationId: string) {
     // WhatsApp outside the 24-hour window (or a business-started conversation): only an approved template can be sent.
     templateOnly: conversation.channel === "WHATSAPP" && !conversation.simulated && Boolean(window && !window.open),
     // Phase 7G.2: a photo, video or document can be attached in real WhatsApp conversations (sent within the 24-hour window).
-    mediaAllowed: conversation.channel === "WHATSAPP" && !conversation.simulated && Boolean(conversation.channelConnectionId),
+    mediaAllowed: conversation.channel === "WHATSAPP" && !conversation.simulated && Boolean(conversation.channelConnectionId) && provider !== "GUPSHUP",
     sendingNote: simulatorSend ? "Developer simulator: approved replies are delivered to this simulated conversation only."
-      : delivery.mode === "WHATSAPP" ? (delivery.live ? "WhatsApp (real customers): approved replies are sent by Meta to this customer." : "WhatsApp (test mode): approved replies are sent by Meta to this test number.")
+      : delivery.mode === "WHATSAPP" ? (delivery.live ? `WhatsApp (real customers): approved replies are sent by ${carrier(provider)} to this customer.` : `WhatsApp (test mode): approved replies are sent by ${carrier(provider)} to this test number.`)
       : delivery.mode === "EMAIL" ? `Email (test mode): approved replies are sent from ${conversation.channelConnection?.externalAccountReference ?? "the mailbox"} in this thread, to this test address.`
       : conversation.channel === "WEBSITE" ? "Website enquiries have no reply channel yet; reply by WhatsApp or email once one is connected."
       : delivery.note ?? "Sending is disabled until this provider is connected and approved (Phase 7B/7C). Replies can be drafted, checked and approved.",
@@ -314,11 +319,13 @@ export async function sendReply(context: Context, rawConversationId: string, raw
   if (!result.sendable) throw new WorkspaceError("INBOX_REPLY_INVALID", 409, result.problems[0]?.message ?? "The reply cannot be sent.");
   const template = parseTemplate(job.templateName);
   const token = delivery.mode === "WHATSAPP" ? await channelAccessToken(context.organizationId, connection) : null;
-  if (delivery.mode === "WHATSAPP" && (!token || !connection.externalAccountReference)) {
+  const gupshup = provider === "GUPSHUP" && connection.externalAccountReference && connection.senderNumber ? {appName: connection.externalAccountReference, number: connection.senderNumber} : null;
+  if (delivery.mode === "WHATSAPP" && (!token || !connection.externalAccountReference || (provider === "GUPSHUP" && !gupshup))) {
     throw new WorkspaceError("INBOX_SENDING_DISABLED", 409, "The server has no access token for this WhatsApp channel. An administrator must set it and check the connection again.");
   }
   // Phase 7G.2: files go on WhatsApp only.
   if (job.attachmentKind && delivery.mode !== "WHATSAPP") throw new WorkspaceError("INBOX_SENDING_DISABLED", 409, "Files can be sent only on WhatsApp.");
+  if (job.attachmentKind && gupshup) throw new WorkspaceError("INBOX_SENDING_DISABLED", 409, "Files cannot be sent through Gupshup yet.");
   // Phase 7B.2: a template is read fresh from Meta before anything is queued. Paused, rejected, or changed since it
   // was drafted (it would no longer read as the approved text) means nothing is sent.
   let components: ReturnType<typeof templateComponents> | undefined;
@@ -326,7 +333,7 @@ export async function sendReply(context: Context, rawConversationId: string, raw
   if (delivery.mode === "WHATSAPP" && template) {
     const values = parseJson<Record<string, string>>(job.templateParamsJson, {});
     const prepared = await preparedTemplate(context.organizationId, canonicalUuid(target.channelConnectionId), {...template, values}, true);
-    if (prepared.rendered !== job.content) throw new WorkspaceError("INBOX_TEMPLATE_CHANGED", 409, "This template changed in Meta after the reply was drafted, so it was not sent. Draft it again from the template list.");
+    if (prepared.rendered !== job.content) throw new WorkspaceError("INBOX_TEMPLATE_CHANGED", 409, `This template changed in ${carrier(provider)} after the reply was drafted, so it was not sent. Draft it again from the template list.`);
     // Phase 7G.3: the header file still fits the template as it is in Meta now (a header changed to another kind is not sent).
     if (headerFileProblem(prepared.template, job.attachmentMimeType ?? null)) throw new WorkspaceError("INBOX_TEMPLATE_CHANGED", 409, "This template's header changed in Meta after the reply was drafted, so it was not sent. Draft it again from the template list.");
     preparedForSend = prepared;
@@ -386,13 +393,15 @@ export async function sendReply(context: Context, rawConversationId: string, raw
 
   let ack: {accepted: true; providerMessageId: string} | {accepted: false; reason: string};
   if (delivery.mode === "WHATSAPP") {
-    const sent = await sendWhatsAppMessage(token!, connection.externalAccountReference!, target.customerIdentity,
+    const sent = gupshup ? await sendGupshupMessage(token!, gupshup, target.customerIdentity,
+      preparedForSend ? {kind: "TEMPLATE", templateId: preparedForSend.template.id!, params: gupshupTemplateParams(preparedForSend.template, preparedForSend.values)} : {kind: "TEXT", text: job.content})
+      : await sendWhatsAppMessage(token!, connection.externalAccountReference!, target.customerIdentity,
       template ? {kind: "TEMPLATE", name: template.name, language: template.language, components}
         : media && !template ? {kind: "MEDIA", type: media.kind === "IMAGE" ? "image" : media.kind === "VIDEO" ? "video" : "document", mediaId: media.mediaId, caption: job.content.trim(), fileName: job.attachmentFileName ?? undefined}
         : {kind: "TEXT", text: job.content});
-    console.info(JSON.stringify({event: "inbox.whatsapp.send", replyId: facts.replyId, ok: sent.ok, code: sent.ok ? null : sent.code, template: Boolean(template), media: media?.kind ?? null}));
+    console.info(JSON.stringify({event: "inbox.whatsapp.send", replyId: facts.replyId, provider, ok: sent.ok, code: sent.ok ? null : sent.code, template: Boolean(template), media: media?.kind ?? null}));
     ack = sent.ok ? {accepted: true, providerMessageId: sent.providerMessageId}
-      : {accepted: false, reason: sent.code === "TIMEOUT" || sent.code === "NETWORK" ? `${sent.message} It may or may not have been delivered; check WhatsApp before sending again.` : `Meta refused it (${sent.code}): ${sent.message}`};
+      : {accepted: false, reason: sent.code === "TIMEOUT" || sent.code === "NETWORK" ? `${sent.message} It may or may not have been delivered; check WhatsApp before sending again.` : `${carrier(provider)} refused it (${sent.code}): ${sent.message}`};
   } else if (delivery.mode === "EMAIL" && email) {
     // A few seconds early, so a send whose clock differs slightly from the provider's is still found.
     const attemptStart = new Date(Date.now() - 5_000).toISOString();
@@ -482,7 +491,7 @@ export async function startWhatsAppConversation(context: Context, body: unknown)
   if (!identity) throw new WorkspaceError("VALIDATION_ERROR", 400, "Enter the number in international format, for example +971 50 123 4567.");
   // Phase 7B.2: any number on a channel the OWNER switched to real customers (where the server allows it); otherwise only the test numbers.
   const channel = (await asServer("ChannelConnectionForCheck", dc => sdk.channelConnectionForCheck(dc, {organizationId: context.organizationId, id: input.connectionId, actorUid: uid(context)}))).connection;
-  if (!channel || channel.provider !== "WHATSAPP_CLOUD") throw new WorkspaceError("NOT_FOUND", 404, "This WhatsApp channel was not found.");
+  if (!channel || !isWhatsAppProvider(channel.provider)) throw new WorkspaceError("NOT_FOUND", 404, "This WhatsApp channel was not found.");
   const delivery = whatsappDelivery({connectionStatus: channel.connectionStatus, sendingEnabled: channel.sendingEnabled, liveSending: channel.liveSending, serverAllowsLive: realCustomersAllowed(),
     testConfigured: liveSendingConfigured(), testRecipient: recipientAllowed(identity.value)});
   if (!delivery.mode) throw new WorkspaceError("INBOX_SENDING_DISABLED", 409, delivery.note ?? "This channel cannot start conversations.");

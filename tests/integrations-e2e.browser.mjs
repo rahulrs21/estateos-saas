@@ -252,7 +252,7 @@ try {
   // ------------------------------------------------------------ the screen
   await signIn("owner-a");
   await load("/settings/integrations", READY);
-  assert.ok(await evaluate("!document.querySelector('[data-testid=integration-gupshup] button, [data-testid=integration-gupshup] a') && !!document.querySelector('[data-testid=apps-available] [data-testid=integration-mailchimp] a')"), "a planned app has no button");
+  assert.ok(await evaluate("!!document.querySelector('[data-testid=apps-available] [data-testid=integration-gupshup] a[href=\"/inbox/settings\"]') && !!document.querySelector('[data-testid=apps-available] [data-testid=integration-mailchimp] a')"), "an app that is not connected leads to its setup");
   await screenshot("integrations-empty");
   await click("zapier-setup");
   await waitFor(seenText("Tested with a live Zapier account"), "the Zapier steps");

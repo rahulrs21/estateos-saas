@@ -8,12 +8,15 @@ import { idSchema, parseInput } from "@/modules/communications/server/validation
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { ADAPTERS, CREDENTIAL_REFERENCE, WEBHOOK_SLUGS, canSend } from "../adapters";
-import { ACCESS_TOKEN_PATTERN, PLATFORM_APP_SECRET, channelAccessToken, saveChannelAccessToken } from "./channel-credentials";
+import { ACCESS_TOKEN_PATTERN, PLATFORM_APP_SECRET, channelAccessToken, channelWebhookKey, saveChannelAccessToken, sealGupshupKeys } from "./channel-credentials";
 import { vaultConfigured } from "../vault";
 import { checkBusinessAccount, checkPhoneNumber, liveSendingConfigured, realCustomersAllowed, subscribeAccountWebhooks, testRecipients } from "./whatsapp-cloud";
 import { forgetTemplates } from "./whatsapp-templates";
 import { metaCheckAdvice, routesAccountWebhooks } from "../whatsapp-check";
-import type { ChannelProvider } from "../model";
+import { GUPSHUP_API_KEY, GUPSHUP_APP_ID, GUPSHUP_APP_NAME, gupshupAdvice } from "../gupshup";
+import { addGupshupWebhook, checkGupshupApp } from "./gupshup";
+import { normalizePhoneIdentity } from "../identity";
+import { isWhatsAppProvider, type ChannelProvider } from "../model";
 
 /*
  * Channel connections (docs/CHANNEL_ADAPTERS.md#connections). OWNERs and ADMINs
@@ -56,10 +59,22 @@ const connectionSchema = z.strictObject({
 });
 const updateSchema = connectionSchema.omit({provider: true}).extend({expectedRevision: z.number().int().min(1)});
 
+/** Phase 8E: an ordinary Gupshup account's app. The API key is write-only, like Meta's access token. */
+const gupshupSchema = z.strictObject({
+  provider: z.literal("GUPSHUP"),
+  displayName: z.string().trim().min(2).max(80),
+  appName: z.string().trim().regex(GUPSHUP_APP_NAME, "Enter the app's name exactly as Gupshup shows it (letters and numbers, no spaces)."),
+  appId: z.string().trim().toLowerCase().regex(GUPSHUP_APP_ID, "Enter the App ID from Gupshup (your app → Settings). It looks like 0a6f5e4d-1234-4c8b-9f21-7d3e5a9b1c40."),
+  senderNumber: z.string().trim().max(32),
+  apiKey: z.string().trim().max(2048).nullable().default(null).transform(value => value || null)
+    .refine(value => value === null || GUPSHUP_API_KEY.test(value), "Paste the whole App API Key from Gupshup (one line, no spaces)."),
+});
+const gupshupUpdateSchema = gupshupSchema.omit({provider: true}).extend({expectedRevision: z.number().int().min(1)});
+
 const ACCOUNT_TAKEN = "This provider account is already connected to EstateOS. Each account can belong to one company only.";
 
 /** A provider account belongs to one EstateOS company only (the webhook resolves the company from it). */
-async function assertAccountFree(provider: (typeof CONFIGURABLE)[number], reference: string | null, ownId: string | null) {
+async function assertAccountFree(provider: (typeof CONFIGURABLE)[number] | "GUPSHUP", reference: string | null, ownId: string | null) {
   if (!reference) return;
   const {connections} = await asServer("ChannelAccountInUse", dc => sdk.channelAccountInUse(dc, {provider: sdk.ChannelProvider[provider], externalAccountReference: reference}));
   if (connections.some(row => canonicalUuid(row.id) !== ownId)) throw new WorkspaceError("CONFLICT", 409, ACCOUNT_TAKEN);
@@ -104,7 +119,7 @@ export async function listConnections(context: Context) {
       const receives = adapter.capabilities.RECEIVE_EVENTS === "SUPPORTED" && provider !== "DEVELOPMENT_SIMULATOR" && provider !== "WEBSITE_FORM" && provider !== "INTERNAL";
       const path = receives ? webhookPath(provider, row.id) : null;
       return {
-        id: canonicalUuid(row.id), provider, label: adapter.label, displayName: row.displayName, externalAccountReference: row.externalAccountReference ?? null, businessAccountReference: row.businessAccountReference ?? null,
+        id: canonicalUuid(row.id), provider, label: adapter.label, displayName: row.displayName, externalAccountReference: row.externalAccountReference ?? null, businessAccountReference: row.businessAccountReference ?? null, senderNumber: row.senderNumber ?? null,
         connectionStatus: row.connectionStatus, credentialReference: row.credentialReference ?? null, revision: row.revision, lastEventAt: row.lastEventAt ?? null,
         createdAt: row.createdAt, createdBy: row.createdBy?.displayName ?? null, capabilities: adapter.capabilities,
         secretAvailable: Boolean(readInboxSecret(row.credentialReference)),
@@ -114,9 +129,9 @@ export async function listConnections(context: Context) {
         verifiedAt: row.verifiedAt ?? null, verifiedName: row.verifiedName ?? null, verifiedDisplayNumber: row.verifiedDisplayNumber ?? null,
         sendingEnabled: row.sendingEnabled,
         // What this server allows: the test numbers (a count only; numbers stay on the server).
-        testMode: provider === "WHATSAPP_CLOUD" ? {configured: liveSendingConfigured(), testRecipients: testRecipients().length} : null,
+        testMode: isWhatsAppProvider(provider) ? {configured: liveSendingConfigured(), testRecipients: testRecipients().length} : null,
         // Phase 7B.2: real customers, switched on by an OWNER only and only where the server allows it.
-        realCustomers: provider === "WHATSAPP_CLOUD" ? {
+        realCustomers: isWhatsAppProvider(provider) ? {
           on: row.liveSending, sending: row.liveSending && realCustomersAllowed() && row.sendingEnabled && row.connectionStatus === "VERIFIED",
           changedAt: row.liveSendingAt ?? null, changedBy: row.liveSendingBy?.displayName ?? null, serverAllows: realCustomersAllowed(),
           canTurnOn: context.membership.role === "OWNER" && realCustomersAllowed() && !row.liveSending && row.connectionStatus === "VERIFIED" && row.sendingEnabled,
@@ -124,8 +139,10 @@ export async function listConnections(context: Context) {
         } : null,
         verifyTokenName: provider === "WHATSAPP_CLOUD" && row.credentialReference ? `${row.credentialReference}${VERIFY_TOKEN_SUFFIX}` : null,
         verifyTokenAvailable: provider === "WHATSAPP_CLOUD" && Boolean(readInboxSecret(row.credentialReference ? `${row.credentialReference}${VERIFY_TOKEN_SUFFIX}` : null)),
-        webhookUrl: path ? `${origin}${path}` : null,
-        canSend: (canSend(provider) && row.sendingEnabled) || (provider === "WHATSAPP_CLOUD" && row.sendingEnabled && row.connectionStatus === "VERIFIED" && (liveSendingConfigured() || (row.liveSending && realCustomersAllowed()))),
+        // Gupshup's address contains its secret key: never listed, only shown on request (connectionWebhookAddress).
+        webhookAddressHidden: provider === "GUPSHUP",
+        webhookUrl: path && provider !== "GUPSHUP" ? `${origin}${path}` : null,
+        canSend: (canSend(provider) && row.sendingEnabled) || (isWhatsAppProvider(provider) && row.sendingEnabled && row.connectionStatus === "VERIFIED" && (liveSendingConfigured() || (row.liveSending && realCustomersAllowed()))),
         simulator: provider === "DEVELOPMENT_SIMULATOR",
       };
     }),
@@ -133,8 +150,51 @@ export async function listConnections(context: Context) {
 }
 export type ConnectionsView = Awaited<ReturnType<typeof listConnections>>;
 
+const senderE164 = (value: string) => {
+  const number = normalizePhoneIdentity(value);
+  if (!number) throw new WorkspaceError("VALIDATION_ERROR", 400, "Enter the WhatsApp number in international format, for example +971 50 123 4567.");
+  return number;
+};
+const gupshupAddress = (connectionId: string, key: string) => `${getAppOrigin()}${webhookPath("GUPSHUP", connectionId)}/${key}`;
+
+async function createGupshupConnection(context: Context, body: unknown) {
+  const input = parseInput(gupshupSchema, body), senderNumber = senderE164(input.senderNumber);
+  if (!input.apiKey) throw new WorkspaceError("VALIDATION_ERROR", 400, "Paste the App API Key from Gupshup (your app → Settings).");
+  assertTokenStorage(input.apiKey);
+  await assertAccountFree("GUPSHUP", input.appName, null);
+  const id = randomUUID();
+  await asServer("CreateGupshupChannel", dc => sdk.createGupshupChannel(dc, {organizationId: context.organizationId, id, actorUid: context.request.user.uid, displayName: input.displayName,
+    appName: input.appName, appId: input.appId, senderNumber, ...sealGupshupKeys(context.organizationId, id, input.apiKey!)})).catch(accountTaken);
+  return {id};
+}
+
+/** Left empty, the saved API key and the webhook address stay; a new key replaces both. */
+async function updateGupshupConnection(context: Context, id: string, body: unknown) {
+  const input = parseInput(gupshupUpdateSchema, body), senderNumber = senderE164(input.senderNumber);
+  assertTokenStorage(input.apiKey);
+  await assertAccountFree("GUPSHUP", input.appName, id);
+  await asServer("UpdateGupshupChannel", dc => sdk.updateGupshupChannel(dc, {organizationId: context.organizationId, id, expectedRevision: input.expectedRevision, actorUid: context.request.user.uid,
+    displayName: input.displayName, appName: input.appName, appId: input.appId, senderNumber, hasKeys: Boolean(input.apiKey),
+    ...(input.apiKey ? sealGupshupKeys(context.organizationId, id, input.apiKey) : {})})).catch(accountTaken);
+  forgetTemplates(id);
+  return {id};
+}
+
+/** The secret webhook address of a Gupshup channel, for an owner or administrator adding it in Gupshup by hand. */
+export async function connectionWebhookAddress(context: Context, rawId: string) {
+  requireAdministrator(context);
+  const id = parseInput(idSchema, rawId);
+  const connection = await connectionForCheck(context, id);
+  if (connection.provider !== "GUPSHUP") throw new WorkspaceError("NOT_FOUND", 404, "This channel connection was not found.");
+  const key = await channelWebhookKey(context.organizationId, id);
+  if (!key) throw new WorkspaceError("VALIDATION_ERROR", 400, "The webhook address cannot be read on this server. Edit the channel and paste the API key again to make a new one.");
+  console.info(JSON.stringify({event: "inbox.gupshup.webhook_address_shown", connectionId: id}));
+  return {url: gupshupAddress(id, key)};
+}
+
 export async function createConnection(context: Context, body: unknown) {
   requireAdministrator(context);
+  if ((body as {provider?: unknown} | null)?.provider === "GUPSHUP") return createGupshupConnection(context, body);
   const input = parseInput(connectionSchema, body);
   const externalAccountReference = validateAccount(input.provider, input.externalAccountReference);
   assertTokenStorage(input.accessToken);
@@ -153,11 +213,12 @@ export async function createConnection(context: Context, body: unknown) {
 export async function updateConnection(context: Context, rawId: string, body: unknown) {
   requireAdministrator(context);
   const id = parseInput(idSchema, rawId);
-  const input = parseInput(updateSchema, body);
   // The account is checked against the stored provider, never one named in the request.
   const {connections} = await asMember(context, "ListChannelConnections", (dc, options) => sdk.listChannelConnections(dc, {organizationId: context.organizationId}, options));
   const provider = connections.find(row => canonicalUuid(row.id) === id)?.provider as ChannelProvider | undefined;
+  if (provider === "GUPSHUP") return updateGupshupConnection(context, id, body);
   if (!provider || !(CONFIGURABLE as readonly string[]).includes(provider)) throw new WorkspaceError("NOT_FOUND", 404, "This channel connection was not found.");
+  const input = parseInput(updateSchema, body);
   const externalAccountReference = validateAccount(provider as (typeof CONFIGURABLE)[number], input.externalAccountReference);
   assertTokenStorage(input.accessToken);
   await assertAccountFree(provider as (typeof CONFIGURABLE)[number], externalAccountReference, id);
@@ -188,6 +249,36 @@ async function connectionForCheck(context: Context, id: string) {
 }
 
 /**
+ * The same check for Gupshup (Phase 8E): the API key must open the app with this App ID. Gupshup does not confirm the
+ * app's name or number here, so the screen says only what was checked. On hosted servers the webhook is added too.
+ */
+async function checkGupshupConnection(context: Context, id: string, connection: Awaited<ReturnType<typeof connectionForCheck>>) {
+  if (!["CONFIGURED", "VERIFIED", "ERROR"].includes(connection.connectionStatus) || !connection.businessAccountReference) throw new WorkspaceError("VALIDATION_ERROR", 400, "Enable the channel before checking it.");
+  const apiKey = await channelAccessToken(context.organizationId, connection);
+  if (!apiKey) throw new WorkspaceError("VALIDATION_ERROR", 400, "The saved API key cannot be read on this server. Edit the channel and paste the key again.");
+  const result = await checkGupshupApp(apiKey, connection.businessAccountReference);
+  forgetTemplates(id);
+  await asServer("MarkChannelConnectionChecked", dc => sdk.markChannelConnectionChecked(dc, {
+    organizationId: context.organizationId, id, expectedRevision: connection.revision, actorUid: context.request.user.uid, verified: result.ok,
+    verifiedName: null, verifiedDisplayNumber: result.ok ? connection.senderNumber ?? null : null, errorCode: result.ok ? null : result.code,
+  }));
+  if (!result.ok) throw new WorkspaceError("INBOX_CHECK_FAILED", 409, `Gupshup did not open this app (${result.code}): ${result.message} ${gupshupAdvice(result.status, result.message)}`.trim());
+  const byHand = "Select Show webhook address on this channel and add it in Gupshup (your app → Webhooks), in the Gupshup format (v2).";
+  const notes: string[] = [];
+  let webhooksConnected = false;
+  const key = await channelWebhookKey(context.organizationId, id);
+  if (!key) notes.push("Incoming messages are not connected: the webhook address cannot be read on this server. Edit the channel and paste the API key again.");
+  else if (!routesAccountWebhooks(process.env)) notes.push(`Incoming messages are not connected from this server. ${byHand}`);
+  else {
+    const added = await addGupshupWebhook(apiKey, connection.businessAccountReference, gupshupAddress(id, key));
+    console.info(JSON.stringify({event: "inbox.gupshup.webhook_added", ok: added.ok, code: added.ok ? null : added.code}));
+    if (added.ok) webhooksConnected = true;
+    else notes.push(`Incoming messages are not connected yet: Gupshup refused (${added.code}): ${added.message} ${byHand}`);
+  }
+  return {id, verified: true, webhooksConnected, notes, verifiedName: null, displayNumber: connection.senderNumber ?? null, templatesAvailable: true};
+}
+
+/**
  * The live connection check (Phase 7B): Meta must confirm the phone number ID with
  * the access token. Only then is the connection VERIFIED; a failure marks it ERROR
  * and turns sending off. A read-only request; nothing is sent to anyone.
@@ -196,6 +287,7 @@ export async function checkConnection(context: Context, rawId: string) {
   requireAdministrator(context);
   const id = parseInput(idSchema, rawId);
   const connection = await connectionForCheck(context, id);
+  if (connection.provider === "GUPSHUP") return checkGupshupConnection(context, id, connection);
   if (connection.provider !== "WHATSAPP_CLOUD") throw new WorkspaceError("VALIDATION_ERROR", 400, "Only WhatsApp connections can be checked in this phase.");
   if (!["CONFIGURED", "VERIFIED", "ERROR"].includes(connection.connectionStatus) || !connection.externalAccountReference) {
     throw new WorkspaceError("VALIDATION_ERROR", 400, "Enter the phone number ID and the access token, and enable the channel, before checking it.");
@@ -242,7 +334,7 @@ export async function setConnectionSending(context: Context, rawId: string, body
   const id = parseInput(idSchema, rawId);
   const {expectedRevision, enabled} = parseInput(z.strictObject({expectedRevision: z.number().int().min(1), enabled: z.boolean()}), body);
   const connection = await connectionForCheck(context, id);
-  if (enabled && connection.connectionStatus !== "VERIFIED") throw new WorkspaceError("VALIDATION_ERROR", 400, "Check the connection with Meta first. Only a verified channel can send.");
+  if (enabled && connection.connectionStatus !== "VERIFIED") throw new WorkspaceError("VALIDATION_ERROR", 400, "Check the connection first. Only a verified channel can send.");
   if (enabled && !liveSendingConfigured() && !realCustomersAllowed()) throw new WorkspaceError("INBOX_SENDING_DISABLED", 409, "Sending is off on this server: it has no test numbers (INBOX_WHATSAPP_TEST_RECIPIENTS) and does not allow real customers (INBOX_WHATSAPP_LIVE_SENDING).");
   await asServer("SetChannelConnectionSending", dc => sdk.setChannelConnectionSending(dc, {organizationId: context.organizationId, id, expectedRevision, actorUid: context.request.user.uid, enabled}));
   return {id, sendingEnabled: enabled};
@@ -260,9 +352,9 @@ export async function setConnectionLiveSending(context: Context, rawId: string, 
   const {expectedRevision, enabled, confirmed} = parseInput(z.strictObject({expectedRevision: z.number().int().min(1), enabled: z.boolean(), confirmed: z.boolean().default(false)}), body);
   if (enabled && context.membership.role !== "OWNER") throw new WorkspaceError("PERMISSION_DENIED", 403, "Only the company owner can switch a WhatsApp channel to real customers.");
   if (enabled && !realCustomersAllowed()) throw new WorkspaceError("INBOX_SENDING_DISABLED", 409, "This server does not allow real customers yet: set INBOX_WHATSAPP_LIVE_SENDING=enabled in the server environment and restart.");
-  if (enabled && !confirmed) throw new WorkspaceError("VALIDATION_ERROR", 400, "Confirm that messages will go to real customers and that Meta may charge for template messages.");
+  if (enabled && !confirmed) throw new WorkspaceError("VALIDATION_ERROR", 400, "Confirm that messages will go to real customers and that they may be charged for.");
   const connection = await connectionForCheck(context, id);
-  if (connection.provider !== "WHATSAPP_CLOUD") throw new WorkspaceError("VALIDATION_ERROR", 400, "Only WhatsApp channels have real customers to switch to.");
+  if (!isWhatsAppProvider(connection.provider)) throw new WorkspaceError("VALIDATION_ERROR", 400, "Only WhatsApp channels have real customers to switch to.");
   if (enabled && (connection.connectionStatus !== "VERIFIED" || !connection.sendingEnabled)) throw new WorkspaceError("VALIDATION_ERROR", 400, "Check the connection and turn sending on first.");
   await asServer("SetChannelConnectionLiveSending", dc => sdk.setChannelConnectionLiveSending(dc, {organizationId: context.organizationId, id, expectedRevision, actorUid: context.request.user.uid, enabled}));
   console.info(JSON.stringify({event: "inbox.whatsapp.live_sending", connectionId: id, enabled}));

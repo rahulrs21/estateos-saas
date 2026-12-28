@@ -2,7 +2,7 @@
 
 Connecting outside apps to EstateOS: Zapier, then Mailchimp and Gupshup WhatsApp. AI assistants through MCP are described here but parked.
 
-**Status:** 8A, 8B and 8C are built, tested locally and live on staging (`d1faebb`, 2026-12-26). The main Zapier steps passed with a live Zapier account on staging the same day; [8C](#8c-zapier) lists what is and is not tested live. 8D (marketing consent, also on website forms, and Mailchimp) is live on staging (`7fe71d7`, 2026-12-28). Mailchimp cannot be connected until the EstateOS app is registered there, and it is **not tested with a live Mailchimp account**. After it comes 8E. How it works: [PUBLIC_API.md](PUBLIC_API.md) and the [Zapier app](../integrations/zapier/README.md).
+**Status:** 8A, 8B and 8C are built, tested locally and live on staging (`d1faebb`, 2026-12-26). The main Zapier steps passed with a live Zapier account on staging the same day; [8C](#8c-zapier) lists what is and is not tested live. 8D (marketing consent, also on website forms, and Mailchimp) is live on staging (`7fe71d7`, 2026-12-28). Mailchimp cannot be connected until the EstateOS app is registered there, and it is **not tested with a live Mailchimp account**. 8E (Gupshup WhatsApp) is built and **not on staging yet, nor tested with a live Gupshup account**. How it works: [PUBLIC_API.md](PUBLIC_API.md) and the [Zapier app](../integrations/zapier/README.md).
 
 Plan written 2026-12-26. Provider facts were read from official documentation on that date ([sources](#sources)). Anything the documentation did not state is marked **to confirm**.
 
@@ -186,21 +186,41 @@ Until then the screen says Mailchimp is not set up on this server. Marketing con
 
 ## 8E: Gupshup WhatsApp
 
-Two ways to connect, with an important security difference:
+**Built 2026-12-28 for an ordinary (self-serve) Gupshup account. Tested only against a local stand-in, not with a live Gupshup account.** How it works: [CHANNEL_ADAPTERS.md](CHANNEL_ADAPTERS.md#gupshup).
 
-| | Self-serve (each agency's own Gupshup account) | Partner (EstateOS becomes a Gupshup partner) |
-| --- | --- | --- |
-| Set-up | Agency pastes an API key and app name | EstateOS applies for partner access |
-| Message format | Gupshup's own | Same as Meta's, which our adapter already reads |
-| Webhook proof | **No signature or secret documented**, only an IP list on request | A secret header can be added to each callback |
-| Fee | $0.001 per message, plus Meta's charges | Not published |
+### Why an ordinary account, not the partner route
 
-- **Recommendation:** the partner route, because we can verify its webhooks and reuse our Meta parser.
-- If self-serve is needed, its webhooks are treated as unproven: an unguessable address, the IP list, and account matching. That is weaker than our current channels, and the screen must say so.
-- **To confirm with Gupshup:** the exact shape of the secret header (two of its pages differ), the retry rules, and whether a number already on Meta's Cloud API must be moved. Plan on a **different number** from the live one.
-- Everything else stays as it is: approval before sending, opt-outs, test recipients, and the OWNER's switch for real customers.
+This plan first recommended the partner route, for its stronger webhook proof. Gupshup's documentation, read on 2026-12-28, changed that:
 
-**Only you can do:** open the Gupshup account or partner application, add money to the wallet (minimum $10), and register a number.
+- **Partner access tokens no longer suit a server.** The call that fetched an app's token now answers 403, and its replacement (the Universal Token) lasts at most 60 days. Somebody would have to renew it by hand.
+- **Partner access needs Gupshup's approval.** An ordinary account can be opened today.
+- **An ordinary app's API key** is long-lived and opens that one app only.
+
+**The price is weaker proof.** Gupshup documents no signature or secret header for ordinary accounts, so EstateOS relies on a secret webhook address ([how](INBOX_SECURITY.md#gupshup-webhooks)). The setup screen says so. If Gupshup adds a signature, or the owner becomes a partner, it can be added to the adapter.
+
+### What it does
+
+- **Setup:** Inbox settings → **Connect Gupshup**. An owner or administrator enters the app name, App ID, number and App API Key.
+- **Check connection:** Gupshup must accept the key for that App ID. On staging and production EstateOS then adds its webhook address in Gupshup. Locally it never does.
+- **Receiving:** text, files, locations, contacts and button answers, plus delivery receipts.
+- **Sending:** text, and approved text templates. Approval, opt-outs, test numbers, the daily template limit and the OWNER's switch for real customers are the same as for Meta.
+
+### Limits of the first version
+
+- **Files cannot be sent.** Gupshup needs a public link to each file, and EstateOS keeps files private.
+- **Templates:** only text ones, whose blanks are numbered 1, 2, 3 in the order they appear, with no blank in the header or a link button.
+- **The number is not confirmed.** Gupshup accepts the key and App ID, but does not say which number or app name belongs to them. A wrong app name shows up as refused webhooks (403).
+
+### Only you can do
+
+1. Open a Gupshup account and create an app (at least six letters or numbers, no spaces).
+2. Take the app live. This uses Meta's sign-up and needs a **number that is not already on WhatsApp**. Do not use the live Meta number.
+3. Add at least $10 to the Gupshup wallet.
+4. In EstateOS, enter the four values and select **Check connection**.
+
+### Still to try with a live account
+
+Check connection and the automatic webhook; receiving text and a file; sending text and a template; receipts; how Gupshup repeats a webhook that failed.
 
 ## Later: MCP (parked)
 
@@ -259,7 +279,7 @@ It uses more of our Anthropic allowance, because outside tools add text to each 
 | --- | --- | --- |
 | MCP | EstateOS as a server first, then the Copilot as a client | **Later** (2026-12-26) |
 | First integration | Zapier, through the public API | **Agreed** (2026-12-26) |
-| Gupshup self-serve or partner | Partner | Before 8E |
+| Gupshup self-serve or partner | Self-serve; the plan first said partner ([why it changed](#why-an-ordinary-account-not-the-partner-route)) | Built 2026-12-28 |
 | Marketing consent field | Add it; sync only with consent | **Agreed** (2026-12-26), built in 8D |
 
 ## Release steps (each needs approval)
@@ -268,12 +288,12 @@ It uses more of our Anthropic allowance, because outside tools add text to each 
 2. Push `main`, which starts the staging rollout.
 3. Check the screen, then create and revoke a test key.
 
-No new server secret is needed for 8A to 8C: the existing encryption key protects webhook secrets. 8D needs `MAILCHIMP_CLIENT_ID` and `MAILCHIMP_CLIENT_SECRET` ([setting it up](#setting-it-up)).
+No new server secret is needed for 8A to 8C: the existing encryption key protects webhook secrets. 8E needs none either: each company's API key is stored encrypted. 8D needs `MAILCHIMP_CLIENT_ID` and `MAILCHIMP_CLIENT_SECRET` ([setting it up](#setting-it-up)).
 
 ## Sources
 
 - Zapier: [private and public integrations](https://docs.zapier.com/integrations/quickstart/private-vs-public-integrations), [publishing requirements](https://docs.zapier.com/integrations/publish/integration-publishing-requirements), [public listing](https://docs.zapier.com/platform/publish/public-integration), [REST hooks](https://docs.zapier.com/platform/build/cli-hook-trigger), [API keys](https://docs.zapier.com/platform/build/apikeyauth)
-- Gupshup: [webhooks](https://docs.gupshup.io/docs/what-is-a-webhook), [message events](https://docs.gupshup.io/docs/message-events), [templates](https://docs.gupshup.io/docs/template-messages), [partner passthrough](https://partner-docs.gupshup.io/docs/whatsapp-passthrough-apis-for-partners), [partner subscriptions](https://partner-docs.gupshup.io/reference/setsubscription-api-v3), [pricing](https://www.gupshup.ai/channels/self-serve/whatsapp/pricing)
+- Gupshup: [webhooks](https://docs.gupshup.io/docs/what-is-a-webhook), [message events](https://docs.gupshup.io/docs/message-events), [templates](https://docs.gupshup.io/docs/template-messages), [sending text](https://docs.gupshup.io/reference/session-text-message), [listing templates](https://docs.gupshup.io/reference/get-all-templates-for-an-app), [adding a webhook](https://docs.gupshup.io/reference/addsubscriptionforapp), [files](https://docs.gupshup.io/docs/media), [error codes](https://docs.gupshup.io/docs/error-and-status-messages), [getting started](https://docs.gupshup.io/docs/onboarding-guide), [partner tokens](https://partner-docs.gupshup.io/docs/partner-authentication-guide-universal-tokens-ut-overview), [partner app token](https://partner-docs.gupshup.io/reference/get_partner-app-appid-token), [partner subscriptions](https://partner-docs.gupshup.io/reference/setsubscription-api-v3), [pricing](https://www.gupshup.ai/channels/self-serve/whatsapp/pricing)
 - Mailchimp: [OAuth](https://mailchimp.com/developer/marketing/api-concepts/authentication/oauth-2), [webhooks](https://mailchimp.com/developer/marketing/guides/sync-audience-data-webhooks/), [add or update a member](https://mailchimp.com/developer/marketing/api/list-members/add-or-update-list-member/), [webhook signatures](https://mailchimp.com/developer/marketing/api/lists/webhooks/create-webhook.md), [errors](https://mailchimp.com/developer/marketing/docs/errors/), [pricing](https://mailchimp.com/pricing/marketing/)
 - MCP: [authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http), [changes](https://modelcontextprotocol.io/specification/2026-07-28/changelog)
 - Claude: [connector sign-in](https://claude.com/docs/connectors/building/authentication), [building](https://claude.com/docs/connectors/building), [submission](https://claude.com/docs/connectors/building/submission), [custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)

@@ -1,5 +1,6 @@
 import type { ChannelProvider } from "../model";
 import { refuseAll, type ChannelAdapter, type Capability, type CapabilityState, type OutboundAck, type OutboundRequest } from "./types";
+import { gupshupAdapter } from "./gupshup";
 import { whatsappAdapter } from "./whatsapp";
 
 /*
@@ -32,6 +33,7 @@ async function simulatorSend(request: OutboundRequest): Promise<OutboundAck> {
 
 export const ADAPTERS: Record<ChannelProvider, ChannelAdapter> = {
   WHATSAPP_CLOUD: whatsappAdapter,
+  GUPSHUP: gupshupAdapter,
   // Gmail (7C.1): OAuth (server/google.ts, server/mailboxes.ts); no webhook. Microsoft 365: Graph subscriptions or delta sync (7C.2).
   GMAIL: {...notBuilt("GMAIL", "EMAIL", "Gmail (Google Workspace)"), capabilities: {...refuseAll(), VALIDATE_CONNECTION: "SUPPORTED", DISCONNECT: "SUPPORTED", RECEIVE_EVENTS: "SUPPORTED", NORMALIZE_MESSAGE: "SUPPORTED", SEND_MESSAGE: "SUPPORTED", RESOLVE_MESSAGE_ID: "SUPPORTED", DELIVERY_RECEIPTS: "UNSUPPORTED"}},
   MICROSOFT_365: {...notBuilt("MICROSOFT_365", "EMAIL", "Microsoft 365 / Outlook"), capabilities: {...refuseAll(), VALIDATE_CONNECTION: "SUPPORTED", DISCONNECT: "SUPPORTED", RECEIVE_EVENTS: "SUPPORTED", NORMALIZE_MESSAGE: "SUPPORTED", SEND_MESSAGE: "SUPPORTED", RESOLVE_MESSAGE_ID: "SUPPORTED", DELIVERY_RECEIPTS: "UNSUPPORTED"}},
@@ -46,7 +48,7 @@ export const ADAPTERS: Record<ChannelProvider, ChannelAdapter> = {
 };
 
 /** URL slugs of providers with webhook routes. Gmail is polled (no webhook), so its old route answers 404. */
-export const WEBHOOK_SLUGS: Record<string, ChannelProvider> = {whatsapp: "WHATSAPP_CLOUD"};
+export const WEBHOOK_SLUGS: Record<string, ChannelProvider> = {whatsapp: "WHATSAPP_CLOUD", gupshup: "GUPSHUP"};
 
 /** Secret names a connection may reference (server environment or Secret Manager); never a value. */
 export const CREDENTIAL_REFERENCE = /^INBOX_[A-Z0-9_]{3,56}$/;

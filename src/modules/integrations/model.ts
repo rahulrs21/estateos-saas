@@ -142,7 +142,7 @@ export function integrationApps(rows: OverviewRows): IntegrationApp[] {
     const bad = list.filter(row => row.connectionStatus === "ERROR").length;
     return { good, bad, lastActivityAt: latest(list.map(row => row.lastEventAt)) };
   };
-  const whatsapp = channel(["WHATSAPP_CLOUD"]), gmail = channel(["GMAIL"]), microsoft = channel(["MICROSOFT_365"]);
+  const whatsapp = channel(["WHATSAPP_CLOUD"]), gupshup = channel(["GUPSHUP"]), gmail = channel(["GMAIL"]), microsoft = channel(["MICROSOFT_365"]);
   const pages = { good: rows.metaPages.filter(row => row.status === "ACTIVE").length, bad: rows.metaPages.filter(row => row.status === "NEEDS_RECONNECT").length };
   const ads = (list: Array<{ status: string; lastSyncedAt?: string | null }>) => {
     const bad = list.filter(row => row.status === "NEEDS_RECONNECT").length;
@@ -174,6 +174,7 @@ export function integrationApps(rows: OverviewRows): IntegrationApp[] {
       state: !rows.mailchimp ? "NOT_CONNECTED" : rows.mailchimp.status === "ACTIVE" ? "CONNECTED" : "ATTENTION",
       summary: rows.mailchimp ? rows.mailchimp.status === "ACTIVE" ? `audience ${rows.mailchimp.audienceName ?? ""}`.trim() : rows.mailchimp.status === "NEEDS_RECONNECT" ? "connect it again" : "choose an audience" : null,
       lastActivityAt: rows.mailchimp?.lastSyncedAt ?? null, href: "/settings/integrations/mailchimp", note: null },
-    { id: "gupshup", name: "Gupshup WhatsApp", description: "A second WhatsApp provider beside Meta", state: "PLANNED", summary: null, lastActivityAt: null, href: null, note: null },
+    { id: "gupshup", name: "Gupshup WhatsApp", description: "WhatsApp in the shared inbox, through a Gupshup account", state: stateOf(gupshup.good, gupshup.bad),
+      summary: count(gupshup.good + gupshup.bad, "number", "numbers"), lastActivityAt: gupshup.lastActivityAt, href: "/inbox/settings", note: "Not tested with a live Gupshup account yet." },
   ];
 }

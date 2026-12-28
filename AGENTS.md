@@ -81,8 +81,10 @@ signed webhooks) and 8C (Zapier app) are live on staging;
 the Zapier app passed its main live tests (what is left:
 integrations/zapier/README.md).
 8D (marketing consent on contacts and website forms, Mailchimp)
-is on staging since 2026-12-28; Mailchimp waits for its app
-registration and is not tested with a live account. Next: 8E Gupshup WhatsApp. MCP is
+is on staging since 2026-12-28; the Mailchimp live test waits
+for the owner's Mailchimp account to be fixed.
+8E (Gupshup WhatsApp, self-serve account) is built, not on
+staging yet and not tested with a live account. MCP is
 parked: do not build it until the owner asks.
 Phase 7 (lead ads, attribution, campaigns, WhatsApp media) is
 live on staging; 7H lead results to Meta is on branch

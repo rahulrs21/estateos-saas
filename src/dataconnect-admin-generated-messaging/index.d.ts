@@ -168,6 +168,7 @@ export enum ChannelProvider {
   WEBSITE_FORM = "WEBSITE_FORM",
   INTERNAL = "INTERNAL",
   DEVELOPMENT_SIMULATOR = "DEVELOPMENT_SIMULATOR",
+  GUPSHUP = "GUPSHUP",
 }
 export enum CommunicationConnectionStatus {
   NOT_CONFIGURED = "NOT_CONFIGURED",
@@ -1149,6 +1150,7 @@ export interface ChannelConnectionForCheckData {
     connectionStatus: ChannelConnectionStatus;
     externalAccountReference?: string | null;
     businessAccountReference?: string | null;
+    senderNumber?: string | null;
     credentialReference?: string | null;
     accessTokenReference?: string | null;
     accessTokenStoredAt?: TimestampString | null;
@@ -1175,6 +1177,18 @@ export interface ChannelCredential_Key {
   organizationId: UUIDString;
   channelConnectionId: UUIDString;
   __typename?: 'ChannelCredential_Key';
+}
+
+export interface ChannelWebhookKeyData {
+  credential?: {
+    webhookKeyCiphertext?: string | null;
+    webhookKeyKeyId?: string | null;
+  };
+}
+
+export interface ChannelWebhookKeyVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
 }
 
 export interface ClaimAiCallJobData {
@@ -1750,6 +1764,26 @@ export interface CreateCommunicationSettingsVariables {
   recordingLegalBasis?: string | null;
   retentionDays: number;
   aiAnalysisEnabled: boolean;
+}
+
+export interface CreateGupshupChannelData {
+  channelConnection_insert: ChannelConnection_Key;
+  channelCredential_insert: ChannelCredential_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface CreateGupshupChannelVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  actorUid: string;
+  displayName: string;
+  appName: string;
+  appId: string;
+  senderNumber: string;
+  tokenCiphertext: string;
+  tokenKeyId: string;
+  webhookKeyCiphertext: string;
+  webhookKeyKeyId: string;
 }
 
 export interface CreateInboxAttachmentData {
@@ -3555,6 +3589,7 @@ export interface InboxReplyFactsData {
         liveSending: boolean;
         externalAccountReference?: string | null;
         businessAccountReference?: string | null;
+        senderNumber?: string | null;
         accessTokenReference?: string | null;
         accessTokenStoredAt?: TimestampString | null;
         ownerMembershipId?: UUIDString | null;
@@ -4009,6 +4044,7 @@ export interface ListChannelConnectionsData {
     displayName: string;
     externalAccountReference?: string | null;
     businessAccountReference?: string | null;
+    senderNumber?: string | null;
     connectionStatus: ChannelConnectionStatus;
     credentialReference?: string | null;
     accessTokenReference?: string | null;
@@ -5189,6 +5225,7 @@ export interface PendingInboxMediaData {
       conversation: {
         channelConnection?: {
           id: UUIDString;
+          provider: ChannelProvider;
           connectionStatus: ChannelConnectionStatus;
           accessTokenReference?: string | null;
           accessTokenStoredAt?: TimestampString | null;
@@ -6271,6 +6308,28 @@ export interface UpdateCommunicationSettingsVariables {
   aiAnalysisEnabled: boolean;
 }
 
+export interface UpdateGupshupChannelData {
+  credential?: ChannelCredential_Key | null;
+  channelConnection_update?: ChannelConnection_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface UpdateGupshupChannelVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  expectedRevision: number;
+  actorUid: string;
+  displayName: string;
+  appName: string;
+  appId: string;
+  senderNumber: string;
+  hasKeys: boolean;
+  tokenCiphertext?: string;
+  tokenKeyId?: string;
+  webhookKeyCiphertext?: string | null;
+  webhookKeyKeyId?: string | null;
+}
+
 export interface UpdateInboxReplyDraftData {
   job?: OutboundMessageJob_Key | null;
   auditLog_insert: AuditLog_Key;
@@ -6501,6 +6560,7 @@ export interface Website_Key {
 export interface WhatsAppTemplateConnectionData {
   connection?: {
     id: UUIDString;
+    provider: ChannelProvider;
     connectionStatus: ChannelConnectionStatus;
     externalAccountReference?: string | null;
     businessAccountReference?: string | null;
@@ -7336,6 +7396,21 @@ export function saveChannelAccessToken(vars: SaveChannelAccessTokenVariables, op
 export function channelAccessToken(dc: DataConnect, vars: ChannelAccessTokenVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ChannelAccessTokenData>>;
 /** Generated Node Admin SDK operation action function for the 'ChannelAccessToken' Query. Allow users to pass in custom DataConnect instances. */
 export function channelAccessToken(vars: ChannelAccessTokenVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ChannelAccessTokenData>>;
+
+/** Generated Node Admin SDK operation action function for the 'CreateGupshupChannel' Mutation. Allow users to execute without passing in DataConnect. */
+export function createGupshupChannel(dc: DataConnect, vars: CreateGupshupChannelVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateGupshupChannelData>>;
+/** Generated Node Admin SDK operation action function for the 'CreateGupshupChannel' Mutation. Allow users to pass in custom DataConnect instances. */
+export function createGupshupChannel(vars: CreateGupshupChannelVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateGupshupChannelData>>;
+
+/** Generated Node Admin SDK operation action function for the 'UpdateGupshupChannel' Mutation. Allow users to execute without passing in DataConnect. */
+export function updateGupshupChannel(dc: DataConnect, vars: UpdateGupshupChannelVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<UpdateGupshupChannelData>>;
+/** Generated Node Admin SDK operation action function for the 'UpdateGupshupChannel' Mutation. Allow users to pass in custom DataConnect instances. */
+export function updateGupshupChannel(vars: UpdateGupshupChannelVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<UpdateGupshupChannelData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ChannelWebhookKey' Query. Allow users to execute without passing in DataConnect. */
+export function channelWebhookKey(dc: DataConnect, vars: ChannelWebhookKeyVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ChannelWebhookKeyData>>;
+/** Generated Node Admin SDK operation action function for the 'ChannelWebhookKey' Query. Allow users to pass in custom DataConnect instances. */
+export function channelWebhookKey(vars: ChannelWebhookKeyVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ChannelWebhookKeyData>>;
 
 /** Generated Node Admin SDK operation action function for the 'SetChannelConnectionEnabled' Mutation. Allow users to execute without passing in DataConnect. */
 export function setChannelConnectionEnabled(dc: DataConnect, vars: SetChannelConnectionEnabledVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetChannelConnectionEnabledData>>;
