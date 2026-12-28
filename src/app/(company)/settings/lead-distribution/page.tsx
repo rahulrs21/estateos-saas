@@ -9,8 +9,8 @@ export const metadata: Metadata = { title: "Lead distribution" };
 
 async function DistributionSettingsPageContent() {
   const data = await getLeadDistributionSettings();
-  return <div className="space-y-6">
-    <PageHeader eyebrow="Company settings" title="Lead distribution" description="Control how new leads reach your team, review assignment history and set agent availability." />
+  return <div className="space-y-5">
+    <PageHeader eyebrow="Settings" title="Lead distribution" description="Control how new leads reach your team, review assignment history and set agent availability." />
     <LeadDistributionSettings data={data} />
   </div>;
 }

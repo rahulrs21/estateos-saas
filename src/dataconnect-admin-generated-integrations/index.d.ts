@@ -29,6 +29,7 @@ export enum ChannelProvider {
   WEBSITE_FORM = "WEBSITE_FORM",
   INTERNAL = "INTERNAL",
   DEVELOPMENT_SIMULATOR = "DEVELOPMENT_SIMULATOR",
+  GUPSHUP = "GUPSHUP",
 }
 export enum CommunicationConnectionStatus {
   NOT_CONFIGURED = "NOT_CONFIGURED",
@@ -36,6 +37,15 @@ export enum CommunicationConnectionStatus {
   VERIFIED = "VERIFIED",
   DISABLED = "DISABLED",
   ERROR = "ERROR",
+}
+export enum MailchimpConnectionStatus {
+  CHOOSE_AUDIENCE = "CHOOSE_AUDIENCE",
+  ACTIVE = "ACTIVE",
+  NEEDS_RECONNECT = "NEEDS_RECONNECT",
+}
+export enum MarketingConsentStatus {
+  GIVEN = "GIVEN",
+  WITHDRAWN = "WITHDRAWN",
 }
 export enum MembershipRole {
   OWNER = "OWNER",
@@ -79,6 +89,17 @@ export enum WebhookEndpointStatus {
   OFF = "OFF",
 }
 
+export interface ActiveMailchimpConnectionsData {
+  connections: ({
+    organizationId: UUIDString;
+  } & MailchimpConnection_Key)[];
+}
+
+export interface ActiveMailchimpConnectionsVariables {
+  now: TimestampString;
+  limit: number;
+}
+
 export interface Activity_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -95,6 +116,20 @@ export interface AgentAvailability_Key {
   organizationId: UUIDString;
   membershipId: UUIDString;
   __typename?: 'AgentAvailability_Key';
+}
+
+export interface AgreedMailchimpAddressesData {
+  contacts: ({
+    id: UUIDString;
+    normalizedEmail?: string | null;
+    marketingConsentEmail?: string | null;
+    marketingConsentAt?: TimestampString | null;
+  })[];
+}
+
+export interface AgreedMailchimpAddressesVariables {
+  organizationId: UUIDString;
+  emails: string[];
 }
 
 export interface AiBrandProfile_Key {
@@ -285,6 +320,14 @@ export interface ApiViewingsVariables {
   limit: number;
 }
 
+export interface ApplyFormMarketingConsentsData {
+  given?: number | null;
+}
+
+export interface ApplyFormMarketingConsentsVariables {
+  limit: number;
+}
+
 export interface AuditLog_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -465,6 +508,34 @@ export interface ChannelCredential_Key {
   __typename?: 'ChannelCredential_Key';
 }
 
+export interface ChooseMailchimpAudienceData {
+  mailchimpMember_deleteMany: number;
+  mailchimpConnection_update?: MailchimpConnection_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface ChooseMailchimpAudienceVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  accountId: string;
+  audienceId: string;
+  audienceName: string;
+  webhookId?: string | null;
+  webhookKeyHash?: string | null;
+  webhookSecretCiphertext?: string | null;
+  webhookSecretKeyId?: string | null;
+}
+
+export interface ClaimMailchimpSyncData {
+  claimed?: MailchimpConnection_Key | null;
+}
+
+export interface ClaimMailchimpSyncVariables {
+  organizationId: UUIDString;
+  now: TimestampString;
+  leaseUntil: TimestampString;
+}
+
 export interface ClaimWebhookDeliveryData {
   claimed?: WebhookDelivery_Key | null;
 }
@@ -516,6 +587,43 @@ export interface CommunicationSuppression_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'CommunicationSuppression_Key';
+}
+
+export interface ContactMarketingData {
+  contact?: {
+    normalizedEmail?: string | null;
+    marketingConsent?: MarketingConsentStatus | null;
+    marketingConsentAt?: TimestampString | null;
+    marketingConsentEmail?: string | null;
+    marketingConsentSource?: string | null;
+    marketingConsentNote?: string | null;
+    marketingConsentBy?: {
+      displayName: string;
+    };
+  };
+  member?: {
+    email?: string | null;
+    state?: string | null;
+    errorCode?: string | null;
+    errorDetail?: string | null;
+  };
+  connection?: {
+    status: MailchimpConnectionStatus;
+    audienceName?: string | null;
+  };
+  formTicks: ({
+    submittedAt: TimestampString;
+    marketingEmail?: string | null;
+    marketingPendingSince?: TimestampString | null;
+    form: {
+      name: string;
+    };
+  })[];
+}
+
+export interface ContactMarketingVariables {
+  organizationId: UUIDString;
+  contactId: UUIDString;
 }
 
 export interface Contact_Key {
@@ -582,10 +690,30 @@ export interface Developer_Key {
   __typename?: 'Developer_Key';
 }
 
+export interface DisconnectMailchimpData {
+  mailchimpMember_deleteMany: number;
+  mailchimpConnection_delete?: MailchimpConnection_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface DisconnectMailchimpVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+}
+
 export interface DistributionCursor_Key {
   organizationId: UUIDString;
   ruleId: UUIDString;
   __typename?: 'DistributionCursor_Key';
+}
+
+export interface DueMailchimpContactsData {
+  contacts?: unknown[] | null;
+}
+
+export interface DueMailchimpContactsVariables {
+  organizationId: UUIDString;
+  limit: number;
 }
 
 export interface DueWebhookDeliveriesData {
@@ -775,6 +903,12 @@ export interface IntegrationsOverviewData {
       name: string;
     };
   })[];
+  mailchimp?: {
+    status: MailchimpConnectionStatus;
+    audienceName?: string | null;
+    lastSyncedAt?: TimestampString | null;
+    lastErrorCode?: string | null;
+  };
   administrators: ({
     userProfileUid?: string | null;
   })[];
@@ -897,6 +1031,82 @@ export interface ListingPublication_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'ListingPublication_Key';
+}
+
+export interface MailchimpConnectionByWebhookData {
+  connection?: {
+    organizationId: UUIDString;
+    audienceId?: string | null;
+    webhookSecretCiphertext?: string | null;
+    webhookSecretKeyId?: string | null;
+  } & MailchimpConnection_Key;
+}
+
+export interface MailchimpConnectionByWebhookVariables {
+  webhookKeyHash: string;
+}
+
+export interface MailchimpConnection_Key {
+  organizationId: UUIDString;
+  __typename?: 'MailchimpConnection_Key';
+}
+
+export interface MailchimpCredentialsData {
+  connection?: {
+    status: MailchimpConnectionStatus;
+    accountId: string;
+    dataCenter?: string | null;
+    tokenCiphertext: string;
+    tokenKeyId: string;
+    audienceId?: string | null;
+    webhookId?: string | null;
+    lastComparedAt?: TimestampString | null;
+    nextCompareAt?: TimestampString | null;
+  };
+}
+
+export interface MailchimpCredentialsVariables {
+  organizationId: UUIDString;
+}
+
+export interface MailchimpMember_Key {
+  organizationId: UUIDString;
+  contactId: UUIDString;
+  __typename?: 'MailchimpMember_Key';
+}
+
+export interface MailchimpOverviewData {
+  actor?: {
+    role: MembershipRole;
+  };
+  connection?: {
+    status: MailchimpConnectionStatus;
+    accountName: string;
+    audienceId?: string | null;
+    audienceName?: string | null;
+    webhookId?: string | null;
+    lastSyncedAt?: TimestampString | null;
+    lastComparedAt?: TimestampString | null;
+    lastErrorCode?: string | null;
+    connectedAt: TimestampString;
+    connectedBy: {
+      displayName: string;
+    };
+  };
+  counts?: unknown | null;
+  problems: ({
+    contactId: UUIDString;
+    contact: {
+      fullName: string;
+    };
+    errorCode?: string | null;
+    errorDetail?: string | null;
+  })[];
+}
+
+export interface MailchimpOverviewVariables {
+  organizationId: UUIDString;
+  actorUid: string;
 }
 
 export interface MarkWebhookEndpointDeliveredData {
@@ -1107,6 +1317,17 @@ export interface RegisterApiLeadSourceVariables {
   organizationId: UUIDString;
 }
 
+export interface ReleaseMailchimpSyncData {
+  released: number;
+  synced: number;
+}
+
+export interface ReleaseMailchimpSyncVariables {
+  organizationId: UUIDString;
+  synced: boolean;
+  errorCode?: string | null;
+}
+
 export interface ResendWebhookDeliveryData {
   webhookDelivery_update?: WebhookDelivery_Key | null;
   auditLog_insert: AuditLog_Key;
@@ -1130,10 +1351,97 @@ export interface RevokeApiKeyVariables {
   actorUid: string;
 }
 
+export interface SaveMailchimpComparisonData {
+  mailchimpConnection_updateMany: number;
+}
+
+export interface SaveMailchimpComparisonVariables {
+  organizationId: UUIDString;
+  audienceId: string;
+  comparedAt: TimestampString;
+  nextCompareAt: TimestampString;
+}
+
+export interface SaveMailchimpConnectionData {
+  renewed?: MailchimpConnection_Key | null;
+  members: number;
+  old: number;
+  created: MailchimpConnection_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface SaveMailchimpConnectionVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  accountId: string;
+  accountName: string;
+  dataCenter?: string | null;
+  tokenCiphertext: string;
+  tokenKeyId: string;
+  sameAccount: boolean;
+}
+
+export interface SaveMailchimpMemberData {
+  mailchimpMember_upsert: MailchimpMember_Key;
+}
+
+export interface SaveMailchimpMemberVariables {
+  organizationId: UUIDString;
+  audienceId: string;
+  contactId: UUIDString;
+  email?: string | null;
+  state?: string | null;
+  stateAt?: TimestampString | null;
+  tags?: string[] | null;
+  checkedAt: TimestampString;
+  syncedAt?: TimestampString | null;
+  errorCode?: string | null;
+  errorDetail?: string | null;
+  nextAttemptAt?: TimestampString | null;
+}
+
+export interface SaveMailchimpWebhookData {
+  saved?: MailchimpConnection_Key | null;
+}
+
+export interface SaveMailchimpWebhookVariables {
+  organizationId: UUIDString;
+  audienceId: string;
+  webhookId: string;
+  webhookKeyHash: string;
+  webhookSecretCiphertext: string;
+  webhookSecretKeyId: string;
+}
+
 export interface ScheduledAutomationJob_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'ScheduledAutomationJob_Key';
+}
+
+export interface SetContactMarketingConsentData {
+  given?: Contact_Key | null;
+  withdrawn: number;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface SetContactMarketingConsentVariables {
+  organizationId: UUIDString;
+  contactId: UUIDString;
+  actorUid: string;
+  given: boolean;
+  email: string;
+  note?: string | null;
+}
+
+export interface SetMailchimpMemberStateData {
+  members: number;
+}
+
+export interface SetMailchimpMemberStateVariables {
+  organizationId: UUIDString;
+  email: string;
+  state: string;
 }
 
 export interface SetWebhookEndpointStatusData {
@@ -1149,6 +1457,20 @@ export interface SetWebhookEndpointStatusVariables {
   actorUid: string;
   status: WebhookEndpointStatus;
   turnOn: boolean;
+}
+
+export interface StopMailchimpSyncData {
+  mailchimpConnection_update?: MailchimpConnection_Key | null;
+  inAppNotification_insert: InAppNotification_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface StopMailchimpSyncVariables {
+  organizationId: UUIDString;
+  status: MailchimpConnectionStatus;
+  errorCode: string;
+  title: string;
+  body: string;
 }
 
 export interface SwitchOffWebhookEndpointData {
@@ -1316,6 +1638,16 @@ export interface Website_Key {
   __typename?: 'Website_Key';
 }
 
+export interface WithdrawConsentFromMailchimpData {
+  withdrawn?: number | null;
+}
+
+export interface WithdrawConsentFromMailchimpVariables {
+  organizationId: UUIDString;
+  email: string;
+  at: TimestampString;
+}
+
 export interface WorkTask_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -1351,6 +1683,106 @@ export function apiKeyCreator(vars: ApiKeyCreatorVariables, options?: OperationO
 export function touchApiKey(dc: DataConnect, vars: TouchApiKeyVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<TouchApiKeyData>>;
 /** Generated Node Admin SDK operation action function for the 'TouchApiKey' Mutation. Allow users to pass in custom DataConnect instances. */
 export function touchApiKey(vars: TouchApiKeyVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<TouchApiKeyData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ContactMarketing' Query. Allow users to execute without passing in DataConnect. */
+export function contactMarketing(dc: DataConnect, vars: ContactMarketingVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ContactMarketingData>>;
+/** Generated Node Admin SDK operation action function for the 'ContactMarketing' Query. Allow users to pass in custom DataConnect instances. */
+export function contactMarketing(vars: ContactMarketingVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ContactMarketingData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SetContactMarketingConsent' Mutation. Allow users to execute without passing in DataConnect. */
+export function setContactMarketingConsent(dc: DataConnect, vars: SetContactMarketingConsentVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetContactMarketingConsentData>>;
+/** Generated Node Admin SDK operation action function for the 'SetContactMarketingConsent' Mutation. Allow users to pass in custom DataConnect instances. */
+export function setContactMarketingConsent(vars: SetContactMarketingConsentVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetContactMarketingConsentData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ApplyFormMarketingConsents' Mutation. Allow users to execute without passing in DataConnect. */
+export function applyFormMarketingConsents(dc: DataConnect, vars: ApplyFormMarketingConsentsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ApplyFormMarketingConsentsData>>;
+/** Generated Node Admin SDK operation action function for the 'ApplyFormMarketingConsents' Mutation. Allow users to pass in custom DataConnect instances. */
+export function applyFormMarketingConsents(vars: ApplyFormMarketingConsentsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ApplyFormMarketingConsentsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'MailchimpOverview' Query. Allow users to execute without passing in DataConnect. */
+export function mailchimpOverview(dc: DataConnect, vars: MailchimpOverviewVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MailchimpOverviewData>>;
+/** Generated Node Admin SDK operation action function for the 'MailchimpOverview' Query. Allow users to pass in custom DataConnect instances. */
+export function mailchimpOverview(vars: MailchimpOverviewVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MailchimpOverviewData>>;
+
+/** Generated Node Admin SDK operation action function for the 'MailchimpCredentials' Query. Allow users to execute without passing in DataConnect. */
+export function mailchimpCredentials(dc: DataConnect, vars: MailchimpCredentialsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MailchimpCredentialsData>>;
+/** Generated Node Admin SDK operation action function for the 'MailchimpCredentials' Query. Allow users to pass in custom DataConnect instances. */
+export function mailchimpCredentials(vars: MailchimpCredentialsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MailchimpCredentialsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SaveMailchimpConnection' Mutation. Allow users to execute without passing in DataConnect. */
+export function saveMailchimpConnection(dc: DataConnect, vars: SaveMailchimpConnectionVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveMailchimpConnectionData>>;
+/** Generated Node Admin SDK operation action function for the 'SaveMailchimpConnection' Mutation. Allow users to pass in custom DataConnect instances. */
+export function saveMailchimpConnection(vars: SaveMailchimpConnectionVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveMailchimpConnectionData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ChooseMailchimpAudience' Mutation. Allow users to execute without passing in DataConnect. */
+export function chooseMailchimpAudience(dc: DataConnect, vars: ChooseMailchimpAudienceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ChooseMailchimpAudienceData>>;
+/** Generated Node Admin SDK operation action function for the 'ChooseMailchimpAudience' Mutation. Allow users to pass in custom DataConnect instances. */
+export function chooseMailchimpAudience(vars: ChooseMailchimpAudienceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ChooseMailchimpAudienceData>>;
+
+/** Generated Node Admin SDK operation action function for the 'DisconnectMailchimp' Mutation. Allow users to execute without passing in DataConnect. */
+export function disconnectMailchimp(dc: DataConnect, vars: DisconnectMailchimpVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DisconnectMailchimpData>>;
+/** Generated Node Admin SDK operation action function for the 'DisconnectMailchimp' Mutation. Allow users to pass in custom DataConnect instances. */
+export function disconnectMailchimp(vars: DisconnectMailchimpVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DisconnectMailchimpData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ActiveMailchimpConnections' Query. Allow users to execute without passing in DataConnect. */
+export function activeMailchimpConnections(dc: DataConnect, vars: ActiveMailchimpConnectionsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ActiveMailchimpConnectionsData>>;
+/** Generated Node Admin SDK operation action function for the 'ActiveMailchimpConnections' Query. Allow users to pass in custom DataConnect instances. */
+export function activeMailchimpConnections(vars: ActiveMailchimpConnectionsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ActiveMailchimpConnectionsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ClaimMailchimpSync' Mutation. Allow users to execute without passing in DataConnect. */
+export function claimMailchimpSync(dc: DataConnect, vars: ClaimMailchimpSyncVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ClaimMailchimpSyncData>>;
+/** Generated Node Admin SDK operation action function for the 'ClaimMailchimpSync' Mutation. Allow users to pass in custom DataConnect instances. */
+export function claimMailchimpSync(vars: ClaimMailchimpSyncVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ClaimMailchimpSyncData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ReleaseMailchimpSync' Mutation. Allow users to execute without passing in DataConnect. */
+export function releaseMailchimpSync(dc: DataConnect, vars: ReleaseMailchimpSyncVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ReleaseMailchimpSyncData>>;
+/** Generated Node Admin SDK operation action function for the 'ReleaseMailchimpSync' Mutation. Allow users to pass in custom DataConnect instances. */
+export function releaseMailchimpSync(vars: ReleaseMailchimpSyncVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ReleaseMailchimpSyncData>>;
+
+/** Generated Node Admin SDK operation action function for the 'DueMailchimpContacts' Query. Allow users to execute without passing in DataConnect. */
+export function dueMailchimpContacts(dc: DataConnect, vars: DueMailchimpContactsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DueMailchimpContactsData>>;
+/** Generated Node Admin SDK operation action function for the 'DueMailchimpContacts' Query. Allow users to pass in custom DataConnect instances. */
+export function dueMailchimpContacts(vars: DueMailchimpContactsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DueMailchimpContactsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SaveMailchimpMember' Mutation. Allow users to execute without passing in DataConnect. */
+export function saveMailchimpMember(dc: DataConnect, vars: SaveMailchimpMemberVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveMailchimpMemberData>>;
+/** Generated Node Admin SDK operation action function for the 'SaveMailchimpMember' Mutation. Allow users to pass in custom DataConnect instances. */
+export function saveMailchimpMember(vars: SaveMailchimpMemberVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveMailchimpMemberData>>;
+
+/** Generated Node Admin SDK operation action function for the 'AgreedMailchimpAddresses' Query. Allow users to execute without passing in DataConnect. */
+export function agreedMailchimpAddresses(dc: DataConnect, vars: AgreedMailchimpAddressesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AgreedMailchimpAddressesData>>;
+/** Generated Node Admin SDK operation action function for the 'AgreedMailchimpAddresses' Query. Allow users to pass in custom DataConnect instances. */
+export function agreedMailchimpAddresses(vars: AgreedMailchimpAddressesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AgreedMailchimpAddressesData>>;
+
+/** Generated Node Admin SDK operation action function for the 'WithdrawConsentFromMailchimp' Mutation. Allow users to execute without passing in DataConnect. */
+export function withdrawConsentFromMailchimp(dc: DataConnect, vars: WithdrawConsentFromMailchimpVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<WithdrawConsentFromMailchimpData>>;
+/** Generated Node Admin SDK operation action function for the 'WithdrawConsentFromMailchimp' Mutation. Allow users to pass in custom DataConnect instances. */
+export function withdrawConsentFromMailchimp(vars: WithdrawConsentFromMailchimpVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<WithdrawConsentFromMailchimpData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SetMailchimpMemberState' Mutation. Allow users to execute without passing in DataConnect. */
+export function setMailchimpMemberState(dc: DataConnect, vars: SetMailchimpMemberStateVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetMailchimpMemberStateData>>;
+/** Generated Node Admin SDK operation action function for the 'SetMailchimpMemberState' Mutation. Allow users to pass in custom DataConnect instances. */
+export function setMailchimpMemberState(vars: SetMailchimpMemberStateVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetMailchimpMemberStateData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SaveMailchimpComparison' Mutation. Allow users to execute without passing in DataConnect. */
+export function saveMailchimpComparison(dc: DataConnect, vars: SaveMailchimpComparisonVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveMailchimpComparisonData>>;
+/** Generated Node Admin SDK operation action function for the 'SaveMailchimpComparison' Mutation. Allow users to pass in custom DataConnect instances. */
+export function saveMailchimpComparison(vars: SaveMailchimpComparisonVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveMailchimpComparisonData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SaveMailchimpWebhook' Mutation. Allow users to execute without passing in DataConnect. */
+export function saveMailchimpWebhook(dc: DataConnect, vars: SaveMailchimpWebhookVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveMailchimpWebhookData>>;
+/** Generated Node Admin SDK operation action function for the 'SaveMailchimpWebhook' Mutation. Allow users to pass in custom DataConnect instances. */
+export function saveMailchimpWebhook(vars: SaveMailchimpWebhookVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveMailchimpWebhookData>>;
+
+/** Generated Node Admin SDK operation action function for the 'StopMailchimpSync' Mutation. Allow users to execute without passing in DataConnect. */
+export function stopMailchimpSync(dc: DataConnect, vars: StopMailchimpSyncVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<StopMailchimpSyncData>>;
+/** Generated Node Admin SDK operation action function for the 'StopMailchimpSync' Mutation. Allow users to pass in custom DataConnect instances. */
+export function stopMailchimpSync(vars: StopMailchimpSyncVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<StopMailchimpSyncData>>;
+
+/** Generated Node Admin SDK operation action function for the 'MailchimpConnectionByWebhook' Query. Allow users to execute without passing in DataConnect. */
+export function mailchimpConnectionByWebhook(dc: DataConnect, vars: MailchimpConnectionByWebhookVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MailchimpConnectionByWebhookData>>;
+/** Generated Node Admin SDK operation action function for the 'MailchimpConnectionByWebhook' Query. Allow users to pass in custom DataConnect instances. */
+export function mailchimpConnectionByWebhook(vars: MailchimpConnectionByWebhookVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MailchimpConnectionByWebhookData>>;
 
 /** Generated Node Admin SDK operation action function for the 'ApiLeads' Query. Allow users to execute without passing in DataConnect. */
 export function apiLeads(dc: DataConnect, vars: ApiLeadsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ApiLeadsData>>;

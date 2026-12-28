@@ -140,7 +140,7 @@ export function validateOutbound(facts: ValidationFacts): ValidationResult {
  */
 export function whatsappDelivery(input: {connectionStatus: string | null | undefined; sendingEnabled: boolean; liveSending: boolean; serverAllowsLive: boolean; testConfigured: boolean; testRecipient: boolean}):
   {mode: "WHATSAPP" | null; live: boolean; note: string | null} {
-  if (input.connectionStatus !== "VERIFIED") return {mode: null, live: false, note: "Check this WhatsApp channel with Meta (Inbox settings, Check connection) before sending. The message can be approved but not sent."};
+  if (input.connectionStatus !== "VERIFIED") return {mode: null, live: false, note: "Check this WhatsApp channel (Inbox settings, Check connection) before sending. The message can be approved but not sent."};
   if (!input.sendingEnabled) return {mode: null, live: false, note: "Sending is off for this WhatsApp channel. An owner or administrator can turn it on in Inbox settings."};
   if (input.liveSending && input.serverAllowsLive) return {mode: "WHATSAPP", live: true, note: null};
   if (input.liveSending) return {mode: null, live: false, note: "This channel is switched to real customers, but this server does not allow it (INBOX_WHATSAPP_LIVE_SENDING is not enabled). Nothing is sent."};

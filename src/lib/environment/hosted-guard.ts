@@ -12,7 +12,7 @@ type Env = Record<string, string | undefined>;
 
 const EMULATOR_VARIABLES = ["DATA_CONNECT_EMULATOR_HOST", "FIREBASE_AUTH_EMULATOR_HOST", "FIREBASE_STORAGE_EMULATOR_HOST", "FIRESTORE_EMULATOR_HOST", "FIREBASE_DATABASE_EMULATOR_HOST"] as const;
 /** Local-only switches that must never reach a hosted server. */
-const LOCAL_ONLY_VARIABLES = ["ESTATEOS_DEV_TOOLS", "INBOX_WHATSAPP_GRAPH_BASE", "ESTATEOS_NEXT_DIST_DIR", "ESTATEOS_TSCONFIG_PATH"] as const;
+const LOCAL_ONLY_VARIABLES = ["ESTATEOS_DEV_TOOLS", "INBOX_WHATSAPP_GRAPH_BASE", "INBOX_GUPSHUP_API_BASE", "ESTATEOS_NEXT_DIST_DIR", "ESTATEOS_TSCONFIG_PATH"] as const;
 
 const present = (env: Env, name: string) => Boolean(env[name]?.trim());
 

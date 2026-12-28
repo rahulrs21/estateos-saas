@@ -5,9 +5,11 @@ import { asServer, isAdministrator, sdk, type Context } from "@/modules/communic
 import { idSchema, parseInput } from "@/modules/communications/server/validation";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
-import { normalizeTemplate, selectable, type WhatsAppTemplate } from "../whatsapp-templates";
+import { normalizeTemplate, selectable, type MetaTemplate, type WhatsAppTemplate } from "../whatsapp-templates";
 import { getConversation } from "./conversations";
+import { normalizeGupshupTemplate } from "../gupshup";
 import { channelAccessToken } from "./channel-credentials";
+import { listGupshupTemplates } from "./gupshup";
 import { listMessageTemplates } from "./whatsapp-cloud";
 
 /*
@@ -38,9 +40,10 @@ export async function channelTemplates(connection: Connection, fresh = false): P
   if (!connection.businessAccountReference) throw new WorkspaceError("INBOX_TEMPLATES_UNAVAILABLE", 409, "Add the WhatsApp Business Account ID to this channel in Inbox settings to use templates.");
   const token = await channelAccessToken(connection.organizationId, connection);
   if (!token) throw new WorkspaceError("INBOX_TEMPLATES_UNAVAILABLE", 409, "The server has no access token for this WhatsApp channel. An administrator must set it and check the connection again.");
-  const result = await listMessageTemplates(token, connection.businessAccountReference);
-  if (!result.ok) throw new WorkspaceError("INBOX_TEMPLATES_UNAVAILABLE", 503, `Meta did not return the templates (${result.code}): ${result.message}`);
-  const templates = result.templates.map(normalizeTemplate).filter((item): item is WhatsAppTemplate => item !== null)
+  const gupshup = connection.provider === "GUPSHUP";
+  const result = gupshup ? await listGupshupTemplates(token, connection.businessAccountReference) : await listMessageTemplates(token, connection.businessAccountReference);
+  if (!result.ok) throw new WorkspaceError("INBOX_TEMPLATES_UNAVAILABLE", 503, `${gupshup ? "Gupshup" : "Meta"} did not return the templates (${result.code}): ${result.message}`);
+  const templates = result.templates.map(item => gupshup ? normalizeGupshupTemplate(item) : normalizeTemplate(item as MetaTemplate)).filter((item): item is WhatsAppTemplate => item !== null)
     .sort((a, b) => a.name.localeCompare(b.name) || a.language.localeCompare(b.language));
   cache.set(key, {at: Date.now(), templates});
   return templates;

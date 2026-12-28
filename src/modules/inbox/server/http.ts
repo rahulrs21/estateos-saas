@@ -8,7 +8,7 @@ import type { Context } from "@/modules/communications/server/data";
 import { binaryWrite, errorResponse, read, readContext, write as baseWrite } from "@/modules/communications/server/http";
 import { attachmentFile } from "./attachments";
 import { isInlineType } from "../attachments";
-import { checkConnection, createConnection, listConnections, setConnectionEnabled, setConnectionLiveSending, setConnectionSending, updateConnection } from "./connections";
+import { checkConnection, connectionWebhookAddress, createConnection, listConnections, setConnectionEnabled, setConnectionLiveSending, setConnectionSending, updateConnection } from "./connections";
 import { completeSignup, signupSetup } from "./embedded-signup";
 import { inboxWebhookHandshake, inboxWebhookResponse } from "./webhooks";
 import {
@@ -130,6 +130,7 @@ export const connectionsResponse = (request: Request) => read(request, "inbox.co
 export const createConnectionResponse = (request: Request) => write(request, "inbox.connections.create", createConnection, 201);
 export const updateConnectionResponse = (request: Request, id: string) => write(request, "inbox.connections.update", (context, body) => updateConnection(context, id, body));
 export const connectionCheckResponse = (request: Request, id: string) => write(request, "inbox.connections.check", context => checkConnection(context, id));
+export const connectionWebhookAddressResponse = (request: Request, id: string) => write(request, "inbox.connections.webhook-address", context => connectionWebhookAddress(context, id));
 export const connectionSendingResponse = (request: Request, id: string) => write(request, "inbox.connections.sending", (context, body) => setConnectionSending(context, id, body));
 export const startWhatsAppResponse = (request: Request) => write(request, "inbox.whatsapp.start", startWhatsAppConversation, 201);
 // One-click Connect WhatsApp (Embedded Signup): the popup setup, and completing a signup (OWNER or ADMIN).

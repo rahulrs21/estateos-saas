@@ -5,7 +5,7 @@
 # server environment or Secret Manager. Nothing in Phase 7A sends a message to
 # a real customer: only the developer simulator's connection may "send".
 
-enum ChannelProvider { WHATSAPP_CLOUD GMAIL MICROSOFT_365 WEBSITE_FORM INTERNAL DEVELOPMENT_SIMULATOR }
+enum ChannelProvider { WHATSAPP_CLOUD GMAIL MICROSOFT_365 WEBSITE_FORM INTERNAL DEVELOPMENT_SIMULATOR GUPSHUP }
 # VERIFIED needs a live check with the provider (Phase 7B/7C); 7A connections stop at CONFIGURED.
 enum ChannelConnectionStatus { NOT_CONFIGURED CONFIGURED VERIFIED DISABLED ERROR }
 enum InboxChannel { WHATSAPP EMAIL WEBSITE INTERNAL }
@@ -39,6 +39,9 @@ type ChannelConnection @table(key: ["organization", "id"])
   accessTokenReference: String @col(dataType: "varchar(64)")
   # Phase 7B.2: the WhatsApp Business Account the phone number belongs to (digits; its templates are listed from it).
   businessAccountReference: String @col(dataType: "varchar(40)")
+  # Phase 8E (Gupshup): the WhatsApp number messages are sent from (E.164). For Gupshup, externalAccountReference is
+  # the app's name and businessAccountReference its App ID.
+  senderNumber: String @col(dataType: "varchar(20)")
   # Set by a live connection check (Phase 7B): the provider confirmed the account with the token.
   verifiedAt: Timestamp
   verifiedName: String @col(dataType: "varchar(160)")
@@ -75,6 +78,9 @@ type ChannelCredential @table(key: ["organization", "channelConnectionId"]) {
   channelConnection: ChannelConnection! @ref(fields: ["organizationId", "channelConnectionId"], references: ["organizationId", "id"], constraintName: "channel_credential_connection_fkey")
   tokenCiphertext: String! @col(dataType: "varchar(4000)")
   tokenKeyId: String! @col(dataType: "varchar(16)")
+  # Phase 8E (Gupshup): the random key at the end of the channel's webhook address, encrypted like the token.
+  webhookKeyCiphertext: String @col(dataType: "varchar(400)")
+  webhookKeyKeyId: String @col(dataType: "varchar(16)")
   savedBy: UserProfile!
   savedAt: Timestamp! @default(expr: "request.time")
 }

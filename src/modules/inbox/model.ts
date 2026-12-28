@@ -24,14 +24,16 @@ export const DELIVERY_LABELS: Record<DeliveryStatus, string> = {
   DRAFT: "Draft", QUEUED: "Queued", SENT: "Sent", DELIVERED: "Delivered", READ: "Read", FAILED: "Failed", RECEIVED: "Received", UNKNOWN: "Unknown status",
 };
 
-export const CHANNEL_PROVIDERS = ["WHATSAPP_CLOUD", "GMAIL", "MICROSOFT_365", "WEBSITE_FORM", "INTERNAL", "DEVELOPMENT_SIMULATOR"] as const;
+export const CHANNEL_PROVIDERS = ["WHATSAPP_CLOUD", "GMAIL", "MICROSOFT_365", "WEBSITE_FORM", "INTERNAL", "DEVELOPMENT_SIMULATOR", "GUPSHUP"] as const;
 export type ChannelProvider = (typeof CHANNEL_PROVIDERS)[number];
 export const PROVIDER_LABELS: Record<ChannelProvider, string> = {
-  WHATSAPP_CLOUD: "WhatsApp Business Cloud", GMAIL: "Gmail", MICROSOFT_365: "Microsoft 365", WEBSITE_FORM: "Website forms", INTERNAL: "EstateOS", DEVELOPMENT_SIMULATOR: "Developer simulator",
+  WHATSAPP_CLOUD: "WhatsApp Business Cloud", GMAIL: "Gmail", MICROSOFT_365: "Microsoft 365", WEBSITE_FORM: "Website forms", INTERNAL: "EstateOS", DEVELOPMENT_SIMULATOR: "Developer simulator", GUPSHUP: "Gupshup WhatsApp",
 };
 export const PROVIDER_CHANNEL: Record<ChannelProvider, InboxChannel> = {
-  WHATSAPP_CLOUD: "WHATSAPP", GMAIL: "EMAIL", MICROSOFT_365: "EMAIL", WEBSITE_FORM: "WEBSITE", INTERNAL: "INTERNAL", DEVELOPMENT_SIMULATOR: "WHATSAPP",
+  WHATSAPP_CLOUD: "WHATSAPP", GMAIL: "EMAIL", MICROSOFT_365: "EMAIL", WEBSITE_FORM: "WEBSITE", INTERNAL: "INTERNAL", DEVELOPMENT_SIMULATOR: "WHATSAPP", GUPSHUP: "WHATSAPP",
 };
+/** The providers that carry real WhatsApp messages: Meta directly, or Gupshup (Phase 8E). The same sending rules apply to both. */
+export const isWhatsAppProvider = (provider: string | null | undefined): provider is "WHATSAPP_CLOUD" | "GUPSHUP" => provider === "WHATSAPP_CLOUD" || provider === "GUPSHUP";
 
 /** The list views of the left panel. */
 export const INBOX_VIEWS = ["ALL", "UNREAD", "MINE", "UNASSIGNED", "NEEDS_MATCHING", "OPEN", "PENDING", "RESOLVED"] as const;

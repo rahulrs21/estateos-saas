@@ -13,7 +13,7 @@ query ListChannelConnections($organizationId: UUID!)
   admin: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}) @check(expr: "this != null", message: "INBOX_ADMIN_REQUIRED") {id}
   # Company channels only: personal mailboxes (Phase 7C) are listed by MailboxesOverview.
   connections: channelConnections(where: {organizationId: {eq: $organizationId}, ownerMembershipId: {isNull: true}}, orderBy: [{createdAt: ASC}, {id: ASC}], limit: 20) {
-    id provider displayName externalAccountReference businessAccountReference connectionStatus credentialReference accessTokenReference accessTokenStoredAt verifiedAt verifiedName verifiedDisplayNumber sendingEnabled
+    id provider displayName externalAccountReference businessAccountReference senderNumber connectionStatus credentialReference accessTokenReference accessTokenStoredAt verifiedAt verifiedName verifiedDisplayNumber sendingEnabled
     liveSending liveSendingAt liveSendingBy {displayName} lastEventAt revision createdAt updatedAt createdBy {displayName}
   }
 }
@@ -38,7 +38,7 @@ mutation UpdateChannelConnection($organizationId: UUID!, $id: UUID!, $expectedRe
   @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && (!has(vars.businessAccountReference) || vars.businessAccountReference == null || vars.businessAccountReference.matches('^[0-9]{5,30}$')) && vars.displayName.size() >= 2 && vars.displayName.size() <= 80 && (!has(vars.credentialReference) || vars.credentialReference == null || vars.credentialReference.matches('^INBOX_[A-Z0-9_]{3,56}$')) && (!has(vars.accessTokenReference) || vars.accessTokenReference == null || vars.accessTokenReference.matches('^INBOX_[A-Z0-9_]{3,56}$')) && (!has(vars.externalAccountReference) || vars.externalAccountReference == null || vars.externalAccountReference.matches('^[A-Za-z0-9_.@+-]{2,200}$'))") @transaction {
   admin: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "INBOX_ADMIN_REQUIRED")
   before: query @redact {
-    connection: channelConnection(key: {organizationId: $organizationId, id: $id}) @check(expr: "this != null && this.revision == vars.expectedRevision && this.provider != 'DEVELOPMENT_SIMULATOR' && this.provider != 'GMAIL' && this.provider != 'MICROSOFT_365' && this.ownerMembershipId == null", message: "CHANNEL_CONNECTION_CHANGED") {revision connectionStatus provider ownerMembershipId}
+    connection: channelConnection(key: {organizationId: $organizationId, id: $id}) @check(expr: "this != null && this.revision == vars.expectedRevision && this.provider != 'DEVELOPMENT_SIMULATOR' && this.provider != 'GMAIL' && this.provider != 'MICROSOFT_365' && this.provider != 'GUPSHUP' && this.ownerMembershipId == null", message: "CHANNEL_CONNECTION_CHANGED") {revision connectionStatus provider ownerMembershipId}
   }
   connection: channelConnection_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}}}, data: {displayName: $displayName,
     externalAccountReference: $externalAccountReference, credentialReference: $credentialReference, accessTokenReference: $accessTokenReference, businessAccountReference: $businessAccountReference,
@@ -70,6 +70,44 @@ query ChannelAccessToken($organizationId: UUID!, $id: UUID!) @auth(level: NO_ACC
   credential: channelCredential(key: {organizationId: $organizationId, channelConnectionId: $id}) {tokenCiphertext tokenKeyId}
 }
 
+# --- Gupshup, a second WhatsApp provider (Phase 8E, server only) --------------------------------
+# An ordinary Gupshup account: the app's name (externalAccountReference), App ID (businessAccountReference) and number,
+# its API key, and the random key of the channel's webhook address. The server encrypts both keys first, bound to the
+# company and the connection. OWNER or ADMIN only (checked here too). A new or changed channel must be checked again.
+
+mutation CreateGupshupChannel($organizationId: UUID!, $id: UUID!, $actorUid: String!, $displayName: String!, $appName: String!, $appId: String!, $senderNumber: String!,
+  $tokenCiphertext: String!, $tokenKeyId: String!, $webhookKeyCiphertext: String!, $webhookKeyKeyId: String!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    admin: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}) @check(expr: "this != null", message: "INBOX_ADMIN_REQUIRED") {id}
+    existing: channelConnections(where: {organizationId: {eq: $organizationId}, ownerMembershipId: {isNull: true}}, limit: 10) @check(expr: "this.size() < 10", message: "CHANNEL_CONNECTION_LIMIT") {id}
+  }
+  channelConnection_insert(data: {organizationId: $organizationId, id: $id, provider: GUPSHUP, displayName: $displayName, externalAccountReference: $appName, businessAccountReference: $appId, senderNumber: $senderNumber,
+    connectionStatus: CONFIGURED, accessTokenStoredAt_expr: "request.time", sendingEnabled: false, liveSending: false, createdByUid: $actorUid})
+  channelCredential_insert(data: {organizationId: $organizationId, channelConnectionId: $id, tokenCiphertext: $tokenCiphertext, tokenKeyId: $tokenKeyId,
+    webhookKeyCiphertext: $webhookKeyCiphertext, webhookKeyKeyId: $webhookKeyKeyId, savedByUid: $actorUid})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: CHANNEL_CONNECTION_CHANGED, targetType: CHANNEL_CONNECTION, targetId: $id, metadata_expr: "{'event': 'CREATED', 'provider': 'GUPSHUP'}"})
+}
+
+# A new API key ($hasKeys) also brings a new webhook address, so a leaked address stops working.
+mutation UpdateGupshupChannel($organizationId: UUID!, $id: UUID!, $expectedRevision: Int!, $actorUid: String!, $displayName: String!, $appName: String!, $appId: String!, $senderNumber: String!,
+  $hasKeys: Boolean!, $tokenCiphertext: String! = "", $tokenKeyId: String! = "", $webhookKeyCiphertext: String, $webhookKeyKeyId: String) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    admin: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}) @check(expr: "this != null", message: "INBOX_ADMIN_REQUIRED") {id}
+    connection: channelConnection(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}, provider: {eq: GUPSHUP}}}) @check(expr: "this != null", message: "CHANNEL_CONNECTION_CHANGED") {connectionStatus}
+  }
+  credential: channelCredential_update(key: {organizationId: $organizationId, channelConnectionId: $id}, data: {tokenCiphertext: $tokenCiphertext, tokenKeyId: $tokenKeyId,
+    webhookKeyCiphertext: $webhookKeyCiphertext, webhookKeyKeyId: $webhookKeyKeyId, savedByUid: $actorUid, savedAt_expr: "request.time"}) @include(if: $hasKeys)
+  channelConnection_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}}}, data: {displayName: $displayName, externalAccountReference: $appName,
+    businessAccountReference: $appId, senderNumber: $senderNumber, sendingEnabled: false, liveSending: false, liveSendingAt: null, verifiedAt: null,
+    connectionStatus_expr: "response.before.connection.connectionStatus == 'DISABLED' ? 'DISABLED' : 'CONFIGURED'", revision_update: {inc: 1}, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "CHANNEL_CONNECTION_CHANGED")
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: CHANNEL_CONNECTION_CHANGED, targetType: CHANNEL_CONNECTION, targetId: $id, metadata_expr: "{'event': vars.hasKeys ? 'KEYS_REPLACED' : 'UPDATED'}"})
+}
+
+# The encrypted key of a channel's webhook address, for the server only.
+query ChannelWebhookKey($organizationId: UUID!, $id: UUID!) @auth(level: NO_ACCESS) {
+  credential: channelCredential(key: {organizationId: $organizationId, channelConnectionId: $id}) {webhookKeyCiphertext webhookKeyKeyId}
+}
+
 mutation SetChannelConnectionEnabled($organizationId: UUID!, $id: UUID!, $expectedRevision: Int!, $enabled: Boolean!)
   @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") @transaction {
   admin: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "INBOX_ADMIN_REQUIRED")
@@ -77,7 +115,7 @@ mutation SetChannelConnectionEnabled($organizationId: UUID!, $id: UUID!, $expect
     connection: channelConnection(key: {organizationId: $organizationId, id: $id}) @check(expr: "this != null && this.revision == vars.expectedRevision && this.provider != 'DEVELOPMENT_SIMULATOR' && this.provider != 'GMAIL' && this.provider != 'MICROSOFT_365' && this.ownerMembershipId == null", message: "CHANNEL_CONNECTION_CHANGED") {revision provider credentialReference externalAccountReference ownerMembershipId}
   }
   connection: channelConnection_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}}}, data: {sendingEnabled: false, liveSending: false, liveSendingAt: null, verifiedAt: null,
-    connectionStatus_expr: "!vars.enabled ? 'DISABLED' : (response.before.connection.credentialReference != null && response.before.connection.externalAccountReference != null ? 'CONFIGURED' : 'NOT_CONFIGURED')",
+    connectionStatus_expr: "!vars.enabled ? 'DISABLED' : ((response.before.connection.credentialReference != null || response.before.connection.provider == 'GUPSHUP') && response.before.connection.externalAccountReference != null ? 'CONFIGURED' : 'NOT_CONFIGURED')",
     revision_update: {inc: 1}, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "CHANNEL_CONNECTION_CHANGED")
   auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: CHANNEL_CONNECTION_CHANGED, targetType: CHANNEL_CONNECTION, targetId: $id, metadata_expr: "{'event': vars.enabled ? 'ENABLED' : 'DISABLED'}"})
 }
@@ -88,7 +126,7 @@ mutation SetChannelConnectionEnabled($organizationId: UUID!, $id: UUID!, $expect
 query ChannelConnectionForCheck($organizationId: UUID!, $id: UUID!, $actorUid: String!) @auth(level: NO_ACCESS) {
   admin: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}) @check(expr: "this != null", message: "INBOX_ADMIN_REQUIRED") {id}
   connection: channelConnection(key: {organizationId: $organizationId, id: $id}) {
-    id provider connectionStatus externalAccountReference businessAccountReference credentialReference accessTokenReference accessTokenStoredAt sendingEnabled liveSending verifiedAt revision
+    id provider connectionStatus externalAccountReference businessAccountReference senderNumber credentialReference accessTokenReference accessTokenStoredAt sendingEnabled liveSending verifiedAt revision
   }
 }
 
@@ -97,7 +135,7 @@ mutation MarkChannelConnectionChecked($organizationId: UUID!, $id: UUID!, $expec
   @auth(level: NO_ACCESS) @transaction {
   before: query @redact {
     admin: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}) @check(expr: "this != null", message: "INBOX_ADMIN_REQUIRED") {id}
-    connection: channelConnection(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}, provider: {eq: WHATSAPP_CLOUD}, connectionStatus: {in: [CONFIGURED, VERIFIED, ERROR]}}})
+    connection: channelConnection(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}, provider: {in: [WHATSAPP_CLOUD, GUPSHUP]}, connectionStatus: {in: [CONFIGURED, VERIFIED, ERROR]}}})
       @check(expr: "this != null", message: "CHANNEL_CONNECTION_CHANGED") {id}
   }
   verified: channelConnection_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}}},
@@ -114,7 +152,7 @@ mutation MarkChannelConnectionChecked($organizationId: UUID!, $id: UUID!, $expec
 mutation SetChannelConnectionSending($organizationId: UUID!, $id: UUID!, $expectedRevision: Int!, $actorUid: String!, $enabled: Boolean!) @auth(level: NO_ACCESS) @transaction {
   before: query @redact {
     admin: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}) @check(expr: "this != null", message: "INBOX_ADMIN_REQUIRED") {id}
-    connection: channelConnection(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}, provider: {eq: WHATSAPP_CLOUD}, connectionStatus: {eq: VERIFIED}}})
+    connection: channelConnection(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}, provider: {in: [WHATSAPP_CLOUD, GUPSHUP]}, connectionStatus: {eq: VERIFIED}}})
       @check(expr: "this != null", message: "CHANNEL_CONNECTION_CHANGED") {id liveSending}
   }
   channelConnection_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}}}, data: {sendingEnabled: $enabled,
@@ -131,7 +169,7 @@ mutation SetChannelConnectionLiveSending($organizationId: UUID!, $id: UUID!, $ex
   before: query @redact {
     actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}})
       @check(expr: "this != null && (!vars.enabled || this.role == 'OWNER')", message: "INBOX_OWNER_REQUIRED") {role}
-    connection: channelConnection(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}, provider: {eq: WHATSAPP_CLOUD}}})
+    connection: channelConnection(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}, provider: {in: [WHATSAPP_CLOUD, GUPSHUP]}}})
       @check(expr: "this != null && (!vars.enabled || (this.connectionStatus == 'VERIFIED' && this.sendingEnabled))", message: "CHANNEL_CONNECTION_CHANGED") {connectionStatus sendingEnabled}
   }
   channelConnection_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $expectedRevision}}}, data: {liveSending: $enabled,
@@ -147,7 +185,7 @@ mutation StartWhatsAppConversation($organizationId: UUID!, $id: UUID!, $channelC
   $contactId: UUID, $leadId: UUID) @auth(level: NO_ACCESS) @transaction {
   before: query @redact {
     actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}) @check(expr: "this != null", message: "INBOX_ADMIN_REQUIRED") {id}
-    connection: channelConnection(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $channelConnectionId}, provider: {eq: WHATSAPP_CLOUD}, connectionStatus: {eq: VERIFIED}, sendingEnabled: {eq: true}}})
+    connection: channelConnection(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $channelConnectionId}, provider: {in: [WHATSAPP_CLOUD, GUPSHUP]}, connectionStatus: {eq: VERIFIED}, sendingEnabled: {eq: true}}})
       @check(expr: "this != null", message: "INBOX_SENDING_DISABLED") {id}
   }
   conversation: inboxConversation_insert(data: {organizationId: $organizationId, id: $id, channelConnectionId: $channelConnectionId, channel: WHATSAPP, externalThreadId: $externalThreadId,
@@ -228,8 +266,8 @@ query ChannelAccountInUse($provider: ChannelProvider!, $externalAccountReference
 # Phase 7B.2: a WhatsApp channel's account and token secret name, for the server listing or sending templates. The
 # server first reads the conversation as the signed-in member (so it is one they may see); the token is read on the server only.
 query WhatsAppTemplateConnection($organizationId: UUID!, $id: UUID!) @auth(level: NO_ACCESS) {
-  connection: channelConnection(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, provider: {eq: WHATSAPP_CLOUD}}}) {
-    id connectionStatus externalAccountReference businessAccountReference accessTokenReference accessTokenStoredAt sendingEnabled liveSending
+  connection: channelConnection(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, provider: {in: [WHATSAPP_CLOUD, GUPSHUP]}}}) {
+    id provider connectionStatus externalAccountReference businessAccountReference accessTokenReference accessTokenStoredAt sendingEnabled liveSending
   }
 }
 
@@ -241,10 +279,10 @@ query PendingInboxMedia($now: Timestamp!, $since: Timestamp!, $limit: Int!) @aut
   attachments: inboxAttachments(where: {_and: [
     {storagePath: {isNull: true}, providerMediaId: {isNull: false}, deletedAt: {isNull: true}, mediaFetchAttempts: {lt: 5}, createdAt: {ge: $since}},
     {_or: [{mediaNextAttemptAt: {isNull: true}}, {mediaNextAttemptAt: {le: $now}}]},
-    {message: {simulated: {eq: false}, direction: {eq: INBOUND}, conversation: {channelConnection: {provider: {eq: WHATSAPP_CLOUD}}}}}
+    {message: {simulated: {eq: false}, direction: {eq: INBOUND}, conversation: {channelConnection: {provider: {in: [WHATSAPP_CLOUD, GUPSHUP]}}}}}
   ]}, orderBy: [{createdAt: ASC}], limit: $limit) {
     organizationId id messageId conversationId fileName mimeType providerMediaId mediaFetchAttempts createdAt
-    message {conversation {channelConnection {id connectionStatus accessTokenReference accessTokenStoredAt}}}
+    message {conversation {channelConnection {id provider connectionStatus accessTokenReference accessTokenStoredAt}}}
   }
 }
 

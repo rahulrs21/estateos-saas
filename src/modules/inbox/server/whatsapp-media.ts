@@ -7,6 +7,7 @@ import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { attachmentFileName, attachmentPath, MAX_ATTACHMENT_BYTES, sniffAttachment } from "../attachments";
 import { MEDIA_MAX_AGE_MS, mediaBackoffMs } from "../whatsapp-media";
 import { channelAccessToken } from "./channel-credentials";
+import { downloadGupshupMedia } from "./gupshup";
 import { downloadWhatsAppMedia, whatsappMediaLookup } from "./whatsapp-cloud";
 
 /*
@@ -37,6 +38,13 @@ async function fetchOne(row: Row): Promise<Outcome> {
     await sdk.claimInboxMediaFetch(dc, {organizationId, id, expectedAttempts: row.mediaFetchAttempts, nextAttemptAt: new Date(Date.now() + mediaBackoffMs(row.mediaFetchAttempts)).toISOString()});
   } catch { return "BUSY"; }
   const connection = row.message.conversation.channelConnection;
+  if (connection?.provider === "GUPSHUP") {
+    // Gupshup's webhook gives the file's own address, kept for a week; no key is needed or sent.
+    const file = await downloadGupshupMedia(row.providerMediaId ?? "", MAX_ATTACHMENT_BYTES);
+    if (file.ok) return storeFile(row, organizationId, id, file.bytes);
+    const gone = file.status === 403 || file.status === 404 || file.status === 410;
+    return fail(organizationId, id, gone ? "EXPIRED" : file.code === "TOO_LARGE" || file.code === "URL_NOT_ALLOWED" ? file.code : `DOWNLOAD_${file.code}`, gone || file.code === "TOO_LARGE" || file.code === "URL_NOT_ALLOWED");
+  }
   const token = connection ? await channelAccessToken(organizationId, connection) : null;
   if (!token || !row.providerMediaId) return fail(organizationId, id, "NO_TOKEN", false);
   const lookup = await whatsappMediaLookup(token, row.providerMediaId);
@@ -50,14 +58,18 @@ async function fetchOne(row: Row): Promise<Outcome> {
   if (!download.ok) return fail(organizationId, id, download.code === "TOO_LARGE" || download.code === "URL_NOT_ALLOWED" ? download.code : `DOWNLOAD_${download.code}`,
     download.code === "TOO_LARGE" || download.code === "URL_NOT_ALLOWED");
   if (lookup.sha256 && createHash("sha256").update(download.bytes).digest("hex") !== lookup.sha256) return fail(organizationId, id, "CHECKSUM", false);
-  // Checked by its content, never by the name or type the sender gave it.
-  const type = sniffAttachment(download.bytes, row.fileName);
+  return storeFile(row, organizationId, id, download.bytes);
+}
+
+/** Checked by its content, never by the name or type the sender gave it, then stored privately. */
+async function storeFile(row: Row, organizationId: string, id: string, bytes: Uint8Array): Promise<Outcome> {
+  const type = sniffAttachment(bytes, row.fileName);
   if (!type) return fail(organizationId, id, "TYPE_NOT_ALLOWED", true);
   const storagePath = attachmentPath(organizationId, id, type.extension);
-  await getFirebaseAdminStorageBucket().file(storagePath).save(Buffer.from(download.bytes), {resumable: false,
+  await getFirebaseAdminStorageBucket().file(storagePath).save(Buffer.from(bytes), {resumable: false,
     metadata: {contentType: type.mimeType, cacheControl: "private, no-store", metadata: {estateosInboxAttachmentId: id}}});
-  await sdk.storeInboxMedia(dc, {organizationId, id, storagePath, mimeType: type.mimeType, sizeBytes: download.bytes.byteLength, fileName: attachmentFileName(row.fileName, type)});
-  log("stored", {attachmentId: id, bytes: download.bytes.byteLength});
+  await sdk.storeInboxMedia(serverDataConnect(), {organizationId, id, storagePath, mimeType: type.mimeType, sizeBytes: bytes.byteLength, fileName: attachmentFileName(row.fileName, type)});
+  log("stored", {attachmentId: id, bytes: bytes.byteLength});
   return "STORED";
 }
 

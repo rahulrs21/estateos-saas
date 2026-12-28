@@ -10,7 +10,7 @@ import { attributionForEnquiry, recordFirstTouch } from "../first-touch";
 type PublicForm = {
   publicId: string; name: string;
   fields: { key: CaptureFieldKey; label: string; enabled: boolean; required: boolean }[];
-  consentText: string; privacyPolicyUrl: string; successMessage: string;
+  consentText: string; marketingText: string | null; privacyPolicyUrl: string; successMessage: string;
 };
 
 const fieldNames: Record<CaptureFieldKey, string> = {
@@ -26,6 +26,7 @@ export function PublicLeadForm({ form }: { form: PublicForm }) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [completed, setCompleted] = useState(false);
+  const [marketing, setMarketing] = useState(false);
 
   // Phase 7E: remember how the visitor first arrived (docs/LEAD_ATTRIBUTION_PLAN.md).
   useEffect(() => { startedAt.current = Date.now(); recordFirstTouch(); }, []);
@@ -48,7 +49,7 @@ export function PublicLeadForm({ form }: { form: PublicForm }) {
         method: "POST", credentials: "omit", cache: "no-store",
         headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey.current },
         body: JSON.stringify({
-          fields: values, consent: data.get("consent") === "on", honeypot: String(data.get("companyWebsite") ?? ""),
+          fields: values, consent: data.get("consent") === "on", ...(marketing && form.marketingText ? { marketingText: form.marketingText } : {}), honeypot: String(data.get("companyWebsite") ?? ""),
           elapsedMs: startedAt.current ? Math.max(0, Date.now() - startedAt.current) : 0,
           attribution: attributionForEnquiry(),
         }),
@@ -66,11 +67,13 @@ export function PublicLeadForm({ form }: { form: PublicForm }) {
   function renderField(field: PublicForm["fields"][number]) {
     const id = `${prefix}-${field.key.toLowerCase()}`;
     const name = fieldNames[field.key];
-    const common = { id, name, required: field.required, "aria-required": field.required, className: "h-10 bg-background", autoComplete: field.key === "FULL_NAME" ? "name" : field.key === "EMAIL" ? "email" : field.key === "PHONE" ? "tel" : undefined };
+    // Only the person's own tick makes the email needed; they can untick it again.
+    const required = field.required || (field.key === "EMAIL" && marketing);
+    const common = { id, name, required, "aria-required": required, className: "h-10 bg-background", autoComplete: field.key === "FULL_NAME" ? "name" : field.key === "EMAIL" ? "email" : field.key === "PHONE" ? "tel" : undefined };
     if (field.key === "MESSAGE" || field.key === "PROPERTY_INTEREST") return <div key={field.key} className="space-y-2"><label htmlFor={id} className="text-sm font-medium">{field.label}{field.required ? " *" : ""}</label><textarea {...common} className="min-h-24 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm" maxLength={field.key === "MESSAGE" ? 4000 : 500} /></div>;
     if (field.key === "TRANSACTION_TYPE") return <div key={field.key} className="space-y-2"><label htmlFor={id} className="text-sm font-medium">{field.label}{field.required ? " *" : ""}</label><select {...common} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"><option value="">Choose one</option><option value="BUY">Buy</option><option value="RENT">Rent</option><option value="INVEST">Invest</option></select></div>;
     const type = field.key === "EMAIL" ? "email" : field.key === "PHONE" ? "tel" : field.key.startsWith("BUDGET") ? "number" : "text";
-    return <div key={field.key} className="space-y-2"><label htmlFor={id} className="text-sm font-medium">{field.label}{field.required ? " *" : ""}</label><Input {...common} type={type} maxLength={field.key === "FULL_NAME" ? 160 : field.key === "EMAIL" ? 254 : field.key === "PHONE" ? 32 : 160} min={type === "number" ? 0 : undefined} step={type === "number" ? 1 : undefined} /></div>;
+    return <div key={field.key} className="space-y-2"><label htmlFor={id} className="text-sm font-medium">{field.label}{required ? " *" : ""}</label><Input {...common} type={type} maxLength={field.key === "FULL_NAME" ? 160 : field.key === "EMAIL" ? 254 : field.key === "PHONE" ? 32 : 160} min={type === "number" ? 0 : undefined} step={type === "number" ? 1 : undefined} /></div>;
   }
 
   const visibleFields = form.fields.filter((field) => field.enabled);
@@ -81,6 +84,7 @@ export function PublicLeadForm({ form }: { form: PublicForm }) {
         <div className="grid gap-4 sm:grid-cols-2">{visibleFields.map(renderField)}</div>
         <div className="absolute -left-[10000px] h-px w-px overflow-hidden" aria-hidden="true"><label htmlFor={`${prefix}-company-website`}>Company website</label><input id={`${prefix}-company-website`} name="companyWebsite" type="text" tabIndex={-1} autoComplete="off" /></div>
         <label className="flex items-start gap-3 rounded-lg border bg-muted/40 p-3 text-sm leading-5"><input className="mt-1 size-4 accent-primary" type="checkbox" name="consent" required /><span>{form.consentText} <a href={form.privacyPolicyUrl} target="_blank" rel="noreferrer" className="font-medium text-primary underline underline-offset-2">Privacy policy</a></span></label>
+        {form.marketingText && <label className="flex items-start gap-3 rounded-lg border p-3 text-sm leading-5"><input className="mt-1 size-4 accent-primary" type="checkbox" name="marketing" checked={marketing} onChange={(event) => setMarketing(event.target.checked)} /><span>{form.marketingText} <span className="text-muted-foreground">(optional)</span></span></label>}
         {message && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{message}</p>}
         <Button type="submit" className="w-full" disabled={pending}>{pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Send aria-hidden="true" />}Send inquiry</Button>
         <p className="text-center text-xs text-muted-foreground">Your information is sent to the agency that published this form.</p>

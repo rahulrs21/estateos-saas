@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { captureFormSchema, defaultCaptureFields, parsePublicSubmission, type CaptureFormInput } from "../src/modules/lead-capture/validation";
+import { agreedMarketingText, captureFormSchema, defaultCaptureFields, parsePublicSubmission, type CaptureFormInput } from "../src/modules/lead-capture/validation";
 import { localDateStartUtc } from "../src/modules/lead-capture/reporting-policy";
 
 function form(overrides: Partial<CaptureFormInput> = {}): CaptureFormInput {
@@ -52,3 +52,25 @@ test("analytics calendar bounds use the selected timezone, including DST changes
   assert.equal(localDateStartUtc("2026-03-09", "America/New_York").toISOString(), "2026-03-09T04:00:00.000Z");
 });
 
+test("the marketing box is off unless the owner writes its wording, and needs the email field", () => {
+  const text = "Send me property news by email.";
+  assert.equal(captureFormSchema.parse(form()).marketingText ?? null, null);
+  assert.equal(captureFormSchema.parse(form({ marketingText: `  ${text} ` })).marketingText, text);
+  for (const marketingText of ["", "   ", "Yes", "x".repeat(301)]) assert.equal(captureFormSchema.safeParse(form({ marketingText })).success, false, marketingText.slice(0, 10));
+  const phoneOnly = defaultCaptureFields.map((field) => field.key === "EMAIL" ? { ...field, enabled: false } : field);
+  assert.equal(captureFormSchema.safeParse(form({ fields: phoneOnly })).success, true);
+  assert.equal(captureFormSchema.safeParse(form({ fields: phoneOnly, marketingText: text })).success, false);
+});
+
+test("a tick counts only for the wording shown and with an email address, and never blocks an enquiry", () => {
+  const text = "Send me property news by email.";
+  const parse = (fields: Record<string, string>, extra = {}) => parsePublicSubmission(defaultCaptureFields, { fields: { FULL_NAME: "Buyer", ...fields }, consent: true, elapsedMs: 1500, ...extra });
+  const ticked = parse({ EMAIL: "buyer@example.test" }, { marketingText: text }), unticked = parse({ EMAIL: "buyer@example.test" }), phone = parse({ PHONE: "+971 50 123 4567" }, { marketingText: text });
+  assert.ok(ticked && unticked && phone);
+  assert.equal(agreedMarketingText(text, ticked), text);
+  assert.equal(agreedMarketingText(text, unticked), null);
+  assert.equal(agreedMarketingText(text, phone), null, "no address to send to");
+  assert.equal(agreedMarketingText("Another wording since then.", ticked), null);
+  assert.equal(agreedMarketingText(null, ticked), null, "the form does not ask");
+  assert.equal(parse({ EMAIL: "buyer@example.test" }, { marketingText: true }), null, "a bare yes says nothing about what was shown");
+});

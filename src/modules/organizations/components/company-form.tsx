@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Building2, LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -80,8 +80,7 @@ export function CompanyForm({ company, canEdit = true }: { company?: CompanyReco
           <Field name="companyEmail" label="Company email" error={errors.companyEmail}><Input id="companyEmail" name="companyEmail" type="email" defaultValue={company?.companyEmail ?? ""} autoComplete="email" required maxLength={254} className="h-10" {...accessibility("companyEmail")} /></Field>
         </fieldset>
       </CardContent>
+      {canEdit && <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 pt-4 sm:px-6"><p className="max-w-md text-xs leading-5 text-muted-foreground">{company ? "Changes apply to this company only." : "You will be the owner of your new company. Other companies and their records stay separate."}</p><Button type="submit" disabled={pending}>{pending && <LoaderCircle className="animate-spin" aria-hidden="true" />}{pending ? "Saving…" : company ? "Save changes" : "Create company"}</Button></div>}
     </Card>
-    <div className="flex items-start gap-3 rounded-xl border bg-card p-4 text-sm"><Building2 className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" /><div><p className="font-medium">Company logo</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Logo uploads will be available in a future update.</p></div></div>
-    {canEdit && <div className="flex flex-wrap items-center justify-between gap-4"><p className="max-w-md text-xs leading-5 text-muted-foreground">{company ? "Changes apply to this company workspace." : "You will be the owner of your new company. Other companies and their records stay separate."}</p><Button type="submit" size="lg" disabled={pending}>{pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <ArrowRight aria-hidden="true" />}{pending ? "Saving…" : company ? "Save company details" : "Create company"}</Button></div>}
   </form>;
 }

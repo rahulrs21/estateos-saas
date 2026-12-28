@@ -23,7 +23,7 @@ test("a correctly configured staging server starts", () => {
 });
 
 test("a hosted server never starts against an emulator, the developer tools or a test fake", () => {
-  for (const name of ["DATA_CONNECT_EMULATOR_HOST", "FIREBASE_AUTH_EMULATOR_HOST", "FIREBASE_STORAGE_EMULATOR_HOST", "ESTATEOS_DEV_TOOLS", "INBOX_WHATSAPP_GRAPH_BASE"]) {
+  for (const name of ["DATA_CONNECT_EMULATOR_HOST", "FIREBASE_AUTH_EMULATOR_HOST", "FIREBASE_STORAGE_EMULATOR_HOST", "ESTATEOS_DEV_TOOLS", "INBOX_WHATSAPP_GRAPH_BASE", "INBOX_GUPSHUP_API_BASE"]) {
     const problems = hostedEnvironmentProblems({...staging, [name]: "127.0.0.1:9399"});
     assert.equal(problems.length, 1, name);
     assert.match(problems[0], new RegExp(`^${name} is set`));

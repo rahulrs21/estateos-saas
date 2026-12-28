@@ -73,7 +73,7 @@ await getStorage(authApp).bucket(BUCKET).file(storagePath).save(photo, {contentT
 const as = uid => ({impersonate: {authClaims: {sub: uid, email: `${uid}@example.test`, email_verified: true, firebase: {sign_in_provider: "password"}}}});
 const form = (await sdk.createLeadCaptureForm(dc, {
   organizationId: f.orgA, publicId: randomBytes(32).toString("base64url"), name: "E2E landing enquiries", status: sdk.LeadCaptureFormStatus.ACTIVE, sourceName: "Website - E2E landing",
-  branchId: null, projectId: null, consentText: "I agree that E2E Agency may contact me about this property.", privacyPolicyUrl: "https://agency-a.example/privacy",
+  branchId: null, projectId: null, consentText: "I agree that E2E Agency may contact me about this property.", marketingText: "Send me news from E2E Agency by email.", privacyPolicyUrl: "https://agency-a.example/privacy",
   successMessage: "Thank you. E2E enquiry received.",
   fields: [{key: "FULL_NAME", label: "Full name", enabled: true, required: true}, {key: "EMAIL", label: "Email", enabled: true, required: false},
     {key: "PHONE", label: "Phone", enabled: true, required: false}, {key: "MESSAGE", label: "Message", enabled: true, required: false}],
@@ -894,14 +894,15 @@ try {
   await screenshot("05-public-mobile");
   await pause(1200);
   await evaluate(`(()=>{const set=(name,value)=>{const e=document.querySelector('[name='+name+']');const proto=e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(e,value);e.dispatchEvent(new Event('input',{bubbles:true}));};
-    set('FULL_NAME','E2E Landing Visitor');set('EMAIL','visitor.e2e@example.test');set('MESSAGE','Interested in a one bedroom.');document.querySelector('[name=consent]').click();})()`);
+    set('FULL_NAME','E2E Landing Visitor');set('EMAIL','visitor.e2e@example.test');set('MESSAGE','Interested in a one bedroom.');document.querySelector('[name=consent]').click();document.querySelector('[name=marketing]').click();})()`);
   await clickText("Send me the details", "button");
   await waitFor("document.body.innerText.includes('Thank you. E2E enquiry received.')", "enquiry success");
   await screenshot("06-enquiry-sent");
-  const submissions = (await dc.executeGraphql(`query S($form: UUID!) { leadCaptureSubmissions(where: {formId: {eq: $form}}) { leadId landingPageUrl lead { fullName propertyInterest organizationId status } } }`, {variables: {form}})).data.leadCaptureSubmissions;
+  const submissions = (await dc.executeGraphql(`query S($form: UUID!) { leadCaptureSubmissions(where: {formId: {eq: $form}}) { leadId landingPageUrl marketingText marketingEmail lead { fullName propertyInterest organizationId status contact { marketingConsent marketingConsentSource } } } }`, {variables: {form}})).data.leadCaptureSubmissions;
   assert.equal(submissions.length, 1);
   assert.equal(submissions[0].lead.fullName, "E2E Landing Visitor");
   assert.equal(submissions[0].landingPageUrl, `${origin}${publicPath}`);
+  assert.deepEqual([submissions[0].marketingText, submissions[0].marketingEmail, submissions[0].lead.contact], ["Send me news from E2E Agency by email.", "visitor.e2e@example.test", {marketingConsent: "GIVEN", marketingConsentSource: "FORM"}], "the ticked marketing box");
   assert.match(submissions[0].lead.propertyInterest, /Landing page: E2E Marina Launch · Project: E2E Marina Towers/);
   const firstTouch = (await dc.executeGraphql(`query A($lead: UUID!) { leadAttributions(where: {leadId: {eq: $lead}}) { channel platform utmSource utmCampaign campaignKey fbclid landingHost landingPath referrerHost } }`, {variables: {lead: submissions[0].leadId}})).data.leadAttributions;
   assert.deepEqual(firstTouch, [{channel: "LANDING_PAGE", platform: "meta", utmSource: "facebook", utmCampaign: "Marina_Launch", campaignKey: "marina launch", fbclid: "IwAR_e2e_test",

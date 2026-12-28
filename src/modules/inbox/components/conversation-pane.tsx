@@ -130,7 +130,7 @@ function MessageBubble({message, conversationId, continued}: {message: Message; 
       {/* Phase 7B.2: why WhatsApp did not deliver it, in Meta's words made plain. */}
       {failed && <p className="mt-1 flex items-start gap-1.5 rounded-md bg-black/20 px-2 py-1.5 text-[11px] leading-4 text-primary-foreground" data-testid="delivery-failure">
         <CircleAlert aria-hidden className="mt-px size-3.5 shrink-0 text-red-200" />
-        <span>Not delivered. {whatsappFailureReason(message.providerStatusRaw) ?? "WhatsApp did not say why. Messages sent from now on show Meta's reason here."}</span></p>}
+        <span>Not delivered. {whatsappFailureReason(message.providerStatusRaw) ?? "WhatsApp did not say why. Messages sent from now on show the reason here."}</span></p>}
     </div>
   </li>;
 }

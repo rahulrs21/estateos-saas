@@ -14,6 +14,8 @@ import type { inboxSettings } from "../server/conversations";
 import { FormDialog, Section, text } from "./settings-ui";
 import { MailboxesSection } from "./mailboxes-section";
 import { ConnectWhatsApp } from "./connect-whatsapp";
+import { ConnectGupshup, GupshupFields, GupshupWebhookAddress, gupshupBody } from "./gupshup-channel";
+import { isWhatsAppProvider } from "../model";
 
 type SettingsView = Awaited<ReturnType<typeof inboxSettings>>;
 type Connection = ConnectionsView["connections"][number];
@@ -90,6 +92,8 @@ function ConnectionFields({view, connection}: {view: ConnectionsView; connection
   </>;
 }
 
+const carrier = (provider: string) => provider === "GUPSHUP" ? "Gupshup" : "Meta";
+
 function Capabilities({capabilities}: {capabilities: Record<Capability, CapabilityState>}) {
   return <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">What EstateOS can do with this channel</summary>
     <ul className="mt-2 grid gap-1 sm:grid-cols-2">{CAPABILITIES.map(capability => <li key={capability} className="flex items-center justify-between gap-2 rounded border px-2 py-1">
@@ -98,8 +102,8 @@ function Capabilities({capabilities}: {capabilities: Record<Capability, Capabili
 
 function ConnectionsSection({view, send, organizationId, reload}: {view: ConnectionsView; send: Send; organizationId: string; reload: () => void}) {
   const copy = (value: string) => { void navigator.clipboard?.writeText(value).then(() => toast.success("Webhook address copied.")); };
-  return <Section title="Channels" description="Company accounts with WhatsApp and email providers. Adding one here does not connect it: EstateOS verifies a connection and sends messages only after the live integration is built and approved (Phase 7B for WhatsApp, 7C for email)."
-    action={<div className="flex flex-wrap items-center gap-2"><ConnectWhatsApp organizationId={organizationId} onConnected={reload} /><FormDialog trigger={<><Plus aria-hidden="true" />Add channel manually</>} title="Add a channel" description="Saving does not contact the provider and does not enable sending." submitLabel="Add channel"
+  return <Section title="Channels" description="Your company's WhatsApp numbers, through Meta or Gupshup. A channel sends messages only after its connection is checked and sending is turned on."
+    action={<div className="flex flex-wrap items-center gap-2"><ConnectWhatsApp organizationId={organizationId} onConnected={reload} /><ConnectGupshup send={send} /><FormDialog trigger={<><Plus aria-hidden="true" />Add channel manually</>} title="Add a channel" description="Saving does not contact the provider and does not enable sending." submitLabel="Add channel"
       onSubmit={form => send("/api/inbox/connections", "POST", {provider: text(form, "provider"), displayName: text(form, "displayName"), externalAccountReference: text(form, "externalAccountReference") || null, credentialReference: text(form, "credentialReference") || null, accessTokenReference: text(form, "accessTokenReference") || null, businessAccountReference: text(form, "businessAccountReference") || null, accessToken: text(form, "accessToken") || null}, "Channel added.")}>
       <ConnectionFields view={view} /></FormDialog></div>}>
     {!view.connections.length ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">No channel is set up. Website enquiries still arrive in the inbox.</p>
@@ -108,15 +112,17 @@ function ConnectionsSection({view, send, organizationId, reload}: {view: Connect
           <div><p className="text-sm font-medium">{connection.displayName}</p><p className="text-xs text-muted-foreground">{connection.label}</p></div>
           <div className="flex flex-wrap items-center gap-1.5">
             {connection.simulator ? <Badge variant="destructive">Developer tools only</Badge> : <Badge variant="outline">{STATUS_LABELS[connection.connectionStatus] ?? connection.connectionStatus}</Badge>}
-            {!connection.simulator && connection.provider === "WHATSAPP_CLOUD" && <Badge variant="outline" data-testid="access-token-badge">{connection.accessTokenStored ? "Access token saved" : connection.accessTokenAvailable ? "Access token on server" : "No access token"}</Badge>}
-            {!connection.simulator && <Badge variant="outline">{connection.secretAvailable ? "Secret set on server" : "Secret not set on server"}</Badge>}
+            {!connection.simulator && isWhatsAppProvider(connection.provider) && <Badge variant="outline" data-testid="access-token-badge">{connection.accessTokenStored ? connection.provider === "GUPSHUP" ? "API key saved" : "Access token saved" : connection.accessTokenAvailable ? "Access token on server" : "No access token"}</Badge>}
+            {!connection.simulator && connection.provider !== "GUPSHUP" && <Badge variant="outline">{connection.secretAvailable ? "Secret set on server" : "Secret not set on server"}</Badge>}
             <Badge variant={connection.canSend && !connection.simulator ? "secondary" : "outline"}>{!connection.canSend ? "Sending off" : connection.simulator ? "Sends to simulated conversations only"
               : connection.realCustomers?.sending ? "Sending on" : "Sending on (test recipients only)"}</Badge>
             {connection.realCustomers?.on && <Badge className={connection.realCustomers.sending ? "bg-emerald-600 text-white hover:bg-emerald-600" : ""} variant={connection.realCustomers.sending ? "default" : "outline"} data-testid="real-customers-badge">
               {connection.realCustomers.sending ? "Live: real customers" : "Real customers (not active)"}</Badge>}
           </div>
         </div>
-        {!connection.simulator && <p className="text-xs text-muted-foreground">{connection.provider === "WHATSAPP_CLOUD" ? "Phone number ID" : "Account"}: {connection.externalAccountReference ?? "not set"}
+        {connection.provider === "GUPSHUP" && <p className="text-xs text-muted-foreground">Gupshup app: {connection.externalAccountReference} · App ID: {connection.businessAccountReference} · Number: {connection.senderNumber}
+          {connection.lastEventAt ? ` · Last message or receipt ${formatLeadDate(connection.lastEventAt, true)}` : " · No messages received yet"}</p>}
+        {!connection.simulator && connection.provider !== "GUPSHUP" && <p className="text-xs text-muted-foreground">{connection.provider === "WHATSAPP_CLOUD" ? "Phone number ID" : "Account"}: {connection.externalAccountReference ?? "not set"}
           {connection.provider === "WHATSAPP_CLOUD"
             ? ` · Access token: ${connection.accessTokenStored ? "saved in EstateOS (encrypted)" : connection.accessTokenReference ? `server secret ${connection.accessTokenReference} (${connection.accessTokenAvailable ? "set" : "not set"})` : "not set"}`
             + ` · WhatsApp Business Account: ${connection.businessAccountReference ?? "not set (templates unavailable)"}`
@@ -124,7 +130,8 @@ function ConnectionsSection({view, send, organizationId, reload}: {view: Connect
             : ` · Secret name: ${connection.credentialReference ?? "not set"}`}
           {connection.verifyTokenName && !connection.platformAppSecret ? ` · Verify token secret: ${connection.verifyTokenName} (${connection.verifyTokenAvailable ? "set" : "not set"})` : ""}
           {connection.lastEventAt ? ` · Last verified event ${formatLeadDate(connection.lastEventAt, true)}` : ""}</p>}
-        {connection.verifiedAt && <p className="text-xs" data-testid="connection-verified">Meta confirmed {connection.verifiedName ?? "this number"}{connection.verifiedDisplayNumber ? ` (${connection.verifiedDisplayNumber})` : ""} · {formatLeadDate(connection.verifiedAt, true)}</p>}
+        {connection.verifiedAt && <p className="text-xs" data-testid="connection-verified">{connection.provider === "GUPSHUP" ? "Gupshup accepted the API key for this app"
+          : `Meta confirmed ${connection.verifiedName ?? "this number"}${connection.verifiedDisplayNumber ? ` (${connection.verifiedDisplayNumber})` : ""}`} · {formatLeadDate(connection.verifiedAt, true)}</p>}
         {connection.realCustomers && <p className="text-xs text-muted-foreground" data-testid="whatsapp-mode">{connection.realCustomers.on
           ? `Real customers: approved replies and templates go to any customer (opt-outs and the do-not-contact list still apply)${connection.realCustomers.changedBy ? `. Switched on by ${connection.realCustomers.changedBy}` : ""}${connection.realCustomers.changedAt ? ` · ${formatLeadDate(connection.realCustomers.changedAt, true)}` : ""}.${connection.realCustomers.serverAllows ? "" : " This server does not allow real customers (INBOX_WHATSAPP_LIVE_SENDING), so nothing is sent."}`
           : connection.testMode?.configured
@@ -132,17 +139,21 @@ function ConnectionsSection({view, send, organizationId, reload}: {view: Connect
             : `Test mode, with no test numbers set on this server (INBOX_WHATSAPP_TEST_RECIPIENTS).${connection.realCustomers.serverAllows ? " The company owner can switch it to real customers." : ""}`}</p>}
         {connection.webhookUrl && <p className="flex flex-wrap items-center gap-2 text-xs"><span className="text-muted-foreground">Webhook address for the provider:</span><code className="break-all rounded bg-muted px-1.5 py-0.5">{connection.webhookUrl}</code>
           <Button variant="ghost" size="sm" onClick={() => copy(connection.webhookUrl!)} aria-label="Copy webhook address"><Copy aria-hidden="true" /></Button></p>}
-        {!connection.webhookUrl && !connection.simulator && <p className="text-xs text-muted-foreground">EstateOS does not receive messages from this provider yet (planned with OAuth in Phase 7C). It accepts no webhooks for it.</p>}
+        {connection.webhookAddressHidden && <GupshupWebhookAddress organizationId={organizationId} connectionId={connection.id} />}
+        {!connection.webhookUrl && !connection.webhookAddressHidden && !connection.simulator && <p className="text-xs text-muted-foreground">EstateOS does not receive messages from this provider yet (planned with OAuth in Phase 7C). It accepts no webhooks for it.</p>}
         <Capabilities capabilities={connection.capabilities} />
         {!connection.simulator && <div className="flex flex-wrap gap-2">
-          <FormDialog trigger="Edit" title="Edit channel" description="Saving does not contact the provider." submitLabel="Save"
+          {connection.provider === "GUPSHUP" ? <FormDialog trigger="Edit" title="Edit Gupshup channel" description="After saving, check the connection again before sending." submitLabel="Save"
+            onSubmit={form => send(`/api/inbox/connections/${connection.id}`, "PUT", {...gupshupBody(form), expectedRevision: connection.revision}, "Channel saved. Check the connection again before sending.")}>
+            <GupshupFields connection={connection} /></FormDialog>
+          : <FormDialog trigger="Edit" title="Edit channel" description="Saving does not contact the provider." submitLabel="Save"
             onSubmit={form => send(`/api/inbox/connections/${connection.id}`, "PUT", {expectedRevision: connection.revision, displayName: text(form, "displayName"), externalAccountReference: text(form, "externalAccountReference") || null, credentialReference: text(form, "credentialReference") || null, accessTokenReference: text(form, "accessTokenReference") || null, businessAccountReference: text(form, "businessAccountReference") || null, accessToken: text(form, "accessToken") || null}, "Channel saved. Check the connection again before sending.")}>
-            <ConnectionFields view={view} connection={connection} /></FormDialog>
+            <ConnectionFields view={view} connection={connection} /></FormDialog>}
           <Button variant="outline" size="sm" onClick={() => void send(`/api/inbox/connections/${connection.id}/enabled`, "POST", {expectedRevision: connection.revision, enabled: connection.connectionStatus === "DISABLED"}, connection.connectionStatus === "DISABLED" ? "Channel enabled." : "Channel disabled; its webhooks are refused.").catch(() => undefined)}>
             {connection.connectionStatus === "DISABLED" ? "Enable" : "Disable"}</Button>
-          {connection.provider === "WHATSAPP_CLOUD" && connection.connectionStatus !== "DISABLED" && <>
+          {isWhatsAppProvider(connection.provider) && connection.connectionStatus !== "DISABLED" && <>
             <Button variant="outline" size="sm" onClick={() => void send(`/api/inbox/connections/${connection.id}/check`, "POST", {}, data => (data as {webhooksConnected?: boolean} | null)?.webhooksConnected
-              ? "Connection checked with Meta. Incoming messages now come to this channel." : "Connection checked with Meta.").catch(() => undefined)}>Check connection</Button>
+              ? `Connection checked with ${carrier(connection.provider)}. Incoming messages now come to this channel.` : `Connection checked with ${carrier(connection.provider)}.`).catch(() => undefined)}>Check connection</Button>
             {connection.connectionStatus === "VERIFIED" && <Button variant={connection.sendingEnabled ? "outline" : "default"} size="sm"
               onClick={() => void send(`/api/inbox/connections/${connection.id}/sending`, "POST", {expectedRevision: connection.revision, enabled: !connection.sendingEnabled},
                 connection.sendingEnabled ? "Sending turned off." : "Sending turned on for test recipients.").catch(() => undefined)}>
@@ -151,12 +162,12 @@ function ConnectionsSection({view, send, organizationId, reload}: {view: Connect
               description="This channel will send to any customer, not only your test numbers. Every reply still needs a person to send it (and approval, if your company requires it)."
               onSubmit={form => send(`/api/inbox/connections/${connection.id}/live`, "POST", {expectedRevision: connection.revision, enabled: true, confirmed: form.get("confirmed") === "on"}, "This channel now sends to real customers.")}>
               <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                <li>Meta charges for template messages (your WhatsApp account&apos;s payment method). There is a daily cost guard per channel.</li>
+                <li>{connection.provider === "GUPSHUP" ? "Gupshup charges your wallet for each message, and Meta's fees for templates are added." : "Meta charges for template messages (your WhatsApp account's payment method)."} There is a daily limit on templates per channel.</li>
                 <li>Customers who said STOP, and numbers on the do-not-contact list, are never messaged.</li>
                 <li>Outside 24 hours after the customer&apos;s last message, only approved templates can be sent.</li>
               </ul>
               <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="confirmed" required className="mt-0.5 size-4 accent-primary" />
-                I understand that messages will go to real customers and that Meta may charge for them.</label>
+                I understand that messages will go to real customers and that {carrier(connection.provider)} may charge for them.</label>
             </FormDialog>}
             {connection.realCustomers?.canTurnOff && <Button variant="outline" size="sm"
               onClick={() => void send(`/api/inbox/connections/${connection.id}/live`, "POST", {expectedRevision: connection.revision, enabled: false}, "Back to test numbers only.").catch(() => undefined)}>Back to test numbers</Button>}

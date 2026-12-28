@@ -115,7 +115,7 @@ export function TemplatePicker({source, quickFills, submitLabel, busy, onSubmit,
     </div>
     {!view.templates.length ? <div className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
       <p className="font-medium text-foreground">No approved templates yet</p>
-      <p className="mt-1 text-xs">Create one in WhatsApp Manager → Message templates. Once Meta approves it, it appears here.{view.others.length ? ` ${view.others.length} other template${view.others.length === 1 ? " is" : "s are"} pending, paused, rejected or not supported yet.` : ""}</p>
+      <p className="mt-1 text-xs">Create one in WhatsApp Manager, or in Gupshup if this channel uses it. Once it is approved, it appears here.{view.others.length ? ` ${view.others.length} other template${view.others.length === 1 ? " is" : "s are"} pending, paused, rejected or not supported yet.` : ""}</p>
     </div>
       : <ul className="max-h-64 space-y-1.5 overflow-y-auto" aria-label="Approved templates">{listed.map(template => <li key={`${template.name}:${template.language}`} className="min-w-0">
         <button type="button" onClick={() => choose(template)} data-testid="template-option"

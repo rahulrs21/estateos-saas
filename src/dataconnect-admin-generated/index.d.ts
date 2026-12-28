@@ -155,6 +155,8 @@ export enum ActivityKind {
   API_KEY_REVOKED = "API_KEY_REVOKED",
   API_LEAD_CAPTURED = "API_LEAD_CAPTURED",
   WEBHOOK_ENDPOINT_CHANGED = "WEBHOOK_ENDPOINT_CHANGED",
+  CONTACT_MARKETING_CONSENT_CHANGED = "CONTACT_MARKETING_CONSENT_CHANGED",
+  MAILCHIMP_CHANGED = "MAILCHIMP_CHANGED",
 }
 export enum AdPlatform {
   GOOGLE = "GOOGLE",
@@ -304,6 +306,7 @@ export enum AuditTargetType {
   VIDEO_CALL = "VIDEO_CALL",
   API_KEY = "API_KEY",
   WEBHOOK_ENDPOINT = "WEBHOOK_ENDPOINT",
+  MAILCHIMP_CONNECTION = "MAILCHIMP_CONNECTION",
 }
 export enum AutomationApprovalStatus {
   PENDING = "PENDING",
@@ -2387,6 +2390,7 @@ export interface CreateLeadCaptureFormVariables {
   projectId?: UUIDString | null;
   fields: unknown;
   consentText: string;
+  marketingText?: string | null;
   privacyPolicyUrl: string;
   successMessage: string;
 }
@@ -4105,6 +4109,7 @@ export interface GetLeadCaptureFormData {
     projectId?: UUIDString | null;
     fields: unknown;
     consentText: string;
+    marketingText?: string | null;
     privacyPolicyUrl: string;
     successMessage: string;
     createdByUid: string;
@@ -5162,6 +5167,7 @@ export interface GetPublishedPageFormData {
       projectId?: UUIDString | null;
       fields: unknown;
       consentText: string;
+      marketingText?: string | null;
       privacyPolicyUrl: string;
       successMessage: string;
       createdByUid: string;
@@ -5218,6 +5224,7 @@ export interface GetWebsiteLeadCaptureFormByIdData {
     projectId?: UUIDString | null;
     fields: unknown;
     consentText: string;
+    marketingText?: string | null;
     privacyPolicyUrl: string;
     successMessage: string;
   } & LeadCaptureForm_Key;
@@ -5390,6 +5397,7 @@ export interface GetWebsitePageData {
       name: string;
       status: LeadCaptureFormStatus;
       consentText: string;
+      marketingText?: string | null;
       privacyPolicyUrl: string;
       successMessage: string;
       fields: unknown;
@@ -6691,6 +6699,7 @@ export interface ListLeadCaptureFormsData {
     projectId?: UUIDString | null;
     fields: unknown;
     consentText: string;
+    marketingText?: string | null;
     privacyPolicyUrl: string;
     successMessage: string;
     createdAt: TimestampString;
@@ -8626,6 +8635,17 @@ export interface ListingStatusCountsVariables {
   organizationId: UUIDString;
 }
 
+export interface MailchimpConnection_Key {
+  organizationId: UUIDString;
+  __typename?: 'MailchimpConnection_Key';
+}
+
+export interface MailchimpMember_Key {
+  organizationId: UUIDString;
+  contactId: UUIDString;
+  __typename?: 'MailchimpMember_Key';
+}
+
 export interface MarkAdPlatformAccountSyncedData {
   adPlatformAccount_update?: AdPlatformAccount_Key | null;
 }
@@ -9684,6 +9704,7 @@ export interface ResolveWebsiteLeadCaptureFormData {
     projectId?: UUIDString | null;
     fields: unknown;
     consentText: string;
+    marketingText?: string | null;
     privacyPolicyUrl: string;
     successMessage: string;
     createdByUid: string;
@@ -10311,6 +10332,7 @@ export interface SubmitWebsiteLeadCaptureVariables {
   gclid?: string | null;
   fbclid?: string | null;
   ttclid?: string | null;
+  marketingText?: string | null;
 }
 
 export interface SubmitWebsitePageForReviewData {
@@ -10564,6 +10586,7 @@ export interface UpdateLeadCaptureFormVariables {
   projectId?: UUIDString | null;
   fields: unknown;
   consentText: string;
+  marketingText?: string | null;
   privacyPolicyUrl: string;
   successMessage: string;
 }

@@ -52,6 +52,18 @@ Webhooks are described in [CHANNEL_ADAPTERS.md](CHANNEL_ADAPTERS.md#webhooks). I
 - Every event is recorded once under a deduplication key before it is applied.
 - No raw payload is kept, only a digest; the normalized copy is removed once the event is applied.
 
+### Gupshup webhooks
+
+Gupshup documents no signature for ordinary accounts. **This proof is weaker than Meta's:** it shows the sender knows the address, not that the body is unchanged.
+
+- **Secret address.** It ends in a random 256-bit key, compared in constant time. The key is encrypted at rest, and never listed or logged by EstateOS.
+- **Who sees it.** An owner or administrator, only on request (**Show webhook address**). Anyone who has it could send messages into that inbox.
+- **If it leaks,** paste the API key again on the channel: that makes a new address and the old one stops working.
+- **Hosting logs** record request addresses, so people who can read the server's request logs can see the key.
+- **The app name** in the body must be the channel's own (403 otherwise). Rate limits and one-time recording apply as for Meta.
+- **Files** are fetched only from `filemanager.gupshup.io` over https, without the API key, and checked by content like any other file.
+- **Gupshup's published IP addresses are not checked:** the list can change without notice, and messages would be lost.
+
 ## Attachments
 
 - **Checks.** Each file is checked by its content (magic bytes), not by its name or declared type. The allowlist is images, PDF, Office documents, audio and video, up to 25 MB (2 MB in the simulator). Disguised programs are refused.

@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from "@/components/ui/input";
 import { communicationsGet, communicationsSend, errorMessage } from "@/modules/communications/client";
 import { LeadField, selectClassName } from "@/modules/leads/components/lead-ui";
+import { isWhatsAppProvider } from "../model";
 import type { ConnectionsView } from "../server/connections";
 import { TemplatePicker, type ChosenTemplate } from "./template-picker";
 
@@ -29,7 +30,7 @@ export function StartWhatsAppConversation({organizationId, me}: {organizationId:
   useEffect(() => {
     // Only owners and administrators can list channels; for everyone else this stays hidden.
     void communicationsGet<ConnectionsView>("/api/inbox/connections", "").then(view => {
-      const usable = view.connections.filter(row => row.provider === "WHATSAPP_CLOUD" && row.canSend);
+      const usable = view.connections.filter(row => isWhatsAppProvider(row.provider) && row.canSend);
       setChannels(usable);
       setChannelId(current => current || usable[0]?.id || "");
     }, () => setChannels([]));
@@ -53,7 +54,7 @@ export function StartWhatsAppConversation({organizationId, me}: {organizationId:
   return <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value); }}>
     <DialogTrigger render={<Button variant="outline" size="sm" />}><MessageSquarePlus aria-hidden="true" />Start WhatsApp conversation</DialogTrigger>
     <DialogContent className="max-h-[90svh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Start a WhatsApp conversation</DialogTitle>
-      <DialogDescription>WhatsApp lets a business start a conversation only with a template approved in WhatsApp Manager. It is saved as a reply in the new conversation, checked, and sent from there. Meta may charge for template messages.
+      <DialogDescription>WhatsApp lets a business start a conversation only with a template approved by WhatsApp. It is saved as a reply in the new conversation, checked, and sent from there. Template messages may be charged for.
         {" "}{channel.realCustomers?.sending ? "This channel sends to real customers." : "This channel is in test mode: only the server's test numbers."}</DialogDescription></DialogHeader>
       <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">

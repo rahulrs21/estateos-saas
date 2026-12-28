@@ -31,6 +31,7 @@ export function PageEnquiryForm({form, endpoint, submitLabel, pageTitle}: {form:
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [completed, setCompleted] = useState(false);
+  const [marketing, setMarketing] = useState(false);
   useEffect(() => { startedAt.current = Date.now(); }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -51,7 +52,7 @@ export function PageEnquiryForm({form, endpoint, submitLabel, pageTitle}: {form:
         method: "POST", credentials: "omit", cache: "no-store",
         headers: {"Content-Type": "application/json", "Idempotency-Key": idempotencyKey.current},
         body: JSON.stringify({
-          fields: values, consent: data.get("consent") === "on", honeypot: String(data.get("companyWebsite") ?? ""),
+          fields: values, consent: data.get("consent") === "on", ...(marketing && form.marketingText ? {marketingText: form.marketingText} : {}), honeypot: String(data.get("companyWebsite") ?? ""),
           elapsedMs: startedAt.current ? Math.max(0, Date.now() - startedAt.current) : 0,
           attribution: attributionForEnquiry(),
         }),
@@ -68,8 +69,10 @@ export function PageEnquiryForm({form, endpoint, submitLabel, pageTitle}: {form:
 
   const field = (item: PageFormView["fields"][number]) => {
     const id = `${prefix}-${item.key.toLowerCase()}`;
-    const label = <label htmlFor={id} className="text-sm font-medium">{item.label}{item.required ? <span aria-hidden="true"> *</span> : null}</label>;
-    const common = {id, name: item.key, required: item.required, "aria-required": item.required};
+    // Only the visitor's own tick makes the email needed; they can untick it again.
+    const required = item.required || (item.key === "EMAIL" && marketing);
+    const label = <label htmlFor={id} className="text-sm font-medium">{item.label}{required ? <span aria-hidden="true"> *</span> : null}</label>;
+    const common = {id, name: item.key, required, "aria-required": required};
     const wide = item.key === "MESSAGE" || item.key === "PROPERTY_INTEREST" || item.key === "FULL_NAME";
     let control;
     if (item.key === "MESSAGE" || item.key === "PROPERTY_INTEREST") control = <textarea {...common} maxLength={item.key === "MESSAGE" ? 4000 : 500} className={`${inputClass} min-h-24 py-2`} />;
@@ -87,6 +90,7 @@ export function PageEnquiryForm({form, endpoint, submitLabel, pageTitle}: {form:
     <div className="grid gap-4 @xl:grid-cols-2">{form.fields.map(field)}</div>
     <div className="absolute -left-[10000px] h-px w-px overflow-hidden" aria-hidden="true"><label htmlFor={`${prefix}-website`}>Company website</label><input id={`${prefix}-website`} name="companyWebsite" type="text" tabIndex={-1} autoComplete="off" /></div>
     <label className="flex items-start gap-3 text-sm leading-5"><input className="mt-0.5 size-4 shrink-0 accent-[var(--pg-accent)]" type="checkbox" name="consent" required /><span>{form.consentText} <a href={form.privacyPolicyUrl} target="_blank" rel="noreferrer" className="font-medium underline underline-offset-2">Privacy policy</a></span></label>
+    {form.marketingText && <label className="flex items-start gap-3 text-sm leading-5"><input className="mt-0.5 size-4 shrink-0 accent-[var(--pg-accent)]" type="checkbox" name="marketing" checked={marketing} onChange={event => setMarketing(event.target.checked)} /><span>{form.marketingText} <span className="opacity-70">(optional)</span></span></label>}
     {message && <p role="alert" className="rounded-md border border-[var(--pg-border)] p-3 text-sm">{message}</p>}
     <button type="submit" disabled={pending} className="pg-submit inline-flex h-11 w-full items-center justify-center gap-2 rounded-[var(--pg-button-radius)] bg-[var(--pg-accent)] px-5 text-sm font-semibold text-[var(--pg-accent-fg)] transition-opacity hover:opacity-90 disabled:opacity-60">
       {pending ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Send className="size-4" aria-hidden="true" />}{submitLabel}

@@ -13,8 +13,8 @@ async function PropertyPortalsContent() {
   let data;
   try { data = await getPortalSettings(); }
   catch (error) { if (error instanceof WorkspaceError) return <InventoryAccessState error={error} backHref="/settings/company" />; throw error; }
-  return <div className="space-y-6">
-    <PageHeader eyebrow="Company settings" title="Property portals" description="Prepare listings for Property Finder, Bayut and dubizzle. Review connection status, field mappings and export readiness." />
+  return <div className="space-y-5">
+    <PageHeader eyebrow="Settings" title="Property portals" description="Prepare listings for Property Finder, Bayut and dubizzle. Review connection status, field mappings and export readiness." />
     <PortalSettings data={data} />
   </div>;
 }

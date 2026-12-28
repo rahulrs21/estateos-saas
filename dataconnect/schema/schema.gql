@@ -7,9 +7,10 @@ enum CompanySize { SOLO TWO_TO_TEN ELEVEN_TO_FIFTY FIFTY_ONE_TO_TWO_HUNDRED TWO_
 enum MembershipStatus { INVITED PENDING ACTIVE SUSPENDED REVOKED REMOVED }
 enum InvitationStatus { PENDING ACCEPTED REVOKED }
 enum InvitationDeliveryStatus { NOT_SENT PREVIEW ACCEPTED FAILED }
-enum AuditTargetType { ORGANIZATION MEMBERSHIP BRANCH LEAD INVITATION CONTACT PIPELINE LEAD_DISTRIBUTION_RULE AGENT_AVAILABILITY LEAD_CAPTURE_FORM WEBSITE_SUBMISSION DEVELOPER PROJECT BUILDING PROPERTY PROPERTY_LISTING FLOOR_PLAN PAYMENT_PLAN PROPERTY_AMENITY PROPERTY_FEATURE INVENTORY_MEDIA PORTAL_CONNECTION PORTAL_FIELD_MAPPING LISTING_PUBLICATION FEED_GENERATION_JOB AI_CONVERSATION AI_CONTENT_DRAFT AI_CONTENT_TEMPLATE AI_BRAND_PROFILE LEAD_QUALIFICATION AI_LEAD_PRIORITY_REVIEW WEBSITE WEBSITE_PAGE PAGE_PUBLICATION WEBSITE_ENQUIRY WEBSITE_MEDIA WEBSITE_SECTION_TEMPLATE AUTOMATION_WORKFLOW AUTOMATION_EXECUTION AUTOMATION_APPROVAL WORK_TASK CALL COMMUNICATION_SETTINGS COMMUNICATION_SUPPRESSION COMMUNICATION_PROVIDER PHONE_LINE CALL_CONSENT CALL_RECORDING CALL_TRANSCRIPT CALL_AI_SUMMARY VOICE_ASSISTANT VOICE_TEST_SESSION MEETING COMMUNICATION_SIMULATION CONVERSATION CHANNEL_CONNECTION OUTBOUND_MESSAGE META_LEAD_CONNECTION META_LEAD_FORM CAMPAIGN META_AD_ACCOUNT AD_PLATFORM_ACCOUNT AI_CALL_SETTINGS AI_CALL_JOB VIDEO_CALL API_KEY WEBHOOK_ENDPOINT }
+enum AuditTargetType { ORGANIZATION MEMBERSHIP BRANCH LEAD INVITATION CONTACT PIPELINE LEAD_DISTRIBUTION_RULE AGENT_AVAILABILITY LEAD_CAPTURE_FORM WEBSITE_SUBMISSION DEVELOPER PROJECT BUILDING PROPERTY PROPERTY_LISTING FLOOR_PLAN PAYMENT_PLAN PROPERTY_AMENITY PROPERTY_FEATURE INVENTORY_MEDIA PORTAL_CONNECTION PORTAL_FIELD_MAPPING LISTING_PUBLICATION FEED_GENERATION_JOB AI_CONVERSATION AI_CONTENT_DRAFT AI_CONTENT_TEMPLATE AI_BRAND_PROFILE LEAD_QUALIFICATION AI_LEAD_PRIORITY_REVIEW WEBSITE WEBSITE_PAGE PAGE_PUBLICATION WEBSITE_ENQUIRY WEBSITE_MEDIA WEBSITE_SECTION_TEMPLATE AUTOMATION_WORKFLOW AUTOMATION_EXECUTION AUTOMATION_APPROVAL WORK_TASK CALL COMMUNICATION_SETTINGS COMMUNICATION_SUPPRESSION COMMUNICATION_PROVIDER PHONE_LINE CALL_CONSENT CALL_RECORDING CALL_TRANSCRIPT CALL_AI_SUMMARY VOICE_ASSISTANT VOICE_TEST_SESSION MEETING COMMUNICATION_SIMULATION CONVERSATION CHANNEL_CONNECTION OUTBOUND_MESSAGE META_LEAD_CONNECTION META_LEAD_FORM CAMPAIGN META_AD_ACCOUNT AD_PLATFORM_ACCOUNT AI_CALL_SETTINGS AI_CALL_JOB VIDEO_CALL API_KEY WEBHOOK_ENDPOINT MAILCHIMP_CONNECTION }
 enum LeadStatus { NEW CONTACTED QUALIFIED LOST CONVERTED VIEWING_SCHEDULED VIEWING_COMPLETED NEGOTIATION WON }
 enum TransactionType { BUY RENT INVEST }
+enum MarketingConsentStatus { GIVEN WITHDRAWN }
 enum LeadPriority { LOW NORMAL HIGH URGENT }
 enum PipelineStageType { OPEN WON LOST }
 enum LeadSourceType { MANUAL REFERRAL WEBSITE PORTAL OTHER META_LEAD_ADS API }
@@ -70,6 +71,7 @@ enum ActivityKind {
   LEAD_RESPONSE_MARKED AI_CALL_SETTINGS_UPDATED AI_CALL_STARTED AI_CALL_COMPLETED AI_CALL_SKIPPED LEAD_REQUIREMENT_SUGGESTION_DECIDED
   VIDEO_CALL_CREATED VIDEO_CALL_STARTED VIDEO_CALL_ENDED VIDEO_CALL_UPDATED VIDEO_CALL_GUEST_DECIDED
   API_KEY_CREATED API_KEY_REVOKED API_LEAD_CAPTURED WEBHOOK_ENDPOINT_CHANGED
+  CONTACT_MARKETING_CONSENT_CHANGED MAILCHIMP_CHANGED
 }
 
 enum DeveloperStatus { ACTIVE INACTIVE }
@@ -283,7 +285,8 @@ type Contact @table(key: ["organization", "id"])
   @index(fields: ["organizationId", "normalizedPhone"])
   @index(fields: ["organizationId", "normalizedAlternatePhone"])
   @index(fields: ["organizationId", "createdAt"])
-  @index(fields: ["organizationId", "createdByUid"]) {
+  @index(fields: ["organizationId", "createdByUid"])
+  @index(fields: ["organizationId", "marketingConsent"]) {
   organizationId: UUID!
   organization: Organization!
   id: UUID! @default(expr: "uuidV4()")
@@ -297,6 +300,16 @@ type Contact @table(key: ["organization", "id"])
   nationality: String @col(dataType: "varchar(80)")
   preferredLanguage: String! @col(dataType: "varchar(35)") @default(value: "en")
   notes: String @col(dataType: "varchar(4000)")
+  # Permission to send marketing email (docs/INTEGRATIONS_PLAN.md#8d-mailchimp). Null: never recorded, so never assumed.
+  # It covers only the address it was given for: a contact with a new address needs a new consent. Each change is audited.
+  marketingConsent: MarketingConsentStatus
+  marketingConsentAt: Timestamp
+  marketingConsentEmail: String @col(dataType: "varchar(254)")
+  # MEMBER (recorded in EstateOS), FORM (ticked on a website form) or MAILCHIMP (the person unsubscribed there).
+  marketingConsentSource: String @col(dataType: "varchar(20)")
+  # How the person agreed: in the member's words, or the exact wording of the form.
+  marketingConsentNote: String @col(dataType: "varchar(300)")
+  marketingConsentBy: UserProfile
   createdBy: UserProfile!
   createdAt: Timestamp! @default(expr: "request.time")
   updatedAt: Timestamp! @default(expr: "request.time")
@@ -367,6 +380,8 @@ type LeadCaptureForm @table(key: ["organization", "id"])
   projectId: UUID
   fields: Any!
   consentText: String! @col(dataType: "varchar(1000)")
+  # The wording of the optional marketing checkbox (docs/LEAD_CAPTURE.md#marketing-consent). Null: the form does not ask.
+  marketingText: String @col(dataType: "varchar(300)")
   privacyPolicyUrl: String! @col(dataType: "varchar(2048)")
   successMessage: String! @col(dataType: "varchar(240)") @default(value: "Thank you. Your inquiry has been received.")
   createdBy: UserProfile!
@@ -378,7 +393,8 @@ type LeadCaptureForm @table(key: ["organization", "id"])
 type LeadCaptureSubmission @table(key: ["organization", "id"])
   @unique(fields: ["organizationId", "formId", "idempotencyKeyHash"])
   @index(fields: ["organizationId", "submittedAt"], order: [ASC, DESC])
-  @index(fields: ["organizationId", "formId", "submittedAt"], order: [ASC, ASC, DESC]) {
+  @index(fields: ["organizationId", "formId", "submittedAt"], order: [ASC, ASC, DESC])
+  @index(fields: ["marketingPendingSince"]) {
   organizationId: UUID!
   organization: Organization!
   id: UUID! @default(expr: "uuidV4()")
@@ -399,6 +415,11 @@ type LeadCaptureSubmission @table(key: ["organization", "id"])
   consentTextSnapshot: String! @col(dataType: "varchar(1000)")
   privacyPolicyUrlSnapshot: String! @col(dataType: "varchar(2048)")
   consentAt: Timestamp! @default(expr: "request.time")
+  # The marketing checkbox, only when the visitor ticked it: the exact wording shown and the address it covers.
+  marketingText: String @col(dataType: "varchar(300)")
+  marketingEmail: String @col(dataType: "varchar(254)")
+  # Set until ApplyFormMarketingConsents has handled the tick.
+  marketingPendingSince: Timestamp
   submittedAt: Timestamp! @default(expr: "request.time")
 }
 

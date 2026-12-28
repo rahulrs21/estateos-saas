@@ -123,7 +123,7 @@ function sampleOutput(style: DesignStyle, structure: PageStructure): PageGenerat
 
 const SAMPLE_FORM = {
   fields: [{key: "FULL_NAME" as const, label: "Full name", required: true}, {key: "PHONE" as const, label: "Phone", required: true}, {key: "EMAIL" as const, label: "Email", required: false}],
-  consentText: "I agree to be contacted about this sample.", privacyPolicyUrl: "https://example.com/privacy", successMessage: "Sample only",
+  consentText: "I agree to be contacted about this sample.", marketingText: null, privacyPolicyUrl: "https://example.com/privacy", successMessage: "Sample only",
 };
 
 const cache = new Map<string, RenderablePage>();

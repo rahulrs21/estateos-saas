@@ -8,6 +8,7 @@ import { validateInput } from "@/modules/organizations/server/validation";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { searchContactsSchema, contactIdSchema } from "@/modules/leads/crm-validation";
 import { escapeLeadSearch } from "@/modules/leads/validation";
+import { contactMarketing, type MarketingView } from "@/modules/integrations/server/marketing";
 import type { ContactRecord, ContactsPageData } from "../types";
 
 const pageSize = 25;
@@ -52,7 +53,7 @@ export async function getContactsPageData(params: Record<string, string | string
   };
 }
 
-export async function getContactPageData(id: string): Promise<{ organization: ContactsPageData["organization"]; role: ContactsPageData["role"]; contact: ContactRecord }> {
+export async function getContactPageData(id: string): Promise<{ organization: ContactsPageData["organization"]; role: ContactsPageData["role"]; contact: ContactRecord; marketing: MarketingView | null }> {
   const context = await requireActiveOrganizationRequest();
   const { contactId } = validateInput(contactIdSchema, { contactId: id });
   const result = await executeWorkspaceOperation(
@@ -60,9 +61,12 @@ export async function getContactPageData(id: string): Promise<{ organization: Co
     "GetContact",
   );
   if (!result.contact) throw new WorkspaceError("NOT_FOUND", 404, "This contact is unavailable.");
+  // The contact opens even when this part cannot be read; the card then says so.
+  const marketing = await contactMarketing(context.organizationId, contactId).catch(() => null);
   return {
     organization: { id: canonicalUuid(context.organizationId), name: context.organization.name },
     role: context.membership.role as ContactsPageData["role"],
+    marketing,
     contact: { ...result.contact, id: canonicalUuid(result.contact.id), organizationId: canonicalUuid(result.contact.organizationId) },
   };
 }

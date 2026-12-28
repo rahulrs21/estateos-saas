@@ -24,6 +24,8 @@ import {registerCommunicationCases} from "./sql-connect-communications.cases.mjs
 import {registerInboxCases} from "./sql-connect-inbox.cases.mjs";
 import {registerLeadAdsCases} from "./sql-connect-lead-ads.cases.mjs";
 import {registerIntegrationCases} from "./sql-connect-integrations.cases.mjs";
+import {registerFormMarketingCases} from "./sql-connect-form-marketing.cases.mjs";
+import {registerMailchimpCases} from "./sql-connect-mailchimp.cases.mjs";
 import {registerAiCallCases} from "./sql-connect-ai-calls.cases.mjs";
 import {registerMobileCases} from "./sql-connect-mobile.cases.mjs";
 import {registerVideoCallCases} from "./sql-connect-video-calls.cases.mjs";
@@ -96,6 +98,8 @@ describe("SQL Connect tenant and authorization integration", { concurrency: fals
   registerInboxCases({sdk,run,forbidden,dc});
   registerLeadAdsCases({sdk,run,forbidden,dc});
   registerIntegrationCases({sdk,run,forbidden,dc});
+  registerMailchimpCases({sdk,forbidden,dc});
+  registerFormMarketingCases({sdk,run,forbidden,dc});
   registerAiCallCases({sdk,run,forbidden,dc});
   registerMobileCases({sdk,run,forbidden,dc});
   registerVideoCallCases({sdk,run,forbidden,dc});

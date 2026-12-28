@@ -30,6 +30,8 @@ import {
 } from "./workflows";
 import { deliverPushNotifications } from "@/modules/mobile/server/push";
 import { runWebhookTick } from "@/modules/integrations/server/deliver";
+import { applyFormMarketingConsents } from "@/modules/integrations/server/marketing";
+import { runMailchimpTick } from "@/modules/integrations/server/mailchimp-sync";
 
 /*
  * Automation endpoints (docs/WORKFLOW_BUILDER.md#api). Reads need a verified
@@ -209,16 +211,25 @@ export async function tickResponse(request: Request) {
     });
     if (aiCalls?.errors.length) console.error(JSON.stringify({event: "ai_calls.tick_errors", count: aiCalls.errors.length, first: aiCalls.errors[0]?.slice(0, 300)}));
     // Phase 8B: the CRM's events to the companies' webhooks (docs/PUBLIC_API.md#delivery), after the workflows so what they changed goes out too; its failure never fails the tick.
-    const webhooks = await runWebhookTick().catch(error => {
-      console.error(JSON.stringify({event: "webhooks.tick_failed", name: error instanceof Error ? error.name : typeof error}));
-      return null;
-    });
+    // Phase 8D: contacts who agreed to marketing go to Mailchimp (docs/INTEGRATIONS_PLAN.md#8d-mailchimp), beside the webhooks; neither can fail the tick.
+    // Marketing boxes ticked on website forms that could not be applied at once go first (docs/LEAD_CAPTURE.md#marketing-consent).
+    await applyFormMarketingConsents().catch(error => console.error(JSON.stringify({event: "form_marketing.tick_failed", name: error instanceof Error ? error.name : typeof error})));
+    const [webhooks, mailchimp] = await Promise.all([
+      runWebhookTick().catch(error => {
+        console.error(JSON.stringify({event: "webhooks.tick_failed", name: error instanceof Error ? error.name : typeof error}));
+        return null;
+      }),
+      runMailchimpTick().catch(error => {
+        console.error(JSON.stringify({event: "mailchimp.tick_failed", name: error instanceof Error ? error.name : typeof error}));
+        return null;
+      }),
+    ]);
     // New in-app notifications to the members' phones (docs/MOBILE_APP.md#push), after everything above wrote its notifications; its failure never fails the tick.
     const push = await deliverPushNotifications().catch(error => {
       console.error(JSON.stringify({event: "mobile.push_failed", name: error instanceof Error ? error.name : typeof error, code: (error as {code?: unknown})?.code ?? null}));
       return null;
     });
-    return Response.json({data: {...result, errors: result.errors.length, communications, inbox, inboxRetention, mailboxes, media, metaLeads, metaPolls, metaSpend, googleSpend, push, webhooks,
+    return Response.json({data: {...result, errors: result.errors.length, communications, inbox, inboxRetention, mailboxes, media, metaLeads, metaPolls, metaSpend, googleSpend, push, webhooks, mailchimp,
       aiCalls: aiCalls ? {...aiCalls, errors: aiCalls.errors.length} : null}}, {headers: {"Cache-Control": "no-store"}});
   } catch (error) {
     console.error(JSON.stringify({event: "automations.tick_failed", name: error instanceof Error ? error.name : typeof error, detail: error instanceof Error ? error.message.slice(0, 200) : undefined}));

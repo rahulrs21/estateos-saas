@@ -17,6 +17,7 @@ query IntegrationsOverview($organizationId: UUID!, $actorUid: String!) @auth(lev
   webhooks: webhookEndpoints(where: {organizationId: {eq: $organizationId}}, orderBy: [{createdAt: DESC}], limit: 200) {
     id name url events status offReason lastDeliveredAt failingSince lastErrorCode createdAt createdByUid createdBy {displayName} apiKey {id name}
   }
+  mailchimp: mailchimpConnection(key: {organizationId: $organizationId}) {status audienceName lastSyncedAt lastErrorCode}
   # Whether each key's creator can still act (a key stops with its creator).
   administrators: memberships(where: {organizationId: {eq: $organizationId}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}, limit: 500) {userProfileUid}
 }

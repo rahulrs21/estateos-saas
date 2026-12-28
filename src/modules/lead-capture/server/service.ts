@@ -16,7 +16,8 @@ import { assertExpectedOrganization } from "@/modules/leads/server/request-polic
 import { normalizePhone } from "@/modules/leads/normalization";
 import { matchSingleContact, planAutoAssignment } from "./intake";
 import { websiteAttribution } from "../attribution";
-import { captureFormSchema, type CaptureFormInput } from "../validation";
+import { applyFormMarketingConsents } from "@/modules/integrations/server/marketing";
+import { agreedMarketingText, captureFormSchema, type CaptureFormInput } from "../validation";
 
 function adminDataConnect() {
   assertSafeDataConnectEnvironment({ nodeEnv: process.env.NODE_ENV, emulatorHost: process.env.DATA_CONNECT_EMULATOR_HOST });
@@ -57,6 +58,7 @@ function safePublicForm(form: NonNullable<Awaited<ReturnType<typeof resolvePubli
     name: form.name,
     fields,
     consentText: form.consentText,
+    marketingText: form.marketingText ?? null,
     privacyPolicyUrl: form.privacyPolicyUrl,
     successMessage: form.successMessage,
   };
@@ -130,7 +132,7 @@ export async function createLeadCaptureForm(input: unknown, expectedOrganization
   return executeWorkspaceOperation(() => sdk.createLeadCaptureForm(context.request.dc, {
     organizationId: context.organizationId, publicId, name: parsed.name, status: formStatus(parsed.status),
     sourceName: sourceDisplayName(parsed.name, publicId), branchId: parsed.branchId ?? null,
-    projectId: parsed.projectId ?? null, fields: parsed.fields, consentText: parsed.consentText,
+    projectId: parsed.projectId ?? null, fields: parsed.fields, consentText: parsed.consentText, marketingText: parsed.marketingText ?? null,
     privacyPolicyUrl: parsed.privacyPolicyUrl, successMessage: parsed.successMessage,
   }, context.request.options));
 }
@@ -149,12 +151,12 @@ export async function updateLeadCaptureForm(input: unknown, expectedOrganization
   return executeWorkspaceOperation(() => sdk.updateLeadCaptureForm(context.request.dc, {
     organizationId: context.organizationId, formId, name: parsed.name, status: formStatus(parsed.status),
     branchId: parsed.branchId ?? null, projectId: parsed.projectId ?? null, fields: parsed.fields,
-    consentText: parsed.consentText, privacyPolicyUrl: parsed.privacyPolicyUrl, successMessage: parsed.successMessage,
+    consentText: parsed.consentText, marketingText: parsed.marketingText ?? null, privacyPolicyUrl: parsed.privacyPolicyUrl, successMessage: parsed.successMessage,
   }, context.request.options));
 }
 
 /** The stored form fields the ingestion path needs (from either public form lookup). */
-interface ResolvedForm { id: string; organizationId: string; publicId: string; fields: unknown; consentText: string; privacyPolicyUrl: string; successMessage: string; branchId?: string | null; projectId?: string | null }
+interface ResolvedForm { id: string; organizationId: string; publicId: string; fields: unknown; consentText: string; marketingText?: string | null; privacyPolicyUrl: string; successMessage: string; branchId?: string | null; projectId?: string | null }
 type ParsedSubmission = NonNullable<ReturnType<typeof import("../validation").parsePublicSubmission>>;
 
 /** Where a submission came from when it was sent through a published landing page (Phase 6D). */
@@ -181,6 +183,9 @@ async function ingestSubmission(dc: ReturnType<typeof adminDataConnect>, form: R
   const existingContactId = await matchSingleContact(dc, organizationId, normalizedEmail, phone.normalizedPhone);
   const {assignedMembershipId, hasDistributionAttempt, distributionRuleId, expectedCursorVersion} = await planAutoAssignment(dc, organizationId, {branchId: form.branchId ?? null, projectId: form.projectId ?? null});
 
+  // Omitted unless the visitor ticked the marketing box: an unticked box is not recorded and changes nothing.
+  const marketingText = agreedMarketingText(form.marketingText, parsed);
+
   // A landing page records its own URL (server-built, never the browser's) and,
   // when the visitor did not describe their interest, the page's property or project.
   const propertyInterest = parsed.propertyInterest ?? (page?.propertyReference ? page.propertyReference.slice(0, 500) : null);
@@ -201,6 +206,7 @@ async function ingestSubmission(dc: ReturnType<typeof adminDataConnect>, form: R
     utmTerm: parsed.attribution.utmTerm, consentTextSnapshot: form.consentText,
     privacyPolicyUrlSnapshot: form.privacyPolicyUrl, assignedMembershipId, distributionRuleId,
     expectedCursorVersion, hasAutoAssignment: assignedMembershipId !== null, hasDistributionAttempt,
+    ...(marketingText ? {marketingText} : {}),
   };
   // Phase 7E: where the lead came from, saved with the lead (docs/LEAD_ATTRIBUTION_PLAN.md).
   const source = websiteAttribution(page ? "LANDING_PAGE" : "WEBSITE_FORM", parsed.attribution, page?.landingPageUrl ?? parsed.attribution.landingPageUrl);
@@ -208,6 +214,8 @@ async function ingestSubmission(dc: ReturnType<typeof adminDataConnect>, form: R
     channel: sdk.LeadChannel[source.channel], platform: source.platform, campaignKey: source.campaignKey,
     landingHost: source.landingHost, landingPath: source.landingPath, referrerHost: source.referrerHost,
     gclid: source.gclid, fbclid: source.fbclid, ttclid: source.ttclid}));
+  // The tick is stored with the lead; if this fails, the worker applies it within a minute.
+  if (marketingText) await applyFormMarketingConsents().catch(error => console.error(JSON.stringify({event: "lead_capture.marketing_deferred", name: error instanceof Error ? error.name : typeof error})));
   return canonicalUuid(result.lead.id);
 }
 

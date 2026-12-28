@@ -51,6 +51,7 @@ export async function createMediaReply(context: Context, rawConversationId: stri
   if (conversation.channel !== "WHATSAPP" || conversation.simulated || !conversation.channelConnectionId) {
     throw new WorkspaceError("VALIDATION_ERROR", 400, "Files can be sent only in real WhatsApp conversations.");
   }
+  if (conversation.channelConnection?.provider === "GUPSHUP") throw new WorkspaceError("VALIDATION_ERROR", 400, "Files cannot be sent through Gupshup yet. Send a text or an approved text template.");
   const caption = mediaCaption(rawCaption);
   if (!caption.ok) throw new WorkspaceError("VALIDATION_ERROR", 400, caption.message);
   const prepared = template ? await preparedTemplate(context.organizationId, conversation.channelConnectionId, template) : null;

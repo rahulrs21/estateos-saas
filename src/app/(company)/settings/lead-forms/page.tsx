@@ -10,8 +10,8 @@ export const metadata: Metadata = { title: "Website lead forms" };
 
 async function LeadFormsContent() {
   const data = await listLeadCaptureForms();
-  return <div className="space-y-6">
-    <PageHeader eyebrow="Company settings" title="Website lead forms" description="Publish secure inquiry forms and route submissions into your active company workspace." />
+  return <div className="space-y-5">
+    <PageHeader eyebrow="Settings" title="Website lead forms" description="Publish secure inquiry forms and route submissions into your active company workspace." />
     {/* The public origin comes from the server, so the URLs shown match between server and browser rendering. */}
     <LeadFormManager data={data} origin={getAppOrigin()} />
   </div>;

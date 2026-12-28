@@ -21,6 +21,14 @@ export const createWebhookSchema = z.strictObject({
 });
 export const webhookStatusSchema = z.strictObject({ on: z.boolean() });
 
+/** Recording a consent needs how the person gave it: without that it could not be shown to be real. */
+export const marketingConsentSchema = z.strictObject({
+  given: z.boolean(),
+  email: z.string().transform(normalizeEmail).pipe(z.email("This contact has no valid email address.").max(254)),
+  note: z.string().trim().max(300, "Use at most 300 characters.").nullable(),
+}).refine(value => !value.given || (value.note ?? "").length >= 3, { message: "Say how the person agreed.", path: ["note"] });
+export const audienceSchema = z.strictObject({ audienceId: z.string().regex(/^[A-Za-z0-9]{4,40}$/, "Choose an audience.") });
+
 // ---------------------------------------------------------------- Public API
 
 /** Other apps send "" for an empty field: it means "not given". */

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronRight, PanelLeft } from "lucide-react";
 import { isNavigationItemActive, navigationGroups } from "@/config/navigation";
+import { settingsItemAt } from "@/config/settings-navigation";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { AccountMenu } from "@/components/layout/account-menu";
@@ -21,7 +22,7 @@ export function WorkspaceHeader({ user, company }: WorkspaceHeaderProps) {
   const pathname = usePathname();
   const { toggleSidebar, sidebarId, open, isMobile, openMobile } = useSidebar();
   const current = navigationGroups.flatMap((group) => group.items).find((item) => isNavigationItemActive(pathname, item.href));
-  const pageTitle = pathname === "/settings/company" ? "Company settings" : pathname === "/settings/team/invitations" ? "Invitations" : pathname === "/settings/team" ? "Team members" : pathname === "/settings/lead-distribution" ? "Lead distribution" : current?.title ?? "Workspace";
+  const pageTitle = pathname.startsWith("/settings/") ? settingsItemAt(pathname)?.title ?? "Settings" : current?.title ?? "Workspace";
   const toggleLabel = isMobile
     ? (openMobile ? "Close navigation" : "Open navigation")
     : (open ? "Collapse sidebar" : "Expand sidebar");

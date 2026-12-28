@@ -184,6 +184,15 @@ env:
     secret: INBOX_MICROSOFT_CLIENT_SECRET
     availability:
       - RUNTIME
+  # Mailchimp sign-in (docs/INTEGRATIONS_PLAN.md#8d-mailchimp): the EstateOS app registered there.
+  - variable: MAILCHIMP_CLIENT_ID
+    value: "691692788518"
+    availability:
+      - RUNTIME
+  - variable: MAILCHIMP_CLIENT_SECRET
+    secret: MAILCHIMP_CLIENT_SECRET
+    availability:
+      - RUNTIME
   - variable: INBOX_EMAIL_TEST_RECIPIENTS   # personal addresses: a secret so they stay out of this file
     secret: INBOX_EMAIL_TEST_RECIPIENTS
     availability:

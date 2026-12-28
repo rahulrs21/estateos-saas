@@ -1214,5 +1214,76 @@ export function registerInboxCases({sdk, run, forbidden, dc}) {
       // The conversation is left unlinked and unassigned-free for other cases.
       await dc.executeGraphql(`mutation U($org: UUID!, $id: UUID!) { inboxConversation_update(key: {organizationId: $org, id: $id}, data: {status: RESOLVED}) }`, {variables: {org: f.orgA, id: conversationId}});
     });
+
+    // --- 8E: Gupshup, a second WhatsApp provider ------------------------------------------------
+    describe("Phase 8E Gupshup channels", () => {
+      const APP = `Fictional${Date.now()}`, APP_ID = randomUUID(), id = randomUUID();
+      const sealed = letter => `v1:${letter.repeat(16)}:${letter.repeat(22)}:${letter.repeat(60)}`;
+      const keys = letter => ({tokenCiphertext: sealed(letter), tokenKeyId: "k1", webhookKeyCiphertext: sealed(letter.toUpperCase()), webhookKeyKeyId: "k1"});
+      const input = (extra = {}) => ({organizationId: f.orgA, id, actorUid: "owner-a", displayName: "Gupshup sales", appName: APP, appId: APP_ID, senderNumber: "+447700900801", ...keys("a"), ...extra});
+      const channel = async () => (await run(sdk.listChannelConnections, "owner-a", {organizationId: f.orgA})).connections.find(row => key(row.id) === key(id));
+      const update = (extra = {}) => server(sdk.updateGupshupChannel, {organizationId: f.orgA, id, actorUid: "owner-a", displayName: "Gupshup sales", appName: APP, appId: APP_ID, senderNumber: "+447700900801", hasKeys: false, ...extra});
+      const webhookKey = async () => (await server(sdk.channelWebhookKey, {organizationId: f.orgA, id})).credential;
+
+      it("is added by the server for an owner or administrator of that company only, with its keys unreadable by members", async () => {
+        await forbidden(sdk.createGupshupChannel, "owner-a", input());
+        for (const actorUid of ["agent-a", "manager-a", "owner-b"]) await rejectsWith(server(sdk.createGupshupChannel, input({actorUid})), "INBOX_ADMIN_REQUIRED");
+        await server(sdk.createGupshupChannel, input({actorUid: "admin-a"}));
+        const row = await channel();
+        assert.deepEqual([row.provider, row.connectionStatus, row.externalAccountReference, row.businessAccountReference, row.senderNumber, row.sendingEnabled, row.liveSending], ["GUPSHUP", "CONFIGURED", APP, APP_ID, "+447700900801", false, false]);
+        assert.ok(row.accessTokenStoredAt);
+        assert.equal(JSON.stringify(row).includes("v1:"), false, "neither key reaches a member");
+        await forbidden(sdk.channelWebhookKey, "owner-a", {organizationId: f.orgA, id});
+        assert.equal((await server(sdk.channelWebhookKey, {organizationId: f.orgB, id})).credential, null, "another company's lookup finds nothing");
+        assert.equal((await webhookKey()).webhookKeyCiphertext, sealed("A"));
+        await assert.rejects(server(sdk.createGupshupChannel, input({organizationId: f.orgB, actorUid: "owner-b", id: randomUUID()})), "one Gupshup app belongs to one company");
+      });
+
+      it("cannot be edited or keyed through Meta's operations", async () => {
+        const {revision} = await channel();
+        await rejectsWith(run(sdk.updateChannelConnection, "owner-a", {organizationId: f.orgA, id, expectedRevision: revision, displayName: "Taken over", externalAccountReference: "1234567", credentialReference: "INBOX_TEST_WA_SECRET"}), "CHANNEL_CONNECTION_CHANGED");
+        await assert.rejects(run(sdk.saveChannelAccessToken, "owner-a", {organizationId: f.orgA, id, expectedRevision: revision, tokenCiphertext: sealed("z"), tokenKeyId: "k1"}));
+        await assert.rejects(run(sdk.createChannelConnection, "owner-a", {organizationId: f.orgA, id: randomUUID(), provider: sdk.ChannelProvider.GUPSHUP, displayName: "Bypass", externalAccountReference: "Another", credentialReference: "INBOX_TEST_WA_SECRET"}));
+        assert.equal((await channel()).displayName, "Gupshup sales");
+        const meta = (await run(sdk.listChannelConnections, "owner-a", {organizationId: f.orgA})).connections.find(row => row.provider === "WHATSAPP_CLOUD");
+        await rejectsWith(server(sdk.updateGupshupChannel, {organizationId: f.orgA, id: meta.id, expectedRevision: meta.revision, actorUid: "owner-a", displayName: "Not Gupshup", appName: "X", appId: APP_ID, senderNumber: "+447700900801", hasKeys: false}), "CHANNEL_CONNECTION_CHANGED");
+      });
+
+      it("is checked, sends and goes live by the same rules as Meta's channel", async () => {
+        const at = async () => ({organizationId: f.orgA, id, expectedRevision: (await channel()).revision, actorUid: "owner-a"});
+        await rejectsWith(server(sdk.setChannelConnectionSending, {...await at(), enabled: true}), "CHANNEL_CONNECTION_CHANGED");
+        await server(sdk.markChannelConnectionChecked, {...await at(), verified: true, verifiedName: null, verifiedDisplayNumber: "+447700900801", errorCode: null});
+        await rejectsWith(server(sdk.setChannelConnectionLiveSending, {...await at(), enabled: true}), "CHANNEL_CONNECTION_CHANGED");
+        await server(sdk.setChannelConnectionSending, {...await at(), enabled: true});
+        await assert.rejects(server(sdk.setChannelConnectionLiveSending, {...await at(), actorUid: "admin-a", enabled: true}), "only an owner goes live");
+        await server(sdk.setChannelConnectionLiveSending, {...await at(), enabled: true});
+        const row = await channel();
+        assert.deepEqual([row.connectionStatus, row.sendingEnabled, row.liveSending], ["VERIFIED", true, true]);
+        const conversation = randomUUID(), identity = "+447700900802";
+        await server(sdk.startWhatsAppConversation, {organizationId: f.orgA, id: conversation, channelConnectionId: id, actorUid: "owner-a", customerIdentity: identity, externalThreadId: `wa:${identity}`, contactId: null, leadId: null});
+        const templates = await server(sdk.whatsAppTemplateConnection, {organizationId: f.orgA, id});
+        assert.equal(templates.connection.provider, "GUPSHUP");
+      });
+
+      it("must be checked again after an edit; a new API key also replaces the webhook address", async () => {
+        const {revision} = await channel();
+        await rejectsWith(update({expectedRevision: revision, actorUid: "manager-a"}), "INBOX_ADMIN_REQUIRED");
+        await rejectsWith(update({expectedRevision: revision - 1}), "CHANNEL_CONNECTION_CHANGED");
+        await update({expectedRevision: revision, displayName: "Gupshup lettings"});
+        let row = await channel();
+        assert.deepEqual([row.displayName, row.connectionStatus, row.sendingEnabled, row.liveSending, row.verifiedAt ?? null], ["Gupshup lettings", "CONFIGURED", false, false, null]);
+        assert.equal((await webhookKey()).webhookKeyCiphertext, sealed("A"), "an edit without a key keeps the address");
+        await update({expectedRevision: row.revision, hasKeys: true, ...keys("b")});
+        assert.equal((await webhookKey()).webhookKeyCiphertext, sealed("B"));
+        assert.equal((await server(sdk.channelAccessToken, {organizationId: f.orgA, id})).credential.tokenCiphertext, sealed("b"));
+        row = await channel();
+        await run(sdk.setChannelConnectionEnabled, "admin-a", {organizationId: f.orgA, id, expectedRevision: row.revision, enabled: false});
+        row = await channel();
+        await update({expectedRevision: row.revision});
+        assert.equal((await channel()).connectionStatus, "DISABLED", "editing a disabled channel keeps it disabled");
+        await run(sdk.setChannelConnectionEnabled, "admin-a", {organizationId: f.orgA, id, expectedRevision: (await channel()).revision, enabled: true});
+        assert.equal((await channel()).connectionStatus, "CONFIGURED");
+      });
+    });
   });
 }

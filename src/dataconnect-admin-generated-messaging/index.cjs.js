@@ -93,6 +93,7 @@ const AuditTargetType = {
   VIDEO_CALL: "VIDEO_CALL",
   API_KEY: "API_KEY",
   WEBHOOK_ENDPOINT: "WEBHOOK_ENDPOINT",
+  MAILCHIMP_CONNECTION: "MAILCHIMP_CONNECTION",
 }
 exports.AuditTargetType = AuditTargetType;
 
@@ -186,6 +187,7 @@ const ChannelProvider = {
   WEBSITE_FORM: "WEBSITE_FORM",
   INTERNAL: "INTERNAL",
   DEVELOPMENT_SIMULATOR: "DEVELOPMENT_SIMULATOR",
+  GUPSHUP: "GUPSHUP",
 }
 exports.ChannelProvider = ChannelProvider;
 
@@ -1577,6 +1579,27 @@ function channelAccessToken(dcOrVarsOrOptions, varsOrOptions, options) {
   return dcInstance.executeQuery('ChannelAccessToken', inputVars, inputOpts);
 }
 exports.channelAccessToken = channelAccessToken;
+
+function createGupshupChannel(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CreateGupshupChannel', inputVars, inputOpts);
+}
+exports.createGupshupChannel = createGupshupChannel;
+
+function updateGupshupChannel(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('UpdateGupshupChannel', inputVars, inputOpts);
+}
+exports.updateGupshupChannel = updateGupshupChannel;
+
+function channelWebhookKey(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('ChannelWebhookKey', inputVars, inputOpts);
+}
+exports.channelWebhookKey = channelWebhookKey;
 
 function setChannelConnectionEnabled(dcOrVarsOrOptions, varsOrOptions, options) {
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);

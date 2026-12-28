@@ -22,6 +22,8 @@ export const captureFormSchema = z.strictObject({
   projectId: z.uuid().nullable().optional(),
   fields: z.array(captureFieldSchema).min(3).max(captureFieldKeys.length),
   consentText: z.string().trim().min(1).max(1000),
+  // The optional marketing checkbox (docs/LEAD_CAPTURE.md#marketing-consent): its wording, or null when the form does not ask.
+  marketingText: z.string().trim().min(8, "Write what visitors agree to when they tick the marketing box.").max(300).nullable().optional(),
   privacyPolicyUrl: z.url().max(2048).refine((value) => new URL(value).protocol === "https:", "Use an HTTPS privacy policy URL."),
   successMessage: z.string().trim().min(1).max(240),
 }).superRefine((form, context) => {
@@ -32,6 +34,7 @@ export const captureFormSchema = z.strictObject({
   if (!form.fields.some((field) => ["EMAIL", "PHONE"].includes(field.key) && field.enabled)) {
     context.addIssue({ code: "custom", path: ["fields"], message: "Enable at least one contact method: email or phone." });
   }
+  if (form.marketingText && !form.fields.some((field) => field.key === "EMAIL" && field.enabled)) context.addIssue({ code: "custom", path: ["marketingText"], message: "The marketing box is for emails: show the email address field, or turn the box off." });
   if (form.fields.some((field) => field.required && !field.enabled)) context.addIssue({ code: "custom", path: ["fields"], message: "Disabled fields cannot be required." });
   if (form.status === "ACTIVE" && form.consentText.length < 8) context.addIssue({ code: "custom", path: ["consentText"], message: "Add a clear consent notice before publishing." });
 });
@@ -55,6 +58,8 @@ export const defaultCaptureFields: CaptureFormInput["fields"] = [
 const baseSubmissionSchema = z.strictObject({
   fields: z.record(z.string(), z.unknown()),
   consent: z.literal(true),
+  // The marketing wording the visitor saw next to the box they ticked; absent when they did not tick it.
+  marketingText: z.string().max(300).optional(),
   honeypot: z.string().max(200).default(""),
   elapsedMs: z.number().int().min(0).max(3_600_000),
   attribution: z.strictObject({
@@ -85,6 +90,14 @@ const configuredValueSchemas: Record<CaptureFieldKey, z.ZodType> = {
   BUDGET_MAX: z.coerce.number().finite().min(0).max(1_000_000_000_000),
   BEDROOM_PREFERENCE: z.string().trim().max(40),
 };
+
+/**
+ * The marketing wording to record for a submission, or null. A tick counts only for the wording the form still asks with
+ * (someone who saw other wording did not agree to this one) and only with an email address. It never blocks an enquiry.
+ */
+export function agreedMarketingText(formText: string | null | undefined, submission: { marketingText?: string | null; email: string | null }) {
+  return formText && submission.email && submission.marketingText === formText ? formText : null;
+}
 
 export function parsePublicSubmission(configuredFields: unknown, input: unknown) {
   const config = z.array(captureFieldSchema).safeParse(configuredFields);
@@ -136,6 +149,7 @@ export function parsePublicSubmission(configuredFields: unknown, input: unknown)
     budgetMin: typeof fields.BUDGET_MIN === "number" ? fields.BUDGET_MIN : null,
     budgetMax: typeof fields.BUDGET_MAX === "number" ? fields.BUDGET_MAX : null,
     bedroomPreference: (fields.BEDROOM_PREFERENCE as string | undefined) || null,
+    marketingText: base.data.marketingText ?? null,
     attribution: {
       landingPageUrl,
       utmSource: safeUtm(attribution.utmSource),

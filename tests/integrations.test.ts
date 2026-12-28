@@ -232,15 +232,24 @@ describe("API input", () => {
 describe("The Integrations screen", () => {
   const none: OverviewRows = { channels: [], metaPages: [], metaAdAccounts: [], adPlatformAccounts: [], callProviders: [], portals: [], webhooks: [], keys: [] };
   const find = (rows: Partial<OverviewRows>, id: string) => integrationApps({ ...none, ...rows }).find(app => app.id === id)!;
-  it("a planned app cannot be opened, and nothing is connected without a record", () => {
-    for (const id of ["mailchimp", "gupshup"]) { assert.equal(find({}, id).state, "PLANNED"); assert.equal(find({}, id).href, null); }
+  it("nothing is connected without a record, and the two WhatsApp providers are told apart", () => {
+    assert.deepEqual([find({}, "gupshup").state, find({}, "gupshup").href], ["NOT_CONNECTED", "/inbox/settings"]);
+    assert.match(find({}, "gupshup").note!, /Not tested with a live Gupshup account/);
+    const one = { channels: [{ provider: "GUPSHUP", connectionStatus: "VERIFIED" }] };
+    assert.deepEqual([find(one, "gupshup").state, find(one, "gupshup").summary, find(one, "whatsapp").state], ["CONNECTED", "1 number", "NOT_CONNECTED"]);
     assert.ok(!integrationApps(none).some(app => app.state === "CONNECTED"), "nothing is shown as connected without a record");
   });
   it("shows what the records say: saved but unverified details are not a connection, and one problem needs attention", () => {
     assert.equal(find({ channels: [{ provider: "WHATSAPP_CLOUD", connectionStatus: "CONFIGURED" }] }, "whatsapp").state, "NOT_CONNECTED");
-    const mail = find({ channels: [{ provider: "GMAIL", connectionStatus: "VERIFIED", lastEventAt: "2026-12-01T00:00:00Z" }, { provider: "MICROSOFT_365", connectionStatus: "ERROR", lastEventAt: "2026-12-02T00:00:00Z" }] }, "email");
-    assert.deepEqual([mail.state, mail.summary, mail.lastActivityAt], ["ATTENTION", "2 mailboxes", "2026-12-02T00:00:00Z"]);
+    const channels = [{ provider: "GMAIL", connectionStatus: "VERIFIED", lastEventAt: "2026-12-01T00:00:00Z" }, { provider: "MICROSOFT_365", connectionStatus: "ERROR", lastEventAt: "2026-12-02T00:00:00Z" }, { provider: "MICROSOFT_365", connectionStatus: "VERIFIED", lastEventAt: null }];
+    const gmail = find({ channels }, "gmail"), microsoft = find({ channels }, "microsoft-365");
+    assert.deepEqual([gmail.state, gmail.summary, gmail.lastActivityAt], ["CONNECTED", "1 mailbox", "2026-12-01T00:00:00Z"]);
+    assert.deepEqual([microsoft.state, microsoft.summary, microsoft.lastActivityAt], ["ATTENTION", "2 mailboxes", "2026-12-02T00:00:00Z"], "one app's problem is not shown on the other");
     assert.equal(find({ metaPages: [{ status: "ACTIVE" }] }, "meta-lead-ads").summary, "1 Page");
+  });
+  it("keeps Meta's and Google's ad accounts apart", () => {
+    const rows = { metaAdAccounts: [{ status: "NEEDS_RECONNECT" }], adPlatformAccounts: [{ platform: "GOOGLE", status: "CONNECTED" }, { platform: "TIKTOK", status: "NEEDS_RECONNECT" }] };
+    assert.deepEqual([find(rows, "meta-ads").state, find(rows, "google-ads").state, find(rows, "google-ads").summary], ["ATTENTION", "CONNECTED", "1 ad account"]);
   });
   it("counts only Zapier's own addresses as Zapier", () => {
     assert.ok(isZapierUrl("https://hooks.zapier.com/x"));
