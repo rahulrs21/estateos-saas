@@ -2,7 +2,7 @@
 
 Connecting outside apps to EstateOS: Zapier, then Mailchimp and Gupshup WhatsApp. AI assistants through MCP are described here but parked.
 
-**Status:** 8A, 8B and 8C are built, tested locally and live on staging (`d1faebb`, 2026-12-26). The main Zapier steps passed with a live Zapier account on staging the same day; [8C](#8c-zapier) lists what is and is not tested live. 8D (marketing consent, also on website forms, and Mailchimp) is live on staging (`7fe71d7`, 2026-12-28). Mailchimp cannot be connected until the EstateOS app is registered there, and it is **not tested with a live Mailchimp account**. 8E (Gupshup WhatsApp) is built and **not on staging yet, nor tested with a live Gupshup account**. How it works: [PUBLIC_API.md](PUBLIC_API.md) and the [Zapier app](../integrations/zapier/README.md).
+**Status:** 8A, 8B and 8C are built, tested locally and live on staging (`d1faebb`, 2026-12-26). The main Zapier steps passed with a live Zapier account on staging the same day; [8C](#8c-zapier) lists what is and is not tested live. 8D (marketing consent, also on website forms, and Mailchimp) is live on staging (`7fe71d7`, 2026-12-28). Mailchimp cannot be connected until the EstateOS app is registered there, and it is **not tested with a live Mailchimp account**. 8E (Gupshup WhatsApp) is on staging (`9edbdf9`, 2026-12-28) and **not tested with a live Gupshup account**. How it works: [PUBLIC_API.md](PUBLIC_API.md) and the [Zapier app](../integrations/zapier/README.md).
 
 Plan written 2026-12-26. Provider facts were read from official documentation on that date ([sources](#sources)). Anything the documentation did not state is marked **to confirm**.
 
