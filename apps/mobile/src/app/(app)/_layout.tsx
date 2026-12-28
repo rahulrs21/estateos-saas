@@ -120,6 +120,9 @@ function Workspace() {
             {/* Reports and campaigns (Phase 5), view only. */}
             <Stack.Screen name="reports" options={{ ...pushOptions(colors), title: "Reports", headerShown: false }} />
             <Stack.Screen name="marketing" options={{ ...pushOptions(colors), title: "Marketing", headerShown: false }} />
+            {/* AI Content: the drafts and one draft draw their own green header; writing and editing are sheets. */}
+            <Stack.Screen name="ai-content" options={{ ...pushOptions(colors), title: "AI Content", headerShown: false }} />
+            <Stack.Screen name="ai-draft/[draftId]" options={{ ...pushOptions(colors), title: "Draft", headerShown: false }} />
             <Stack.Screen name="team" options={{ ...pushOptions(colors), title: "Team", headerShown: false }} />
             <Stack.Screen name="campaign" options={{ ...pushOptions(colors), title: "Campaign", headerShown: false }} />
             <Stack.Screen name="meeting/[meetingId]" options={{ ...pushOptions(colors), title: "Meeting", headerShown: false }} />
@@ -201,6 +204,10 @@ function Workspace() {
             <Stack.Screen name="video-call-notes" options={richSheetOptions(colors, "Notes")} />
             <Stack.Screen name="approval-reject" options={richSheetOptions(colors, "Reject Request")} />
             <Stack.Screen name="team-invite" options={richSheetOptions(colors, "Invite")} />
+            <Stack.Screen name="ai-content-new" options={richSheetOptions(colors, "Write with AI")} />
+            <Stack.Screen name="ai-draft-edit" options={richSheetOptions(colors, "Edit Draft")} />
+            <Stack.Screen name="ai-draft-rewrite" options={richSheetOptions(colors, "New Version")} />
+            <Stack.Screen name="ai-draft-version" options={richSheetOptions(colors, "Version")} />
             <Stack.Screen name="meeting-held" options={richSheetOptions(colors, "Mark as Held")} />
           </Stack>
           </VideoCallProvider>

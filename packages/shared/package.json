@@ -9,6 +9,7 @@
     "./meetings": "./src/meetings.ts",
     "./inbox": "./src/inbox.ts",
     "./ai": "./src/ai.ts",
+    "./content": "./src/content.ts",
     "./notifications": "./src/notifications.ts",
     "./tokens": "./src/tokens.ts",
     "./mobile": "./src/mobile.ts",

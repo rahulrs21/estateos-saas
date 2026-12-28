@@ -295,6 +295,16 @@ The design asks for no unnecessary animation. Press feedback: rows highlight wit
 - **Other builds:** `-e APP_ID=com.estateos.app.staging -e SCHEME=estateos-staging` (no Metro step for non-development builds).
 - **How they find things:** visible text and accessibility labels, stable IDs where text repeats (`field-<label>` on every text field, `lead-row`, `conversation-row`), and links (`estateos-dev://leads`) to switch tabs, since tab names also appear on Home.
 
+### AI Content
+
+The web's Content Studio on the phone (Account, Shortcuts; also More on a lead or property, and Write with AI on a project). It uses the web's own endpoints under `/api/ai/content` ([AI_CONTENT_STUDIO.md](AI_CONTENT_STUDIO.md)), so there is no server or database change. The server decides who may see, edit or approve a draft, which records can be used, and the AI allowance.
+
+- **Shared code:** `@estateos/shared/content` exports the web's catalog (types, purposes, fields, record rules) and `src/modules/mobile/ai-content.ts` (answers, requests, reading and editing a draft). `tests/mobile-ai-content.test.ts` checks the phone's requests, length limits and status changes against the server's own schemas and rules.
+- **Writing** (`useWriteContent`) reads the generation stream like Ask AI. Nothing is written before the member taps Write Draft or Rewrite Draft. Stop, or leaving the screen, ends the request and nothing is saved. The screen stays on while Claude writes.
+- **Editing** sends the whole draft with the revision it was based on; the server refuses an older one and runs its checks again. Lists are edited as one item per line.
+- **Sharing** opens the phone's share sheet with one text or the whole draft. EstateOS sends nothing itself.
+- **On the web only:** brand settings and company templates (templates can be chosen on the phone), and a listing's own page.
+
 ## Firebase setup for device builds
 
 Each variant signs in against its own Firebase project, and the app needs that project's config files. Do this once per variant in the Firebase console (Project settings, then Your apps, then Add app):

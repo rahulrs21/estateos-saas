@@ -155,15 +155,20 @@ describe("Lead detail screen", () => {
     expect(screen.getByText("Lead created 17 Nov 2026 · Added by hand")).toBeOnTheScreen();
   });
 
-  it("moves the lead one stage on, and marks it lost from More", async () => {
+  it("moves the lead one stage on, and writes with AI or marks it lost from More", async () => {
     const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
     await render(<Screen />);
     await fireEvent.press(screen.getByRole("button", { name: "Move to Negotiation" }));
     expect(mockMove.mock.calls[0]?.[0].option.name).toBe("Negotiation");
     await fireEvent.press(screen.getByRole("button", { name: "More actions" }));
-    expect(sheet.mock.calls[0]?.[0]).toMatchObject({ options: ["Mark as Lost", "Cancel"], destructiveButtonIndex: [0] });
+    expect(sheet.mock.calls[0]?.[0]).toMatchObject({ options: ["Write WhatsApp Message with AI", "Write Email with AI", "Mark as Lost", "Cancel"], destructiveButtonIndex: [2] });
     expect(mockMove).toHaveBeenCalledTimes(1);
     sheet.mock.calls[0]?.[1](0);
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/ai-content-new", params: expect.objectContaining({ type: "WHATSAPP_MESSAGE", purpose: "ENQUIRY_FOLLOW_UP", kind: "lead" }) });
+    sheet.mock.calls[0]?.[1](1);
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/ai-content-new", params: expect.objectContaining({ type: "EMAIL", purpose: "FOLLOW_UP", kind: "lead" }) });
+    expect(mockMove).toHaveBeenCalledTimes(1);
+    sheet.mock.calls[0]?.[1](2);
     expect(mockMove.mock.calls[1]?.[0].option.status).toBe("LOST");
   });
 

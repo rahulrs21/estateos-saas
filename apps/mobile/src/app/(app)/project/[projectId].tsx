@@ -4,12 +4,14 @@ import { Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-nat
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useProject } from "@/api/projects";
+import { TintedButton } from "@/components/ui/buttons";
 import { HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
 import { LoadProblem } from "@/components/ui/load-problem";
 import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { Text } from "@/components/ui/text";
 import { DetailSkeleton } from "@/components/ui/skeleton";
+import { writeAbout } from "@/features/ai-content/open";
 import { useActiveCompany } from "@/features/company/active-company";
 import { askAbout } from "@/features/copilot/ask-subject";
 import { statusOf } from "@/features/inventory/inventory-model";
@@ -86,6 +88,8 @@ export default function ProjectScreen() {
               <Text variant="body">{project.description}</Text>
             </RichCard>
           ) : null}
+
+          <TintedButton title="Write with AI" size="inline" accessibilityHint="Opens a form for marketing copy about this project" onPress={() => writeAbout("PROJECT_MARKETING", "PROJECT_OVERVIEW", "project", project.id)} />
 
           <RichCard title="Location" symbol="map">
             <ContactLine

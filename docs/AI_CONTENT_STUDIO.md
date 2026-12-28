@@ -2,7 +2,7 @@
 
 The Content Studio at `/ai-content` drafts UAE real estate marketing and sales content from the company's own CRM records using Anthropic Claude. Every draft is saved for the member to edit. Nothing is sent, published or changed in the CRM.
 
-Related: [templates and branding](AI_TEMPLATES.md), [security and fact checking](AI_CONTENT_SECURITY.md), [Copilot](AI_COPILOT.md) (Phase 6A, shares the Anthropic integration and allowances).
+The mobile app has the same studio through the same endpoints: [Mobile app, AI Content](MOBILE_APP.md#ai-content). Related: [templates and branding](AI_TEMPLATES.md), [security and fact checking](AI_CONTENT_SECURITY.md), [Copilot](AI_COPILOT.md) (Phase 6A, shares the Anthropic integration and allowances).
 
 ## Where it lives
 

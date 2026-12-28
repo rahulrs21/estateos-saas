@@ -13,6 +13,7 @@ import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offli
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { DetailSkeleton } from "@/components/ui/skeleton";
+import { writeAbout } from "@/features/ai-content/open";
 import { useActiveCompany } from "@/features/company/active-company";
 import { askAbout } from "@/features/copilot/ask-subject";
 import { AddPhotosButton } from "@/features/inventory/add-photos";
@@ -70,6 +71,7 @@ export default function PropertyDetailScreen() {
               actions: [
                 { label: "Share", onPress: share },
                 { label: "Book Viewing", onPress: book },
+                { label: "Write with AI", onPress: () => writeAbout("PROPERTY_DESCRIPTION", "LISTING_DESCRIPTION", "property", property.id) },
               ],
             })}
           />

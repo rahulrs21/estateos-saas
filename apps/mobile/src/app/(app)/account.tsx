@@ -120,6 +120,7 @@ export default function AccountScreen() {
             <CardRow symbol="building" title="Projects and developers" onPress={() => router.push("/projects")} />
             <CardRow symbol="calendar" title="Tasks and agenda" value={tasks == null ? null : tasks ? `${tasks} open` : "None open"} onPress={() => router.push("/agenda")} />
             {decides ? <CardRow symbol="shield" title="Approvals" value={approvals == null ? null : approvals ? `${approvals} waiting` : "None waiting"} onPress={() => router.push("/approvals")} /> : null}
+            <CardRow symbol="compose" title="AI Content" onPress={() => router.push("/ai-content")} />
             <CardRow symbol="chart" title="Reports" onPress={() => router.push("/reports")} />
             {seesCampaigns(company.role) ? <CardRow symbol="flag" title="Marketing" onPress={() => router.push("/marketing")} /> : null}
             {managesTeam(company.role) ? <CardRow symbol="people" title="Team" onPress={() => router.push("/team")} /> : null}

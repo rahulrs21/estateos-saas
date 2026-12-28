@@ -421,6 +421,11 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
 **Next:** the owner decisions marked **(check)** in STORE_LISTING.md; screenshots once the demo company exists.
 
 **Needs the owner:** the paid Apple and Google accounts, confirmed app IDs, the staging app in Firebase, a production Firebase project and API URL; then staging and production EAS builds, TestFlight and Play internal testing.
+- **AI Content (2026-12-28), at the owner's request:** the web's Content Studio on the phone, through its own endpoints, so no staging release is needed for it. How it works: [MOBILE_APP.md](../MOBILE_APP.md#ai-content).
+  - **Screens:** the drafts (`ai-content.tsx`), Write with AI (`ai-content-new.tsx`), a draft (`ai-draft/[draftId].tsx`), and sheets to edit it, write a new version, and read or use an earlier one. Entry points: Account, Shortcuts; More on a lead and a property; a button on a project.
+  - **Who sees it:** the server decides. Managers get WhatsApp and email drafts from their leads only. Owners and administrators can see the whole company's drafts and approve them.
+  - **Checked on the Galaxy A73 (2026-12-28), dark with Liquid Glass, local Demo Realty, as the owner:** a real listing description by Claude in English and Arabic, an edit, a rewrite, using version 1 again, approving, the share sheet, deleting, and the form opened from a lead. The test draft was deleted. Fixed there: long titles were cut off, version names too, and check notes that quote Arabic were turned right to left.
+  - **Not checked on the phone:** the other content types, Write an Alternative, Stop, the form from a property and a project, light mode, large text, no internet, as an agent or manager, and an iPhone.
 
 ## Owner actions pending
 

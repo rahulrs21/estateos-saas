@@ -19,6 +19,7 @@ import { LoadProblem } from "@/components/ui/load-problem";
 import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { writeAbout } from "@/features/ai-content/open";
 import { CallsCard } from "@/features/calls/calls-card";
 import { placeCall } from "@/features/calls/place-call";
 import { useActiveCompany } from "@/features/company/active-company";
@@ -97,8 +98,15 @@ export default function LeadDetailScreen() {
   };
   // "More": Mark as Lost, chosen from the sheet, is the confirmation (as in iOS).
   const lost = choice && pipeline?.lost ? { choice, option: pipeline.lost } : null;
-  const more = lead && lost
-    ? () => show({ title: lead.name, actions: [{ label: "Mark as Lost", destructive: true, onPress: () => move.mutate(lost) }] })
+  const more = lead && editable
+    ? () => show({
+      title: lead.name,
+      actions: [
+        { label: "Write WhatsApp Message with AI", onPress: () => writeAbout("WHATSAPP_MESSAGE", "ENQUIRY_FOLLOW_UP", "lead", leadId) },
+        { label: "Write Email with AI", onPress: () => writeAbout("EMAIL", "FOLLOW_UP", "lead", leadId) },
+        ...(lost ? [{ label: "Mark as Lost", destructive: true, onPress: () => move.mutate(lost) }] : []),
+      ],
+    })
     : null;
 
   const body = () => {

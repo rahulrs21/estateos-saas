@@ -206,7 +206,7 @@ export function isContentType(value: unknown): value is ContentType {
 }
 
 export function purposeFor(type: ContentType, purpose: string): PurposeDefinition | null {
-  return Object.hasOwn(CONTENT_CATALOG[type].purposes, purpose) ? CONTENT_CATALOG[type].purposes[purpose] : null;
+  return Object.hasOwn(CONTENT_CATALOG[type].purposes, purpose) ? CONTENT_CATALOG[type].purposes[purpose] ?? null : null;
 }
 
 export interface SourceSelection { propertyId?: string; listingId?: string; projectId?: string; leadId?: string; listingIds?: string[] }

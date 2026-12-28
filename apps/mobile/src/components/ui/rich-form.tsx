@@ -57,10 +57,12 @@ type InputProps = Omit<ComponentProps<typeof TextInput>, "style" | "placeholderT
  * A labelled grey box to type in; red outline when the server's rules refuse it, with `error` (the
  * rule in words) under it. `leading` sits before the text ("+971 ⌄").
  */
-export function FieldBox({ label, invalid = false, error, leading, password = false, ref, ...props }: InputProps & {
+export function FieldBox({ label, invalid = false, error, leading, password = false, wraps = false, ref, ...props }: InputProps & {
   label: string; invalid?: boolean; error?: string | null; leading?: ReactNode;
   /** A password: hidden, with a button to show it. */
   password?: boolean;
+  /** One line of text that can be long (a title): it wraps so all of it shows, and takes no line breaks. */
+  wraps?: boolean;
   /** To move the cursor here from the field before ("Next" on the keyboard). */
   ref?: Ref<ComponentRef<typeof TextInput>>;
 }) {
@@ -69,7 +71,7 @@ export function FieldBox({ label, invalid = false, error, leading, password = fa
   const [focused, setFocused] = useState(false);
   const glass = useGlass();
   // Liquid Glass's Input: a button that empties the field while it is being filled in.
-  const clearable = glass && focused && Boolean(props.value) && !password && !props.multiline && props.editable !== false;
+  const clearable = glass && focused && Boolean(props.value) && !password && !props.multiline && !wraps && props.editable !== false;
   return (
     <View style={styles.field}>
       <Text variant="footnote" weight="600" color="secondaryLabel" importantForAccessibility="no" accessibilityElementsHidden>{label}</Text>
@@ -78,6 +80,7 @@ export function FieldBox({ label, invalid = false, error, leading, password = fa
         <TextInput
           maxFontSizeMultiplier={MAX_TEXT_SCALE}
           {...props}
+          {...(wraps ? { multiline: true, submitBehavior: "blurAndSubmit" as const, onChangeText: (text: string) => props.onChangeText?.(text.replace(/\s*[\r\n]+\s*/g, " ")) } : null)}
           ref={ref}
           onFocus={event => { setFocused(true); props.onFocus?.(event); }}
           onBlur={event => { setFocused(false); props.onBlur?.(event); }}
