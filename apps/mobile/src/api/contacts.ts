@@ -3,19 +3,24 @@ import {
   mobileContactDetailSchema,
   mobileContactListSchema,
   mobileLeadListSchema,
+  savedContactSchema,
+  type ContactFormRequest,
   type MobileContact,
   type MobileContactList,
   type MobileLeadSummary,
 } from "@estateos/shared/mobile";
-import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { canonicalUuid } from "@estateos/shared/leads";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useIdentity, useSession } from "@/auth/session";
 
-import { inCompany, isLeadId, leadListPath, NO_LEAD_FILTERS, queryString } from "./leads";
+import { SAVES } from "@/lib/haptics";
+
+import { inCompany, isLeadId, leadKeys, leadListPath, NO_LEAD_FILTERS, queryString } from "./leads";
 
 /*
- * Contacts in the active company, read-only (GET /api/mobile/contacts...). Who sees which contact is
- * decided on the server by the web's rules. Keys start with the company ID, so switching company
+ * Contacts in the active company (GET /api/mobile/contacts...), added and edited through the web's
+ * own endpoints. Who sees and changes which contact is decided on the server by the web's rules. Keys start with the company ID, so switching company
  * drops them: [companyId, "contacts", ...].
  */
 
@@ -83,5 +88,28 @@ export function useContactLeads(companyId: string, contact: MobileContact | unde
       );
       return leadsOfContact(found.leads, contact!.id);
     },
+  });
+}
+
+export interface SavedContact { contactId: string | null; notice: string | null }
+
+/** Adds a contact, or changes one. A changed contact also changes the customer details of its leads. */
+export function useSaveContact(companyId: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: SAVES,
+    mutationFn: async (request: Extract<ContactFormRequest, { ok: true }>): Promise<SavedContact> => {
+      const saved = await api.request(request.path, { method: request.method, body: request.body, schema: savedContactSchema, organizationId: companyId });
+      const notices = [
+        saved.possibleDuplicates?.length ? "Another contact has the same email or phone; review both records." : null,
+        ...(saved.warnings ?? []),
+      ].filter(Boolean);
+      return { contactId: saved.contact ? canonicalUuid(saved.contact.id) : null, notice: notices.join(" ") || null };
+    },
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: contactKeys.all(companyId) }),
+      queryClient.invalidateQueries({ queryKey: leadKeys.all(companyId) }),
+    ]),
   });
 }

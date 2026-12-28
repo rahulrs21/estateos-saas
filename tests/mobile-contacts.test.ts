@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ContactRecord, ContactsPageData } from "../src/modules/contacts/types";
-import { contactLeadSearch, mobileContactDetailSchema, mobileContactListSchema, toMobileContactDetail, toMobileContactList } from "../src/modules/mobile/contacts";
+import { canEditContacts, contactFormRequest, contactLeadSearch, initialContactValues, mobileContactDetailSchema, mobileContactListSchema, toMobileContactDetail, toMobileContactList } from "../src/modules/mobile/contacts";
 
 const company = "11111111-1111-4111-8111-111111111111";
 const contact: ContactRecord = {
@@ -35,4 +35,25 @@ test("a contact's leads are looked up by its most specific detail: email, then p
   assert.equal(contactLeadSearch({ email: "omar@example.test", phone: "+971500000000", name: "Omar" }), "omar@example.test");
   assert.equal(contactLeadSearch({ email: null, phone: "+971500000000", name: "Omar" }), "+971500000000");
   assert.equal(contactLeadSearch({ email: null, phone: null, name: "Omar" }), "Omar");
+});
+
+test("only owners and administrators may add or edit contacts", () => {
+  assert.deepEqual((["OWNER", "ADMIN", "MANAGER", "AGENT"] as const).filter(canEditContacts), ["OWNER", "ADMIN"]);
+});
+
+test("the contact form sends the web's fields: new ones to POST, changes to PATCH without the id in the body", () => {
+  const values = { ...initialContactValues(null), fullName: " Omar Haddad ", email: "Omar@Example.TEST", phone: " " };
+  const body = { fullName: "Omar Haddad", email: "Omar@example.test", phone: null, alternatePhone: null, nationality: null, preferredLanguage: "en", notes: null };
+  assert.deepEqual(contactFormRequest(values, null), { ok: true, method: "POST", path: "/api/contacts", body });
+  const { contact: opened } = toMobileContactDetail({ organization: page.organization, role: "OWNER", contact });
+  assert.deepEqual(contactFormRequest(initialContactValues(opened), contact.id), {
+    ok: true, method: "PATCH", path: `/api/contacts/${contact.id}`,
+    body: { fullName: "Omar Haddad", email: "omar@example.test", phone: "+971500000000", alternatePhone: null, nationality: "Jordan", preferredLanguage: "ar", notes: "Prefers WhatsApp" },
+  });
+});
+
+test("the contact form names each field it refuses", () => {
+  const refused = contactFormRequest({ ...initialContactValues(null), fullName: "O", email: "nope", phone: "abc", language: "?" }, null);
+  assert.ok(!refused.ok);
+  assert.deepEqual(Object.keys(refused.fieldErrors).sort(), ["email", "fullName", "language", "phone"]);
 });

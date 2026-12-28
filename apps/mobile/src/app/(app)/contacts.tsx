@@ -1,5 +1,5 @@
 import { FlashList } from "@shopify/flash-list";
-import type { MobileContact } from "@estateos/shared/mobile";
+import { canEditContacts, type MobileContact } from "@estateos/shared/mobile";
 import { router } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, RefreshControl, StyleSheet, View } from "react-native";
@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError } from "@/api/client";
 import { useContacts } from "@/api/contacts";
 import { GroupedSection } from "@/components/ui/grouped-section";
-import { HeroHeader, HeroSearch } from "@/components/ui/hero-header";
+import { HeroButton, HeroHeader, HeroSearch } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
 import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { Text } from "@/components/ui/text";
@@ -23,12 +23,13 @@ import { radius, space } from "@/theme/tokens";
 /**
  * Contacts, as on the web's Contacts page: the people behind leads, searchable by name, email or
  * phone. Owners and admins see every contact; other members see the contacts of their own leads
- * (the server decides). Read-only: adding and editing contacts stays on the web.
+ * (the server decides). Owners and administrators add contacts with the plus.
  */
 export default function ContactsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { company } = useActiveCompany();
+  const canAdd = canEditContacts(company.role);
   const [searchText, setSearchText] = useState("");
   const search = useDebounced(searchText.trim());
   const [refreshing, setRefreshing] = useState(false);
@@ -50,7 +51,12 @@ export default function ContactsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.groupedBackground }]}>
-      <HeroHeader title="Contacts" subtitle={total != null ? countOf(total, "contact") : " "} onBack={() => router.back()}>
+      <HeroHeader
+        title="Contacts"
+        subtitle={total != null ? countOf(total, "contact") : " "}
+        onBack={() => router.back()}
+        actions={canAdd ? <HeroButton symbol="plus" label="New contact" onPress={() => router.push("/contact-form")} /> : null}
+      >
         <HeroSearch value={searchText} onChangeText={setSearchText} placeholder="Search name, phone or email" accessibilityLabel="Search contacts" />
       </HeroHeader>
       <View style={[styles.sheet, groundStyle(colors)]}>
@@ -79,7 +85,7 @@ export default function ContactsScreen() {
             <View style={styles.state}>
               <Text variant="title3" color="secondaryLabel">{search ? "No Results" : "No Contacts"}</Text>
               <Text variant="subhead" color="secondaryLabel" style={styles.center}>
-                {search ? "Try another name, phone number or email." : "Contacts appear here as leads come in, or when they are added on the EstateOS web app."}
+                {search ? "Try another name, phone number or email." : canAdd ? "Contacts appear here as leads come in, or when you add one with the plus." : "Contacts appear here as leads are assigned to you."}
               </Text>
             </View>
           )}

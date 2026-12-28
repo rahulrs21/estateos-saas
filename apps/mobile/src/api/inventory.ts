@@ -15,6 +15,7 @@ import { SAVES, savesWhen } from "@/lib/haptics";
 import type { Photo } from "@/lib/photos";
 
 import { ApiError } from "./client";
+import { refreshLeadProperties, saveBeforeViewing } from "./lead-properties";
 import { inCompany, isLeadId, queryString } from "./leads";
 
 /*
@@ -189,19 +190,19 @@ export interface ViewingRequest {
 
 /**
  * Books a viewing of a property with a lead through the web's own endpoint
- * (POST /api/leads/[leadId]/viewings); the server checks the member's access to both.
+ * (POST /api/leads/[leadId]/viewings); the server checks the member's access to both. It books
+ * only properties on the lead's shortlist, so the property is saved there first when it is not.
  */
 export function useBookViewing(companyId: string) {
   const { api } = useSession();
   const queryClient = useQueryClient();
   return useMutation({
     meta: SAVES,
-    mutationFn: ({ leadId, ...body }: ViewingRequest) =>
-      api.request(`/api/leads/${leadId}/viewings`, { method: "POST", body: { ...body, customerConfirmation: "PENDING" }, schema: z.unknown(), organizationId: companyId }),
-    onSuccess: (_data, { leadId }) => Promise.all([
-      queryClient.invalidateQueries({ queryKey: [companyId, "leads", "detail", leadId] }),
-      queryClient.invalidateQueries({ queryKey: [companyId, "leads", "insights", leadId] }),
-      queryClient.invalidateQueries({ queryKey: [companyId, "tasks"] }),
-    ]),
+    mutationFn: async ({ leadId, ...body }: ViewingRequest) => {
+      await saveBeforeViewing(api, companyId, leadId, body.propertyId);
+      return api.request(`/api/leads/${leadId}/viewings`, { method: "POST", body: { ...body, customerConfirmation: "PENDING" }, schema: z.unknown(), organizationId: companyId });
+    },
+    // Also after a refusal: the property may be on the shortlist by then.
+    onSettled: () => refreshLeadProperties(queryClient, companyId),
   });
 }

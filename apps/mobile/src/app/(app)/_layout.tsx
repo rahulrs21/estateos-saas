@@ -167,6 +167,10 @@ function Workspace() {
             />
             <Stack.Screen name="lead-form" options={richSheetOptions(colors, "Lead")} />
             <Stack.Screen name="lead-follow-up" options={richSheetOptions(colors, "Schedule Follow-up")} />
+            <Stack.Screen name="lead-shortlist-add" options={richSheetOptions(colors, "Add Property")} />
+            <Stack.Screen name="lead-shortlist-item" options={richSheetOptions(colors, "Interest and Feedback")} />
+            <Stack.Screen name="viewing-update" options={richSheetOptions(colors, "Viewing")} />
+            <Stack.Screen name="contact-form" options={richSheetOptions(colors, "Contact")} />
             <Stack.Screen name="lead-assign" options={richSheetOptions(colors, "Assign Lead")} />
             <Stack.Screen name="conversation-manage" options={richSheetOptions(colors, "Conversation")} />
             <Stack.Screen name="conversation-template" options={richSheetOptions(colors, "WhatsApp Template")} />

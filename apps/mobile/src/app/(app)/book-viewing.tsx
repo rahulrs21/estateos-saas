@@ -27,13 +27,14 @@ import { radius, space } from "@/theme/tokens";
 /**
  * Book Viewing from Property detail, in the rich look: pick the time and the lead, and the viewing is
  * booked through the web's own endpoint (POST /api/leads/[leadId]/viewings) with the member attending.
+ * From a lead's shortlist (`leadId`, `leadName`) the lead is already chosen.
  */
 export default function BookViewingSheet() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { company } = useActiveCompany();
-  const { propertyId = "", title = "" } = useLocalSearchParams<{ propertyId: string; title?: string }>();
+  const { propertyId = "", title = "", leadId: forLead, leadName } = useLocalSearchParams<{ propertyId: string; title?: string; leadId?: string; leadName?: string }>();
   const { show, sheet } = useActionSheet();
   const [searchText, setSearchText] = useState("");
   const search = useDebounced(searchText.trim());
@@ -41,12 +42,12 @@ export default function BookViewingSheet() {
   const book = useBookViewing(company.id);
   const [now] = useState(() => new Date());
   const [when, setWhen] = useState(() => defaultReminder(now));
-  const [leadId, setLeadId] = useState<string | null>(null);
+  const [leadId, setLeadId] = useState<string | null>(forLead ?? null);
   const [message, setMessage] = useState<string | null>(null);
 
   const page = leads.data?.pages[0];
   const rows = (page?.leads ?? []).filter(lead => !lead.archived).slice(0, 10);
-  const chosen = rows.find(lead => lead.id === leadId) ?? null;
+  const chosen = forLead ? leadName ?? null : rows.find(lead => lead.id === leadId)?.name ?? null;
 
   const submit = () => {
     if (!leadId || !page || book.isPending) return;
@@ -55,7 +56,7 @@ export default function BookViewingSheet() {
       { leadId, propertyId, scheduledAt: reminderIso(when.day, when.hour), assignedMembershipId: page.membershipId, notes: null },
       {
         onSuccess: () => {
-          toast(`Viewing booked${chosen ? ` with ${chosen.name}` : ""}`);
+          toast(`Viewing booked${chosen ? ` with ${chosen}` : ""}`);
           router.back();
         },
         onError: error => setMessage(error instanceof ApiError ? error.message : "The viewing could not be booked. Try again."),
@@ -84,7 +85,13 @@ export default function BookViewingSheet() {
             <WhenPicker title="Viewing" name="Viewing" now={now} value={when} onChange={setWhen} show={show} />
           </FormCard>
 
-          <FormCard symbol="person" title="Lead">
+          {forLead ? (
+            <FormCard symbol="person" title="Lead">
+              <Text variant="body">{leadName ?? "The lead you came from"}</Text>
+              {leads.isError ? <ListRow title="Try Again" subtitle="Your details did not load." subtitleVariant="footnote" titleColor="tint" accessory="none" onPress={() => { void leads.refetch(); }} /> : null}
+            </FormCard>
+          ) : (
+          <FormCard symbol="person" title="Lead" footer="The property is also saved to the lead's shortlist.">
             <FieldBox
               label="Search"
               accessibilityLabel="Search leads"
@@ -132,6 +139,7 @@ export default function BookViewingSheet() {
               <Text variant="subhead" color="secondaryLabel" style={styles.none}>{search ? "No matching leads" : "No leads yet"}</Text>
             )}
           </FormCard>
+          )}
         </ScrollView>
 
         <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>

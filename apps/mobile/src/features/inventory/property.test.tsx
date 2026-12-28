@@ -14,6 +14,7 @@ const propertyId = "22222222-2222-4222-8222-222222222222";
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockBook = jest.fn();
+let mockFrom: { leadId?: string; leadName?: string } = {};
 let mockLeads: { data?: PropertyLeads; isError: boolean; error: unknown; refetch: jest.Mock };
 let mockDetail: { data?: MobilePropertyDetail; isError: boolean; error: unknown; refetch: jest.Mock };
 
@@ -22,7 +23,7 @@ jest.mock("@/components/ui/toast", () => ({ useToast: () => jest.fn() }));
 jest.mock("expo-router", () => ({
   useFocusEffect: () => undefined,
   router: { push: (...args: unknown[]) => mockPush(...args), back: () => mockBack() },
-  useLocalSearchParams: () => ({ propertyId, title: "3-bed townhouse, Marisol Yas Gardens" }),
+  useLocalSearchParams: () => ({ propertyId, title: "3-bed townhouse, Marisol Yas Gardens", ...mockFrom }),
 }));
 jest.mock("expo-blur", () => ({ BlurView: () => null }));
 jest.mock("react-native-maps", () => {
@@ -126,6 +127,19 @@ describe("Book Viewing", () => {
     });
     await act(async () => { mockBook.mock.calls[0]?.[1].onSuccess(); });
     expect(mockBack).toHaveBeenCalled();
+  });
+});
+
+describe("Book Viewing from a lead's shortlist", () => {
+  it("has the lead chosen already", async () => {
+    jest.clearAllMocks();
+    mockFrom = { leadId: "55555555-5555-4555-8555-555555555555", leadName: "Omar Haddad" };
+    await render(<SafeAreaProvider initialMetrics={metrics}><BookViewingSheet /></SafeAreaProvider>);
+    mockFrom = {};
+    expect(screen.getByText("Omar Haddad")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Search leads")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Book Viewing" }));
+    expect(mockBook.mock.calls[0]?.[0]).toMatchObject({ leadId: "55555555-5555-4555-8555-555555555555", propertyId });
   });
 });
 

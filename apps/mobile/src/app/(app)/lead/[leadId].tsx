@@ -1,5 +1,5 @@
 import { canChangeLeadStage } from "@estateos/shared/leads";
-import { numberChoice } from "@estateos/shared/mobile";
+import { awaitsResult, leadPropertyTitle, numberChoice, viewingsForCard, type ShortlistItem } from "@estateos/shared/mobile";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import { Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -9,6 +9,7 @@ import { useCallHistory } from "@/api/calls";
 import { ApiError } from "@/api/client";
 import { useLeadConversation } from "@/api/inbox";
 import { isLeadId, useAddLeadNote, useAnalyzeLead, useLead, useLeadInsights, useLeadPreview, useMoveLeadStage, useViewingBrief } from "@/api/leads";
+import { useLeadProperties, useSaveInterest } from "@/api/lead-properties";
 import { useMeetings } from "@/api/meetings";
 import { useSubjectVideoCalls } from "@/api/video-calls";
 import { useActionSheet } from "@/components/ui/action-sheet";
@@ -27,6 +28,7 @@ import { isUrgent, pipelineView, requirementRows, stageChoiceFor } from "@/featu
 import {
   ActivityCard, BestMatchCard, ContactCard, LeadActions, LeadBottomBar, LeadHero, PipelineCard, RequirementsCard, SuggestionCard,
 } from "@/features/leads/lead-detail-rich";
+import { openViewing, ShortlistCard, ViewingsCard } from "@/features/leads/lead-properties-cards";
 import { useAvatarFlight } from "@/features/leads/lead-transition";
 import { MeetingsCard } from "@/features/meetings/meetings-card";
 import { VideoCallsCard } from "@/features/video/video-calls-card";
@@ -55,6 +57,7 @@ export default function LeadDetailScreen() {
   const toast = useToast();
   const conversationId = useLeadConversation(company.id, leadId).data ?? null;
   const move = useMoveLeadStage(company.id, leadId);
+  const saveInterest = useSaveInterest(company.id, leadId);
   const addNote = useAddLeadNote(company.id, leadId);
   const analyze = useAnalyzeLead(company.id, leadId);
   const brief = useViewingBrief(company.id, leadId);
@@ -72,10 +75,25 @@ export default function LeadDetailScreen() {
   const lead = data?.lead;
   const shown = lead ?? preview;
   const editable = Boolean(lead && !lead.archivedAt);
+  // The shortlist and viewings; the server has neither for an archived lead.
+  const properties = useLeadProperties(company.id, leadId, editable);
+  const removeFromShortlist = (item: ShortlistItem) => {
+    const from = properties.data;
+    if (!from || saveInterest.isPending) return;
+    ask(`Remove ${leadPropertyTitle(item.property)}?`, "It leaves this customer's shortlist. Its feedback and viewings are kept.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove", main: true, onPress: () => saveInterest.mutate({ propertyId: item.propertyId, status: "REMOVED", from }, {
+          onSuccess: () => toast("Removed from the shortlist"),
+          onError: error => toast(reason(error, "The property could not be removed. Try again."), "error"),
+        }),
+      },
+    ]);
+  };
 
   const refresh = async () => {
     setRefreshing(true);
-    try { await Promise.all([detail.refetch(), insights.refetch(), calls.refetch(), meetings.refetch(), videoCalls.refetch()]); } finally { setRefreshing(false); }
+    try { await Promise.all([detail.refetch(), insights.refetch(), calls.refetch(), meetings.refetch(), videoCalls.refetch(), ...(editable ? [properties.refetch()] : [])]); } finally { setRefreshing(false); }
   };
   // "More": Mark as Lost, chosen from the sheet, is the confirmation (as in iOS).
   const lost = choice && pipeline?.lost ? { choice, option: pipeline.lost } : null;
@@ -99,8 +117,9 @@ export default function LeadDetailScreen() {
       ? () => router.push({ pathname: "/chat/[conversationId]", params: { conversationId } })
       : open(whatsAppUrl(lead.phone));
     const viewingFollowUp = () => router.push({ pathname: "/lead-follow-up", params: { leadId, title: `Viewing with ${lead.name}` } });
-    // Each suggested action opens where the member does it; recording a viewing's outcome or
-    // qualification is on the web only, so those are not tappable.
+    const unrecorded = viewingsForCard(properties.data?.viewings ?? [], now).find(viewing => awaitsResult(viewing, now));
+    // Each suggested action opens where the member does it; recording qualification is on the web
+    // only, so that one is not tappable.
     const target: ActionTarget = type => {
       switch (type) {
         case "CALL": return call;
@@ -108,6 +127,7 @@ export default function LeadDetailScreen() {
         case "WHATSAPP_DRAFT": case "SHARE_PROPERTIES": case "CONFIRM_VIEWING": return message;
         case "SCHEDULE_FOLLOW_UP": return editable ? () => router.push({ pathname: "/lead-follow-up", params: { leadId } }) : null;
         case "SCHEDULE_VIEWING": return editable ? viewingFollowUp : null;
+        case "RECORD_VIEWING_OUTCOME": return unrecorded ? () => openViewing(leadId, unrecorded.id) : null;
         case "UPDATE_REQUIREMENTS": return editable ? () => router.push({ pathname: "/lead-form", params: { leadId } }) : null;
         default: return null;
       }
@@ -177,6 +197,13 @@ export default function LeadDetailScreen() {
         />
 
         {insights.data?.match ? <BestMatchCard match={insights.data.match} /> : null}
+
+        {editable ? (
+          <>
+            <ShortlistCard query={properties} leadId={leadId} leadName={lead.name} onRemove={removeFromShortlist} show={show} />
+            <ViewingsCard query={properties} leadId={leadId} now={now} />
+          </>
+        ) : null}
 
         <ActivityCard
           lead={lead}

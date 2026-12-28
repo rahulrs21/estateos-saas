@@ -252,6 +252,14 @@ Both are built from the web's own inventory reads (`src/modules/inventory/server
 - **Offline and large text:** areas already seen still draw. A part that does not load is said on the map and tried again every 8 seconds; a new search without internet says so instead of keeping the old pins. The app measures what floats over the map and tells the page (`setSpace`), so it stays clear of the pins at any text size.
 - **Screen readers** use Show List, which has the same results.
 
+### Shortlist, viewings and contact changes
+
+These use the web's endpoints directly (`src/modules/mobile/lead-properties.ts` and `contacts.ts` hold the shapes and build the requests with the web's schemas):
+
+- `GET` and `POST /api/leads/[leadId]/properties` read and change the shortlist. A change to an existing entry, also a removed one, sends the `updatedAt` it was based on, exactly as received; the server refuses an older one.
+- `PATCH /api/leads/[leadId]/viewings/[viewingId]` records a viewing's result. "Did not attend" is a completed viewing with the outcome `NO_SHOW`. Only a scheduled viewing can be changed.
+- `POST /api/contacts` and `PATCH /api/contacts/[contactId]` add and change contacts, for owners and administrators.
+
 ### Video calls
 
 The web's video calls, in the same rooms: [VIDEO_CALLS.md](VIDEO_CALLS.md#phone-app). Account → Shortcuts → Video Calls, and a card on each lead and contact. Joining needs a build with LiveKit's native library (any built after 2026-12-25).

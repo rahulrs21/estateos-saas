@@ -1,4 +1,4 @@
-import { numberChoice } from "@estateos/shared/mobile";
+import { canEditContacts, numberChoice } from "@estateos/shared/mobile";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -35,7 +35,8 @@ const open = (url: string | null) => (url ? () => { void Linking.openURL(url); }
 
 /**
  * One contact, as on the web's contact page, plus what a phone needs: call, WhatsApp and email in
- * one tap, the details, notes, and the contact's leads (the ones this member may see). Read-only.
+ * one tap, the details, notes, and the contact's leads (the ones this member may see). Owners and
+ * administrators can edit it.
  */
 export default function ContactScreen() {
   const colors = useColors();
@@ -86,7 +87,7 @@ export default function ContactScreen() {
         contentContainerStyle={styles.page}
         refreshControl={<RefreshControl refreshing={refreshing && detail.fetchStatus !== "paused"} onRefresh={refresh} tintColor="#FFFFFF" progressBackgroundColor={colors.surface} />}
       >
-        <LeadHero name={contact.name} stage={contact.nationality ?? "Contact"} urgent={false} score={null} onEdit={null} onAsk={() => askAbout("contact", contact.name)} />
+        <LeadHero name={contact.name} stage={contact.nationality ?? "Contact"} urgent={false} score={null} onEdit={canEditContacts(company.role) ? () => router.push({ pathname: "/contact-form", params: { contactId } }) : null} onAsk={() => askAbout("contact", contact.name)} />
         <View style={[styles.sheet, styles.sheetPadding, groundStyle(colors), { paddingBottom: 32 + insets.bottom }]}>
           <OfflineNote query={detail} />
           <LeadActions actions={[
@@ -137,7 +138,7 @@ export default function ContactScreen() {
             )}
           </RichCard>
 
-          <Text variant="footnote" color="secondaryLabel" style={styles.footnote}>Contacts are edited on the EstateOS web app.</Text>
+          {canEditContacts(company.role) ? null : <Text variant="footnote" color="secondaryLabel" style={styles.footnote}>Only owners and administrators can edit contacts.</Text>}
         </View>
       </ScrollView>
     </View>

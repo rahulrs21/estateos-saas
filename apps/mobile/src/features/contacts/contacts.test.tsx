@@ -1,9 +1,10 @@
 import type { MobileContact, MobileContactList, MobileLeadSummary } from "@estateos/shared/mobile";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Linking } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { leadsOfContact } from "@/api/contacts";
+import ContactFormScreen from "@/app/(app)/contact-form";
 import ContactScreen from "@/app/(app)/contact/[contactId]";
 import ContactsScreen from "@/app/(app)/contacts";
 
@@ -14,22 +15,29 @@ let mockSearches: string[] = [];
 let mockList: { data?: { pages: MobileContactList[] }; isPending: boolean; isError: boolean; error: unknown; refetch: jest.Mock; fetchStatus?: string; isPlaceholderData?: boolean; hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: jest.Mock };
 let mockContact: MobileContact | undefined;
 let mockLeads: MobileLeadSummary[] = [];
+let mockRole = "AGENT";
+let mockParams: { contactId?: string } = {};
+const mockSave = jest.fn();
+const mockToast = jest.fn();
 
 jest.mock("@/auth/session", () => ({}));
 jest.mock("expo-router", () => ({
   router: { push: (...args: unknown[]) => mockPush(...args), back: jest.fn() },
-  useLocalSearchParams: () => ({ contactId: "77777777-7777-4777-8777-777777777777" }),
+  Stack: { Screen: () => null },
+  useLocalSearchParams: () => mockParams,
   useFocusEffect: () => undefined,
 }));
-jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "AGENT" } }) }));
+jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: mockRole } }) }));
+jest.mock("@/lib/use-discard-guard", () => ({ useDiscardGuard: () => ({ guarding: false, leave: jest.fn() }) }));
 jest.mock("@/api/calls", () => ({ useCallHistory: () => ({ data: undefined, refetch: jest.fn() }) }));
 jest.mock("@/api/meetings", () => ({ useMeetings: () => ({ data: undefined, isError: false, refetch: jest.fn() }) }));
 jest.mock("@/api/video-calls", () => ({ useSubjectVideoCalls: () => ({ data: undefined, isError: false, refetch: jest.fn() }) }));
-jest.mock("@/components/ui/toast", () => ({ useToast: () => jest.fn() }));
+jest.mock("@/components/ui/toast", () => ({ useToast: () => mockToast }));
 jest.mock("@/api/contacts", () => ({
   ...jest.requireActual("@/api/contacts"),
   useContacts: (_companyId: string, search: string) => { mockSearches.push(search); return mockList; },
   useContact: () => ({ data: mockContact ? { companyId: "c1", role: "AGENT", contact: mockContact } : undefined, isError: false, refetch: jest.fn() }),
+  useSaveContact: () => ({ mutate: mockSave, isPending: false }),
   useContactLeads: () => ({ data: mockLeads, isPending: false, isError: false, refetch: jest.fn() }),
 }));
 jest.mock("@shopify/flash-list", () => ({ FlashList: jest.requireActual("react-native").FlatList }));
@@ -49,6 +57,10 @@ const page = (contacts: MobileContact[], total = contacts.length): MobileContact
 
 beforeEach(() => {
   mockPush.mockClear();
+  mockSave.mockClear();
+  mockToast.mockClear();
+  mockRole = "AGENT";
+  mockParams = { contactId };
   mockSearches = [];
   mockList = { data: { pages: [page([omar], 31)] }, isPending: false, isError: false, error: null, refetch: jest.fn(), hasNextPage: false, isFetchingNextPage: false, fetchNextPage: jest.fn() };
   mockContact = omar;
@@ -131,5 +143,46 @@ describe("Contact", () => {
   it("says when there are no leads this member can see", async () => {
     await renderContact();
     expect(screen.getByText("No leads you can see for this contact.")).toBeOnTheScreen();
+  });
+});
+
+describe("Adding and editing contacts", () => {
+  const show = (node: React.ReactNode) => render(<SafeAreaProvider initialMetrics={metrics}>{node}</SafeAreaProvider>);
+
+  it("is offered to owners and administrators only", async () => {
+    for (const [role, offered] of [["OWNER", 1], ["ADMIN", 1], ["MANAGER", 0], ["AGENT", 0]] as const) {
+      mockRole = role;
+      const list = await show(<ContactsScreen />);
+      expect(screen.queryAllByRole("button", { name: "New contact" })).toHaveLength(offered);
+      await list.unmount();
+      const detail = await show(<ContactScreen />);
+      expect(screen.queryAllByRole("button", { name: /^Edit/ })).toHaveLength(offered);
+      await detail.unmount();
+      const form = await show(<ContactFormScreen />);
+      expect(screen.queryAllByRole("button", { name: "Save Changes" })).toHaveLength(offered);
+      await form.unmount();
+    }
+  });
+
+  it("changes a contact with what it had already filled in", async () => {
+    mockRole = "OWNER";
+    await show(<ContactFormScreen />);
+    await fireEvent.changeText(screen.getByLabelText("Nationality"), "Lebanon");
+    await fireEvent.press(screen.getByRole("button", { name: "Save Changes" }));
+    expect(mockSave.mock.calls[0]?.[0]).toMatchObject({ method: "PATCH", path: `/api/contacts/${contactId}`, body: { fullName: "Omar Haddad", nationality: "Lebanon", preferredLanguage: "ar", notes: "Prefers WhatsApp after 6 PM" } });
+  });
+
+  it("checks a new contact before sending, then opens it and passes on what the server noticed", async () => {
+    mockRole = "ADMIN";
+    mockParams = {};
+    await show(<ContactFormScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Add Contact" }));
+    expect(screen.getByText("Enter at least two characters.")).toBeOnTheScreen();
+    expect(mockSave).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText("Full name *"), "Sara Khan");
+    await fireEvent.press(screen.getByRole("button", { name: "Add Contact" }));
+    await act(async () => { mockSave.mock.calls[0]?.[1].onSuccess({ contactId: "88888888-8888-4888-8888-888888888888", notice: "Review both records." }); });
+    expect(mockToast).toHaveBeenCalledWith("Contact added. Review both records.");
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/contact/[contactId]", params: { contactId: "88888888-8888-4888-8888-888888888888" } });
   });
 });

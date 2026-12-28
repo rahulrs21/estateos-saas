@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { uuidSchema } from "../organizations/server/validation";
+// Shared with the mobile app, so without the server's validation module.
+import { crmUuid as uuidSchema } from "./crm-validation";
 
 const notes = z.string().trim().max(4000).nullable().optional();
 const timestamp = z.iso.datetime({offset: true});

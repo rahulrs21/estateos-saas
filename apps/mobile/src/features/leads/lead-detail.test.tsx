@@ -1,4 +1,4 @@
-import type { MobileCallHistory, MobileLeadDetail, MobileLeadInsights } from "@estateos/shared/mobile";
+import { leadPropertiesSchema, type LeadProperties, type MobileCallHistory, MobileLeadDetail, MobileLeadInsights } from "@estateos/shared/mobile";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { ActionSheetIOS, Alert, Linking } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -19,6 +19,7 @@ let mockDetail: { data?: MobileLeadDetail; isError: boolean; error: unknown; ref
 let mockInsights: { data?: MobileLeadInsights; refetch: jest.Mock };
 let mockConversation: string | null = null;
 let mockCalls: MobileCallHistory | undefined;
+let mockProperties: LeadProperties | undefined;
 const mockToast = jest.fn();
 const mockCalendar = jest.fn();
 const mockContact = jest.fn();
@@ -36,6 +37,7 @@ jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => 
 jest.mock("@/api/inbox", () => ({ useLeadConversation: () => ({ data: mockConversation }), useFileSource: (path: string | null) => mockFile(path) }));
 jest.mock("@/api/inventory", () => ({ inventoryMediaPath: (id: string) => `/media/${id}`, useProperty: (...args: unknown[]) => mockProperty(...args) }));
 jest.mock("@/api/calls", () => ({ useCallHistory: () => ({ data: mockCalls, refetch: jest.fn() }) }));
+jest.mock("@/api/lead-properties", () => ({ useLeadProperties: () => ({ data: mockProperties, isError: false, refetch: jest.fn() }), useSaveInterest: () => ({ mutate: jest.fn(), isPending: false }) }));
 jest.mock("@/api/meetings", () => ({ useMeetings: () => ({ data: undefined, isError: false, refetch: jest.fn() }) }));
 jest.mock("@/api/video-calls", () => ({ useSubjectVideoCalls: () => ({ data: undefined, isError: false, refetch: jest.fn() }) }));
 jest.mock("@/components/ui/toast", () => ({ useToast: () => mockToast }));
@@ -237,7 +239,7 @@ describe("Lead detail screen", () => {
     expect(screen.getByText("The lead has changed since this was written.")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Book the second viewing, Asked for this week." }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/lead-follow-up", params: { leadId, title: "Viewing with Huda Al Kaabi" } });
-    // Recorded on the web only, so it is words here, not a button.
+    // No viewing waits for a result, so it is words here, not a button.
     expect(screen.queryByRole("button", { name: /^Record the outcome/ })).toBeNull();
     expect(screen.queryByText("When do you want to move?")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Show More" }));
@@ -245,6 +247,20 @@ describe("Lead detail screen", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Update the budget, It is two weeks old." }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/lead-form", params: { leadId } });
     expect(screen.getByRole("button", { name: "Update Summary" })).toBeOnTheScreen();
+  });
+
+  it("opens the viewing that has no result from the suggested action", async () => {
+    const viewingId = "66666666-6666-4666-8666-666666666666";
+    const property = { id: viewingId, propertyReference: "DEMO-P-001", propertyType: "VILLA", bedrooms: 4, inventoryStatus: "AVAILABLE" };
+    mockProperties = leadPropertiesSchema.parse({
+      organizationId: "c1", shortlist: [], viewingAssignees: [], matches: [],
+      viewings: [{ id: viewingId, propertyId: viewingId, scheduledAt: "2026-12-01T06:00:00Z", status: "SCHEDULED", customerConfirmation: "CONFIRMED", updatedAt: "2026-12-01T06:00:00Z", property }],
+    });
+    mockInsights = { data: { ...insights, analysis }, refetch: jest.fn() };
+    await render(<Screen />);
+    mockProperties = undefined;
+    await fireEvent.press(screen.getByRole("button", { name: /^Record the outcome/ }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/viewing-update", params: { leadId, viewingId } });
   });
 
   it("keeps a stored summary readable when AI is off, and hides the card when there is nothing to show", async () => {

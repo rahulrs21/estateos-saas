@@ -98,7 +98,7 @@ function ToastView({ toast, onDismiss }: { toast: ToastMessage; onDismiss: () =>
       style={[styles.host, { top: insets.top + 8 }]}
     >
       <GestureDetector gesture={swipe}>
-      <Animated.View style={dragged}>
+      <Animated.View style={[styles.fit, dragged]}>
       <Pressable
         accessibilityRole="alert"
         accessibilityLabel={toast.message}
@@ -130,6 +130,8 @@ export function useToast(): ShowToast {
 
 const styles = StyleSheet.create({
   host: { position: "absolute", left: 16, right: 16, alignItems: "center", zIndex: 1000, elevation: 1000 },
+  // Without it a long message is measured at its own maximum and runs off a phone's screen.
+  fit: { maxWidth: "100%" },
   toast: {
     flexDirection: "row",
     alignItems: "center",

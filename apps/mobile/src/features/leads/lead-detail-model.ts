@@ -67,7 +67,7 @@ export function requirementRows(lead: Lead) {
   ];
 }
 
-const LANGUAGES: Record<string, string> = {
+export const LANGUAGES: Record<string, string> = {
   en: "English", ar: "Arabic", hi: "Hindi", ur: "Urdu", ru: "Russian", fr: "French", de: "German", zh: "Chinese", es: "Spanish", fa: "Persian", tl: "Filipino", it: "Italian",
 };
 
