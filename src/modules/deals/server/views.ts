@@ -4,6 +4,8 @@ import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { requireActiveOrganizationRequest } from "@/modules/organizations/server/context";
 import { escapeLeadSearch } from "@/modules/leads/validation";
+import { calendarDate } from "@/modules/dashboard/dashboard-model";
+import { DEAL_DUES, dueWindow, type DealDue } from "../insights";
 import { DEAL_STATUSES, DEAL_TYPES, dealReference, isRefusal, LEAD_CLOSED, planCreate, propertyStatusLabel, type DealLostReason, type DealStatus, type DealType } from "../model";
 import type { DealCard, DealDetail, DealMember, DealPageData, DealsPageData, LeadDealsData, PropertyChoice } from "../types";
 import { dealIdSchema } from "../validation";
@@ -48,19 +50,22 @@ export async function getDealsPageData(params: Params = {}): Promise<DealsPageDa
   const view = single(params, "view") === "list" ? "list" : "board";
   const type = DEAL_TYPES.includes(single(params, "type") as DealType) ? single(params, "type") as DealType : "";
   const status = DEAL_STATUSES.includes(single(params, "status") as DealStatus) ? single(params, "status") as DealStatus : "";
-  const agent = administers ? dealIdSchema.safeParse(single(params, "agent")).data ?? "" : "";
+  const chosen = dealIdSchema.safeParse(single(params, "agent")).data ?? "";
+  // Everyone else can only narrow the list to the deals they are responsible for themselves (the dashboard links to that).
+  const agent = administers || (chosen && canonicalUuid(chosen) === canonicalUuid(context.membership.id)) ? chosen : "";
+  const due = view === "list" && DEAL_DUES.includes(single(params, "due") as DealDue) ? single(params, "due") as DealDue : "";
   const search = single(params, "q").slice(0, 100);
   const page = /^\d{1,3}$/.test(single(params, "page")) ? Math.max(1, Number(single(params, "page"))) : 1;
   const scope = { organizationId: context.organizationId, actorUid: context.request.user.uid, search: escapeLeadSearch(search), ...(agent ? { responsibleMembershipId: agent } : {}) };
   const boardType: DealType = type || "OFF_PLAN_SALE";
-  const base = { organizationId: canonicalUuid(context.organizationId), administers, view, type: boardType, filters: { type, status, agent, search }, page, pageSize: PAGE_SIZE } as const;
+  const base = { organizationId: canonicalUuid(context.organizationId), administers, view, type: boardType, filters: { type, status: due ? "OPEN" : status, due, agent, search }, page, pageSize: PAGE_SIZE } as const;
   const membersPromise = dealMembers(context);
   if (view === "board") {
     const [members, data] = await Promise.all([membersPromise, asServer("DealBoard", dc => sdk.dealBoard(dc, { ...scope, dealType: boardType as sdk.DealType, wonSince: new Date(Date.now() - WON_DAYS * 86_400_000).toISOString() }))]);
     const deals = [...data.open, ...data.won].map(dealCard);
     return { ...base, members, deals, total: deals.length, boardFull: data.open.length >= BOARD_LIMIT };
   }
-  const [members, data] = await Promise.all([membersPromise, asServer("ListDeals", dc => sdk.listDeals(dc, { ...scope, ...(type ? { dealType: type as sdk.DealType } : {}), ...(status ? { status: status as sdk.DealStatus } : {}), limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }))]);
+  const [members, data] = await Promise.all([membersPromise, asServer("ListDeals", dc => sdk.listDeals(dc, { ...scope, ...(type ? { dealType: type as sdk.DealType } : {}), ...(due ? { status: "OPEN" as sdk.DealStatus, ...dueWindow(due, calendarDate(new Date())) } : status ? { status: status as sdk.DealStatus } : {}), limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }))]);
   return { ...base, members, deals: data.deals.map(dealCard), total: data.total[0]?.count ?? 0, boardFull: false };
 }
 

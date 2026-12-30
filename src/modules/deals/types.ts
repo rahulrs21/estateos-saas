@@ -1,6 +1,7 @@
 import type { FeePayer, FeeStatus, ShareStatus } from "./commission";
 import type { ChecklistEntry, ChecklistState } from "./documents";
 import type { DocumentItem } from "./document-items";
+import type { DealDue } from "./insights";
 import type { DealEventKind, DealLostReason, DealPartyRole, DealStage, DealStatus, DealType } from "./model";
 
 /** What the deal screens receive. Amounts are fils; commission has its own types below. */
@@ -12,7 +13,7 @@ export interface DealCard {
 export interface DealMember { id: string; name: string; email: string }
 export interface DealsPageData {
   organizationId: string; administers: boolean; members: DealMember[];
-  view: "board" | "list"; type: DealType; filters: { type: DealType | ""; status: DealStatus | ""; agent: string; search: string };
+  view: "board" | "list"; type: DealType; filters: { type: DealType | ""; status: DealStatus | ""; /** List only. */ due: DealDue | ""; agent: string; search: string };
   /** Board: open deals and the ones won in the last 30 days. List: one page. */
   deals: DealCard[]; page: number; pageSize: number; total: number; boardFull: boolean;
 }

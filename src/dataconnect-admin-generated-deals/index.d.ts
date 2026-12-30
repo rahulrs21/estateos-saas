@@ -547,6 +547,22 @@ export interface CallTranscript_Key {
   __typename?: 'CallTranscript_Key';
 }
 
+export interface CampaignDealsData {
+  actor?: {
+    id: UUIDString;
+    role: MembershipRole;
+  };
+  campaigns?: unknown[] | null;
+}
+
+export interface CampaignDealsVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  from: TimestampString;
+  to: TimestampString;
+  campaignKey?: string | null;
+}
+
 export interface CampaignSpend_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -1072,10 +1088,63 @@ export interface DealPropertyChoicesVariables {
   limit?: number;
 }
 
+export interface DealReportCommissionData {
+  actor?: {
+    id: UUIDString;
+    role: MembershipRole;
+  };
+  commission?: unknown | null;
+}
+
+export interface DealReportCommissionVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  from: TimestampString;
+  to: TimestampString;
+}
+
+export interface DealReportData {
+  actor?: {
+    id: UUIDString;
+    role: MembershipRole;
+  };
+  kinds?: unknown[] | null;
+  volume?: unknown[] | null;
+  reasons?: unknown[] | null;
+  agents?: unknown[] | null;
+}
+
+export interface DealReportVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  from: TimestampString;
+  to: TimestampString;
+  bucket: string;
+  timeZone: string;
+}
+
 export interface DealShare_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'DealShare_Key';
+}
+
+export interface DealSummaryData {
+  actor?: {
+    id: UUIDString;
+    role: MembershipRole;
+  };
+  kinds?: unknown[] | null;
+}
+
+export interface DealSummaryVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  before: TimestampString;
+  from: TimestampString;
+  to: TimestampString;
+  today: DateString;
+  soon: DateString;
 }
 
 export interface Deal_Key {
@@ -1704,6 +1773,9 @@ export interface ListDealsVariables {
   dealType?: DealType | null;
   responsibleMembershipId?: UUIDString | null;
   search?: string;
+  expectedFrom?: DateString | null;
+  expectedTo?: DateString | null;
+  askedSince?: TimestampString | null;
   limit?: number;
   offset?: number;
 }
@@ -2638,4 +2710,24 @@ export function markDealDocumentNotNeeded(vars: MarkDealDocumentNotNeededVariabl
 export function markDealDocumentNeeded(dc: DataConnect, vars: MarkDealDocumentNeededVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MarkDealDocumentNeededData>>;
 /** Generated Node Admin SDK operation action function for the 'MarkDealDocumentNeeded' Mutation. Allow users to pass in custom DataConnect instances. */
 export function markDealDocumentNeeded(vars: MarkDealDocumentNeededVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MarkDealDocumentNeededData>>;
+
+/** Generated Node Admin SDK operation action function for the 'DealSummary' Query. Allow users to execute without passing in DataConnect. */
+export function dealSummary(dc: DataConnect, vars: DealSummaryVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DealSummaryData>>;
+/** Generated Node Admin SDK operation action function for the 'DealSummary' Query. Allow users to pass in custom DataConnect instances. */
+export function dealSummary(vars: DealSummaryVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DealSummaryData>>;
+
+/** Generated Node Admin SDK operation action function for the 'DealReport' Query. Allow users to execute without passing in DataConnect. */
+export function dealReport(dc: DataConnect, vars: DealReportVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DealReportData>>;
+/** Generated Node Admin SDK operation action function for the 'DealReport' Query. Allow users to pass in custom DataConnect instances. */
+export function dealReport(vars: DealReportVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DealReportData>>;
+
+/** Generated Node Admin SDK operation action function for the 'DealReportCommission' Query. Allow users to execute without passing in DataConnect. */
+export function dealReportCommission(dc: DataConnect, vars: DealReportCommissionVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DealReportCommissionData>>;
+/** Generated Node Admin SDK operation action function for the 'DealReportCommission' Query. Allow users to pass in custom DataConnect instances. */
+export function dealReportCommission(vars: DealReportCommissionVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DealReportCommissionData>>;
+
+/** Generated Node Admin SDK operation action function for the 'CampaignDeals' Query. Allow users to execute without passing in DataConnect. */
+export function campaignDeals(dc: DataConnect, vars: CampaignDealsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CampaignDealsData>>;
+/** Generated Node Admin SDK operation action function for the 'CampaignDeals' Query. Allow users to pass in custom DataConnect instances. */
+export function campaignDeals(vars: CampaignDealsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CampaignDealsData>>;
 

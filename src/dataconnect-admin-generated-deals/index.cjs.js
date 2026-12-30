@@ -615,3 +615,31 @@ function markDealDocumentNeeded(dcOrVarsOrOptions, varsOrOptions, options) {
 }
 exports.markDealDocumentNeeded = markDealDocumentNeeded;
 
+function dealSummary(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('DealSummary', inputVars, inputOpts);
+}
+exports.dealSummary = dealSummary;
+
+function dealReport(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('DealReport', inputVars, inputOpts);
+}
+exports.dealReport = dealReport;
+
+function dealReportCommission(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('DealReportCommission', inputVars, inputOpts);
+}
+exports.dealReportCommission = dealReportCommission;
+
+function campaignDeals(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('CampaignDeals', inputVars, inputOpts);
+}
+exports.campaignDeals = campaignDeals;
+

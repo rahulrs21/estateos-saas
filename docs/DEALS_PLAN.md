@@ -2,7 +2,7 @@
 
 A lead that makes an offer becomes a deal: which property, what price, which stage, which documents are in, and who earns what. It replaces the "planned" pages at **Deals** and **Finance**.
 
-**Status:** the owner approved building on 2026-12-28. **D1 is on staging** since 2026-12-30 (`3d053d5`); nobody has tried it there signed in yet. **D2 (commission) is on staging** since 2026-12-30 (`07ebb9a`), also not tried there signed in yet. **D3 (documents) is on staging** since 2026-12-30 (`75daaf3`, [how it works](#d3-plan-documents)), also not tried there signed in yet. D4 (connections) is [planned](#d4-plan-connections) and waits for the owner's approval.
+**Status:** the owner approved building on 2026-12-28. **D1 is on staging** since 2026-12-30 (`3d053d5`); nobody has tried it there signed in yet. **D2 (commission) is on staging** since 2026-12-30 (`07ebb9a`), also not tried there signed in yet. **D3 (documents) is on staging** since 2026-12-30 (`75daaf3`, [how it works](#d3-plan-documents)), also not tried there signed in yet. **D4.1 (numbers) is built** on 2026-12-30 and not on staging yet ([how it works](#d41-as-built)). D4.2 (workflows, public API, Zapier, Copilot) is [planned](#d4-plan-connections).
 
 ## Decided by the owner (2026-12-28)
 
@@ -227,7 +227,7 @@ Expiry reminders, e-signature, producing forms, reading documents with AI, sendi
 
 ## D4 plan: connections
 
-**Status:** planned on 2026-12-30, waiting for the owner's approval. D4 lets the rest of EstateOS use deals. It adds no new way to change a deal.
+**Status:** the owner approved building D4.1 on 2026-12-30, and it is [built](#d41-as-built). D4.2 waits for the owner's go-ahead. D4 lets the rest of EstateOS use deals. It adds no new way to change a deal.
 
 It is released in two parts, because the second one can send deal data to other systems:
 
@@ -322,6 +322,15 @@ Good to know:
 - **Before building D4.1,** check again what lead results to Meta (7H) has changed, because it works with won leads too.
 
 **Tests:** every role and two companies for each figure; that a manager's and an agent's page data hold no commission; sums checked against hand-made examples, including rentals, a reopened deal, a lead with two deals, a deal without a fee and spend in another currency; one event per change; a key without the permission; that no message or Copilot answer holds commission, documents or notes; the Zapier app against the local app.
+
+### D4.1 as built
+
+- **Dashboard:** the Deals card. Each figure opens the matching deals: the list gained a **Completion** filter (due in 30 days, past the expected date, waiting for approval). "Won" opens the report, which has the same dates.
+- **Reports:** tabs for **Leads** and **Deals** (`/workspace/reports/deals`). The last 30 days by default, at most a year. The chart shows how many deals were won; their values are in the table under it, because prices and rents share no scale.
+- **Marketing:** deals won, revenue, return for each AED 1 and deals still open, for all campaigns and on each campaign's page, plus two columns in the list. A failure here leaves the campaigns themselves on the page.
+- **Queries:** `DealSummary`, `DealReport`, `DealReportCommission` and `CampaignDeals` in `connector-deals/insights.gql`. No table changed. The last two refuse everyone except owners and administrators in the database, and the server does not call them for anyone else.
+- **The phone app** shows none of this yet.
+- **Rules** are in `src/modules/deals/insights.ts`, tested in `tests/deal-insights.test.ts`, `tests/sql-connect-deal-insights.cases.mjs` and the Deals browser test.
 
 ### Not in D4
 

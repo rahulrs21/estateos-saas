@@ -8,6 +8,7 @@ import { LeadVolumeChart, PipelineColumns, SourcesDonut, Sparkline } from "./cha
 import { sliceColor } from "../series-colors";
 import { CopilotCard } from "./copilot-card";
 import { DashboardCard, RankedList, SectionEmpty, SectionError } from "./dashboard-card";
+import { DealsSection } from "./deals-section";
 import { ChangeBadge, KpiCard, RatioBar } from "./kpi-card";
 import { PerformanceStats } from "./performance-stats";
 import { Reveal } from "./motion";
@@ -94,7 +95,9 @@ export function LeadSectionsView({data, period, today}: {data: DashboardData; pe
       </DashboardCard>
     </Reveal>
 
-    <Reveal index={3} className="grid gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
+    <Reveal index={3}><DealsSection deals={data.deals} period={period} /></Reveal>
+
+    <Reveal index={4} className="grid gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
       <DashboardCard title="Your activity" icon={Zap} description="Latest changes on your leads"
         action={<Link href="/leads" className={linkClass}>View leads<ArrowRight className="size-3.5" aria-hidden="true" /></Link>}>
         {activity.status === "error" ? <SectionError message={activity.message} /> : <ActivityFeed rows={activity.data} now={data.now} />}
@@ -107,7 +110,7 @@ export function LeadSectionsView({data, period, today}: {data: DashboardData; pe
       <div className="lg:col-span-2 xl:col-span-1"><CopilotCard /></div>
     </Reveal>
 
-    <Reveal index={4} className={cn("grid gap-4 lg:grid-cols-2", data.sections.leaderboard ? "xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)]" : "xl:grid-cols-[minmax(0,1.8fr)_minmax(0,0.8fr)]")}>
+    <Reveal index={5} className={cn("grid gap-4 lg:grid-cols-2", data.sections.leaderboard ? "xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)]" : "xl:grid-cols-[minmax(0,1.8fr)_minmax(0,0.8fr)]")}>
       <DashboardCard title="Pipeline" icon={ChartColumnBig} description="New leads by current stage">
         {leads.status === "error" ? <SectionError message={leads.message} />
           : leads.data.stages.length ? <PipelineColumns data={leads.data.stages} />

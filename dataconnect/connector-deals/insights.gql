@@ -1,0 +1,96 @@
+# Phase 9 D4.1: what deals add up to (docs/DEALS_PLAN.md). Server only (NO_ACCESS), and each operation checks the member again.
+# Owners and administrators count the company's deals; everyone else the deals they are responsible for (a share in a
+# colleague's deal does not count). A price and a year's rent are never added together. Commission has its own
+# operations, for owners and administrators only, so nobody else's page ever loads it.
+
+# The dashboard: one row for sales and one for rentals. Open deals are as they are now; won ones by the day they were won.
+query DealSummary($organizationId: UUID!, $actorUid: String!, $before: Timestamp!, $from: Timestamp!, $to: Timestamp!, $today: Date!, $soon: Date!) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+  kinds: _select(sql: """
+   SELECT CASE WHEN d.deal_type = 'RENTAL' THEN 'RENTAL' ELSE 'SALE' END AS kind,
+    COUNT(*) FILTER (WHERE d.status = 'OPEN') AS open_count, COALESCE(SUM(d.price_minor) FILTER (WHERE d.status = 'OPEN'), 0)::text AS open_value,
+    COUNT(*) FILTER (WHERE d.status = 'WON' AND d.closed_at >= $3 AND d.closed_at < $4) AS won_count, COALESCE(SUM(d.price_minor) FILTER (WHERE d.status = 'WON' AND d.closed_at >= $3 AND d.closed_at < $4), 0)::text AS won_value,
+    COUNT(*) FILTER (WHERE d.status = 'WON' AND d.closed_at >= $5 AND d.closed_at < $3) AS won_before,
+    COUNT(*) FILTER (WHERE d.status = 'OPEN' AND d.expected_completion >= $6 AND d.expected_completion <= $7) AS soon,
+    COUNT(*) FILTER (WHERE d.status = 'OPEN' AND d.expected_completion < $6) AS overdue,
+    COUNT(*) FILTER (WHERE d.status = 'OPEN' AND d.win_requested_at IS NOT NULL) AS approvals
+   FROM deal d
+   JOIN membership m ON m.organization_id = d.organization_id AND m.user_profile_uid = $2 AND m.status = 'ACTIVE'
+   WHERE d.organization_id = $1 AND (m.role IN ('OWNER', 'ADMIN') OR d.responsible_membership_id = m.id)
+   GROUP BY 1
+  """, params: [$organizationId, $actorUid, $from, $to, $before, $today, $soon])
+}
+
+# The Deals report: deals closed in the period, by kind, time, reason and responsible agent.
+query DealReport($organizationId: UUID!, $actorUid: String!, $from: Timestamp!, $to: Timestamp!, $bucket: String!, $timeZone: String!) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+  kinds: _select(sql: """
+   SELECT d.deal_type::text AS deal_type, COUNT(*) FILTER (WHERE d.status = 'WON') AS won_count, COALESCE(SUM(d.price_minor) FILTER (WHERE d.status = 'WON'), 0)::text AS won_value,
+    COUNT(*) FILTER (WHERE d.status = 'LOST') AS lost_count, COALESCE(SUM(EXTRACT(EPOCH FROM d.closed_at - d.created_at) / 86400) FILTER (WHERE d.status = 'WON'), 0)::text AS won_days
+   FROM deal d
+   JOIN membership m ON m.organization_id = d.organization_id AND m.user_profile_uid = $2 AND m.status = 'ACTIVE'
+   WHERE d.organization_id = $1 AND (m.role IN ('OWNER', 'ADMIN') OR d.responsible_membership_id = m.id) AND d.status IN ('WON', 'LOST') AND d.closed_at >= $3 AND d.closed_at < $4
+   GROUP BY 1
+  """, params: [$organizationId, $actorUid, $from, $to])
+  volume: _select(sql: """
+   SELECT date_trunc($5, d.closed_at AT TIME ZONE $6)::date::text AS bucket,
+    COUNT(*) FILTER (WHERE d.deal_type <> 'RENTAL') AS sales, COALESCE(SUM(d.price_minor) FILTER (WHERE d.deal_type <> 'RENTAL'), 0)::text AS sales_value,
+    COUNT(*) FILTER (WHERE d.deal_type = 'RENTAL') AS rentals, COALESCE(SUM(d.price_minor) FILTER (WHERE d.deal_type = 'RENTAL'), 0)::text AS rentals_value
+   FROM deal d
+   JOIN membership m ON m.organization_id = d.organization_id AND m.user_profile_uid = $2 AND m.status = 'ACTIVE'
+   WHERE d.organization_id = $1 AND (m.role IN ('OWNER', 'ADMIN') OR d.responsible_membership_id = m.id) AND d.status = 'WON' AND d.closed_at >= $3 AND d.closed_at < $4
+   GROUP BY 1 ORDER BY 1
+  """, params: [$organizationId, $actorUid, $from, $to, $bucket, $timeZone])
+  reasons: _select(sql: """
+   SELECT d.lost_reason AS reason, COUNT(*) AS count
+   FROM deal d
+   JOIN membership m ON m.organization_id = d.organization_id AND m.user_profile_uid = $2 AND m.status = 'ACTIVE'
+   WHERE d.organization_id = $1 AND (m.role IN ('OWNER', 'ADMIN') OR d.responsible_membership_id = m.id) AND d.status = 'LOST' AND d.closed_at >= $3 AND d.closed_at < $4
+   GROUP BY 1 ORDER BY 2 DESC, 1
+  """, params: [$organizationId, $actorUid, $from, $to])
+  agents: _select(sql: """
+   SELECT a.id::text AS membership_id, COALESCE(NULLIF(u.display_name, ''), a.email) AS name,
+    COUNT(*) FILTER (WHERE d.deal_type <> 'RENTAL') AS sales, COALESCE(SUM(d.price_minor) FILTER (WHERE d.deal_type <> 'RENTAL'), 0)::text AS sales_value,
+    COUNT(*) FILTER (WHERE d.deal_type = 'RENTAL') AS rentals, COALESCE(SUM(d.price_minor) FILTER (WHERE d.deal_type = 'RENTAL'), 0)::text AS rentals_value
+   FROM deal d
+   JOIN membership m ON m.organization_id = d.organization_id AND m.user_profile_uid = $2 AND m.status = 'ACTIVE'
+   JOIN membership a ON a.organization_id = d.organization_id AND a.id = d.responsible_membership_id
+   LEFT JOIN user_profile u ON u.uid = a.user_profile_uid
+   WHERE d.organization_id = $1 AND (m.role IN ('OWNER', 'ADMIN') OR d.responsible_membership_id = m.id) AND d.status = 'WON' AND d.closed_at >= $3 AND d.closed_at < $4
+   GROUP BY 1, 2 ORDER BY COUNT(*) DESC, 2 LIMIT 200
+  """, params: [$organizationId, $actorUid, $from, $to])
+}
+
+# The commission on the deals won in the period: without VAT and after the partner broker, before the agents.
+query DealReportCommission($organizationId: UUID!, $actorUid: String!, $from: Timestamp!, $to: Timestamp!) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+  commission: _selectFirst(sql: """
+   SELECT COALESCE(SUM(f.earned), 0)::text AS earned, COALESCE(SUM(f.received), 0)::text AS received, COUNT(*) FILTER (WHERE f.fees = 0) AS without_fee
+   FROM deal d
+   CROSS JOIN LATERAL (SELECT COUNT(*) AS fees, SUM(x.amount_minor - x.partner_minor) AS earned, SUM(x.amount_minor - x.partner_minor) FILTER (WHERE x.status = 'RECEIVED') AS received
+    FROM deal_fee x WHERE x.organization_id = d.organization_id AND x.deal_id = d.id) f
+   WHERE d.organization_id = $1 AND d.status = 'WON' AND d.closed_at >= $2 AND d.closed_at < $3
+  """, params: [$organizationId, $from, $to])
+}
+
+# What each campaign's leads turned into: the leads created in the period, as the Marketing page counts them, and their
+# deals until now.
+query CampaignDeals($organizationId: UUID!, $actorUid: String!, $from: Timestamp!, $to: Timestamp!, $campaignKey: String) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+  campaigns: _select(sql: """
+   SELECT a.campaign_key AS key,
+    COUNT(*) FILTER (WHERE d.status = 'WON' AND d.deal_type <> 'RENTAL') AS won_sales, COALESCE(SUM(d.price_minor) FILTER (WHERE d.status = 'WON' AND d.deal_type <> 'RENTAL'), 0)::text AS won_sales_value,
+    COUNT(*) FILTER (WHERE d.status = 'WON' AND d.deal_type = 'RENTAL') AS won_rentals, COALESCE(SUM(d.price_minor) FILTER (WHERE d.status = 'WON' AND d.deal_type = 'RENTAL'), 0)::text AS won_rentals_value,
+    COUNT(*) FILTER (WHERE d.status = 'OPEN' AND d.deal_type <> 'RENTAL') AS open_sales, COALESCE(SUM(d.price_minor) FILTER (WHERE d.status = 'OPEN' AND d.deal_type <> 'RENTAL'), 0)::text AS open_sales_value,
+    COUNT(*) FILTER (WHERE d.status = 'OPEN' AND d.deal_type = 'RENTAL') AS open_rentals, COALESCE(SUM(d.price_minor) FILTER (WHERE d.status = 'OPEN' AND d.deal_type = 'RENTAL'), 0)::text AS open_rentals_value,
+    COALESCE(SUM(f.earned) FILTER (WHERE d.status = 'WON'), 0)::text AS earned, COALESCE(SUM(f.received) FILTER (WHERE d.status = 'WON'), 0)::text AS received,
+    COUNT(*) FILTER (WHERE d.status = 'WON' AND f.fees = 0) AS without_fee
+   FROM lead_attribution a
+   JOIN lead l ON l.organization_id = a.organization_id AND l.id = a.lead_id
+   JOIN deal d ON d.organization_id = l.organization_id AND d.lead_id = l.id
+   CROSS JOIN LATERAL (SELECT COUNT(*) AS fees, SUM(x.amount_minor - x.partner_minor) AS earned, SUM(x.amount_minor - x.partner_minor) FILTER (WHERE x.status = 'RECEIVED') AS received
+    FROM deal_fee x WHERE x.organization_id = d.organization_id AND x.deal_id = d.id) f
+   WHERE a.organization_id = $1 AND a.campaign_key IS NOT NULL AND l.archived_at IS NULL AND l.created_at >= $2 AND l.created_at < $3 AND ($4::text IS NULL OR a.campaign_key = $4)
+   GROUP BY a.campaign_key ORDER BY a.campaign_key LIMIT 500
+  """, params: [$organizationId, $from, $to, $campaignKey])
+}

@@ -113,7 +113,7 @@ For the chosen dates, per campaign and in total:
 - **cost per qualified lead** and **cost per won lead** the same way;
 - shown as "—" when there are no leads, never as zero or infinity.
 
-Revenue and return on ad spend wait for the Deals and Finance phases, which will hold deal values.
+Revenue and return on spend were added in Phase 9 (D4.1), for owners and administrators only: [Deals plan](DEALS_PLAN.md#campaign-revenue).
 
 ### 4. Where it shows
 - **Marketing page**, replacing the placeholder:

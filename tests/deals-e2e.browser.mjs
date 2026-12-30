@@ -11,7 +11,7 @@ import { getStorage } from "firebase-admin/storage";
 import { localDataConnect } from "../scripts/sql-connect-local.mjs";
 import { fixture as f } from "./fixtures/sql-connect-fixtures.mjs";
 
-// Phase 9 against the real app: a deal from an offer to a sale (D1), its commission (D2) and its documents (D3), as the agent and as the owner. Run through
+// Phase 9 against the real app: a deal from an offer to a sale (D1), its commission (D2), its documents (D3) and the figures (D4.1), as the agent and as the owner. Run through
 // `npm run test:deals:e2e`. Synthetic people on isolated emulators.
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const workspace = process.env.ESTATEOS_E2E_WORKSPACE, executable = process.env.ESTATEOS_TEST_BROWSER, authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -461,6 +461,66 @@ try {
   await command("Network.clearBrowserCookies"); await load("/api/auth/csrf"); assert.equal((await download(contentOf(passport))).status, 401);
   assert.deepEqual((await opened()).map(item => item.actorUid), ["agent-a", "owner-a", "manager-a"], "a refused request is never recorded as an opening");
   pass("A colleague with only a share, another company, the previous agent and a signed-out visitor get no file");
+
+  // ------------------------------------------------------------ figures (D4.1)
+  const day = new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Dubai"}).format(new Date()), now = new Date().toISOString(), KEY = "constructor";
+  const put = (type, data) => dc.executeGraphql(`mutation ($data: ${type[0].toUpperCase() + type.slice(1)}_Data!) { ${type}_insert(data: $data) }`, {variables: {data: {organizationId: org, id: randomUUID(), ...data}}});
+  const buyer = randomUUID(), soldId = randomUUID(), renewal = randomUUID(), campaignId = randomUUID();
+  await put("lead", {id: buyer, fullName: "Campaign Buyer", status: "WON", assignedMembershipId: f.memberAgentA, ...people});
+  await put("leadAttribution", {leadId: buyer, channel: "LANDING_PAGE", platform: "google", utmCampaign: "Constructor", campaignKey: KEY, capturedAt: now});
+  await put("campaign", {id: campaignId, name: "Constructor", campaignKey: KEY, platform: "google", status: "ACTIVE", currency: "AED", createdByUid: "owner-a"});
+  await put("campaignSpend", {campaignId, source: "MANUAL", spentFrom: day, spentTo: day, amountMinor: "500000", currency: "AED", enteredByUid: "owner-a"});
+  await put("deal", {id: soldId, leadId: buyer, dealType: "OFF_PLAN_SALE", status: "WON", stage: "OQOOD_REGISTERED", propertyText: "Palm 7", priceMinor: "200000000", closedAt: now, responsibleMembershipId: f.memberAgentA, ...people});
+  // 51,234 less the partner's 10,000 is 41,234: an amount that appears nowhere else.
+  await put("dealFee", {dealId: soldId, payer: "DEVELOPER", baseMinor: "200000000", amountMinor: "5123400", vatBps: 500, vatMinor: "256170", partnerBps: 0, partnerMinor: "1000000", agentsMinor: "0", agencyMinor: "4123400", status: "RECEIVED", ...people});
+  await put("deal", {id: renewal, leadId: buyer, dealType: "RENTAL", propertyText: "Palm 8", priceMinor: "12000000", expectedCompletion: "2026-01-01", winRequestedAt: now, winRequestedByUid: "agent-a", responsibleMembershipId: f.memberOwnerA, ...people});
+  const closedDeals = (await dc.executeGraphql("query ($o: UUID!) { deals(where: {organizationId: {eq: $o}}, limit: 100) {status dealType closedAt responsibleMembershipId} }", {variables: {o: org}})).data.deals;
+  const counted = (status, member) => closedDeals.filter(item => item.status === status && (!member || uuid(item.responsibleMembershipId) === uuid(member))).length;
+  /** The number under a figure's label on the dashboard. */
+  const figure = label => evaluate(`Number([...document.querySelectorAll('[data-testid=dashboard-deals] dt')].find(e=>e.textContent.startsWith(${JSON.stringify(label)}))?.parentElement.querySelector('dd span').textContent)`);
+  const reportHas = value => evaluate(`document.querySelector('[data-testid=deal-report]').innerText.includes(${JSON.stringify(value)})`);
+
+  await signIn("owner-a");
+  await load("/workspace/dashboard", "!!document.querySelector('[data-testid=dashboard-deals]')");
+  assert.deepEqual([await figure("Open now"), await figure("Won in"), await figure("Waiting for approval")], [counted("OPEN"), counted("WON"), 1]);
+  assert.ok(await evaluate(seen("1 past the expected date")));
+  await evaluate("document.querySelector('[data-testid=dashboard-deals]').scrollIntoView({block:'center'})"); await pause(900); await screenshot("figures-dashboard");
+  await clickText("1 past the expected date", "a");
+  await waitFor(`location.search.includes('due=late') && ${seen("Palm 8")} && ${seen("1 deal · Page 1 of 1")}`, "the late deals");
+  await load("/deals?view=list&due=approval", seen("Palm 8")); assert.ok(await evaluate(seen("1 deal · Page 1 of 1")));
+  await load("/workspace/dashboard", "!!document.querySelector('[data-testid=dashboard-deals]')", phone); await fits("dashboard");
+  await evaluate("document.querySelector('[data-testid=dashboard-deals]').scrollIntoView({block:'center'})"); await pause(900); await screenshot("figures-dashboard-phone");
+  pass("The dashboard counts the company's deals for the owner, and its figures open the matching list");
+
+  await load("/workspace/reports", "!!document.querySelector('nav[aria-label=Reports]')"); await clickText("Deals", "nav[aria-label=Reports] a");
+  await waitFor("!!document.querySelector('[data-testid=deal-report]')", "the Deals report");
+  for (const value of ["Commission on the won deals", "Won by agent", "Off-plan sale", "By kind of deal"]) assert.ok(await reportHas(value), value);
+  assert.ok(await evaluate("!!document.querySelector('[data-testid=deal-report] .recharts-bar-rectangle')"), "the chart is drawn");
+  await pause(700); await screenshot("figures-report"); await evaluate("document.querySelector('[data-testid=deal-report] details').open=true;document.querySelector('[data-testid=deal-report] details').scrollIntoView({block:'center'})"); await pause(300); await screenshot("figures-report-lower");
+  await load("/workspace/reports/deals", "!!document.querySelector('[data-testid=deal-report]')", phone); await fits("Deals report"); await screenshot("figures-report-phone");
+  await load("/workspace/reports/deals?from=2026-13-01", seen("Choose real dates.")); await load("/workspace/reports/deals?from=2020-01-01&to=2020-01-31", seen("No deals were won in this period."));
+  pass("The Deals report opens from Reports, draws the chart, and says what is wrong with dates it cannot use");
+
+  await load("/workspace/marketing", "!!document.querySelector('[data-testid=campaign-deals]')");
+  for (const value of ["AED 41,234", "AED 8.25", "AED 5,000"]) assert.ok(await evaluate(seen(value)), value);
+  await screenshot("figures-marketing");
+  await load(`/workspace/marketing/campaigns/${KEY}`, "!!document.querySelector('[data-testid=campaign-deals]')");
+  for (const value of ["AED 41,234 received", "AED 8.25", "AED 2,000,000 in sales", "AED 120,000 a year in rent"]) assert.ok(await evaluate(seen(value)), value);
+  await screenshot("figures-campaign");
+  await load("/workspace/marketing", "!!document.querySelector('[data-testid=campaign-deals]')", phone); await fits("Marketing"); await screenshot("figures-marketing-phone");
+  pass("Marketing shows a campaign's deals, its revenue without VAT and after the partner, and the return on its spend");
+
+  await signIn("manager-a");
+  await load("/workspace/marketing", "!!document.querySelector('[data-testid=campaigns-table]')");
+  for (const path of ["/workspace/marketing", `/workspace/marketing/campaigns/${KEY}`, "/workspace/reports/deals", "/workspace/dashboard"]) assert.doesNotMatch((await api(path)).body, /41,234|4123400|5123400|Return per AED|Commission on the won deals|Won by agent/, `a manager's ${path}`);
+  await signIn("agent-a");
+  await load("/workspace/dashboard", "!!document.querySelector('[data-testid=dashboard-deals]')");
+  assert.deepEqual([await figure("Open now"), await figure("Won in")], [counted("OPEN", f.memberAgentA), counted("WON", f.memberAgentA)]);
+  assert.ok(!await evaluate(seen("Waiting for approval")));
+  for (const path of ["/workspace/reports/deals", "/workspace/dashboard"]) assert.doesNotMatch((await api(path)).body, /41,234|4123400|5123400|Commission on the won deals|Won by agent/, `an agent's ${path}`);
+  await signIn("owner-b");
+  assert.doesNotMatch((await api("/workspace/marketing")).body, /41,234|Constructor/); assert.doesNotMatch((await api("/workspace/reports/deals")).body, /41,234|Palm 7/);
+  pass("Managers and agents get their own deals only and no commission, and another company sees none of it");
 
   assert.deepEqual(exceptions.filter(message => !/ResizeObserver/.test(message)), [], "no uncaught browser exceptions");
   console.log(`\n${checks} deal end-to-end checks passed.`);

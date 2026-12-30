@@ -40,7 +40,7 @@ The dashboard is `/workspace/dashboard`. It requires a verified session and an A
 - Inventory figures and the property map are not shown to MANAGER (no verified inventory scope); AGENT sees assigned records. Map pins use `listInventoryMapPins`, which coarsens approximate locations on the server and never returns hidden ones.
 - "Your activity" is `ListRecentLeadActivity`: the latest activity on non-archived leads, with the same visibility predicate as `ListLeadActivities` (OWNER/ADMIN: every company lead; MANAGER/AGENT: leads assigned to them). Notes are not returned.
 - "vs previous period" figures run `GetLeadAnalytics` a second time for the equally long period before, in the same scope.
-- Each section loads independently; a failure shows an error in that section only. There is no deal model yet, so no deal value is shown.
+- Each section loads independently; a failure shows an error in that section only. Deal figures are described under [Phase 9](#phase-9-deals-access).
 
 The header search (`GET /api/search?q=`, `src/modules/search/server/service.ts`) calls the existing list operations: `listLeads`, `searchContacts` and `listInventory` for properties and listings. It inherits their session, company, role and record-scope checks and adds none of its own; a lookup the member may not make (for example inventory for a MANAGER) contributes no results instead of failing the search.
 
@@ -271,5 +271,16 @@ See [Public API and webhooks](PUBLIC_API.md).
 | Delete a removed file for good | Yes, with a reason | No | No |
 
 Every opening of an identity document is written to the audit log before the file is sent. An agent who loses the deal loses its files at once.
+
+**Figures (D4.1)**
+
+| See | OWNER, ADMIN | MANAGER, AGENT |
+| --- | --- | --- |
+| Deals on the dashboard and in the Deals report | All deals | Deals they are responsible for (a commission share does not count) |
+| Deals waiting for approval, and deals won by agent | Yes | No |
+| Commission in the Deals report | Yes | No |
+| A campaign's deals, revenue and return on Marketing | Yes | No. Managers still see spend and leads |
+
+Commission figures come from separate operations that refuse other roles in the database, so they are not in anyone else's page data.
 
 See [Deals and commissions](DEALS_PLAN.md).

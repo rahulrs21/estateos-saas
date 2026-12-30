@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { LEAD_CHANNEL_LABELS, type LeadChannel } from "@/modules/lead-capture/attribution";
+import { dealCount, returnPerDirham, valueLines, type CampaignDeals } from "@/modules/deals/insights";
 import type { CampaignPageData, CampaignsPageData } from "../server/service";
 import {
   CAMPAIGN_PLATFORMS, CAMPAIGN_PLATFORM_LABELS, CAMPAIGN_STATUS_LABELS, costs, formatMoney,
@@ -56,6 +57,27 @@ function Figures({ figures }: { figures: CampaignFigures }) {
   </section>;
 }
 
+const returnText = (deals: CampaignDeals | undefined, spend: CampaignFigures["spend"]) => { const minor = deals && dealCount(deals.won) ? returnPerDirham(deals.earned, spend) : null; return minor === null ? "—" : formatMoney(minor, "AED", { decimals: true }); };
+const dealsText = (value: number) => `${count(value)} ${value === 1 ? "deal" : "deals"}`;
+
+/** Phase 9 D4.1: what the leads turned into. Owners and administrators only; others never receive the figures. */
+function DealFigures({ deals, spend, failed }: { deals: CampaignDeals | null; spend: CampaignFigures["spend"]; failed: boolean }) {
+  if (failed) return <p role="alert" className="rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">Deals and revenue could not be loaded. Reload the page to try again.</p>;
+  if (!deals) return null;
+  const won = dealCount(deals.won), open = dealCount(deals.open);
+  return <section aria-labelledby="campaign-deals" className="space-y-2" data-testid="campaign-deals">
+    <h2 id="campaign-deals" className="text-sm font-semibold">Deals from these leads</h2>
+    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border xl:grid-cols-4">
+      <Tile label="Deals won" value={count(won)} note={valueLines(deals.won).join(" + ") || undefined} />
+      <Tile label="Revenue" value={formatMoney(deals.earned, "AED")} note={`${formatMoney(deals.received, "AED")} received`} />
+      <Tile label="Return per AED 1 spent" value={returnText(deals, spend)} note={spend.length && (spend.length > 1 || spend[0].currency !== "AED") ? "Needs all spend in AED" : !spend.length ? "No spend entered" : undefined} />
+      <Tile label="Still open" value={count(open)} note={valueLines(deals.open).join(" + ") || undefined} />
+    </div>
+    <p className="text-[11px] leading-5 text-muted-foreground">Revenue is your commission on the won deals, without VAT and after any partner broker, before agents are paid. The dates choose the leads, not the deals: a sale can take months, so recent days look low at first.
+      {deals.withoutFee > 0 && <span className="font-medium text-foreground"> {dealsText(deals.withoutFee)} won without a fee added, so revenue is incomplete.</span>}</p>
+  </section>;
+}
+
 export function CampaignsAccess({ message }: { message: string }) {
   return <div className="space-y-6"><PageHeader eyebrow="Marketing" title="Campaigns" description="What each campaign cost and what it brought in." />
     <Card className="py-6 ring-border"><EmptyState icon={Megaphone} title="Campaigns are not available" description={message} className="min-h-72">
@@ -76,6 +98,7 @@ export function CampaignsList({ data }: { data: CampaignsPageData }) {
       <p className="text-xs text-muted-foreground">{shortDate(period.from)} – {shortDate(period.to)} · leads created in these days (Dubai time), and the share of spend in them.</p>
     </div>
     <Figures figures={totals} />
+    <DealFigures deals={data.deals?.total ?? null} spend={totals.spend} failed={data.dealsFailed} />
     {rows.length === 0 ? <Card className="py-2"><EmptyState icon={Target} title="No campaigns yet" description="Campaigns appear here as soon as a lead arrives with a campaign (UTM tags, Meta lead ads, WhatsApp ads or the Campaign field on a lead), or when you add one." className="min-h-64" /></Card>
       : <>
         {/* Wide screens: one table, numbers aligned. */}
@@ -85,19 +108,20 @@ export function CampaignsList({ data }: { data: CampaignsPageData }) {
               <th scope="col" className="px-4 py-2.5 text-left font-medium">Campaign</th><th scope="col" className="px-3 py-2.5 text-left font-medium">Status</th>
               <th scope="col" className="px-3 py-2.5 text-right font-medium">Spend</th><th scope="col" className="px-3 py-2.5 text-right font-medium">Leads</th>
               <th scope="col" className="px-3 py-2.5 text-right font-medium">Qualified</th><th scope="col" className="px-3 py-2.5 text-right font-medium">Won</th>
-              <th scope="col" className="px-3 py-2.5 text-right font-medium">Cost per lead</th><th scope="col" className="px-4 py-2.5 text-right font-medium">Cost per won</th>
+              <th scope="col" className="px-3 py-2.5 text-right font-medium">Cost per lead</th><th scope="col" className="px-3 py-2.5 text-right font-medium">Cost per won</th>
+              {data.deals && <><th scope="col" className="px-3 py-2.5 text-right font-medium">Revenue</th><th scope="col" className="px-4 py-2.5 text-right font-medium">Return per AED 1</th></>}
             </tr></thead>
-            <tbody className="divide-y">{rows.map(row => <CampaignListRow key={row.key} row={row} period={period} />)}</tbody>
+            <tbody className="divide-y">{rows.map(row => <CampaignListRow key={row.key} row={row} period={period} withDeals={Boolean(data.deals)} deals={data.deals?.byKey.get(row.key)} />)}</tbody>
           </table></div>
         </div>
         {/* Phones: a card per campaign. */}
-        <ul className="space-y-2 md:hidden" aria-label="Campaigns">{rows.map(row => <CampaignCard key={row.key} row={row} period={period} />)}</ul>
+        <ul className="space-y-2 md:hidden" aria-label="Campaigns">{rows.map(row => <CampaignCard key={row.key} row={row} period={period} deals={data.deals?.byKey.get(row.key)} />)}</ul>
       </>}
     <p className="text-[11px] leading-5 text-muted-foreground">Qualified counts leads now at Qualified or a later stage, or won. Spend is never converted between currencies; cost per lead is shown when a campaign&apos;s spend is in one currency. Campaigns found in leads count as active until given a status.</p>
   </div>;
 }
 
-function CampaignListRow({ row, period }: { row: CampaignRow; period: { from: string; to: string } }) {
+function CampaignListRow({ row, period, withDeals, deals }: { row: CampaignRow; period: { from: string; to: string }; withDeals: boolean; deals: CampaignDeals | undefined }) {
   const cost = costs(row);
   const channel = row.channel ? LEAD_CHANNEL_LABELS[row.channel as LeadChannel] ?? row.channel : null;
   return <tr data-testid="campaign-row" className="transition-colors hover:bg-muted/30">
@@ -110,11 +134,13 @@ function CampaignListRow({ row, period }: { row: CampaignRow; period: { from: st
     <td className="px-3 py-2.5 text-right tabular-nums">{count(row.qualified)}</td>
     <td className="px-3 py-2.5 text-right tabular-nums">{count(row.won)}</td>
     <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{costText(cost.perLead, cost.currency)}</td>
-    <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums">{costText(cost.perWon, cost.currency)}</td>
+    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{costText(cost.perWon, cost.currency)}</td>
+    {withDeals && <><td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{deals && dealCount(deals.won) ? <>{formatMoney(deals.earned, "AED")}<span className="block text-[11px] text-muted-foreground">{dealsText(dealCount(deals.won))}</span></> : "—"}</td>
+      <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums">{returnText(deals, row.spend)}</td></>}
   </tr>;
 }
 
-function CampaignCard({ row, period }: { row: CampaignRow; period: { from: string; to: string } }) {
+function CampaignCard({ row, period, deals }: { row: CampaignRow; period: { from: string; to: string }; deals: CampaignDeals | undefined }) {
   const cost = costs(row);
   return <li data-testid="campaign-card"><Link href={campaignHref(row.key, period)} className="block rounded-xl border bg-card p-3.5 transition-colors active:bg-muted/40">
     <div className="flex items-start gap-2">
@@ -130,6 +156,7 @@ function CampaignCard({ row, period }: { row: CampaignRow; period: { from: strin
       <div><dt className="text-[10px] uppercase tracking-wide text-muted-foreground">Won</dt><dd className="text-sm font-semibold tabular-nums">{count(row.won)}</dd></div>
     </dl>
     {cost.perLead !== null && <p className="mt-2 text-[11px] text-muted-foreground">Cost per lead <span className="font-medium tabular-nums text-foreground">{costText(cost.perLead, cost.currency)}</span>{row.qualified ? ` · ${count(row.qualified)} qualified` : ""}</p>}
+    {deals && dealCount(deals.won) > 0 && <p className="mt-1 text-[11px] text-muted-foreground">Revenue <span className="font-medium tabular-nums text-foreground">{formatMoney(deals.earned, "AED")}</span> from {dealsText(dealCount(deals.won))}</p>}
   </Link></li>;
 }
 
@@ -153,6 +180,7 @@ export function CampaignDetail({ data }: { data: CampaignPageData }) {
     </PageHeader>
     <CampaignFilters period={period} />
     <Figures figures={row} />
+    <DealFigures deals={data.deals} spend={row.spend} failed={data.dealsFailed} />
     {budget && row.spend.length === 1 && row.spend[0].currency === record?.currency && <p className="text-xs text-muted-foreground">Spent {spendText(row.spend)} of a planned {budget} in these days.</p>}
     <div className="grid gap-4 sm:gap-5 lg:grid-cols-[1fr_20rem]">
       <Card><CardContent className="space-y-3 p-4 sm:p-5">

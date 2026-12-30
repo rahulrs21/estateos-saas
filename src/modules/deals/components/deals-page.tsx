@@ -8,12 +8,13 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { formatLeadDate, selectClassName } from "@/modules/leads/components/lead-ui";
 import { DEAL_STAGE_LABELS, DEAL_STATUS_LABELS, DEAL_STATUSES, DEAL_TYPE_LABELS, DEAL_TYPES, formatPrice } from "../model";
+import { DEAL_DUE_LABELS, DEAL_DUES } from "../insights";
 import type { DealCard, DealsPageData } from "../types";
 import { ApprovalBadge, DealStatusBadge, STAGE_DOTS } from "./deal-ui";
 import { DealsBoard } from "./deals-board";
 
 function href(data: DealsPageData, changes: Record<string, string>) {
-  const values: Record<string, string> = { view: data.view === "list" ? "list" : "", type: data.filters.type, status: data.view === "list" ? data.filters.status : "", agent: data.filters.agent, q: data.filters.search, ...changes };
+  const values: Record<string, string> = { view: data.view === "list" ? "list" : "", type: data.filters.type, status: data.view === "list" ? data.filters.status : "", due: data.filters.due, agent: data.filters.agent, q: data.filters.search, ...changes };
   const query = new URLSearchParams(Object.entries(values).filter(([, value]) => value));
   return `/deals${query.size ? `?${query}` : ""}`;
 }
@@ -34,12 +35,12 @@ export function DealsTable({ deals }: { deals: DealCard[] }) {
 }
 
 export function DealsPage({ data }: { data: DealsPageData }) {
-  const { filters, view } = data, filtered = Boolean(filters.search || filters.agent || (view === "list" && (filters.type || filters.status)));
+  const { filters, view } = data, filtered = Boolean(filters.search || filters.agent || (view === "list" && (filters.type || filters.status || filters.due)));
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
   const tab = (active: boolean) => cn("rounded-md px-3 py-1.5 text-sm whitespace-nowrap transition-colors", active ? "bg-background font-medium shadow-xs" : "text-muted-foreground hover:text-foreground");
   return <div className="space-y-5">
     <PageHeader title="Deals" description="Offers and sales in progress, from the first offer to the final registration.">
-      <nav aria-label="View" className="flex rounded-lg border bg-muted/50 p-0.5"><Link href={href(data, { view: "", status: "" })} aria-current={view === "board" ? "page" : undefined} className={cn(tab(view === "board"), "inline-flex items-center gap-1.5")}><LayoutGrid className="size-3.5" aria-hidden="true" />Board</Link><Link href={href(data, { view: "list" })} aria-current={view === "list" ? "page" : undefined} className={cn(tab(view === "list"), "inline-flex items-center gap-1.5")}><List className="size-3.5" aria-hidden="true" />List</Link></nav>
+      <nav aria-label="View" className="flex rounded-lg border bg-muted/50 p-0.5"><Link href={href(data, { view: "", status: "", due: "" })} aria-current={view === "board" ? "page" : undefined} className={cn(tab(view === "board"), "inline-flex items-center gap-1.5")}><LayoutGrid className="size-3.5" aria-hidden="true" />Board</Link><Link href={href(data, { view: "list" })} aria-current={view === "list" ? "page" : undefined} className={cn(tab(view === "list"), "inline-flex items-center gap-1.5")}><List className="size-3.5" aria-hidden="true" />List</Link></nav>
     </PageHeader>
     <Card className="gap-0 overflow-hidden py-0 shadow-xs ring-border">
       <div className="flex flex-col gap-3 border-b p-3 lg:flex-row lg:items-center lg:justify-between">
@@ -47,7 +48,8 @@ export function DealsPage({ data }: { data: DealsPageData }) {
         <form action="/deals" className="grid flex-1 grid-cols-2 gap-2 sm:flex sm:items-center lg:justify-end" aria-label="Filter deals">
           {view === "list" ? <><input type="hidden" name="view" value="list" />
             <select name="type" aria-label="Kind of deal" defaultValue={filters.type} className={cn(selectClassName, "h-9 sm:w-44")}><option value="">All kinds</option>{DEAL_TYPES.map(type => <option key={type} value={type}>{DEAL_TYPE_LABELS[type]}</option>)}</select>
-            <select name="status" aria-label="Status" defaultValue={filters.status} className={cn(selectClassName, "h-9 sm:w-36")}><option value="">Any status</option>{DEAL_STATUSES.map(status => <option key={status} value={status}>{DEAL_STATUS_LABELS[status]}</option>)}</select></>
+            <select name="status" aria-label="Status" defaultValue={filters.status} className={cn(selectClassName, "h-9 sm:w-36")}><option value="">Any status</option>{DEAL_STATUSES.map(status => <option key={status} value={status}>{DEAL_STATUS_LABELS[status]}</option>)}</select>
+            <select name="due" aria-label="Completion" defaultValue={filters.due} className={cn(selectClassName, "h-9 sm:w-44")}><option value="">Any completion</option>{DEAL_DUES.map(due => <option key={due} value={due}>{DEAL_DUE_LABELS[due]}</option>)}</select></>
             : <input type="hidden" name="type" value={data.type} />}
           {data.administers && <select name="agent" aria-label="Agent" defaultValue={filters.agent} className={cn(selectClassName, "h-9 sm:w-44")}><option value="">All agents</option>{data.members.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select>}
           <Input type="search" name="q" aria-label="Search deals" maxLength={100} defaultValue={filters.search} placeholder="Client or property" className="h-9 sm:w-52" />
