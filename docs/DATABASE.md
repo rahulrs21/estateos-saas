@@ -285,5 +285,6 @@ See [dev-data/README.md](../dev-data/README.md).
 - **Tables:** `DealFee`, `DealShare` (one per agent and fee), `AgentCommissionDefault` and `CommissionSettings`, with three enums of their own.
 - **Enum values:** `ActivityKind` gains `DEAL_FEE_CHANGED` and `COMMISSION_SETTINGS_CHANGED`. Both are used in the audit log only.
 - **Amounts** are whole fils (`Int64`), percentages are basis points.
+- **Hosted databases:** applied to staging on 2026-12-30.
 - **Local reset:** the three tables are cleared first in `ResetEstateOSIntegrations`.
 - **Hosted databases:** applied to staging on 2026-12-30.

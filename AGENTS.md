@@ -75,9 +75,9 @@ Avoid unnecessary animations.
 ## Current Priority
 Phase 9: deals and commissions.
 Plan, decisions and rules: docs/DEALS_PLAN.md. D1 (deals,
-stages, property reservation) is on staging since 2026-12-30.
-D2 (commission, Finance) is built, not on staging yet. Next is
-D3 (documents), when the owner asks. Deals record
+stages, property reservation) and D2 (commission, Finance)
+are on staging since 2026-12-30; next is D3 (documents), when
+the owner asks. Deals record
 money owed and paid; they never move money.
 
 Phase 8: integrations with outside apps.
