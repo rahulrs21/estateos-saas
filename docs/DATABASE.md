@@ -280,4 +280,4 @@ See [dev-data/README.md](../dev-data/README.md).
 - **Column:** `InAppNotification.dealId`, nullable: the deal a notification opens.
 - **Operations:** in the fourth connector, [connector-deals](../dataconnect/connector-deals), all NO_ACCESS.
 - **Local reset:** the three tables are cleared first in `ResetEstateOSIntegrations`.
-- **Hosted databases:** no hosted migration was performed.
+- **Hosted databases:** applied to staging on 2026-12-30.
