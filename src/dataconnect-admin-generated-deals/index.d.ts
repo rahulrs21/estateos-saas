@@ -165,6 +165,15 @@ export enum ActivityKind {
   DEAL_REOPENED = "DEAL_REOPENED",
   DEAL_FEE_CHANGED = "DEAL_FEE_CHANGED",
   COMMISSION_SETTINGS_CHANGED = "COMMISSION_SETTINGS_CHANGED",
+  DEAL_DOCUMENT_CHANGED = "DEAL_DOCUMENT_CHANGED",
+  DEAL_DOCUMENT_OPENED = "DEAL_DOCUMENT_OPENED",
+}
+export enum DealDocumentStatus {
+  PENDING = "PENDING",
+  ACTIVE = "ACTIVE",
+  REMOVED = "REMOVED",
+  DELETING = "DELETING",
+  DELETED = "DELETED",
 }
 export enum DealEventKind {
   CREATED = "CREATED",
@@ -179,6 +188,11 @@ export enum DealEventKind {
   PARTY_ADDED = "PARTY_ADDED",
   PARTY_REMOVED = "PARTY_REMOVED",
   NOTE = "NOTE",
+  DOCUMENT_ADDED = "DOCUMENT_ADDED",
+  DOCUMENT_REMOVED = "DOCUMENT_REMOVED",
+  DOCUMENT_RESTORED = "DOCUMENT_RESTORED",
+  DOCUMENT_DELETED = "DOCUMENT_DELETED",
+  CHECKLIST_CHANGED = "CHECKLIST_CHANGED",
 }
 export enum DealFeePayer {
   BUYER = "BUYER",
@@ -274,6 +288,19 @@ export enum TransactionType {
   BUY = "BUY",
   RENT = "RENT",
   INVEST = "INVEST",
+}
+
+export interface ActivateDealDocumentData {
+  changed?: DealDocument_Key | null;
+  dealEvent_insert: DealEvent_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface ActivateDealDocumentVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+  id: UUIDString;
 }
 
 export interface Activity_Key {
@@ -657,6 +684,24 @@ export interface CreateDealData {
   notice: InAppNotification_Key;
 }
 
+export interface CreateDealDocumentData {
+  dealDocument_insert: DealDocument_Key;
+}
+
+export interface CreateDealDocumentVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+  id: UUIDString;
+  item: string;
+  label?: string | null;
+  identity: boolean;
+  fileName: string;
+  contentType: string;
+  byteSize: number;
+  storagePath: string;
+}
+
 export interface CreateDealFeeData {
   dealFee_insert: DealFee_Key;
   added1: DealShare_Key;
@@ -843,6 +888,76 @@ export interface DealBoardVariables {
   wonSince: TimestampString;
 }
 
+export interface DealChecklistData {
+  actor?: {
+    id: UUIDString;
+    role: MembershipRole;
+  };
+  deal?: {
+    status: DealStatus;
+  };
+  received: ({
+    item: string;
+  })[];
+  marks: ({
+    item: string;
+    reason: string;
+    createdAt: TimestampString;
+    markedBy: {
+      displayName: string;
+    };
+  })[];
+}
+
+export interface DealChecklistMark_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealChecklistMark_Key';
+}
+
+export interface DealChecklistVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+}
+
+export interface DealDocument_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealDocument_Key';
+}
+
+export interface DealDocumentsData {
+  actor?: {
+    id: UUIDString;
+    role: MembershipRole;
+  };
+  deal?: {
+    status: DealStatus;
+  };
+  documents: ({
+    id: UUIDString;
+    item: string;
+    label?: string | null;
+    identity: boolean;
+    fileName: string;
+    contentType: string;
+    byteSize: number;
+    status: DealDocumentStatus;
+    createdAt: TimestampString;
+    uploadedByUid: string;
+    uploadedBy: {
+      displayName: string;
+    };
+  })[];
+}
+
+export interface DealDocumentsVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+}
+
 export interface DealEvent_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -1000,6 +1115,17 @@ export interface Developer_Key {
   __typename?: 'Developer_Key';
 }
 
+export interface DiscardDealDocumentData {
+  dealDocument_updateMany: number;
+}
+
+export interface DiscardDealDocumentVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+  id: UUIDString;
+}
+
 export interface DistributionCursor_Key {
   organizationId: UUIDString;
   ruleId: UUIDString;
@@ -1114,6 +1240,19 @@ export interface FinanceTotalsVariables {
   to?: DateString | null;
 }
 
+export interface FinishDealDocumentDeletionData {
+  changed?: DealDocument_Key | null;
+  dealEvent_insert: DealEvent_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface FinishDealDocumentDeletionVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+  id: UUIDString;
+}
+
 export interface FloorPlan_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -1222,6 +1361,32 @@ export interface GetDealData {
     pipelineId: UUIDString;
     status: LeadStatus;
   })[];
+}
+
+export interface GetDealDocumentData {
+  actor?: {
+    id: UUIDString;
+    role: MembershipRole;
+  };
+  deal?: {
+    status: DealStatus;
+  };
+  document?: {
+    id: UUIDString;
+    item: string;
+    identity: boolean;
+    fileName: string;
+    contentType: string;
+    storagePath: string;
+    status: DealDocumentStatus;
+  };
+}
+
+export interface GetDealDocumentVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+  id: UUIDString;
 }
 
 export interface GetDealVariables {
@@ -1558,6 +1723,34 @@ export interface MailchimpMember_Key {
   organizationId: UUIDString;
   contactId: UUIDString;
   __typename?: 'MailchimpMember_Key';
+}
+
+export interface MarkDealDocumentNeededData {
+  gone: number;
+  dealEvent_insert: DealEvent_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface MarkDealDocumentNeededVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+  item: string;
+}
+
+export interface MarkDealDocumentNotNeededData {
+  gone: number;
+  dealChecklistMark_insert: DealChecklistMark_Key;
+  dealEvent_insert: DealEvent_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface MarkDealDocumentNotNeededVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+  item: string;
+  reason: string;
 }
 
 export interface Membership_Key {
@@ -1908,6 +2101,30 @@ export interface RateLimitCounter_Key {
   __typename?: 'RateLimitCounter_Key';
 }
 
+export interface RecordDealDocumentOpenedData {
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface RecordDealDocumentOpenedVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+  id: UUIDString;
+}
+
+export interface RemoveDealDocumentData {
+  changed?: DealDocument_Key | null;
+  dealEvent_insert: DealEvent_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface RemoveDealDocumentVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+  id: UUIDString;
+}
+
 export interface RemoveDealFeeData {
   dealShare_deleteMany: number;
   dealFee_delete?: DealFee_Key | null;
@@ -1950,6 +2167,19 @@ export interface RequestDealWinVariables {
   revision: number;
   noticeTitle: string;
   noticeBody: string;
+}
+
+export interface RestoreDealDocumentData {
+  changed?: DealDocument_Key | null;
+  dealEvent_insert: DealEvent_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface RestoreDealDocumentVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+  id: UUIDString;
 }
 
 export interface SaveAgentCommissionData {
@@ -2025,6 +2255,19 @@ export interface SetDealShareStatusVariables {
   notifyMembershipId?: UUIDString | null;
   noticeTitle?: string;
   noticeBody?: string;
+}
+
+export interface StartDealDocumentDeletionData {
+  changed?: DealDocument_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface StartDealDocumentDeletionVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+  id: UUIDString;
+  reason: string;
 }
 
 export interface UpdateDealFeeData {
@@ -2330,4 +2573,69 @@ export function removeDealParty(vars: RemoveDealPartyVariables, options?: Operat
 export function addDealNote(dc: DataConnect, vars: AddDealNoteVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AddDealNoteData>>;
 /** Generated Node Admin SDK operation action function for the 'AddDealNote' Mutation. Allow users to pass in custom DataConnect instances. */
 export function addDealNote(vars: AddDealNoteVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<AddDealNoteData>>;
+
+/** Generated Node Admin SDK operation action function for the 'DealChecklist' Query. Allow users to execute without passing in DataConnect. */
+export function dealChecklist(dc: DataConnect, vars: DealChecklistVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DealChecklistData>>;
+/** Generated Node Admin SDK operation action function for the 'DealChecklist' Query. Allow users to pass in custom DataConnect instances. */
+export function dealChecklist(vars: DealChecklistVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DealChecklistData>>;
+
+/** Generated Node Admin SDK operation action function for the 'DealDocuments' Query. Allow users to execute without passing in DataConnect. */
+export function dealDocuments(dc: DataConnect, vars: DealDocumentsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DealDocumentsData>>;
+/** Generated Node Admin SDK operation action function for the 'DealDocuments' Query. Allow users to pass in custom DataConnect instances. */
+export function dealDocuments(vars: DealDocumentsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DealDocumentsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'GetDealDocument' Query. Allow users to execute without passing in DataConnect. */
+export function getDealDocument(dc: DataConnect, vars: GetDealDocumentVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<GetDealDocumentData>>;
+/** Generated Node Admin SDK operation action function for the 'GetDealDocument' Query. Allow users to pass in custom DataConnect instances. */
+export function getDealDocument(vars: GetDealDocumentVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<GetDealDocumentData>>;
+
+/** Generated Node Admin SDK operation action function for the 'CreateDealDocument' Mutation. Allow users to execute without passing in DataConnect. */
+export function createDealDocument(dc: DataConnect, vars: CreateDealDocumentVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateDealDocumentData>>;
+/** Generated Node Admin SDK operation action function for the 'CreateDealDocument' Mutation. Allow users to pass in custom DataConnect instances. */
+export function createDealDocument(vars: CreateDealDocumentVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateDealDocumentData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ActivateDealDocument' Mutation. Allow users to execute without passing in DataConnect. */
+export function activateDealDocument(dc: DataConnect, vars: ActivateDealDocumentVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ActivateDealDocumentData>>;
+/** Generated Node Admin SDK operation action function for the 'ActivateDealDocument' Mutation. Allow users to pass in custom DataConnect instances. */
+export function activateDealDocument(vars: ActivateDealDocumentVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ActivateDealDocumentData>>;
+
+/** Generated Node Admin SDK operation action function for the 'DiscardDealDocument' Mutation. Allow users to execute without passing in DataConnect. */
+export function discardDealDocument(dc: DataConnect, vars: DiscardDealDocumentVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DiscardDealDocumentData>>;
+/** Generated Node Admin SDK operation action function for the 'DiscardDealDocument' Mutation. Allow users to pass in custom DataConnect instances. */
+export function discardDealDocument(vars: DiscardDealDocumentVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DiscardDealDocumentData>>;
+
+/** Generated Node Admin SDK operation action function for the 'RecordDealDocumentOpened' Mutation. Allow users to execute without passing in DataConnect. */
+export function recordDealDocumentOpened(dc: DataConnect, vars: RecordDealDocumentOpenedVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RecordDealDocumentOpenedData>>;
+/** Generated Node Admin SDK operation action function for the 'RecordDealDocumentOpened' Mutation. Allow users to pass in custom DataConnect instances. */
+export function recordDealDocumentOpened(vars: RecordDealDocumentOpenedVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RecordDealDocumentOpenedData>>;
+
+/** Generated Node Admin SDK operation action function for the 'RemoveDealDocument' Mutation. Allow users to execute without passing in DataConnect. */
+export function removeDealDocument(dc: DataConnect, vars: RemoveDealDocumentVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveDealDocumentData>>;
+/** Generated Node Admin SDK operation action function for the 'RemoveDealDocument' Mutation. Allow users to pass in custom DataConnect instances. */
+export function removeDealDocument(vars: RemoveDealDocumentVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveDealDocumentData>>;
+
+/** Generated Node Admin SDK operation action function for the 'RestoreDealDocument' Mutation. Allow users to execute without passing in DataConnect. */
+export function restoreDealDocument(dc: DataConnect, vars: RestoreDealDocumentVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RestoreDealDocumentData>>;
+/** Generated Node Admin SDK operation action function for the 'RestoreDealDocument' Mutation. Allow users to pass in custom DataConnect instances. */
+export function restoreDealDocument(vars: RestoreDealDocumentVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RestoreDealDocumentData>>;
+
+/** Generated Node Admin SDK operation action function for the 'StartDealDocumentDeletion' Mutation. Allow users to execute without passing in DataConnect. */
+export function startDealDocumentDeletion(dc: DataConnect, vars: StartDealDocumentDeletionVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<StartDealDocumentDeletionData>>;
+/** Generated Node Admin SDK operation action function for the 'StartDealDocumentDeletion' Mutation. Allow users to pass in custom DataConnect instances. */
+export function startDealDocumentDeletion(vars: StartDealDocumentDeletionVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<StartDealDocumentDeletionData>>;
+
+/** Generated Node Admin SDK operation action function for the 'FinishDealDocumentDeletion' Mutation. Allow users to execute without passing in DataConnect. */
+export function finishDealDocumentDeletion(dc: DataConnect, vars: FinishDealDocumentDeletionVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<FinishDealDocumentDeletionData>>;
+/** Generated Node Admin SDK operation action function for the 'FinishDealDocumentDeletion' Mutation. Allow users to pass in custom DataConnect instances. */
+export function finishDealDocumentDeletion(vars: FinishDealDocumentDeletionVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<FinishDealDocumentDeletionData>>;
+
+/** Generated Node Admin SDK operation action function for the 'MarkDealDocumentNotNeeded' Mutation. Allow users to execute without passing in DataConnect. */
+export function markDealDocumentNotNeeded(dc: DataConnect, vars: MarkDealDocumentNotNeededVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MarkDealDocumentNotNeededData>>;
+/** Generated Node Admin SDK operation action function for the 'MarkDealDocumentNotNeeded' Mutation. Allow users to pass in custom DataConnect instances. */
+export function markDealDocumentNotNeeded(vars: MarkDealDocumentNotNeededVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MarkDealDocumentNotNeededData>>;
+
+/** Generated Node Admin SDK operation action function for the 'MarkDealDocumentNeeded' Mutation. Allow users to execute without passing in DataConnect. */
+export function markDealDocumentNeeded(dc: DataConnect, vars: MarkDealDocumentNeededVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MarkDealDocumentNeededData>>;
+/** Generated Node Admin SDK operation action function for the 'MarkDealDocumentNeeded' Mutation. Allow users to pass in custom DataConnect instances. */
+export function markDealDocumentNeeded(vars: MarkDealDocumentNeededVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MarkDealDocumentNeededData>>;
 

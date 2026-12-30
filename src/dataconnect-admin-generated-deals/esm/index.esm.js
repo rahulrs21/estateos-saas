@@ -158,6 +158,16 @@ export const ActivityKind = {
   DEAL_REOPENED: "DEAL_REOPENED",
   DEAL_FEE_CHANGED: "DEAL_FEE_CHANGED",
   COMMISSION_SETTINGS_CHANGED: "COMMISSION_SETTINGS_CHANGED",
+  DEAL_DOCUMENT_CHANGED: "DEAL_DOCUMENT_CHANGED",
+  DEAL_DOCUMENT_OPENED: "DEAL_DOCUMENT_OPENED",
+}
+
+export const DealDocumentStatus = {
+  PENDING: "PENDING",
+  ACTIVE: "ACTIVE",
+  REMOVED: "REMOVED",
+  DELETING: "DELETING",
+  DELETED: "DELETED",
 }
 
 export const DealEventKind = {
@@ -173,6 +183,11 @@ export const DealEventKind = {
   PARTY_ADDED: "PARTY_ADDED",
   PARTY_REMOVED: "PARTY_REMOVED",
   NOTE: "NOTE",
+  DOCUMENT_ADDED: "DOCUMENT_ADDED",
+  DOCUMENT_REMOVED: "DOCUMENT_REMOVED",
+  DOCUMENT_RESTORED: "DOCUMENT_RESTORED",
+  DOCUMENT_DELETED: "DOCUMENT_DELETED",
+  CHECKLIST_CHANGED: "CHECKLIST_CHANGED",
 }
 
 export const DealFeePayer = {
@@ -461,5 +476,83 @@ export function addDealNote(dcOrVarsOrOptions, varsOrOptions, options) {
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
   dcInstance.useGen(true);
   return dcInstance.executeMutation('AddDealNote', inputVars, inputOpts);
+}
+
+export function dealChecklist(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('DealChecklist', inputVars, inputOpts);
+}
+
+export function dealDocuments(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('DealDocuments', inputVars, inputOpts);
+}
+
+export function getDealDocument(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('GetDealDocument', inputVars, inputOpts);
+}
+
+export function createDealDocument(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CreateDealDocument', inputVars, inputOpts);
+}
+
+export function activateDealDocument(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('ActivateDealDocument', inputVars, inputOpts);
+}
+
+export function discardDealDocument(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('DiscardDealDocument', inputVars, inputOpts);
+}
+
+export function recordDealDocumentOpened(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('RecordDealDocumentOpened', inputVars, inputOpts);
+}
+
+export function removeDealDocument(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('RemoveDealDocument', inputVars, inputOpts);
+}
+
+export function restoreDealDocument(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('RestoreDealDocument', inputVars, inputOpts);
+}
+
+export function startDealDocumentDeletion(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('StartDealDocumentDeletion', inputVars, inputOpts);
+}
+
+export function finishDealDocumentDeletion(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('FinishDealDocumentDeletion', inputVars, inputOpts);
+}
+
+export function markDealDocumentNotNeeded(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('MarkDealDocumentNotNeeded', inputVars, inputOpts);
+}
+
+export function markDealDocumentNeeded(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('MarkDealDocumentNeeded', inputVars, inputOpts);
 }
 

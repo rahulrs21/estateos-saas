@@ -13,6 +13,8 @@ import type { DealPageData } from "../types";
 import { CommissionCard } from "./commission-card";
 import { DealDecisionDialog, type Decision } from "./deal-decision-dialog";
 import { DealFormDialog } from "./deal-form";
+import { DocumentsCard } from "./documents-card";
+import { MissingDocumentsDialog } from "./missing-documents-dialog";
 import { DealStatusBadge, priceLabel, STAGE_DOTS } from "./deal-ui";
 import { useDealAction } from "./use-deal-action";
 
@@ -20,9 +22,10 @@ const Section = ({ title, action, children }: { title: string; action?: ReactNod
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => <div className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-sm font-medium break-words">{children}</dd></div>;
 
 function Stages({ data, onFinish }: { data: DealPageData; onFinish: () => void }) {
-  const { deal } = data, { run, pending, error } = useDealAction(data.organizationId);
+  const { deal } = data, { run, pending, error, missing, setMissing } = useDealAction(data.organizationId);
+  const [target, setTarget] = useState<DealStage | null>(null);
   const stages = STAGES_BY_TYPE[deal.type], current = stages.indexOf(deal.stage), open = deal.status === "OPEN" && deal.canEdit, final = lastStage(deal.type);
-  const move = (stage: DealStage) => stage === final ? onFinish() : void run(`/api/deals/${deal.id}/move`, { action: "STAGE", revision: deal.revision, stage }, `Moved to ${DEAL_STAGE_LABELS[stage]}.`);
+  const move = (stage: DealStage) => { if (stage === final) { onFinish(); return; } setTarget(stage); void run(`/api/deals/${deal.id}/move`, { action: "STAGE", revision: deal.revision, stage }, `Moved to ${DEAL_STAGE_LABELS[stage]}.`); };
   return <div className="space-y-3" aria-busy={pending}>
     <ol className="grid gap-2 sm:grid-flow-col sm:auto-cols-fr" aria-label="Stages">{stages.map((stage, index) => {
       const done = deal.status === "WON" || index < current, here = deal.status === "OPEN" && index === current;
@@ -31,6 +34,7 @@ function Stages({ data, onFinish }: { data: DealPageData; onFinish: () => void }
         {done ? <Check className="size-3.5 shrink-0 text-emerald-600" aria-hidden="true" /> : <span className={cn("size-2 shrink-0 rounded-full", here ? STAGE_DOTS[stage] : "bg-border")} aria-hidden="true" />}{DEAL_STAGE_LABELS[stage]}</button></li>;
     })}</ol>
     <LeadFormMessage message={error} />
+    {missing && target && <MissingDocumentsDialog deal={deal} stage={target} message={missing} organizationId={data.organizationId} onClose={() => setMissing("")} />}
   </div>;
 }
 
@@ -96,6 +100,7 @@ export function DealDetailPage({ data }: { data: DealPageData }) {
         <Section title="Terms"><dl className="grid gap-4 sm:grid-cols-3">
           <Fact label={priceLabel(deal.type)}>{formatPrice(deal.price, deal.currency)}</Fact><Fact label="Deposit">{deal.deposit === null ? "Not set" : formatPrice(deal.deposit, deal.currency)}</Fact><Fact label="Expected completion">{deal.expectedCompletion ? formatLeadDate(deal.expectedCompletion) : "Not set"}</Fact>
           {deal.notes && <div className="sm:col-span-3"><dt className="text-xs text-muted-foreground">Notes</dt><dd className="mt-1 text-sm break-words whitespace-pre-wrap">{deal.notes}</dd></div>}</dl></Section>
+        <DocumentsCard data={data} />
         <Parties data={data} />
         <History data={data} />
       </div>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { FEE_PAYERS, FEE_STATUSES, feeProblem, MAX_SHARES, parseFeeAmount, parsePercent } from "./commission";
+import { DOCUMENT_ITEMS } from "./document-items";
 import { DEAL_LOST_REASONS, DEAL_PARTY_ROLES, DEAL_STAGES, DEAL_TYPES, parsePrice } from "./model";
 
 const optionalText = (max: number, message: string) => z.string().trim().max(max, message).nullish().transform(value => value || null);
@@ -39,14 +40,16 @@ const oneProperty = <T extends Terms>(value: T): T => value.propertyId ? { ...va
 
 export const createDealSchema = z.strictObject({ leadId: id, responsibleMembershipId: id.nullish().transform(value => value ?? null), ...terms }).refine(hasProperty, PROPERTY).refine(depositFits, DEPOSIT).transform(oneProperty);
 export const updateDealSchema = z.strictObject({ revision, ...terms }).refine(hasProperty, PROPERTY).refine(depositFits, DEPOSIT).transform(oneProperty);
+/** The person was told which documents are missing and goes on anyway (documents.ts). */
+const acceptMissing = z.boolean().default(false);
 export const moveDealSchema = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("STAGE"), revision, stage: z.enum(DEAL_STAGES) }),
-  z.strictObject({ action: z.literal("WIN"), revision }),
+  z.strictObject({ action: z.literal("STAGE"), revision, stage: z.enum(DEAL_STAGES), acceptMissing }),
+  z.strictObject({ action: z.literal("WIN"), revision, acceptMissing }),
   z.strictObject({ action: z.literal("LOSE"), revision, reason: z.enum(DEAL_LOST_REASONS, { message: "Choose why the deal fell through." }), loseLead: z.boolean(), note: optionalText(1000, "Keep the note under 1,000 characters.") }),
   z.strictObject({ action: z.literal("REOPEN"), revision, note: optionalText(1000, "Keep the note under 1,000 characters.") }),
 ]);
 export const approvalSchema = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("REQUEST"), revision }),
+  z.strictObject({ action: z.literal("REQUEST"), revision, acceptMissing }),
   z.strictObject({ action: z.literal("DECLINE"), revision, note: optionalText(1000, "Keep the reason under 1,000 characters.") }),
 ]);
 export const dealAgentSchema = z.strictObject({ revision, membershipId: id });
@@ -59,6 +62,16 @@ export const dealPartySchema = z.strictObject({
 });
 export const dealNoteSchema = z.strictObject({ note: z.string().trim().min(1, "Write a note.").max(1000, "Keep the note under 1,000 characters.") });
 export const dealIdSchema = id;
+
+// --- Documents (D3) -------------------------------------------------------------------------------------------------
+const documentItem = z.enum(DOCUMENT_ITEMS, { message: "Choose which document this is." });
+export const documentDetailsSchema = z.strictObject({ item: documentItem, label: optionalText(120, "Keep the document's name under 120 characters."), identity: z.boolean() })
+  .refine(value => value.item !== "OTHER" || value.label, { path: ["label"], message: "Enter what this document is." });
+export const deleteDocumentSchema = z.strictObject({ reason: z.string().trim().min(3, "Enter why this document is deleted.").max(500, "Keep the reason under 500 characters.") });
+export const checklistMarkSchema = z.discriminatedUnion("needed", [
+  z.strictObject({ needed: z.literal(true), item: documentItem }),
+  z.strictObject({ needed: z.literal(false), item: documentItem, reason: z.string().trim().min(3, "Enter why it is not needed.").max(300, "Keep the reason under 300 characters.") }),
+]);
 
 // --- Commission (D2) ------------------------------------------------------------------------------------------------
 const percent = (message: string) => z.union([z.string(), z.number()]).transform((value, context) => {

@@ -1,4 +1,6 @@
 import type { FeePayer, FeeStatus, ShareStatus } from "./commission";
+import type { ChecklistEntry, ChecklistState } from "./documents";
+import type { DocumentItem } from "./document-items";
 import type { DealEventKind, DealLostReason, DealPartyRole, DealStage, DealStatus, DealType } from "./model";
 
 /** What the deal screens receive. Amounts are fils; commission has its own types below. */
@@ -24,7 +26,7 @@ export interface DealDetail extends DealCard {
   lead: { status: string; phone: string | null; email: string | null; canOpen: boolean; canLose: boolean };
   parties: DealParty[]; events: DealEvent[];
 }
-export interface DealPageData { organizationId: string; administers: boolean; members: DealMember[]; deal: DealDetail; commission: DealCommission }
+export interface DealPageData { organizationId: string; administers: boolean; members: DealMember[]; deal: DealDetail; commission: DealCommission; documents: DealDocuments }
 export interface PropertyChoice { id: string; label: string; detail: string; status: string; price: number | null; offPlan: boolean }
 /** The deals card and "Create deal" form on a lead. */
 export interface LeadDealsData {
@@ -33,6 +35,17 @@ export interface LeadDealsData {
   blocked: string | null;
   suggestion: { type: DealType; price: number | null; agentId: string; property: PropertyChoice | null };
   deals: DealCard[];
+}
+
+// --- Documents (D3). Files go to the responsible agent, owners and administrators; others on the deal see the checklist only. ---
+export interface DealFile { id: string; item: DocumentItem; label: string | null; identity: boolean; name: string; contentType: string; size: number; uploadedBy: string; uploadedAt: string; canRemove: boolean }
+export interface ChecklistRow extends ChecklistEntry { state: ChecklistState; reason: string | null; markedBy: string | null; files: DealFile[] }
+export interface DealDocuments {
+  /** False for a colleague with only a share: every list of files is then empty. */
+  canOpen: boolean;
+  items: ChecklistRow[]; others: DealFile[]; removed: DealFile[];
+  /** Uploads or deletions that stopped halfway; owners and administrators only. */
+  unfinished: DealFile[];
 }
 
 // --- Commission (D2). Fees go to owners and administrators only; an agent gets OwnShare and nothing more. -----------------

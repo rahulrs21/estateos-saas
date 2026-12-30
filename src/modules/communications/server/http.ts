@@ -50,6 +50,15 @@ export async function readContext(request: Request) {
   return requireActiveOrganizationRequest();
 }
 
+/** For a file upload, whose body is not JSON: the same checks as any other change. */
+export async function uploadContext(request: Request) {
+  validateMutationRequest(request, {origin: getAppOrigin(), csrfToken: (await cookies()).get(authCookies().csrf.name)?.value});
+  if (!await getSession()) throw new WorkspaceError("UNAUTHENTICATED", 401, "Sign in to continue.");
+  const context = await requireActiveOrganizationRequest();
+  assertExpectedOrganization(request.headers.get("x-estateos-organization"), context.organizationId);
+  return context;
+}
+
 async function mutationContext(request: Request, maxBytes = BODY_BYTES) {
   validateMutationRequest(request, {origin: getAppOrigin(), csrfToken: (await cookies()).get(authCookies().csrf.name)?.value});
   if (!await getSession()) throw new WorkspaceError("UNAUTHENTICATED", 401, "Sign in to continue.");
@@ -152,10 +161,7 @@ async function readBinary(request: Request, maxBytes: number, tooLargeMessage = 
 export async function binaryWrite(request: Request, endpoint: string, limit: {maxBytes: number; tooLarge: string; empty: string},
   work: (context: Context, bytes: Uint8Array) => Promise<unknown>, status = 200) {
   try {
-    validateMutationRequest(request, {origin: getAppOrigin(), csrfToken: (await cookies()).get(authCookies().csrf.name)?.value});
-    if (!await getSession()) throw new WorkspaceError("UNAUTHENTICATED", 401, "Sign in to continue.");
-    const context = await requireActiveOrganizationRequest();
-    assertExpectedOrganization(request.headers.get("x-estateos-organization"), context.organizationId);
+    const context = await uploadContext(request);
     const bytes = await readBinary(request, limit.maxBytes, limit.tooLarge, limit.empty);
     if (!bytes.byteLength) throw new WorkspaceError("VALIDATION_ERROR", 400, limit.empty);
     return authJson({data: await work(context, bytes)}, status);

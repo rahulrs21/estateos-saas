@@ -285,6 +285,12 @@ See [dev-data/README.md](../dev-data/README.md).
 - **Tables:** `DealFee`, `DealShare` (one per agent and fee), `AgentCommissionDefault` and `CommissionSettings`, with three enums of their own.
 - **Enum values:** `ActivityKind` gains `DEAL_FEE_CHANGED` and `COMMISSION_SETTINGS_CHANGED`. Both are used in the audit log only.
 - **Amounts** are whole fils (`Int64`), percentages are basis points.
-- **Hosted databases:** applied to staging on 2026-12-30.
 - **Local reset:** the three tables are cleared first in `ResetEstateOSIntegrations`.
 - **Hosted databases:** applied to staging on 2026-12-30.
+
+### Deal documents (D3, additive)
+
+- **Tables:** `DealDocument` (one per file, with the checklist item it answers) and `DealChecklistMark` (papers marked "Not needed"), with one enum of their own. New values in `DealEventKind` and `ActivityKind`.
+- **Files** are in the private bucket under `organizations/{company}/deals/{deal}/`. The database holds only where; no query for a screen returns the path.
+- **Status:** `PENDING` → `ACTIVE` → `REMOVED` (can be restored) → `DELETING` → `DELETED`. A deleted row stays as a record without the file's name.
+- **Hosted databases:** not applied yet.

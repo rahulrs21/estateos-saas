@@ -260,4 +260,16 @@ See [Public API and webhooks](PUBLIC_API.md).
 - **Agents never receive a total, a percentage or a colleague's share,** not even hidden in the page's data. Their own shares come from separate database operations.
 - **Commission changes** are kept in the audit log, not in the deal's history that agents read.
 
+**Documents (D3)**
+
+| Action | OWNER, ADMIN | Responsible agent | Colleague with only a commission share |
+| --- | --- | --- | --- |
+| See the checklist | Yes | Yes | Yes, without files or their names |
+| Add a file, mark a paper not needed | Yes | Yes | No |
+| Open files, passports and Emirates IDs included | Yes | Yes | No |
+| Remove and restore a file | Any | Their own uploads, while the deal is open | No |
+| Delete a removed file for good | Yes, with a reason | No | No |
+
+Every opening of an identity document is written to the audit log before the file is sent. An agent who loses the deal loses its files at once.
+
 See [Deals and commissions](DEALS_PLAN.md).

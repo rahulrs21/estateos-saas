@@ -9,6 +9,7 @@ import type { DealCard, DealDetail, DealMember, DealPageData, DealsPageData, Lea
 import { dealIdSchema } from "../validation";
 import { getDealCommission } from "./commission-views";
 import { asServer, isAdministrator, sdk, type Context } from "./data";
+import { getDealDocuments } from "./documents";
 
 /* Reading deals: the board and list, one deal, and the deals of a lead or a property. */
 
@@ -103,8 +104,8 @@ export async function getDealPageData(id: string): Promise<DealPageData> {
   const context = await requireActiveOrganizationRequest();
   // The deal first: someone who may not open it learns nothing about its commission either.
   const loaded = await loadDeal(context, id);
-  const [members, commission] = await Promise.all([dealMembers(context), getDealCommission(context, loaded.id)]);
-  return { organizationId: canonicalUuid(context.organizationId), administers: isAdministrator(context), members, deal: dealDetail(context, loaded), commission };
+  const [members, commission, documents] = await Promise.all([dealMembers(context), getDealCommission(context, loaded.id), getDealDocuments(context, loaded)]);
+  return { organizationId: canonicalUuid(context.organizationId), administers: isAdministrator(context), members, deal: dealDetail(context, loaded), commission, documents };
 }
 
 type ChoiceRow = PropertyRow & { id: string; inventoryStatus: string; marketType: string; referencePriceMinor?: string | null };

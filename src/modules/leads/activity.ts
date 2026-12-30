@@ -24,6 +24,7 @@ export const leadActivityLabels: Record<string, string> = {
   DEAL_CREATED: "Deal created", DEAL_UPDATED: "Deal updated", DEAL_STAGE_CHANGED: "Deal moved", DEAL_WON: "Deal won", DEAL_LOST: "Deal fell through", DEAL_REOPENED: "Deal reopened",
   // Kept in the audit log only, which agents cannot read; named here so no kind is without a label.
   DEAL_FEE_CHANGED: "Commission changed", COMMISSION_SETTINGS_CHANGED: "Commission settings changed",
+  DEAL_DOCUMENT_CHANGED: "Deal document changed", DEAL_DOCUMENT_OPENED: "Identity document opened",
 };
 
 export const leadActivityLabel = (kind: string) => leadActivityLabels[kind] || "Lead activity";

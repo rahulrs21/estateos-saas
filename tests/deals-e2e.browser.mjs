@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
+import { getStorage } from "firebase-admin/storage";
 import { localDataConnect } from "../scripts/sql-connect-local.mjs";
 import { fixture as f } from "./fixtures/sql-connect-fixtures.mjs";
 
-// Phase 9 against the real app: a deal from an offer to a sale (D1) and its commission (D2), as the agent and as the owner. Run through
+// Phase 9 against the real app: a deal from an offer to a sale (D1), its commission (D2) and its documents (D3), as the agent and as the owner. Run through
 // `npm run test:deals:e2e`. Synthetic people on isolated emulators.
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const workspace = process.env.ESTATEOS_E2E_WORKSPACE, executable = process.env.ESTATEOS_TEST_BROWSER, authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -26,6 +27,7 @@ let checks = 0;
 const workerSecret = randomBytes(36).toString("base64url");
 const pass = message => { checks++; console.log(`✔ ${message}`); };
 
+const BUCKET = "demo-estateos-test.appspot.com";
 const {apps: sqlApps, dc} = localDataConnect();
 const seed = readFileSync(join(root, "dataconnect", "seed_data.gql"), "utf8");
 for (const operationName of ["ResetEstateOSIntegrations", "ResetEstateOSWebsites", "ResetEstateOS", "SeedEstateOS"]) await dc.executeGraphql(seed, {operationName});
@@ -51,7 +53,7 @@ const server = spawn(process.execPath, [join(root, "node_modules/next/dist/bin/n
   env: {
     ...process.env, NEXT_TELEMETRY_DISABLED: "1", NODE_ENV: "test", __NEXT_PROCESSED_ENV: "true", ESTATEOS_NEXT_DIST_DIR: ".tmp/ai-e2e/next", ESTATEOS_TSCONFIG_PATH: ".tmp/ai-e2e/tsconfig.json",
     APP_ORIGIN: origin, FIREBASE_PROJECT_ID: "demo-estateos-test", NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-estateos-test", NEXT_PUBLIC_FIREBASE_API_KEY: "demo-key", NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "127.0.0.1", NEXT_PUBLIC_FIREBASE_APP_ID: "demo-app",
-    RATE_LIMIT_BACKEND: "sql-connect", AUTOMATION_WORKER_SECRET: workerSecret,
+    RATE_LIMIT_BACKEND: "sql-connect", FIREBASE_STORAGE_BUCKET: BUCKET, AUTOMATION_WORKER_SECRET: workerSecret,
   },
 });
 for (const stream of [server.stdout, server.stderr]) stream.on("data", data => { serverLog = (serverLog + data).slice(-30000); });
@@ -208,7 +210,10 @@ try {
 
   // ------------------------------------------------------------ moving
   await clickText("Form F signed", "ol[aria-label=Stages] button");
-  await waitFor(seen("Reserved, held by this deal."), "the reservation");
+  await waitFor(seen("Missing for Form F signed: Buyer's ID, Seller's ID, Form A, Form B, Title deed, Form F, Deposit receipt or cheque copy."), "the missing documents");
+  assert.deepEqual(await unit(unitId), ["AVAILABLE", "ACTIVE"], "nothing moves before the person decides");
+  await screenshot("documents-missing"); await dialogButton("Move anyway");
+  await waitFor(`${closed} && ${seen("Reserved, held by this deal.")}`, "the reservation");
   assert.deepEqual(await unit(unitId), ["RESERVED", "UNDER_OFFER"]);
   await waitFor(seen("The property is now Reserved."), "the history");
   await clickText("Add person");
@@ -223,12 +228,13 @@ try {
   await load("/deals?type=READY_SALE", `!!document.querySelector('[data-stage=FORM_F_SIGNED] [data-deal-id="${dealId}"]')`);
   const drag = to => evaluate(`(()=>{const card=document.querySelector('[data-deal-id="${dealId}"]'),column=document.querySelector('[data-stage=${to}]'),data=new DataTransfer();const fire=(e,t)=>e.dispatchEvent(new DragEvent(t,{bubbles:true,cancelable:true,dataTransfer:data}));fire(card,'dragstart');window.__drop=()=>{fire(column,'dragover');fire(column,'drop');};})()`).then(() => pause(150)).then(() => evaluate("window.__drop()"));
   await drag("NOC_RECEIVED");
+  await waitFor(seen("Some documents are missing"), "the warning on the board"); await dialogButton("Move anyway");
   await waitFor(seen("Sara Example moved to NOC received."), "the board move");
   await screenshot("deals-board");
   await pause(1500);
   await drag("TRANSFERRED");
   await waitFor(seen("Ask for approval?"), "approval instead of winning");
-  await dialogButton("Ask for approval");
+  await dialogButton("Ask for approval"); await waitFor(seen("Missing for Transferred:"), "the warning before asking"); await dialogButton("Ask for approval anyway");
   await waitFor(`${closed} && ${seen("Waiting for approval")}`, "the request");
   await load("/deals?type=READY_SALE", seen("Waiting for approval"), phone); await fits("board"); await screenshot("deals-board-phone");
   const version = async () => (await row("query ($o: UUID!, $id: UUID!) { deal(key: {organizationId: $o, id: $id}) {revision status stage} }", dealId)).deal;
@@ -258,7 +264,7 @@ try {
   await field("What is missing?", "Upload the NOC first."); await dialogButton("Decline");
   await waitFor(`${closed} && ${seen("Approval declined")} && ${seen("Upload the NOC first.")}`, "the answer in the history");
   await clickText("Mark won"); await waitFor(seen("Mark this deal won?"), "the win dialog"); await screenshot("deal-win");
-  await dialogButton("Mark won");
+  await dialogButton("Mark won"); await waitFor(seen("Missing for Transferred:"), "the warning before winning"); await screenshot("deal-win-missing"); await dialogButton("Mark won anyway");
   await waitFor(`${closed} && ${seen("Reopen deal")}`, "the won deal");
   assert.deepEqual([await leadStatus(leads.main), await unit(unitId), (await version()).stage], ["WON", ["SOLD", "SOLD"], "TRANSFERRED"]);
   await screenshot("deal-won");
@@ -349,6 +355,112 @@ try {
   assert.equal((await send(`${feePath}/${stored.id}/remove`, {revision: stored.revision}, "POST", f.orgB)).status, 404);
   assert.doesNotMatch((await api("/api/finance/export")).body, /Sara Example/);
   pass("A colleague with a share can read the deal but not change it, and another company reaches nothing");
+
+  // ------------------------------------------------------------ documents (D3)
+  await signIn("agent-a");
+  const papers = "document.querySelector('[data-testid=deal-documents]')", inPapers = text => `!!${papers}?.innerText.includes(${JSON.stringify(text)})`, state = item => `document.querySelector('[data-document=${item}]')?.dataset.state`;
+  const pdf = `%PDF-1.4 synthetic ${randomUUID()}`, png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  /** Presses the button with this accessible name. */
+  const press = label => evaluate(`(()=>{const e=[...document.querySelectorAll('button')].find(e=>e.getAttribute('aria-label')===${JSON.stringify(label)}&&!e.disabled);if(!e)throw Error('Missing button: '+${JSON.stringify(label)});e.click();})()`);
+  /** Chooses a file the way a person does: the button of the item, then the picker. */
+  const pick = async (label, name, type, body, base64 = false) => {
+    await press("Upload " + label);
+    await evaluate(`(()=>{const raw=${base64 ? `Uint8Array.from(atob(${JSON.stringify(body)}),c=>c.charCodeAt(0))` : JSON.stringify(body)};const data=new DataTransfer();data.items.add(new File([raw],${JSON.stringify(name)},{type:${JSON.stringify(type)}}));const input=document.querySelector('[data-testid=document-picker]');input.files=data.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  };
+  /** A request straight to the upload address, for what the screen would never send. */
+  const post = (deal, {item = "FORM_B", type = "application/pdf", name = "file.pdf", label = "", body = pdf, organization = org, csrf = true} = {}) => evaluate(`(async()=>{const c=await (await fetch('/api/auth/csrf')).json();
+    const headers={'Content-Type':${JSON.stringify(type)},'X-EstateOS-Organization':${JSON.stringify(organization)},'X-File-Name':encodeURIComponent(${JSON.stringify(name)}),'X-Document-Item':${JSON.stringify(item)},'X-Document-Label':encodeURIComponent(${JSON.stringify(label)}),'X-Document-Identity':''};
+    if(${csrf})headers['X-CSRF-Token']=c.csrfToken;
+    const r=await fetch('/api/deals/${deal}/documents',{method:'POST',headers,body:${JSON.stringify(body)}});return r.status})()`, 120000);
+  const stock = async () => (await dc.executeGraphql("query ($d: UUID!) { dealDocuments(where: {dealId: {eq: $d}}, orderBy: [{createdAt: ASC}]) {id item fileName status identity storagePath deleteReason} }", {variables: {d: sale}})).data.dealDocuments.map(item => ({...item, id: dashed(item.id)}));
+  const opened = async () => (await dc.executeGraphql("query ($d: UUID!) { auditLogs(where: {targetId: {eq: $d}, action: {eq: DEAL_DOCUMENT_OPENED}}, orderBy: [{createdAt: ASC}]) {actorUid metadata} }", {variables: {d: sale}})).data.auditLogs;
+  const stored3 = path => getStorage(authApp).bucket(BUCKET).file(path).exists().then(([exists]) => exists);
+  const download = path => evaluate(`(async()=>{const r=await fetch(${JSON.stringify(path)});return {status:r.status,body:await r.text(),disposition:r.headers.get('content-disposition'),cache:r.headers.get('cache-control'),type:r.headers.get('content-type')}})()`);
+
+  await load(`/deals/${sale}`, inPapers("0 of 9 received"));
+  await pick("Buyer's ID", "passport copy é.pdf", "application/pdf", pdf);
+  await waitFor(`${state("BUYER_ID")} === 'RECEIVED' && ${inPapers("1 of 9 received")} && ${inPapers("ID, openings recorded")}`, "the buyer's ID");
+  await pick("Form A", "form-a.png", "image/png", png, true); await waitFor(`${state("FORM_A")} === 'RECEIVED'`, "a photo");
+  await pick("Form B", "form-b.pdf", "application/pdf", "MZ this is a program"); await waitFor(inPapers("The file's contents do not match its type."), "the refusal of a disguised file");
+  await pick("Form B", "form-b.txt", "text/plain", "hello"); await waitFor(inPapers("Choose a PDF, JPEG, PNG or WebP file."), "the refusal of another type");
+  await press("Developer NOC is not needed"); await waitFor(seen("Developer NOC not needed?"), "the reason dialog");
+  await field("Reason", "The developer does not issue one"); await dialogButton("Not needed");
+  await waitFor(`${closed} && ${state("NOC")} === 'NOT_NEEDED' && ${inPapers("Not needed: The developer does not issue one")} && ${inPapers("2 of 8 received")}`, "the item marked not needed");
+  await clickText("Add other"); await waitFor(seen("Add another document"), "the other document dialog"); await field("What is it?", "Power of attorney");
+  await evaluate(`(()=>{const data=new DataTransfer();data.items.add(new File([${JSON.stringify(pdf)}],'poa.pdf',{type:'application/pdf'}));document.querySelector('[role=dialog] input[type=file]').files=data.files;})()`);
+  await screenshot("documents-other"); await dialogButton("Add document"); await waitFor(`${closed} && ${inPapers("Power of attorney")}`, "the other document");
+  await evaluate(`${papers}.scrollIntoView()`); await pause(300); await screenshot("documents-card");
+  const historyText = await evaluate("document.querySelector('ol[aria-label=\"Deal history\"]').innerText");
+  assert.match(historyText, /Document added[\s\S]{0,40}Buyer's ID\./); assert.doesNotMatch(historyText, /passport|poa\.pdf|form-a/, "the history names the paper, never the file");
+  let files = await stock();
+  assert.deepEqual(files.map(item => [item.item, item.status, item.identity]), [["BUYER_ID", "ACTIVE", true], ["FORM_A", "ACTIVE", false], ["OTHER", "ACTIVE", false]], "a refused file leaves nothing behind");
+  const passport = files[0], contentOf = item => `/api/deals/${sale}/documents/${item.id}/content`;
+  assert.ok(files.every(item => item.storagePath.startsWith(`organizations/${org}/deals/${sale}/`))); assert.equal(await stored3(passport.storagePath), true);
+  assert.doesNotMatch((await api(`/deals/${sale}`)).body, /organizations\/[0-9a-f-]+\/deals/, "where a file is stored never reaches the browser");
+  assert.equal((await opened()).length, 0, "looking at the deal opens no document");
+  const got = await download(contentOf(passport));
+  assert.deepEqual([got.status, got.body, got.cache, got.type], [200, pdf, "private, no-store", "application/pdf"]); assert.match(got.disposition, /^attachment; filename\*=UTF-8''passport%20copy%20%C3%A9\.pdf$/);
+  const photo = await download(contentOf(files[1])); assert.equal(photo.status, 200); assert.match(photo.disposition, /^inline/);
+  assert.deepEqual((await opened()).map(item => [item.actorUid, uuid(item.metadata.documentId), item.metadata.item]), [["agent-a", uuid(passport.id), "BUYER_ID"]], "opening the ID is recorded, opening a form is not");
+  pass("An agent answers the checklist with a PDF and a photo; a disguised file is refused, files download privately, and opening an ID is recorded");
+
+  const wrong = [[{type: "text/html", name: "a.html"}, 415], [{item: "EJARI"}, 400], [{item: "OTHER"}, 400], [{item: "NOTHING"}, 400], [{csrf: false}, 403], [{organization: f.orgB}, 409], [{name: ""}, 400]];
+  for (const [options, status] of wrong) assert.equal(await post(sale, options), status, JSON.stringify(options));
+  assert.equal(await post(randomUUID()), 404);
+  assert.equal((await stock()).length, 3, "refused uploads leave no record");
+  await evaluate(`(()=>{const data=new DataTransfer();data.items.add(new File([new Uint8Array(20*1024*1024+1)],'huge.pdf',{type:'application/pdf'}));document.querySelector('button[aria-label="Upload Form B"]').click();const input=document.querySelector('[data-testid=document-picker]');input.files=data.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await waitFor(inPapers("Files must be 20 MB or smaller."), "the refusal of a file over 20 MB");
+  // Almost 20 MB must arrive whole: a framework limit that cut it short would answer 201 all the same.
+  const large = await evaluate(`(async()=>{const bytes=new Uint8Array(20*1024*1024-1000);for(let i=0;i<bytes.length;i++)bytes[i]=(i*31+(i>>8))&255;bytes.set(new TextEncoder().encode('%PDF-1.7'));
+    const c=await (await fetch('/api/auth/csrf')).json();const r=await fetch('/api/deals/${sale}/documents',{method:'POST',headers:{'Content-Type':'application/pdf','X-CSRF-Token':c.csrfToken,'X-EstateOS-Organization':'${org}','X-File-Name':'scan.pdf','X-Document-Item':'FORM_F','X-Document-Label':'','X-Document-Identity':''},body:bytes});
+    const digest=await crypto.subtle.digest('SHA-256',bytes);return {status:r.status,size:bytes.length,hash:[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('')}})()`, 120000);
+  const scan = (await stock()).find(item => item.item === "FORM_F"); assert.equal(large.status, 201);
+  const [kept] = await getStorage(authApp).bucket(BUCKET).file(scan.storagePath).download();
+  assert.deepEqual([kept.length, createHash("sha256").update(kept).digest("hex")], [large.size, large.hash], "a large file is stored whole");
+  await load(`/deals/${sale}`, inPapers("Power of attorney"), phone); await fits("documents card"); await evaluate(`${papers}.scrollIntoView()`); await pause(300); await screenshot("documents-card-phone");
+  await load(`/deals/${sale}`, inPapers("Power of attorney"));
+  await press("Remove form-a.png"); await waitFor(`${state("FORM_A")} === 'MISSING' && ${inPapers("Removed (1)")}`, "the removed file");
+  assert.equal((await download(contentOf(files[1]))).status, 404, "a removed file cannot be opened"); assert.equal(await stored3(files[1].storagePath), true, "but it is kept");
+  await evaluate(`${papers}.querySelector('details').open = true`); assert.ok(!await evaluate("!!document.querySelector('button[aria-label=\"Delete form-a.png for good\"]')"), "an agent cannot delete for good");
+  assert.equal((await send(`/api/deals/${sale}/documents/${files[1].id}/delete`, {reason: "Not mine to do"})).status, 403);
+  await press("Restore form-a.png"); await waitFor(`${state("FORM_A")} === 'RECEIVED' && !${inPapers("Removed (")}`, "the restored file");
+  pass("Uploads the screen would never send are refused; an agent removes and restores their own file but cannot delete it for good");
+
+  await signIn("owner-a");
+  assert.equal(await post(sale, {item: "TITLE_DEED", name: "owner-deed.pdf"}), 201);
+  await load(`/deals/${sale}`, inPapers("Power of attorney"));
+  await press("Remove poa.pdf"); await waitFor(inPapers("Removed (1)"), "the owner's removal");
+  await evaluate(`${papers}.querySelector('details').open = true`); await press("Delete poa.pdf for good");
+  await waitFor(seen("at least five years"), "the warning about records"); await screenshot("documents-delete");
+  await field("Reason", "Belongs to another client"); await dialogButton("Delete for good"); await waitFor(`${closed} && !${inPapers("Removed (")} && ${seen("Document deleted for good")}`, "the deletion");
+  files = await stock(); const gone = files.find(item => item.item === "OTHER");
+  assert.deepEqual([gone.status, gone.fileName, gone.deleteReason, await stored3(gone.storagePath)], ["DELETED", "", "Belongs to another client", false]);
+  assert.equal((await download(contentOf(passport))).status, 200); assert.deepEqual((await opened()).map(item => item.actorUid), ["agent-a", "owner-a"]);
+  pass("An owner deletes a removed file for good with a reason: the file is gone, the record of it stays");
+
+  await signIn("agent-a");
+  const deed = files.find(item => item.item === "TITLE_DEED");
+  assert.equal((await send(`/api/deals/${sale}/documents/${deed.id}/remove`)).status, 403, "not their own upload");
+  /** What a person without access to the files gets: no file, no name, whatever they ask. */
+  const refused = async (status, organization = org) => {
+    assert.equal((await download(contentOf(passport))).status, 404); assert.equal(await post(sale, {organization}), status);
+    for (const action of ["remove", "restore"]) assert.equal((await send(`/api/deals/${sale}/documents/${passport.id}/${action}`, {}, "POST", organization)).status, 404);
+    assert.equal((await send(`/api/deals/${sale}/checklist`, {needed: true, item: "NOC"}, "POST", organization)).status, status);
+  };
+  await signIn("manager-a");
+  await load(`/deals/${sale}`, `${state("BUYER_ID")} === 'RECEIVED'`); await screenshot("documents-colleague");
+  assert.ok(await evaluate(inPapers("Only the responsible agent, owners and administrators can open the files.")));
+  const colleaguePage = (await api(`/deals/${sale}`)).body; assert.doesNotMatch(colleaguePage, /passport copy|form-a\.png|owner-deed/, "a colleague's page does not even name the files");
+  assert.ok(!await evaluate(`!!${papers}.querySelector('button')`)); await refused(403);
+  await signIn("owner-b"); await refused(404, f.orgB);
+  await signIn("owner-a");
+  const {revision} = (await row("query ($o: UUID!, $id: UUID!) { deal(key: {organizationId: $o, id: $id}) {revision} }", sale)).deal;
+  assert.equal((await send(`/api/deals/${sale}/agent`, {revision, membershipId: f.memberManagerA}, "PATCH")).status, 200);
+  await signIn("agent-a"); await refused(403);
+  await signIn("manager-a"); assert.equal((await download(contentOf(passport))).status, 200, "the new agent can open them");
+  await command("Network.clearBrowserCookies"); await load("/api/auth/csrf"); assert.equal((await download(contentOf(passport))).status, 401);
+  assert.deepEqual((await opened()).map(item => item.actorUid), ["agent-a", "owner-a", "manager-a"], "a refused request is never recorded as an opening");
+  pass("A colleague with only a share, another company, the previous agent and a signed-out visitor get no file");
 
   assert.deepEqual(exceptions.filter(message => !/ResizeObserver/.test(message)), [], "no uncaught browser exceptions");
   console.log(`\n${checks} deal end-to-end checks passed.`);

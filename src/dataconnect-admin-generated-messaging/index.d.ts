@@ -2034,6 +2034,18 @@ export interface CreateVoiceAssistantConfigVariables {
   maxReplyTokens: number;
 }
 
+export interface DealChecklistMark_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealChecklistMark_Key';
+}
+
+export interface DealDocument_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealDocument_Key';
+}
+
 export interface DealEvent_Key {
   organizationId: UUIDString;
   id: UUIDString;

@@ -1,8 +1,10 @@
 import "server-only";
 
-import { errorResponse, read, readContext, write } from "@/modules/communications/server/http";
+import { errorResponse, read, readContext, uploadContext, write } from "@/modules/communications/server/http";
+import { authJson } from "@/modules/auth/server/http";
 import { createFee, removeFee, saveAgentCommission, saveCommissionSettings, setFeeStatus, setShareStatus, updateFee } from "./commission";
 import { financeCsv } from "./commission-views";
+import { addDocument, deleteDocument, documentFile, markChecklist, removeDocument, restoreDocument } from "./documents";
 import { addDealNote, addDealParty, changeDealAgent, createDeal, dealApproval, moveDeal, removeDealParty, updateDeal } from "./service";
 import { searchDealProperties } from "./views";
 
@@ -17,6 +19,25 @@ export const addDealPartyResponse = (request: Request, id: string) => write(requ
 export const removeDealPartyResponse = (request: Request, id: string, partyId: string) => write(request, "deals.party.remove", context => removeDealParty(context, id, partyId));
 export const dealNoteResponse = (request: Request, id: string) => write(request, "deals.note", (context, body) => addDealNote(context, id, body), 201);
 export const dealPropertiesResponse = (request: Request) => read(request, "deals.properties", searchDealProperties);
+
+export async function addDocumentResponse(request: Request, id: string) {
+  try { return authJson({ data: await addDocument(await uploadContext(request), id, request) }, 201); } catch (error) { return errorResponse("deals.document.add", error); }
+}
+export const removeDocumentResponse = (request: Request, id: string, documentId: string) => write(request, "deals.document.remove", context => removeDocument(context, id, documentId));
+export const restoreDocumentResponse = (request: Request, id: string, documentId: string) => write(request, "deals.document.restore", context => restoreDocument(context, id, documentId));
+export const deleteDocumentResponse = (request: Request, id: string, documentId: string) => write(request, "deals.document.delete", (context, body) => deleteDocument(context, id, documentId, body));
+export const checklistResponse = (request: Request, id: string) => write(request, "deals.checklist", (context, body) => markChecklist(context, id, body));
+/** The file itself, never cached. Photos open in the browser; a PDF is always saved, never run inside EstateOS. */
+export async function documentContentResponse(request: Request, id: string, documentId: string) {
+  try {
+    const file = await documentFile(await readContext(request), id, documentId), body = new Uint8Array(file.bytes.byteLength);
+    body.set(file.bytes);
+    return new Response(body, { headers: {
+      "Content-Type": file.contentType, "Content-Length": String(body.byteLength), "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Content-Disposition": `${file.contentType.startsWith("image/") ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+    } });
+  } catch (error) { return errorResponse("deals.document.content", error); }
+}
 
 export const createFeeResponse = (request: Request, id: string) => write(request, "deals.fee.create", (context, body) => createFee(context, id, body), 201);
 export const updateFeeResponse = (request: Request, id: string, feeId: string) => write(request, "deals.fee.update", (context, body) => updateFee(context, id, feeId, body));

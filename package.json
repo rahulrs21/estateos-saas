@@ -69,7 +69,7 @@
     "test:inbox:e2e": "node scripts/test-ai-e2e.mjs inbox",
     "test:integrations:e2e": "node scripts/test-ai-e2e.mjs integrations",
     "test:deals:e2e": "node scripts/test-ai-e2e.mjs deals",
-    "test:deals": "node scripts/test-maps.mjs tests/deals.test.ts tests/commission.test.ts",
+    "test:deals": "node scripts/test-maps.mjs tests/deals.test.ts tests/commission.test.ts tests/deal-documents.test.ts",
     "test:integrations": "node scripts/test-maps.mjs tests/integrations.test.ts tests/mailchimp.test.ts",
     "test:campaigns": "node scripts/test-maps.mjs tests/campaigns.test.ts tests/campaigns-google.test.ts"
   },

@@ -1,4 +1,5 @@
 import { moneyInput, parseMoney } from "../campaigns/model";
+import { DOCUMENT_LABELS, type DocumentItem } from "./document-items";
 
 /*
  * The rules of a deal (docs/DEALS_PLAN.md): the stages of each type, which moves are allowed, and what a move does to
@@ -43,7 +44,7 @@ export const DEAL_LOST_LABELS: Record<DealLostReason, string> = {
   CHOSE_OTHER_PROPERTY: "Client chose another property", PAPERWORK: "Paperwork or approval problem", OTHER: "Other",
 };
 
-export const DEAL_EVENT_KINDS = ["CREATED", "TERMS_CHANGED", "STAGE_CHANGED", "WIN_REQUESTED", "WIN_DECLINED", "WON", "LOST", "REOPENED", "AGENT_CHANGED", "PARTY_ADDED", "PARTY_REMOVED", "NOTE"] as const;
+export const DEAL_EVENT_KINDS = ["CREATED", "TERMS_CHANGED", "STAGE_CHANGED", "WIN_REQUESTED", "WIN_DECLINED", "WON", "LOST", "REOPENED", "AGENT_CHANGED", "PARTY_ADDED", "PARTY_REMOVED", "NOTE", "DOCUMENT_ADDED", "DOCUMENT_REMOVED", "DOCUMENT_RESTORED", "DOCUMENT_DELETED", "CHECKLIST_CHANGED"] as const;
 export type DealEventKind = (typeof DEAL_EVENT_KINDS)[number];
 
 export type MemberRole = "OWNER" | "ADMIN" | "MANAGER" | "AGENT";
@@ -185,6 +186,7 @@ export function planMove(deal: DealState, move: DealMove, now: { lead: LeadState
 const text = (value: unknown) => typeof value === "string" && value ? value : null;
 const amount = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? formatPrice(value) : null;
 const stageName = (value: unknown) => DEAL_STAGE_LABELS[value as DealStage] ?? null;
+const paper = (value: unknown) => DOCUMENT_LABELS[value as DocumentItem] ? `${DOCUMENT_LABELS[value as DocumentItem]}.` : null;
 const TERM_LABELS: Record<string, string> = { type: "type", property: "property", price: "price", deposit: "deposit", completion: "expected completion", notes: "notes" };
 
 /** The heading and one line of detail for each history entry. */
@@ -212,5 +214,11 @@ export function describeEvent(event: { kind: DealEventKind; metadata: Record<str
       return { title: kind === "PARTY_ADDED" ? "Person added" : "Person removed", detail: text(m.name) && (role ? `${m.name}, ${role.toLowerCase()}.` : `${m.name}.`) };
     }
     case "NOTE": return { title: "Note", detail: null };
+    // The checklist item only. A file's name can say more about a client than a colleague should read here.
+    case "DOCUMENT_ADDED": return { title: "Document added", detail: paper(m.item) };
+    case "DOCUMENT_REMOVED": return { title: "Document removed", detail: paper(m.item) };
+    case "DOCUMENT_RESTORED": return { title: "Document restored", detail: paper(m.item) };
+    case "DOCUMENT_DELETED": return { title: "Document deleted for good", detail: paper(m.item) };
+    case "CHECKLIST_CHANGED": return { title: m.notNeeded ? "Document marked not needed" : "Document needed again", detail: paper(m.item) };
   }
 }

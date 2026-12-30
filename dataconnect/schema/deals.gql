@@ -6,7 +6,7 @@ enum DealStatus { OPEN WON LOST }
 # Every stage of every type; src/modules/deals/model.ts says which belong to which type, and in what order.
 enum DealStage { OFFER RESERVED SPA_SIGNED OQOOD_REGISTERED FORM_F_SIGNED NOC_RECEIVED TRANSFERRED CONTRACT_SIGNED EJARI_REGISTERED }
 enum DealPartyRole { BUYER SELLER LANDLORD TENANT PARTNER_BROKER DEVELOPER OTHER }
-enum DealEventKind { CREATED TERMS_CHANGED STAGE_CHANGED WIN_REQUESTED WIN_DECLINED WON LOST REOPENED AGENT_CHANGED PARTY_ADDED PARTY_REMOVED NOTE }
+enum DealEventKind { CREATED TERMS_CHANGED STAGE_CHANGED WIN_REQUESTED WIN_DECLINED WON LOST REOPENED AGENT_CHANGED PARTY_ADDED PARTY_REMOVED NOTE DOCUMENT_ADDED DOCUMENT_REMOVED DOCUMENT_RESTORED DOCUMENT_DELETED CHECKLIST_CHANGED }
 
 type Deal @table(key: ["organization", "id"])
   @index(fields: ["organizationId", "status", "dealType", "updatedAt"], order: [ASC, ASC, ASC, DESC])
@@ -164,4 +164,47 @@ type CommissionSettings @table(key: ["organization"]) {
   vatRegistered: Boolean! @default(value: true)
   updatedBy: UserProfile!
   updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# Documents (D3). The bytes are in the private storage bucket and only reach a browser through a server route. PENDING:
+# the file is still being stored. REMOVED: hidden, and can be restored. DELETING and DELETED: gone for good; the row stays
+# as the record of it, without the file's name.
+enum DealDocumentStatus { PENDING ACTIVE REMOVED DELETING DELETED }
+
+type DealDocument @table(key: ["organization", "id"])
+  @unique(fields: ["storagePath"])
+  @index(fields: ["organizationId", "dealId", "status"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  dealId: UUID!
+  deal: Deal! @ref(fields: ["organizationId", "dealId"], references: ["organizationId", "id"], constraintName: "deal_document_deal_fkey")
+  # The checklist item this file answers (src/modules/deals/document-items.ts); OTHER carries a typed name.
+  item: String! @col(dataType: "varchar(40)")
+  label: String @col(dataType: "varchar(120)")
+  # A passport or Emirates ID: every opening is written to the audit log.
+  identity: Boolean!
+  fileName: String! @col(dataType: "varchar(180)")
+  contentType: String! @col(dataType: "varchar(100)")
+  byteSize: Int!
+  storagePath: String! @col(dataType: "varchar(512)")
+  status: DealDocumentStatus! @default(value: PENDING)
+  uploadedBy: UserProfile!
+  deleteReason: String @col(dataType: "varchar(500)")
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# A checklist item someone marked "Not needed" on this deal, and why.
+type DealChecklistMark @table(key: ["organization", "id"])
+  @unique(fields: ["organizationId", "dealId", "item"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  dealId: UUID!
+  deal: Deal! @ref(fields: ["organizationId", "dealId"], references: ["organizationId", "id"], constraintName: "deal_checklist_mark_deal_fkey")
+  item: String! @col(dataType: "varchar(40)")
+  reason: String! @col(dataType: "varchar(300)")
+  markedBy: UserProfile!
+  createdAt: Timestamp! @default(expr: "request.time")
 }

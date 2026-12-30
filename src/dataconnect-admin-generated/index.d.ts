@@ -165,6 +165,8 @@ export enum ActivityKind {
   DEAL_REOPENED = "DEAL_REOPENED",
   DEAL_FEE_CHANGED = "DEAL_FEE_CHANGED",
   COMMISSION_SETTINGS_CHANGED = "COMMISSION_SETTINGS_CHANGED",
+  DEAL_DOCUMENT_CHANGED = "DEAL_DOCUMENT_CHANGED",
+  DEAL_DOCUMENT_OPENED = "DEAL_DOCUMENT_OPENED",
 }
 export enum AdPlatform {
   GOOGLE = "GOOGLE",
@@ -2815,6 +2817,18 @@ export interface CreateWebsiteSectionTemplateVariables {
   category: string;
   sectionType: string;
   sectionData: string;
+}
+
+export interface DealChecklistMark_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealChecklistMark_Key';
+}
+
+export interface DealDocument_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealDocument_Key';
 }
 
 export interface DealEvent_Key {

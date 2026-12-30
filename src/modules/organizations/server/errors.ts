@@ -28,6 +28,9 @@ function dealProblem(message: string) {
     DEAL_FEE_CHANGED: ["CONFLICT", 409, "Someone else changed this commission. Reload the page and try again."],
     DEAL_FEE_LIMIT: ["CONFLICT", 409, "A deal can have at most 6 fees."],
     DEAL_SHARE_PAID: ["CONFLICT", 409, "An agent's share of this fee is marked as paid. Change that share back to due first."],
+    DEAL_DOCUMENT_CHANGED: ["CONFLICT", 409, "This document was just changed. Reload the page and try again."],
+    DEAL_DOCUMENT_LIMIT: ["CONFLICT", 409, "A deal can hold at most 60 files. Delete one you no longer need first."],
+    DEAL_DOCUMENT_FORBIDDEN: ["PERMISSION_DENIED", 403, "You can remove or restore only your own files, while the deal is open. Ask an owner or administrator."],
     DEAL_PARTY_NOT_FOUND: ["NOT_FOUND", 404, "This person is no longer on the deal."],
   };
   const token = /\bDEAL_[A-Z_]+\b/.exec(message)?.[0];

@@ -2,7 +2,7 @@
 
 A lead that makes an offer becomes a deal: which property, what price, which stage, which documents are in, and who earns what. It replaces the "planned" pages at **Deals** and **Finance**.
 
-**Status:** the owner approved building on 2026-12-28. **D1 is on staging** since 2026-12-30 (`3d053d5`); nobody has tried it there signed in yet. **D2 (commission) is on staging** since 2026-12-30 (`07ebb9a`), also not tried there signed in yet. D3 (documents) is [planned](#d3-plan-documents) and waits for the owner's approval. D4 is not started.
+**Status:** the owner approved building on 2026-12-28. **D1 is on staging** since 2026-12-30 (`3d053d5`); nobody has tried it there signed in yet. **D2 (commission) is on staging** since 2026-12-30 (`07ebb9a`), also not tried there signed in yet. **D3 (documents)** is [built](#d3-plan-documents) and tested locally since 2026-12-30, and is not on staging yet. D4 is not started.
 
 ## Decided by the owner (2026-12-28)
 
@@ -178,7 +178,7 @@ A Documents card on each deal: a checklist for the kind of deal, and the files t
 - **When a client is a company:** trade licence and beneficial owners' IDs, as extra items that start as optional.
 - **Other:** any file that fits no item, with a name typed in.
 - **Each item** is Missing, Received or Not needed. "Not needed" asks for a short reason, because the guides disagree on some papers, such as the NOC.
-- **A missing document warns but does not stop a stage or a win.** Whoever moves or approves the deal sees what is missing first.
+- **A missing document warns but does not stop a stage or a win.** The server answers the first try with what is missing, on the deal and on the board; the person can then go on anyway. Going back a stage asks nothing.
 - The lists are fixed in the first version and need the same check by a working broker as the stages.
 
 ### Who can do what
@@ -190,7 +190,7 @@ A Documents card on each deal: a checklist for the kind of deal, and the files t
 | Open ordinary files | Yes | Yes | No |
 | Open identity documents | Yes | Yes | No |
 | Remove a file (it is kept and can be restored) | Yes | Their own uploads, while the deal is open | No |
-| Delete a file for good | Yes, with a reason | No | No |
+| Delete a file for good | Yes, once it is removed, with a reason | No | No |
 
 - If the deal moves to another agent, the first agent loses access to its files at once.
 - Every opening of an identity document is written to the audit log: who, which and when. So are removing, restoring and deleting.
@@ -214,7 +214,7 @@ The Ministry of Economy said in 2022 that brokers must keep records and transact
 ### How it is built
 
 - Two new tables, with their operations in the `deals` connector. New audit and history values mean Firebase will probably ask for `--force` once more.
-- Uploads follow the property files: a pending record, then the file, then active. A failed upload is cleaned up. The size and content checks move into one shared helper used by both.
+- Uploads follow the property files: a pending record, then the file, then active. A failed upload is cleaned up; if that fails too, or a deletion stops halfway, owners and administrators see it on the card and can finish it. The size and content checks move into one shared helper used by both.
 - **Tests:** every role, a colleague with a share, two companies, an agent who lost the deal, a wrong file type, a file too large, a failed upload, remove and restore, and that opening an ID is recorded.
 
 ### Before real client documents

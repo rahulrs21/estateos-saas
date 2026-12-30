@@ -8,11 +8,13 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { leadRequest } from "@/modules/leads/client";
+import { leadRequest, LeadRequestError } from "@/modules/leads/client";
 import { formatLeadDate, LeadAvatar } from "@/modules/leads/components/lead-ui";
 import { DEAL_STAGE_LABELS, formatPrice, lastStage, openStages, shortPrice, STAGES_BY_TYPE, type DealStage } from "../model";
 import type { DealCard, DealsPageData } from "../types";
+import { DOCUMENT_REFUSED_CODE } from "../documents";
 import { DealDecisionDialog, type Decision } from "./deal-decision-dialog";
+import { MissingDocumentsDialog } from "./missing-documents-dialog";
 import { ApprovalBadge, STAGE_DOTS } from "./deal-ui";
 
 const DRAG_TYPE = "application/x-estateos-deal";
@@ -25,6 +27,7 @@ export function DealsBoard({ data }: { data: DealsPageData }) {
   const [dragged, setDragged] = useState<string | null>(null);
   const [over, setOver] = useState<DealStage | null>(null);
   const [decision, setDecision] = useState<{ deal: DealCard; decision: Decision } | null>(null);
+  const [missing, setMissing] = useState<{ deal: DealCard; stage: DealStage; message: string } | null>(null);
   const saving = useRef(false);
   const [deals, moveNow] = useOptimistic(data.deals, (list: DealCard[], move: { id: string; stage: DealStage }) => list.map(deal => deal.id === move.id ? { ...deal, stage: move.stage, winRequested: false } : deal));
   const stages = STAGES_BY_TYPE[data.type], final = lastStage(data.type);
@@ -47,6 +50,7 @@ export function DealsBoard({ data }: { data: DealsPageData }) {
         setAnnouncement(`${deal.client} moved to ${DEAL_STAGE_LABELS[stage]}.`);
         toast.success(`${deal.client} moved to ${DEAL_STAGE_LABELS[stage]}.`);
       } catch (failure) {
+        if (failure instanceof LeadRequestError && failure.code === DOCUMENT_REFUSED_CODE) { setMissing({ deal, stage, message: failure.message }); return; }
         const message = failure instanceof Error ? failure.message : "The stage could not be changed.";
         setAnnouncement(`Not saved: ${message}`);
         toast.error(message);
@@ -92,6 +96,7 @@ export function DealsBoard({ data }: { data: DealsPageData }) {
       </div>;
     })}</div>
     {data.boardFull && <p className="border-t px-4 py-2.5 text-xs text-muted-foreground">The board shows the 300 most recently changed open deals. Use the list to see all of them.</p>}
+    {missing && <MissingDocumentsDialog {...missing} organizationId={data.organizationId} onClose={() => setMissing(null)} />}
     {decision && <DealDecisionDialog key={`${decision.deal.id}-${decision.decision}`} {...decision} organizationId={data.organizationId} onClose={() => setDecision(null)} />}
   </section>;
 }

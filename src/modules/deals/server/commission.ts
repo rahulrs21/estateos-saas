@@ -9,7 +9,8 @@ import type { Fee } from "../types";
 import { agentCommissionSchema, commissionSettingsSchema, createFeeSchema, dealIdSchema, feeStatusSchema, removeFeeSchema, shareStatusSchema, updateFeeSchema } from "../validation";
 import { feeView, loadDealFees } from "./commission-views";
 import { asServer, isAdministrator, sdk, type Context } from "./data";
-import { actor, notice, parse } from "./service";
+import { notice } from "./service";
+import { actor, parse } from "./service-input";
 
 /*
  * Changing commission: owners and administrators only, checked here and again in the database. Every amount is worked

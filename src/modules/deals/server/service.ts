@@ -1,12 +1,13 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import type { z } from "zod";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
-import { DEAL_LOST_LABELS, DEAL_STAGE_LABELS, dealReference, formatPrice, isRefusal, MAX_HELD_LISTINGS, planCreate, planMove, type DealMove, type DealPlan } from "../model";
+import { DEAL_LOST_LABELS, DEAL_STAGE_LABELS, dealReference, formatPrice, isRefusal, lastStage, MAX_HELD_LISTINGS, planCreate, planMove, type DealMove, type DealPlan } from "../model";
 import { approvalSchema, createDealSchema, dealAgentSchema, dealIdSchema, dealNoteSchema, dealPartySchema, moveDealSchema, updateDealSchema } from "../validation";
 import { asServer, isAdministrator, sdk, type Context } from "./data";
+import { warnAboutMissing } from "./documents";
+import { actor, parse } from "./service-input";
 import { canOpenLead, dealCard, loadDealToChange, loadLeadDeals, type LoadedDeal } from "./views";
 
 /*
@@ -14,17 +15,11 @@ import { canOpenLead, dealCard, loadDealToChange, loadLeadDeals, type LoadedDeal
  * ../model.ts, and writes it in one database transaction that checks access and every starting state again.
  */
 
-export function parse<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
-  const result = schema.safeParse(value);
-  if (!result.success) throw new WorkspaceError("VALIDATION_ERROR", 400, result.error.issues[0].message);
-  return result.data;
-}
 function accept<T extends object>(plan: T): Exclude<T, { refused: string }> {
   if (isRefusal(plan)) throw new WorkspaceError("CONFLICT", 409, plan.refused);
   return plan as Exclude<T, { refused: string }>;
 }
 const changedMeanwhile = () => new WorkspaceError("CONFLICT", 409, "Someone else changed this deal. Reload it and try again.");
-export const actor = (context: Context) => ({ organizationId: context.organizationId, actorUid: context.request.user.uid });
 const actorName = (context: Context) => context.request.user.email ?? "A colleague";
 
 /** The pipeline stage the lead moves to, in its own pipeline; a lead from before pipelines uses the standard one. */
@@ -92,6 +87,7 @@ export async function moveDeal(context: Context, dealId: string, body: unknown) 
     listings: (deal.property?.propertyListings_on_property ?? []).filter(row => !row.archivedAt).map(row => ({ id: canonicalUuid(row.id), purpose: row.listingPurpose, status: row.listingStatus })),
     otherOpenDeals: others.filter(row => row.status === "OPEN").length, otherWonDeals: others.filter(row => row.status === "WON").length,
   }));
+  if (input.action === "STAGE" || input.action === "WIN") await warnAboutMissing(context, loaded, plan.stage, input.acceptMissing);
   const card = dealCard(deal), reason = input.action === "LOSE" ? input.reason : null;
   const metadata = {
     dealId: id, reference: card.reference, from: deal.stage, to: plan.stage, ...(reason ? { reason } : {}),
@@ -129,6 +125,7 @@ export async function dealApproval(context: Context, dealId: string, body: unkno
   if (deal.status !== "OPEN") throw new WorkspaceError("CONFLICT", 409, "This deal is already closed.");
   if (deal.stage === "OFFER") throw new WorkspaceError("CONFLICT", 409, "Move the deal past Offer before asking for approval.");
   if (deal.winRequestedAt) throw new WorkspaceError("CONFLICT", 409, "Approval was already requested.");
+  await warnAboutMissing(context, { id, deal }, lastStage(deal.dealType), input.acceptMissing);
   await asServer("RequestDealWin", dc => sdk.requestDealWin(dc, { ...actor(context), id, revision: input.revision, noticeTitle: "A deal is ready to be marked won", noticeBody: `${card.reference} for ${card.client}, ${formatPrice(card.price)}, at ${DEAL_STAGE_LABELS[deal.stage]}. Asked by ${actorName(context)}.`.slice(0, 500) }));
   return { id };
 }
