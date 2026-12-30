@@ -293,4 +293,4 @@ See [dev-data/README.md](../dev-data/README.md).
 - **Tables:** `DealDocument` (one per file, with the checklist item it answers) and `DealChecklistMark` (papers marked "Not needed"), with one enum of their own. New values in `DealEventKind` and `ActivityKind`.
 - **Files** are in the private bucket under `organizations/{company}/deals/{deal}/`. The database holds only where; no query for a screen returns the path.
 - **Status:** `PENDING` → `ACTIVE` → `REMOVED` (can be restored) → `DELETING` → `DELETED`. A deleted row stays as a record without the file's name.
-- **Hosted databases:** not applied yet.
+- **Hosted databases:** applied to staging on 2026-12-30.

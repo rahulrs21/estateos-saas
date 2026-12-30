@@ -2,7 +2,7 @@
 
 A lead that makes an offer becomes a deal: which property, what price, which stage, which documents are in, and who earns what. It replaces the "planned" pages at **Deals** and **Finance**.
 
-**Status:** the owner approved building on 2026-12-28. **D1 is on staging** since 2026-12-30 (`3d053d5`); nobody has tried it there signed in yet. **D2 (commission) is on staging** since 2026-12-30 (`07ebb9a`), also not tried there signed in yet. **D3 (documents)** is [built](#d3-plan-documents) and tested locally since 2026-12-30, and is not on staging yet. D4 is not started.
+**Status:** the owner approved building on 2026-12-28. **D1 is on staging** since 2026-12-30 (`3d053d5`); nobody has tried it there signed in yet. **D2 (commission) is on staging** since 2026-12-30 (`07ebb9a`), also not tried there signed in yet. **D3 (documents) is on staging** since 2026-12-30 (`75daaf3`, [how it works](#d3-plan-documents)), also not tried there signed in yet. D4 is not started.
 
 ## Decided by the owner (2026-12-28)
 
