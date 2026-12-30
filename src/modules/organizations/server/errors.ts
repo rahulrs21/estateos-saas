@@ -25,6 +25,9 @@ function dealProblem(message: string) {
     DEAL_PROPERTY_LOCKED: ["CONFLICT", 409, "The kind of deal and the property can change only at the Offer stage."],
     DEAL_AGENT_INVALID: ["VALIDATION_ERROR", 400, "Choose an active member of your company."],
     DEAL_PARTY_LIMIT: ["CONFLICT", 409, "A deal can have at most 12 people. Remove one first."],
+    DEAL_FEE_CHANGED: ["CONFLICT", 409, "Someone else changed this commission. Reload the page and try again."],
+    DEAL_FEE_LIMIT: ["CONFLICT", 409, "A deal can have at most 6 fees."],
+    DEAL_SHARE_PAID: ["CONFLICT", 409, "An agent's share of this fee is marked as paid. Change that share back to due first."],
     DEAL_PARTY_NOT_FOUND: ["NOT_FOUND", 404, "This person is no longer on the deal."],
   };
   const token = /\bDEAL_[A-Z_]+\b/.exec(message)?.[0];

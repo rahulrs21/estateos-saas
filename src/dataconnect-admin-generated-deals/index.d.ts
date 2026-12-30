@@ -163,6 +163,8 @@ export enum ActivityKind {
   DEAL_WON = "DEAL_WON",
   DEAL_LOST = "DEAL_LOST",
   DEAL_REOPENED = "DEAL_REOPENED",
+  DEAL_FEE_CHANGED = "DEAL_FEE_CHANGED",
+  COMMISSION_SETTINGS_CHANGED = "COMMISSION_SETTINGS_CHANGED",
 }
 export enum DealEventKind {
   CREATED = "CREATED",
@@ -178,6 +180,18 @@ export enum DealEventKind {
   PARTY_REMOVED = "PARTY_REMOVED",
   NOTE = "NOTE",
 }
+export enum DealFeePayer {
+  BUYER = "BUYER",
+  SELLER = "SELLER",
+  LANDLORD = "LANDLORD",
+  TENANT = "TENANT",
+  DEVELOPER = "DEVELOPER",
+}
+export enum DealFeeStatus {
+  EXPECTED = "EXPECTED",
+  INVOICED = "INVOICED",
+  RECEIVED = "RECEIVED",
+}
 export enum DealPartyRole {
   BUYER = "BUYER",
   SELLER = "SELLER",
@@ -186,6 +200,11 @@ export enum DealPartyRole {
   PARTNER_BROKER = "PARTNER_BROKER",
   DEVELOPER = "DEVELOPER",
   OTHER = "OTHER",
+}
+export enum DealShareStatus {
+  NOT_DUE = "NOT_DUE",
+  DUE = "DUE",
+  PAID = "PAID",
 }
 export enum DealStage {
   OFFER = "OFFER",
@@ -303,6 +322,12 @@ export interface AgentAvailability_Key {
   organizationId: UUIDString;
   membershipId: UUIDString;
   __typename?: 'AgentAvailability_Key';
+}
+
+export interface AgentCommissionDefault_Key {
+  organizationId: UUIDString;
+  membershipId: UUIDString;
+  __typename?: 'AgentCommissionDefault_Key';
 }
 
 export interface AiBrandProfile_Key {
@@ -539,6 +564,39 @@ export interface ChannelCredential_Key {
   __typename?: 'ChannelCredential_Key';
 }
 
+export interface CommissionSettings_Key {
+  organizationId: UUIDString;
+  __typename?: 'CommissionSettings_Key';
+}
+
+export interface CommissionSetupData {
+  actor?: {
+    id: UUIDString;
+    role: MembershipRole;
+  };
+  settings?: {
+    vatRegistered: boolean;
+    updatedAt: TimestampString;
+  };
+  members: ({
+    id: UUIDString;
+    role: MembershipRole;
+    email: string;
+    userProfile?: {
+      displayName: string;
+    };
+  })[];
+  defaults: ({
+    membershipId: UUIDString;
+    shareBps: number;
+  })[];
+}
+
+export interface CommissionSetupVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+}
+
 export interface CommunicationMeetingAttendee_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -597,6 +655,53 @@ export interface CreateDealData {
   leadAudit: AuditLog_Key;
   leadEvent: AutomationEvent_Key;
   notice: InAppNotification_Key;
+}
+
+export interface CreateDealFeeData {
+  dealFee_insert: DealFee_Key;
+  added1: DealShare_Key;
+  added2: DealShare_Key;
+  added3: DealShare_Key;
+  added4: DealShare_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface CreateDealFeeVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+  id: UUIDString;
+  dealRevision: number;
+  payer: DealFeePayer;
+  rateBps?: number | null;
+  baseMinor: Int64String;
+  amountMinor: Int64String;
+  vatBps: number;
+  vatMinor: Int64String;
+  partnerName?: string | null;
+  partnerBps: number;
+  partnerMinor: Int64String;
+  agentsMinor: Int64String;
+  agencyMinor: Int64String;
+  memberIds: UUIDString[];
+  shareStatus?: DealShareStatus;
+  metadata: unknown;
+  share1?: boolean;
+  member1?: UUIDString;
+  bps1?: number;
+  amount1?: Int64String;
+  share2?: boolean;
+  member2?: UUIDString;
+  bps2?: number;
+  amount2?: Int64String;
+  share3?: boolean;
+  member3?: UUIDString;
+  bps3?: number;
+  amount3?: Int64String;
+  share4?: boolean;
+  member4?: UUIDString;
+  bps4?: number;
+  amount4?: Int64String;
 }
 
 export interface CreateDealVariables {
@@ -744,6 +849,82 @@ export interface DealEvent_Key {
   __typename?: 'DealEvent_Key';
 }
 
+export interface DealFee_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealFee_Key';
+}
+
+export interface DealFeesData {
+  actor?: {
+    id: UUIDString;
+    role: MembershipRole;
+  };
+  deal?: {
+    id: UUIDString;
+    priceMinor: Int64String;
+    revision: number;
+    status: DealStatus;
+    responsibleMembershipId: UUIDString;
+  };
+  fees: ({
+    id: UUIDString;
+    payer: DealFeePayer;
+    rateBps?: number | null;
+    baseMinor: Int64String;
+    amountMinor: Int64String;
+    vatBps: number;
+    vatMinor: Int64String;
+    partnerName?: string | null;
+    partnerBps: number;
+    partnerMinor: Int64String;
+    agentsMinor: Int64String;
+    agencyMinor: Int64String;
+    status: DealFeeStatus;
+    invoiceReference?: string | null;
+    invoicedOn?: DateString | null;
+    receivedOn?: DateString | null;
+    revision: number;
+    createdAt: TimestampString;
+    shares: ({
+      id: UUIDString;
+      membershipId: UUIDString;
+      membership: {
+        id: UUIDString;
+        email: string;
+        userProfile?: {
+          displayName: string;
+        };
+      };
+      shareBps: number;
+      amountMinor: Int64String;
+      status: DealShareStatus;
+      paidOn?: DateString | null;
+    })[];
+  })[];
+  settings?: {
+    vatRegistered: boolean;
+  };
+  defaults: ({
+    membershipId: UUIDString;
+    shareBps: number;
+  })[];
+  changes: ({
+    id: UUIDString;
+    metadata?: unknown | null;
+    createdAt: TimestampString;
+    actor: {
+      displayName: string;
+    };
+  })[];
+}
+
+export interface DealFeesVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+}
+
 export interface DealParty_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -774,6 +955,12 @@ export interface DealPropertyChoicesVariables {
   actorUid: string;
   search?: string;
   limit?: number;
+}
+
+export interface DealShare_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealShare_Key';
 }
 
 export interface Deal_Key {
@@ -823,6 +1010,108 @@ export interface FeedGenerationJob_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'FeedGenerationJob_Key';
+}
+
+export interface FinanceFeesData {
+  actor?: {
+    id: UUIDString;
+    role: MembershipRole;
+  };
+  fees: ({
+    id: UUIDString;
+    payer: DealFeePayer;
+    rateBps?: number | null;
+    baseMinor: Int64String;
+    amountMinor: Int64String;
+    vatBps: number;
+    vatMinor: Int64String;
+    partnerName?: string | null;
+    partnerBps: number;
+    partnerMinor: Int64String;
+    agentsMinor: Int64String;
+    agencyMinor: Int64String;
+    status: DealFeeStatus;
+    invoiceReference?: string | null;
+    invoicedOn?: DateString | null;
+    receivedOn?: DateString | null;
+    revision: number;
+    createdAt: TimestampString;
+    deal: {
+      id: UUIDString;
+      dealType: DealType;
+      status: DealStatus;
+      priceMinor: Int64String;
+      lead: {
+        fullName: string;
+      };
+      propertyText?: string | null;
+      property?: {
+        propertyReference: string;
+        unitNumber?: string | null;
+        community?: string | null;
+        project?: {
+          projectName: string;
+        };
+      };
+    };
+    shares: ({
+      id: UUIDString;
+      membershipId: UUIDString;
+      membership: {
+        id: UUIDString;
+        email: string;
+        userProfile?: {
+          displayName: string;
+        };
+      };
+      shareBps: number;
+      amountMinor: Int64String;
+      status: DealShareStatus;
+      paidOn?: DateString | null;
+    })[];
+  })[];
+}
+
+export interface FinanceFeesVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  status?: DealFeeStatus | null;
+  membershipId?: UUIDString | null;
+  everyoneIn: UUIDString;
+  from?: DateString | null;
+  to?: DateString | null;
+  limit?: number;
+  offset?: number;
+}
+
+export interface FinanceTotalsData {
+  actor?: {
+    id: UUIDString;
+    role: MembershipRole;
+  };
+  fees: ({
+    status: DealFeeStatus;
+    count: number;
+    amount?: Int64String | null;
+    vat?: Int64String | null;
+    partner?: Int64String | null;
+    agents?: Int64String | null;
+    agency?: Int64String | null;
+  })[];
+  shares: ({
+    status: DealShareStatus;
+    amount?: Int64String | null;
+  })[];
+}
+
+export interface FinanceTotalsVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  status?: DealFeeStatus | null;
+  membershipId?: UUIDString | null;
+  everyoneIn: UUIDString;
+  from?: DateString | null;
+  to?: DateString | null;
 }
 
 export interface FloorPlan_Key {
@@ -1377,6 +1666,71 @@ export interface MoveDealVariables {
   noticeBody?: string;
 }
 
+export interface MyDealSharesData {
+  actor?: {
+    id: UUIDString;
+    role: MembershipRole;
+  };
+  shares: ({
+    id: UUIDString;
+    amountMinor: Int64String;
+    status: DealShareStatus;
+    paidOn?: DateString | null;
+  })[];
+}
+
+export interface MyDealSharesVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+}
+
+export interface MySharesData {
+  actor?: {
+    id: UUIDString;
+    role: MembershipRole;
+  };
+  shares: ({
+    id: UUIDString;
+    amountMinor: Int64String;
+    status: DealShareStatus;
+    paidOn?: DateString | null;
+    createdAt: TimestampString;
+    deal: {
+      id: UUIDString;
+      dealType: DealType;
+      status: DealStatus;
+      lead: {
+        fullName: string;
+      };
+      propertyText?: string | null;
+      property?: {
+        propertyReference: string;
+        unitNumber?: string | null;
+        community?: string | null;
+        project?: {
+          projectName: string;
+        };
+      };
+    };
+  })[];
+  totals: ({
+    status: DealShareStatus;
+    count: number;
+    amount?: Int64String | null;
+  })[];
+}
+
+export interface MySharesVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  status?: DealShareStatus | null;
+  from?: DateString | null;
+  to?: DateString | null;
+  limit?: number;
+  offset?: number;
+}
+
 export interface OrganizationPortalConnection_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -1554,6 +1908,21 @@ export interface RateLimitCounter_Key {
   __typename?: 'RateLimitCounter_Key';
 }
 
+export interface RemoveDealFeeData {
+  dealShare_deleteMany: number;
+  dealFee_delete?: DealFee_Key | null;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface RemoveDealFeeVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+  id: UUIDString;
+  revision: number;
+  metadata: unknown;
+}
+
 export interface RemoveDealPartyData {
   dealParty_delete?: DealParty_Key | null;
   dealEvent_insert: DealEvent_Key;
@@ -1583,10 +1952,128 @@ export interface RequestDealWinVariables {
   noticeBody: string;
 }
 
+export interface SaveAgentCommissionData {
+  agentCommissionDefault_upsert: AgentCommissionDefault_Key;
+  agentCommissionDefault_deleteMany: number;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface SaveAgentCommissionVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  membershipId: UUIDString;
+  shareBps?: number;
+  keep: boolean;
+}
+
+export interface SaveCommissionSettingsData {
+  commissionSettings_upsert: CommissionSettings_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface SaveCommissionSettingsVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  vatRegistered: boolean;
+}
+
 export interface ScheduledAutomationJob_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'ScheduledAutomationJob_Key';
+}
+
+export interface SetDealFeeStatusData {
+  changed?: DealFee_Key | null;
+  dealShare_updateMany: number;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface SetDealFeeStatusVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+  id: UUIDString;
+  revision: number;
+  status: DealFeeStatus;
+  invoiceReference?: string | null;
+  invoicedOn?: DateString | null;
+  receivedOn?: DateString | null;
+  shareStatus: DealShareStatus;
+  metadata: unknown;
+}
+
+export interface SetDealShareStatusData {
+  fee?: DealFee_Key | null;
+  changed?: DealShare_Key | null;
+  auditLog_insert: AuditLog_Key;
+  notice: InAppNotification_Key;
+}
+
+export interface SetDealShareStatusVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId: UUIDString;
+  feeId: UUIDString;
+  feeRevision: number;
+  id: UUIDString;
+  from: DealShareStatus;
+  to: DealShareStatus;
+  paidOn?: DateString | null;
+  metadata: unknown;
+  notify?: boolean;
+  notifyMembershipId?: UUIDString | null;
+  noticeTitle?: string;
+  noticeBody?: string;
+}
+
+export interface UpdateDealFeeData {
+  changed?: DealFee_Key | null;
+  dealShare_deleteMany: number;
+  added1: DealShare_Key;
+  added2: DealShare_Key;
+  added3: DealShare_Key;
+  added4: DealShare_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface UpdateDealFeeVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  revision: number;
+  dealId: UUIDString;
+  id: UUIDString;
+  dealRevision: number;
+  payer: DealFeePayer;
+  rateBps?: number | null;
+  baseMinor: Int64String;
+  amountMinor: Int64String;
+  vatBps: number;
+  vatMinor: Int64String;
+  partnerName?: string | null;
+  partnerBps: number;
+  partnerMinor: Int64String;
+  agentsMinor: Int64String;
+  agencyMinor: Int64String;
+  memberIds: UUIDString[];
+  shareStatus?: DealShareStatus;
+  metadata: unknown;
+  share1?: boolean;
+  member1?: UUIDString;
+  bps1?: number;
+  amount1?: Int64String;
+  share2?: boolean;
+  member2?: UUIDString;
+  bps2?: number;
+  amount2?: Int64String;
+  share3?: boolean;
+  member3?: UUIDString;
+  bps3?: number;
+  amount3?: Int64String;
+  share4?: boolean;
+  member4?: UUIDString;
+  bps4?: number;
+  amount4?: Int64String;
 }
 
 export interface UpdateDealTermsData {
@@ -1698,6 +2185,71 @@ export interface WorkTask_Key {
   id: UUIDString;
   __typename?: 'WorkTask_Key';
 }
+
+/** Generated Node Admin SDK operation action function for the 'DealFees' Query. Allow users to execute without passing in DataConnect. */
+export function dealFees(dc: DataConnect, vars: DealFeesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DealFeesData>>;
+/** Generated Node Admin SDK operation action function for the 'DealFees' Query. Allow users to pass in custom DataConnect instances. */
+export function dealFees(vars: DealFeesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DealFeesData>>;
+
+/** Generated Node Admin SDK operation action function for the 'MyDealShares' Query. Allow users to execute without passing in DataConnect. */
+export function myDealShares(dc: DataConnect, vars: MyDealSharesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MyDealSharesData>>;
+/** Generated Node Admin SDK operation action function for the 'MyDealShares' Query. Allow users to pass in custom DataConnect instances. */
+export function myDealShares(vars: MyDealSharesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MyDealSharesData>>;
+
+/** Generated Node Admin SDK operation action function for the 'FinanceFees' Query. Allow users to execute without passing in DataConnect. */
+export function financeFees(dc: DataConnect, vars: FinanceFeesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<FinanceFeesData>>;
+/** Generated Node Admin SDK operation action function for the 'FinanceFees' Query. Allow users to pass in custom DataConnect instances. */
+export function financeFees(vars: FinanceFeesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<FinanceFeesData>>;
+
+/** Generated Node Admin SDK operation action function for the 'FinanceTotals' Query. Allow users to execute without passing in DataConnect. */
+export function financeTotals(dc: DataConnect, vars: FinanceTotalsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<FinanceTotalsData>>;
+/** Generated Node Admin SDK operation action function for the 'FinanceTotals' Query. Allow users to pass in custom DataConnect instances. */
+export function financeTotals(vars: FinanceTotalsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<FinanceTotalsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'MyShares' Query. Allow users to execute without passing in DataConnect. */
+export function myShares(dc: DataConnect, vars: MySharesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MySharesData>>;
+/** Generated Node Admin SDK operation action function for the 'MyShares' Query. Allow users to pass in custom DataConnect instances. */
+export function myShares(vars: MySharesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MySharesData>>;
+
+/** Generated Node Admin SDK operation action function for the 'CommissionSetup' Query. Allow users to execute without passing in DataConnect. */
+export function commissionSetup(dc: DataConnect, vars: CommissionSetupVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CommissionSetupData>>;
+/** Generated Node Admin SDK operation action function for the 'CommissionSetup' Query. Allow users to pass in custom DataConnect instances. */
+export function commissionSetup(vars: CommissionSetupVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CommissionSetupData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SaveCommissionSettings' Mutation. Allow users to execute without passing in DataConnect. */
+export function saveCommissionSettings(dc: DataConnect, vars: SaveCommissionSettingsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveCommissionSettingsData>>;
+/** Generated Node Admin SDK operation action function for the 'SaveCommissionSettings' Mutation. Allow users to pass in custom DataConnect instances. */
+export function saveCommissionSettings(vars: SaveCommissionSettingsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveCommissionSettingsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SaveAgentCommission' Mutation. Allow users to execute without passing in DataConnect. */
+export function saveAgentCommission(dc: DataConnect, vars: SaveAgentCommissionVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveAgentCommissionData>>;
+/** Generated Node Admin SDK operation action function for the 'SaveAgentCommission' Mutation. Allow users to pass in custom DataConnect instances. */
+export function saveAgentCommission(vars: SaveAgentCommissionVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveAgentCommissionData>>;
+
+/** Generated Node Admin SDK operation action function for the 'CreateDealFee' Mutation. Allow users to execute without passing in DataConnect. */
+export function createDealFee(dc: DataConnect, vars: CreateDealFeeVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateDealFeeData>>;
+/** Generated Node Admin SDK operation action function for the 'CreateDealFee' Mutation. Allow users to pass in custom DataConnect instances. */
+export function createDealFee(vars: CreateDealFeeVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CreateDealFeeData>>;
+
+/** Generated Node Admin SDK operation action function for the 'UpdateDealFee' Mutation. Allow users to execute without passing in DataConnect. */
+export function updateDealFee(dc: DataConnect, vars: UpdateDealFeeVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<UpdateDealFeeData>>;
+/** Generated Node Admin SDK operation action function for the 'UpdateDealFee' Mutation. Allow users to pass in custom DataConnect instances. */
+export function updateDealFee(vars: UpdateDealFeeVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<UpdateDealFeeData>>;
+
+/** Generated Node Admin SDK operation action function for the 'RemoveDealFee' Mutation. Allow users to execute without passing in DataConnect. */
+export function removeDealFee(dc: DataConnect, vars: RemoveDealFeeVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveDealFeeData>>;
+/** Generated Node Admin SDK operation action function for the 'RemoveDealFee' Mutation. Allow users to pass in custom DataConnect instances. */
+export function removeDealFee(vars: RemoveDealFeeVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveDealFeeData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SetDealFeeStatus' Mutation. Allow users to execute without passing in DataConnect. */
+export function setDealFeeStatus(dc: DataConnect, vars: SetDealFeeStatusVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetDealFeeStatusData>>;
+/** Generated Node Admin SDK operation action function for the 'SetDealFeeStatus' Mutation. Allow users to pass in custom DataConnect instances. */
+export function setDealFeeStatus(vars: SetDealFeeStatusVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetDealFeeStatusData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SetDealShareStatus' Mutation. Allow users to execute without passing in DataConnect. */
+export function setDealShareStatus(dc: DataConnect, vars: SetDealShareStatusVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetDealShareStatusData>>;
+/** Generated Node Admin SDK operation action function for the 'SetDealShareStatus' Mutation. Allow users to pass in custom DataConnect instances. */
+export function setDealShareStatus(vars: SetDealShareStatusVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SetDealShareStatusData>>;
 
 /** Generated Node Admin SDK operation action function for the 'DealBoard' Query. Allow users to execute without passing in DataConnect. */
 export function dealBoard(dc: DataConnect, vars: DealBoardVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DealBoardData>>;

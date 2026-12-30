@@ -74,7 +74,7 @@ Gate: no fabricated activity or placeholder business statistics may be presented
 - Developer profiles, relationship contacts, and project associations.
 - Project details, locations, delivery milestones, payment-plan metadata, and supporting documents.
 - Property inventory, sale/rent listings, availability, media, and permission-controlled file storage.
-- Deals, offers, pipeline milestones, transaction documents, and approval workflows. Deals, stages and approval are built (D1); commission and documents are next, see [DEALS_PLAN.md](DEALS_PLAN.md).
+- Deals, offers, pipeline milestones, transaction documents, and approval workflows. Deals, stages and approval (D1) and commission with Finance (D2) are built; documents are next, see [DEALS_PLAN.md](DEALS_PLAN.md).
 - Related record consistency, ownership controls, validation, and audit trails.
 
 ## Phase 3 — Communication and operational workflows
@@ -98,7 +98,7 @@ These capabilities are intentionally outside Phase 1. Publishing and externally 
 
 ## Phase 5 — Finance and reporting
 
-- Deal financial records and agent/team commission rules.
+- Deal fees, agents' shares and the Finance page are built (Phase 9 D2). Tiered and team commission rules are not.
 - Approval workflows, payout tracking, reconciliation, and financial exports.
 - Agency, branch, team, pipeline, conversion, and source reporting.
 - Scoped dashboards, documented calculations, and controlled exports.

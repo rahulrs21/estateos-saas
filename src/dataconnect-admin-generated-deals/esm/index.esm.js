@@ -156,6 +156,8 @@ export const ActivityKind = {
   DEAL_WON: "DEAL_WON",
   DEAL_LOST: "DEAL_LOST",
   DEAL_REOPENED: "DEAL_REOPENED",
+  DEAL_FEE_CHANGED: "DEAL_FEE_CHANGED",
+  COMMISSION_SETTINGS_CHANGED: "COMMISSION_SETTINGS_CHANGED",
 }
 
 export const DealEventKind = {
@@ -173,6 +175,20 @@ export const DealEventKind = {
   NOTE: "NOTE",
 }
 
+export const DealFeePayer = {
+  BUYER: "BUYER",
+  SELLER: "SELLER",
+  LANDLORD: "LANDLORD",
+  TENANT: "TENANT",
+  DEVELOPER: "DEVELOPER",
+}
+
+export const DealFeeStatus = {
+  EXPECTED: "EXPECTED",
+  INVOICED: "INVOICED",
+  RECEIVED: "RECEIVED",
+}
+
 export const DealPartyRole = {
   BUYER: "BUYER",
   SELLER: "SELLER",
@@ -181,6 +197,12 @@ export const DealPartyRole = {
   PARTNER_BROKER: "PARTNER_BROKER",
   DEVELOPER: "DEVELOPER",
   OTHER: "OTHER",
+}
+
+export const DealShareStatus = {
+  NOT_DUE: "NOT_DUE",
+  DUE: "DUE",
+  PAID: "PAID",
 }
 
 export const DealStage = {
@@ -266,6 +288,84 @@ export const connectorConfig = {
   serviceId: 'estateos',
   location: 'us-east4'
 };
+
+export function dealFees(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('DealFees', inputVars, inputOpts);
+}
+
+export function myDealShares(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('MyDealShares', inputVars, inputOpts);
+}
+
+export function financeFees(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('FinanceFees', inputVars, inputOpts);
+}
+
+export function financeTotals(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('FinanceTotals', inputVars, inputOpts);
+}
+
+export function myShares(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('MyShares', inputVars, inputOpts);
+}
+
+export function commissionSetup(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('CommissionSetup', inputVars, inputOpts);
+}
+
+export function saveCommissionSettings(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SaveCommissionSettings', inputVars, inputOpts);
+}
+
+export function saveAgentCommission(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SaveAgentCommission', inputVars, inputOpts);
+}
+
+export function createDealFee(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('CreateDealFee', inputVars, inputOpts);
+}
+
+export function updateDealFee(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('UpdateDealFee', inputVars, inputOpts);
+}
+
+export function removeDealFee(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('RemoveDealFee', inputVars, inputOpts);
+}
+
+export function setDealFeeStatus(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SetDealFeeStatus', inputVars, inputOpts);
+}
+
+export function setDealShareStatus(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeMutation('SetDealShareStatus', inputVars, inputOpts);
+}
 
 export function dealBoard(dcOrVarsOrOptions, varsOrOptions, options) {
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);

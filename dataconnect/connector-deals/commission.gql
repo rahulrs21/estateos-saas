@@ -1,0 +1,122 @@
+# Commission (docs/DEALS_PLAN.md#commission). Server only, like deals.gql. Every operation about a fee is for owners and
+# administrators, and the database checks that itself. Agents have MyDealShares and MyShares, which can return
+# nothing but their own amounts and statuses.
+
+query DealFees($organizationId: UUID!, $actorUid: String!, $dealId: UUID!) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+  deal: deal(key: {organizationId: $organizationId, id: $dealId}) {id priceMinor revision status responsibleMembershipId}
+  fees: dealFees(where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}}, orderBy: [{createdAt: ASC}, {id: ASC}], limit: 20) {id payer rateBps baseMinor amountMinor vatBps vatMinor partnerName partnerBps partnerMinor agentsMinor agencyMinor status invoiceReference invoicedOn receivedOn revision createdAt shares: dealShares_on_fee(orderBy: [{createdAt: ASC}, {id: ASC}], limit: 10) {id membershipId membership {id email userProfile {displayName}} shareBps amountMinor status paidOn}}
+  settings: commissionSettings(key: {organizationId: $organizationId}) {vatRegistered}
+  defaults: agentCommissionDefaults(where: {organizationId: {eq: $organizationId}}, limit: 500) {membershipId shareBps}
+  changes: auditLogs(where: {organizationId: {eq: $organizationId}, targetType: {eq: DEAL}, targetId: {eq: $dealId}, action: {eq: DEAL_FEE_CHANGED}}, orderBy: [{createdAt: DESC}, {id: DESC}], limit: 30) {id metadata createdAt actor {displayName}}
+}
+
+# What a member may know about the commission of a deal: their own amounts.
+query MyDealShares($organizationId: UUID!, $actorUid: String!, $dealId: UUID!) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+  shares: dealShares(where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, membership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, orderBy: [{createdAt: ASC}, {id: ASC}], limit: 20) {id amountMinor status paidOn}
+}
+
+# Finance for owners and administrators. $everyoneIn is the company itself when no agent is chosen and an ID that exists
+# nowhere otherwise, so fees without shares are listed too. An expected fee of a deal that fell through is not expected any more.
+query FinanceFees($organizationId: UUID!, $actorUid: String!, $status: DealFeeStatus, $membershipId: UUID, $everyoneIn: UUID!, $from: Date, $to: Date, $limit: Int! = 25, $offset: Int! = 0) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+  fees: dealFees(where: {_and: [{organizationId: {eq: $organizationId}, status: {eq: $status}, receivedOn: {ge: $from, le: $to}}, {_not: {_and: [{status: {eq: EXPECTED}}, {deal: {status: {eq: LOST}}}]}}, {_or: [{organizationId: {eq: $everyoneIn}}, {dealShares_on_fee: {exist: {membershipId: {eq: $membershipId}}}}]}]}, orderBy: [{createdAt: DESC}, {id: DESC}], limit: $limit, offset: $offset) {id payer rateBps baseMinor amountMinor vatBps vatMinor partnerName partnerBps partnerMinor agentsMinor agencyMinor status invoiceReference invoicedOn receivedOn revision createdAt deal {id dealType status priceMinor lead {fullName} propertyText property {propertyReference unitNumber community project {projectName}}} shares: dealShares_on_fee(orderBy: [{createdAt: ASC}, {id: ASC}], limit: 10) {id membershipId membership {id email userProfile {displayName}} shareBps amountMinor status paidOn}}
+}
+query FinanceTotals($organizationId: UUID!, $actorUid: String!, $status: DealFeeStatus, $membershipId: UUID, $everyoneIn: UUID!, $from: Date, $to: Date) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+  fees: dealFees(where: {_and: [{organizationId: {eq: $organizationId}, status: {eq: $status}, receivedOn: {ge: $from, le: $to}}, {_not: {_and: [{status: {eq: EXPECTED}}, {deal: {status: {eq: LOST}}}]}}, {_or: [{organizationId: {eq: $everyoneIn}}, {dealShares_on_fee: {exist: {membershipId: {eq: $membershipId}}}}]}]}) {status count: _count amount: amountMinor_sum vat: vatMinor_sum partner: partnerMinor_sum agents: agentsMinor_sum agency: agencyMinor_sum}
+  shares: dealShares(where: {_and: [{organizationId: {eq: $organizationId}, membershipId: {eq: $membershipId}, fee: {status: {eq: $status}, receivedOn: {ge: $from, le: $to}}}, {_not: {_and: [{fee: {status: {eq: EXPECTED}}}, {deal: {status: {eq: LOST}}}]}}]}) {status amount: amountMinor_sum}
+}
+
+# Finance for everyone else: their own shares.
+query MyShares($organizationId: UUID!, $actorUid: String!, $status: DealShareStatus, $from: Date, $to: Date, $limit: Int! = 25, $offset: Int! = 0) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+  shares: dealShares(where: {_and: [{organizationId: {eq: $organizationId}, membership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}, status: {eq: $status}, paidOn: {ge: $from, le: $to}}, {_not: {_and: [{status: {eq: NOT_DUE}}, {deal: {status: {eq: LOST}}}]}}]}, orderBy: [{createdAt: DESC}, {id: DESC}], limit: $limit, offset: $offset) {id amountMinor status paidOn createdAt deal {id dealType status lead {fullName} propertyText property {propertyReference unitNumber community project {projectName}}}}
+  totals: dealShares(where: {_and: [{organizationId: {eq: $organizationId}, membership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}, status: {eq: $status}, paidOn: {ge: $from, le: $to}}, {_not: {_and: [{status: {eq: NOT_DUE}}, {deal: {status: {eq: LOST}}}]}}]}) {status count: _count amount: amountMinor_sum}
+}
+
+query CommissionSetup($organizationId: UUID!, $actorUid: String!) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+  settings: commissionSettings(key: {organizationId: $organizationId}) {vatRegistered updatedAt}
+  members: memberships(where: {organizationId: {eq: $organizationId}, status: {eq: ACTIVE}, userProfileUid: {isNull: false}}, orderBy: [{email: ASC}], limit: 500) {id role email userProfile {displayName}}
+  defaults: agentCommissionDefaults(where: {organizationId: {eq: $organizationId}}, limit: 500) {membershipId shareBps}
+}
+
+mutation SaveCommissionSettings($organizationId: UUID!, $actorUid: String!, $vatRegistered: Boolean!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+  }
+  commissionSettings_upsert(data: {organizationId: $organizationId, vatRegistered: $vatRegistered, updatedByUid: $actorUid, updatedAt_expr: "request.time"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: COMMISSION_SETTINGS_CHANGED, targetType: ORGANIZATION, targetId: $organizationId, metadata_expr: "{'vatRegistered': vars.vatRegistered}"})
+}
+# Without a percentage the agent has no usual one any more.
+mutation SaveAgentCommission($organizationId: UUID!, $actorUid: String!, $membershipId: UUID!, $shareBps: Int! = 0, $keep: Boolean!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+    member: membership(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $membershipId}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "DEAL_AGENT_INVALID") {id}
+  }
+  agentCommissionDefault_upsert(data: {organizationId: $organizationId, membershipId: $membershipId, shareBps: $shareBps, updatedByUid: $actorUid, updatedAt_expr: "request.time"}) @include(if: $keep)
+  agentCommissionDefault_deleteMany(where: {organizationId: {eq: $organizationId}, membershipId: {eq: $membershipId}}) @skip(if: $keep)
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: COMMISSION_SETTINGS_CHANGED, targetType: MEMBERSHIP, targetId: $membershipId, metadata_expr: "{'usualBps': vars.keep ? vars.shareBps : -1}"})
+}
+
+# The deal's revision makes sure the fee is worked out from the price the server just read.
+mutation CreateDealFee($organizationId: UUID!, $actorUid: String!, $dealId: UUID!, $id: UUID!, $dealRevision: Int!, $payer: DealFeePayer!, $rateBps: Int, $baseMinor: Int64!, $amountMinor: Int64!, $vatBps: Int!, $vatMinor: Int64!, $partnerName: String, $partnerBps: Int!, $partnerMinor: Int64!, $agentsMinor: Int64!, $agencyMinor: Int64!, $memberIds: [UUID!]!, $shareStatus: DealShareStatus! = NOT_DUE, $metadata: Any!, $share1: Boolean! = false, $member1: UUID! = "00000000-0000-0000-0000-000000000000", $bps1: Int! = 0, $amount1: Int64! = 0, $share2: Boolean! = false, $member2: UUID! = "00000000-0000-0000-0000-000000000000", $bps2: Int! = 0, $amount2: Int64! = 0, $share3: Boolean! = false, $member3: UUID! = "00000000-0000-0000-0000-000000000000", $bps3: Int! = 0, $amount3: Int64! = 0, $share4: Boolean! = false, $member4: UUID! = "00000000-0000-0000-0000-000000000000", $bps4: Int! = 0, $amount4: Int64! = 0) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+    deal: deal(key: {organizationId: $organizationId, id: $dealId}) @check(expr: "this != null && this.revision == vars.dealRevision", message: "DEAL_CHANGED_RELOAD") {revision}
+    members: memberships(where: {organizationId: {eq: $organizationId}, id: {in: $memberIds}, status: {eq: ACTIVE}}, limit: 10) @check(expr: "this.size() == vars.memberIds.size()", message: "DEAL_AGENT_INVALID") {id}
+    fees: dealFees(where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}}, limit: 6) @check(expr: "this.size() < 6", message: "DEAL_FEE_LIMIT") {id}
+  }
+  dealFee_insert(data: {organizationId: $organizationId, id: $id, dealId: $dealId, payer: $payer, rateBps: $rateBps, baseMinor: $baseMinor, amountMinor: $amountMinor, vatBps: $vatBps, vatMinor: $vatMinor, partnerName: $partnerName, partnerBps: $partnerBps, partnerMinor: $partnerMinor, agentsMinor: $agentsMinor, agencyMinor: $agencyMinor, updatedByUid: $actorUid, createdByUid: $actorUid})
+  added1: dealShare_insert(data: {organizationId: $organizationId, dealId: $dealId, feeId: $id, membershipId: $member1, shareBps: $bps1, amountMinor: $amount1, status: $shareStatus}) @include(if: $share1)
+  added2: dealShare_insert(data: {organizationId: $organizationId, dealId: $dealId, feeId: $id, membershipId: $member2, shareBps: $bps2, amountMinor: $amount2, status: $shareStatus}) @include(if: $share2)
+  added3: dealShare_insert(data: {organizationId: $organizationId, dealId: $dealId, feeId: $id, membershipId: $member3, shareBps: $bps3, amountMinor: $amount3, status: $shareStatus}) @include(if: $share3)
+  added4: dealShare_insert(data: {organizationId: $organizationId, dealId: $dealId, feeId: $id, membershipId: $member4, shareBps: $bps4, amountMinor: $amount4, status: $shareStatus}) @include(if: $share4)
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_FEE_CHANGED, targetType: DEAL, targetId: $dealId, metadata: $metadata})
+}
+# Replaces the amounts and shares. Someone who left the company keeps a share they already had.
+mutation UpdateDealFee($organizationId: UUID!, $actorUid: String!, $revision: Int!, $dealId: UUID!, $id: UUID!, $dealRevision: Int!, $payer: DealFeePayer!, $rateBps: Int, $baseMinor: Int64!, $amountMinor: Int64!, $vatBps: Int!, $vatMinor: Int64!, $partnerName: String, $partnerBps: Int!, $partnerMinor: Int64!, $agentsMinor: Int64!, $agencyMinor: Int64!, $memberIds: [UUID!]!, $shareStatus: DealShareStatus! = NOT_DUE, $metadata: Any!, $share1: Boolean! = false, $member1: UUID! = "00000000-0000-0000-0000-000000000000", $bps1: Int! = 0, $amount1: Int64! = 0, $share2: Boolean! = false, $member2: UUID! = "00000000-0000-0000-0000-000000000000", $bps2: Int! = 0, $amount2: Int64! = 0, $share3: Boolean! = false, $member3: UUID! = "00000000-0000-0000-0000-000000000000", $bps3: Int! = 0, $amount3: Int64! = 0, $share4: Boolean! = false, $member4: UUID! = "00000000-0000-0000-0000-000000000000", $bps4: Int! = 0, $amount4: Int64! = 0) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+    deal: deal(key: {organizationId: $organizationId, id: $dealId}) @check(expr: "this != null && this.revision == vars.dealRevision", message: "DEAL_CHANGED_RELOAD") {revision}
+    paid: dealShares(where: {organizationId: {eq: $organizationId}, feeId: {eq: $id}, status: {eq: PAID}}, limit: 1) @check(expr: "this.size() == 0", message: "DEAL_SHARE_PAID") {id}
+    members: memberships(where: {_and: [{organizationId: {eq: $organizationId}, id: {in: $memberIds}}, {_or: [{status: {eq: ACTIVE}}, {dealShares_on_membership: {exist: {feeId: {eq: $id}}}}]}]}, limit: 10) @check(expr: "this.size() == vars.memberIds.size()", message: "DEAL_AGENT_INVALID") {id}
+  }
+  changed: dealFee_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, dealId: {eq: $dealId}, revision: {eq: $revision}}}, data: {payer: $payer, rateBps: $rateBps, baseMinor: $baseMinor, amountMinor: $amountMinor, vatBps: $vatBps, vatMinor: $vatMinor, partnerName: $partnerName, partnerBps: $partnerBps, partnerMinor: $partnerMinor, agentsMinor: $agentsMinor, agencyMinor: $agencyMinor, updatedByUid: $actorUid, revision_update: {inc: 1}, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "DEAL_FEE_CHANGED")
+  dealShare_deleteMany(where: {organizationId: {eq: $organizationId}, feeId: {eq: $id}})
+  added1: dealShare_insert(data: {organizationId: $organizationId, dealId: $dealId, feeId: $id, membershipId: $member1, shareBps: $bps1, amountMinor: $amount1, status: $shareStatus}) @include(if: $share1)
+  added2: dealShare_insert(data: {organizationId: $organizationId, dealId: $dealId, feeId: $id, membershipId: $member2, shareBps: $bps2, amountMinor: $amount2, status: $shareStatus}) @include(if: $share2)
+  added3: dealShare_insert(data: {organizationId: $organizationId, dealId: $dealId, feeId: $id, membershipId: $member3, shareBps: $bps3, amountMinor: $amount3, status: $shareStatus}) @include(if: $share3)
+  added4: dealShare_insert(data: {organizationId: $organizationId, dealId: $dealId, feeId: $id, membershipId: $member4, shareBps: $bps4, amountMinor: $amount4, status: $shareStatus}) @include(if: $share4)
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_FEE_CHANGED, targetType: DEAL, targetId: $dealId, metadata: $metadata})
+}
+mutation RemoveDealFee($organizationId: UUID!, $actorUid: String!, $dealId: UUID!, $id: UUID!, $revision: Int!, $metadata: Any!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+    fee: dealFee(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, dealId: {eq: $dealId}, revision: {eq: $revision}, status: {eq: EXPECTED}}}) @check(expr: "this != null", message: "DEAL_FEE_CHANGED") {id}
+  }
+  dealShare_deleteMany(where: {organizationId: {eq: $organizationId}, feeId: {eq: $id}})
+  dealFee_delete(key: {organizationId: $organizationId, id: $id})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_FEE_CHANGED, targetType: DEAL, targetId: $dealId, metadata: $metadata})
+}
+mutation SetDealFeeStatus($organizationId: UUID!, $actorUid: String!, $dealId: UUID!, $id: UUID!, $revision: Int!, $status: DealFeeStatus!, $invoiceReference: String, $invoicedOn: Date, $receivedOn: Date, $shareStatus: DealShareStatus!, $metadata: Any!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+    paid: dealShares(where: {organizationId: {eq: $organizationId}, feeId: {eq: $id}, status: {eq: PAID}}, limit: 1) @check(expr: "this.size() == 0", message: "DEAL_SHARE_PAID") {id}
+  }
+  changed: dealFee_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, dealId: {eq: $dealId}, revision: {eq: $revision}}}, data: {status: $status, invoiceReference: $invoiceReference, invoicedOn: $invoicedOn, receivedOn: $receivedOn, revision_update: {inc: 1}, updatedByUid: $actorUid, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "DEAL_FEE_CHANGED")
+  dealShare_updateMany(where: {organizationId: {eq: $organizationId}, feeId: {eq: $id}}, data: {status: $shareStatus, updatedAt_expr: "request.time"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_FEE_CHANGED, targetType: DEAL, targetId: $dealId, metadata: $metadata})
+}
+# Raising the fee's revision keeps this and a change of the fee's amounts from passing each other.
+mutation SetDealShareStatus($organizationId: UUID!, $actorUid: String!, $dealId: UUID!, $feeId: UUID!, $feeRevision: Int!, $id: UUID!, $from: DealShareStatus!, $to: DealShareStatus!, $paidOn: Date, $metadata: Any!, $notify: Boolean! = false, $notifyMembershipId: UUID, $noticeTitle: String! = "", $noticeBody: String! = "") @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+  }
+  fee: dealFee_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $feeId}, dealId: {eq: $dealId}, status: {eq: RECEIVED}, revision: {eq: $feeRevision}}}, data: {revision_update: {inc: 1}, updatedByUid: $actorUid, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "DEAL_FEE_CHANGED")
+  changed: dealShare_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, feeId: {eq: $feeId}, status: {eq: $from}}}, data: {status: $to, paidOn: $paidOn, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "DEAL_FEE_CHANGED")
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_FEE_CHANGED, targetType: DEAL, targetId: $dealId, metadata: $metadata})
+  notice: inAppNotification_insert(data: {organizationId: $organizationId, audience: MEMBER, recipientMembershipId: $notifyMembershipId, type: DEAL, dealId: $dealId, title: $noticeTitle, body: $noticeBody, actorUid: $actorUid}) @include(if: $notify)
+}

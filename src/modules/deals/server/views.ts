@@ -7,6 +7,7 @@ import { escapeLeadSearch } from "@/modules/leads/validation";
 import { DEAL_STATUSES, DEAL_TYPES, dealReference, isRefusal, LEAD_CLOSED, planCreate, propertyStatusLabel, type DealLostReason, type DealStatus, type DealType } from "../model";
 import type { DealCard, DealDetail, DealMember, DealPageData, DealsPageData, LeadDealsData, PropertyChoice } from "../types";
 import { dealIdSchema } from "../validation";
+import { getDealCommission } from "./commission-views";
 import { asServer, isAdministrator, sdk, type Context } from "./data";
 
 /* Reading deals: the board and list, one deal, and the deals of a lead or a property. */
@@ -17,8 +18,8 @@ const WON_DAYS = 30;
 
 type CardRow = Awaited<ReturnType<typeof sdk.listDeals>>["data"]["deals"][number];
 type PropertyRow = { propertyReference: string; unitNumber?: string | null; community?: string | null; project?: { projectName: string } | null };
-const who = (membership: { id: string; email: string; userProfile?: { displayName: string } | null }) => membership.userProfile?.displayName || membership.email;
-const propertyName = (row: PropertyRow) => [row.propertyReference, [row.unitNumber && `Unit ${row.unitNumber}`, row.project?.projectName ?? row.community].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+export const who = (membership: { id: string; email: string; userProfile?: { displayName: string } | null }) => membership.userProfile?.displayName || membership.email;
+export const propertyName = (row: PropertyRow) => [row.propertyReference, [row.unitNumber && `Unit ${row.unitNumber}`, row.project?.projectName ?? row.community].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
 
 export function dealCard(row: CardRow): DealCard {
   const id = canonicalUuid(row.id);
@@ -70,6 +71,13 @@ export async function loadDeal(context: Context, value: string) {
   if (!data.deal) throw new WorkspaceError("NOT_FOUND", 404, "This deal was not found, or it belongs to a colleague.");
   return { id: id.data, deal: data.deal, stages: data.stages };
 }
+/** Someone with only a share in a deal may read it; the database refuses their changes as well. */
+export const canEditDeal = (context: Context, deal: { responsibleMembershipId: string }) => isAdministrator(context) || canonicalUuid(deal.responsibleMembershipId) === canonicalUuid(context.membership.id);
+export async function loadDealToChange(context: Context, value: string) {
+  const loaded = await loadDeal(context, value);
+  if (!canEditDeal(context, loaded.deal)) throw new WorkspaceError("PERMISSION_DENIED", 403, "Only the responsible agent, an owner or an administrator can change this deal.");
+  return loaded;
+}
 export type LoadedDeal = Awaited<ReturnType<typeof loadDeal>>;
 /** A deal can outlive its agent's access to the lead, when the lead is given to someone else. */
 export const canOpenLead = (context: Context, lead: { assignedMembership?: { userProfileUid?: string | null } | null }) => isAdministrator(context) || lead.assignedMembership?.userProfileUid === context.request.user.uid;
@@ -81,6 +89,7 @@ export function dealDetail(context: Context, { deal }: LoadedDeal): DealDetail {
     ...card, propertyText: deal.propertyText ?? null, propertyStatus: deal.property?.inventoryStatus ?? null, propertyHeld: deal.propertyHeld,
     deposit: deal.depositMinor === null || deal.depositMinor === undefined ? null : Number(deal.depositMinor), notes: deal.notes ?? null, lostReason: (deal.lostReason ?? null) as DealLostReason | null,
     winRequestedBy: deal.winRequestedBy?.displayName ?? null, winRequestedAt: deal.winRequestedAt ?? null, createdAt: deal.createdAt, createdBy: deal.createdBy.displayName,
+    canEdit: canEditDeal(context, deal),
     lead: {
       // Contact details follow access to the lead itself.
       status: deal.lead.status, phone: canOpen ? deal.lead.phone ?? null : null, email: canOpen ? deal.lead.email ?? null : null, canOpen,
@@ -92,8 +101,10 @@ export function dealDetail(context: Context, { deal }: LoadedDeal): DealDetail {
 }
 export async function getDealPageData(id: string): Promise<DealPageData> {
   const context = await requireActiveOrganizationRequest();
-  const [loaded, members] = await Promise.all([loadDeal(context, id), dealMembers(context)]);
-  return { organizationId: canonicalUuid(context.organizationId), administers: isAdministrator(context), members, deal: dealDetail(context, loaded) };
+  // The deal first: someone who may not open it learns nothing about its commission either.
+  const loaded = await loadDeal(context, id);
+  const [members, commission] = await Promise.all([dealMembers(context), getDealCommission(context, loaded.id)]);
+  return { organizationId: canonicalUuid(context.organizationId), administers: isAdministrator(context), members, deal: dealDetail(context, loaded), commission };
 }
 
 type ChoiceRow = PropertyRow & { id: string; inventoryStatus: string; marketType: string; referencePriceMinor?: string | null };

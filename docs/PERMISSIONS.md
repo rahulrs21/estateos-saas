@@ -236,7 +236,8 @@ See [Public API and webhooks](PUBLIC_API.md).
 
 | Action | OWNER, ADMIN | MANAGER, AGENT |
 | --- | --- | --- |
-| See, edit and move a deal; people and notes | All deals | Deals they are responsible for |
+| See a deal | All deals | Deals they are responsible for or have a commission share in |
+| Edit and move a deal; people and notes | All deals | Deals they are responsible for |
 | Create a deal | From any lead, for any active member | From leads assigned to them, for themselves |
 | Put an inventory property on it | Any | AGENT: assigned to them. MANAGER: none, they type it in |
 | Mark won | Yes | Ask for approval |
@@ -247,5 +248,16 @@ See [Public API and webhooks](PUBLIC_API.md).
 - **A deal follows its responsible agent, not the lead.** If the lead moves to a colleague, the agent keeps the deal but no longer sees the lead's phone number and email.
 - **Moving a deal changes its property and listings** even where the agent could not change them by hand, but only the ones the deal reserved.
 - **Audited:** every change except notes, which are in the deal's history.
+
+**Commission (D2)**
+
+| Action | OWNER, ADMIN | MANAGER, AGENT |
+| --- | --- | --- |
+| Set fees, shares, usual percentages and VAT | Yes | No |
+| Mark fees invoiced or received, and shares paid | Yes | No |
+| See commission, on a deal, in Finance and in the export | Everything | Amount, status and paid date of their own shares |
+
+- **Agents never receive a total, a percentage or a colleague's share,** not even hidden in the page's data. Their own shares come from separate database operations.
+- **Commission changes** are kept in the audit log, not in the deal's history that agents read.
 
 See [Deals and commissions](DEALS_PLAN.md).

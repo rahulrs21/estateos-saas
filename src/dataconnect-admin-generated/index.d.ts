@@ -163,6 +163,8 @@ export enum ActivityKind {
   DEAL_WON = "DEAL_WON",
   DEAL_LOST = "DEAL_LOST",
   DEAL_REOPENED = "DEAL_REOPENED",
+  DEAL_FEE_CHANGED = "DEAL_FEE_CHANGED",
+  COMMISSION_SETTINGS_CHANGED = "COMMISSION_SETTINGS_CHANGED",
 }
 export enum AdPlatform {
   GOOGLE = "GOOGLE",
@@ -1024,6 +1026,12 @@ export interface AgentAvailability_Key {
   organizationId: UUIDString;
   membershipId: UUIDString;
   __typename?: 'AgentAvailability_Key';
+}
+
+export interface AgentCommissionDefault_Key {
+  organizationId: UUIDString;
+  membershipId: UUIDString;
+  __typename?: 'AgentCommissionDefault_Key';
 }
 
 export interface AiBrandProfile_Key {
@@ -2010,6 +2018,11 @@ export interface CloseAutomationApprovalVariables {
   actorUid: string;
 }
 
+export interface CommissionSettings_Key {
+  organizationId: UUIDString;
+  __typename?: 'CommissionSettings_Key';
+}
+
 export interface CommunicationMeetingAttendee_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -2810,10 +2823,22 @@ export interface DealEvent_Key {
   __typename?: 'DealEvent_Key';
 }
 
+export interface DealFee_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealFee_Key';
+}
+
 export interface DealParty_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'DealParty_Key';
+}
+
+export interface DealShare_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealShare_Key';
 }
 
 export interface Deal_Key {

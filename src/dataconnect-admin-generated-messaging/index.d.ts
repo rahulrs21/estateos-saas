@@ -454,6 +454,12 @@ export interface AgentAvailability_Key {
   __typename?: 'AgentAvailability_Key';
 }
 
+export interface AgentCommissionDefault_Key {
+  organizationId: UUIDString;
+  membershipId: UUIDString;
+  __typename?: 'AgentCommissionDefault_Key';
+}
+
 export interface AiBrandProfile_Key {
   organizationId: UUIDString;
   __typename?: 'AiBrandProfile_Key';
@@ -1226,6 +1232,11 @@ export interface ClaimMailboxSyncVariables {
   leaseId: UUIDString;
   now: TimestampString;
   leaseUntil: TimestampString;
+}
+
+export interface CommissionSettings_Key {
+  organizationId: UUIDString;
+  __typename?: 'CommissionSettings_Key';
 }
 
 export interface CommunicationDashboardData {
@@ -2029,10 +2040,22 @@ export interface DealEvent_Key {
   __typename?: 'DealEvent_Key';
 }
 
+export interface DealFee_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealFee_Key';
+}
+
 export interface DealParty_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'DealParty_Key';
+}
+
+export interface DealShare_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealShare_Key';
 }
 
 export interface Deal_Key {

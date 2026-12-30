@@ -65,7 +65,7 @@ export const navigationGroups: NavigationGroup[] = [
   {
     label: "Business",
     items: [
-      { title: "Finance", href: "/workspace/finance", icon: WalletCards, description: "Track deal finances, commission rules, and payment records." },
+      { title: "Finance", href: "/finance", icon: WalletCards, description: "Commission from your deals: expected, invoiced, received and paid to agents." },
       { title: "Reports", href: "/workspace/reports", icon: BarChart3, description: "Understand agency performance with authorized, reliable reporting." },
       { title: "Settings", href: "/settings/company", icon: Settings2, description: "Manage your company profile and active workspace.", placement: "footer" },
     ],

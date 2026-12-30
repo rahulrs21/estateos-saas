@@ -64,11 +64,6 @@ const capabilities: Record<string, Capability[]> = {
     { title: "Controlled execution", description: "Permission checks, retries, and safeguards for each automated action." },
     { title: "Run history", description: "Visible execution results and audit records for operational oversight." },
   ],
-  finance: [
-    { title: "Deal finances", description: "Authorized access to financial records linked to completed deals." },
-    { title: "Commission rules", description: "Validated calculations and approval workflows for agent commissions." },
-    { title: "Financial reporting", description: "Reconciled records and controlled exports for your finance team." },
-  ],
   reports: [
     { title: "Agency performance", description: "Real lead, pipeline, and team metrics with clear definitions." },
     { title: "Scoped reporting", description: "Reports constrained by organization, branch, role, and record permissions." },

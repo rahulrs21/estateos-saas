@@ -22,6 +22,8 @@ export const leadActivityLabels: Record<string, string> = {
   AUTOMATION_EXECUTION_CHANGED: "Note added by a workflow", MEETING_SCHEDULED: "Meeting scheduled", MEETING_COMPLETED: "Meeting completed",
   VIDEO_CALL_CREATED: "Video call created", VIDEO_CALL_STARTED: "Video call started", VIDEO_CALL_ENDED: "Video call ended",
   DEAL_CREATED: "Deal created", DEAL_UPDATED: "Deal updated", DEAL_STAGE_CHANGED: "Deal moved", DEAL_WON: "Deal won", DEAL_LOST: "Deal fell through", DEAL_REOPENED: "Deal reopened",
+  // Kept in the audit log only, which agents cannot read; named here so no kind is without a label.
+  DEAL_FEE_CHANGED: "Commission changed", COMMISSION_SETTINGS_CHANGED: "Commission settings changed",
 };
 
 export const leadActivityLabel = (kind: string) => leadActivityLabels[kind] || "Lead activity";

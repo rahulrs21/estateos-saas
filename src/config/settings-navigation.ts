@@ -1,6 +1,6 @@
 /** The Settings menu. Kept free of React and icons, so its rules can be tested on their own. */
 export interface SettingsItem {
-  id: "company" | "team" | "lead-distribution" | "lead-forms" | "meta-lead-ads" | "integrations" | "property-portals" | "inbox" | "calling" | "ai-content";
+  id: "company" | "team" | "commission" | "lead-distribution" | "lead-forms" | "meta-lead-ads" | "integrations" | "property-portals" | "inbox" | "calling" | "ai-content";
   title: string;
   href: string;
   /** Only owners and administrators can open it. The page itself checks this again on the server. */
@@ -14,6 +14,7 @@ export const settingsGroups: SettingsGroup[] = [
   { label: "Company", items: [
     { id: "company", title: "Company profile", href: "/settings/company", adminOnly: false },
     { id: "team", title: "Team", href: "/settings/team", adminOnly: true },
+    { id: "commission", title: "Commission", href: "/settings/commission", adminOnly: true },
   ] },
   { label: "Leads", items: [
     { id: "lead-distribution", title: "Lead distribution", href: "/settings/lead-distribution", adminOnly: true },

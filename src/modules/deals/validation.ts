@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FEE_PAYERS, FEE_STATUSES, feeProblem, MAX_SHARES, parseFeeAmount, parsePercent } from "./commission";
 import { DEAL_LOST_REASONS, DEAL_PARTY_ROLES, DEAL_STAGES, DEAL_TYPES, parsePrice } from "./model";
 
 const optionalText = (max: number, message: string) => z.string().trim().max(max, message).nullish().transform(value => value || null);
@@ -58,3 +59,39 @@ export const dealPartySchema = z.strictObject({
 });
 export const dealNoteSchema = z.strictObject({ note: z.string().trim().min(1, "Write a note.").max(1000, "Keep the note under 1,000 characters.") });
 export const dealIdSchema = id;
+
+// --- Commission (D2) ------------------------------------------------------------------------------------------------
+const percent = (message: string) => z.union([z.string(), z.number()]).transform((value, context) => {
+  const bps = parsePercent(value);
+  if (bps === null) { context.addIssue({ code: "custom", message }); return z.NEVER; }
+  return bps;
+});
+const reason = optionalText(500, "Keep the reason under 500 characters.");
+const fee = {
+  payer: z.enum(FEE_PAYERS, { message: "Choose who pays the fee." }),
+  basis: z.enum(["PERCENT", "AMOUNT"], { message: "Choose a percentage or a fixed amount." }),
+  value: z.union([z.string(), z.number()]).transform(String),
+  partnerName: optionalText(160, "Keep the partner's name under 160 characters."),
+  partnerPercent: z.union([z.literal(""), percent("Enter the partner's share as a percentage from 0 to 100, for example 25.")]).nullish().transform(value => value || 0),
+  shares: z.array(z.strictObject({ membershipId: id, percent: percent("Enter each agent's share as a percentage from 0 to 100, for example 50.") })).max(MAX_SHARES, `A fee can be shared between at most ${MAX_SHARES} agents.`).default([]),
+};
+/** Reads the fee the way the rules take it. The amounts are never taken from the browser: the server works them out. */
+const feeTerms = <T extends { basis: string; value: string; partnerName: string | null; partnerPercent: number; shares: { membershipId: string; percent: number }[] }>(input: T, context: z.RefinementCtx) => {
+  const { basis, value, partnerPercent, shares, ...rest } = input, percentage = basis === "PERCENT";
+  const rateBps = percentage ? parsePercent(value) : null, fixedMinor = percentage ? null : parseFeeAmount(value);
+  const wrong = (path: string, message: string) => { context.addIssue({ code: "custom", path: [path], message }); return z.NEVER; };
+  if (percentage && !rateBps) return wrong("value", "Enter the fee as a percentage above 0, for example 2.");
+  if (!percentage && !fixedMinor) return wrong("value", "Enter the fee as an amount above zero, for example 5,000.");
+  if (partnerPercent > 0 && !rest.partnerName) return wrong("partnerName", "Enter the partner broker's name.");
+  const terms = { rateBps, fixedMinor, partnerBps: partnerPercent, shares: shares.map(share => ({ membershipId: share.membershipId, bps: share.percent })) };
+  const problem = feeProblem({ ...terms, vatBps: 0 });
+  return problem ? wrong("shares", problem) : { ...rest, partnerName: partnerPercent > 0 ? rest.partnerName : null, terms };
+};
+export const createFeeSchema = z.strictObject(fee).transform(feeTerms);
+export const updateFeeSchema = z.strictObject({ revision, reason, ...fee }).transform(feeTerms);
+export const removeFeeSchema = z.strictObject({ revision });
+export const feeStatusSchema = z.strictObject({ revision, status: z.enum(FEE_STATUSES), date: day, invoiceReference: optionalText(80, "Keep the invoice number under 80 characters."), reason });
+export const shareStatusSchema = z.strictObject({ revision, status: z.enum(["DUE", "PAID"]), date: day, reason });
+export const commissionSettingsSchema = z.strictObject({ vatRegistered: z.boolean() });
+export const agentCommissionSchema = z.strictObject({ membershipId: id, percent: z.union([z.literal(""), percent("Enter a percentage from 0 to 100, for example 50.")]).nullable().transform(value => value === "" ? null : value) });
+export const financeFiltersSchema = z.object({ agent: id.catch(""), from: z.iso.date().catch(""), to: z.iso.date().catch("") });

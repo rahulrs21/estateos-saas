@@ -10,7 +10,7 @@ import { getAuth } from "firebase-admin/auth";
 import { localDataConnect } from "../scripts/sql-connect-local.mjs";
 import { fixture as f } from "./fixtures/sql-connect-fixtures.mjs";
 
-// Phase 9 D1 against the real app: a deal from an offer to a sale, as the agent and as the owner. Run through
+// Phase 9 against the real app: a deal from an offer to a sale (D1) and its commission (D2), as the agent and as the owner. Run through
 // `npm run test:deals:e2e`. Synthetic people on isolated emulators.
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const workspace = process.env.ESTATEOS_E2E_WORKSPACE, executable = process.env.ESTATEOS_TEST_BROWSER, authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -90,7 +90,7 @@ async function evaluate(expression, timeout = 60000) {
   if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
   return result.result.value;
 }
-async function waitFor(expression, description, attempts = 600) {
+async function waitFor(expression, description, attempts = 300) {
   for (let attempt = 0; attempt < attempts; attempt++) {
     try { if (await evaluate(expression)) return; } catch { /* navigating */ }
     await pause(200);
@@ -286,6 +286,69 @@ try {
   await load(`/properties/${unitId}`, "document.querySelector('[data-testid=property-deals]')?.innerText.includes('Sara Example')"); await screenshot("deal-on-property");
   await load("/workspace/deals", "location.pathname === '/deals'");
   pass("Rentals work with a typed-in property; the list filters; leads and properties show their deals");
+
+  // ------------------------------------------------------------ commission (D2)
+  const openDialog = async (label, title) => { await clickText(label); await waitFor(`!!document.querySelector('[role=dialog]') && ${seen(title)}`, title); };
+  const card = "[...document.querySelectorAll('h2,[role=heading]')].find(h=>h.textContent==='Commission'||h.textContent==='Your commission')?.closest('[data-slot=card]')";
+  const inCard = text => `!!${card}?.innerText.includes(${JSON.stringify(text)})`;
+  await load("/settings/commission", seen("Usual shares")); await screenshot("commission-settings");
+  assert.equal((await send("/api/commission/agents", {membershipId: f.memberAgentA, percent: "40"})).status, 200);
+  assert.equal((await send("/api/commission/agents", {membershipId: f.memberAgentA, percent: "140"})).status, 400);
+  const sale = (await send("/api/deals", {leadId: leads.main, type: "READY_SALE", propertyText: "JVC Tower 3, 902", price: "2,000,000", responsibleMembershipId: f.memberAgentA})).body.data.id, feePath = `/api/deals/${sale}/fees`;
+  await load(`/deals/${sale}`, inCard("No fee yet."));
+  await openDialog("Add fee", "Paid by");
+  await dialogButton("Add fee"); await waitFor(seen("Enter the fee as a percentage above 0"), "the fee's field errors");
+  assert.equal(await evaluate("document.querySelector('[role=dialog] input[aria-label=\"Share of agent 1 in percent\"]').value"), "40", "the agent's usual share is filled in");
+  await field("Percentage", "2"); await field("Partner broker", "Partner Realty"); await field("Partner's share", "25");
+  await clickText("Add agent", "[role=dialog] button"); await waitFor("!!document.querySelector('[role=dialog] select[aria-label=\"Agent 2\"]')", "a second agent");
+  await fill("[role=dialog] select[aria-label='Agent 2']", f.memberManagerA); await fill("[role=dialog] input[aria-label='Share of agent 2 in percent']", "10");
+  await waitFor(`${seen("AED 12,000")} && ${seen("AED 3,000")} && ${seen("AED 15,000")} && ${seen("Plus AED 2,000 VAT (5%)")}`, "the split while typing");
+  await screenshot("commission-fee-form"); await dialogButton("Add fee");
+  await waitFor(`${closed} && ${inCard("Buyer pays AED 40,000")} && ${inCard("Expected")}`, "the saved fee");
+  await openDialog("Mark invoiced", "Mark this fee as invoiced?"); await field("Invoice number", "INV-7"); await dialogButton("Save"); await waitFor(`${closed} && ${inCard("Invoice INV-7")}`, "the invoice");
+  await openDialog("Mark received", "Mark this fee as received?"); await dialogButton("Save"); await waitFor(`${closed} && ${inCard("Received")} && ${inCard("Mark paid")}`, "the received fee");
+  const order = await evaluate(`${card}.innerText`); assert.ok(order.indexOf("(40%)") < order.indexOf("(10%)"), "the largest share comes first");
+  await evaluate("document.querySelector('button[aria-label=\"Mark Local agent-a as paid\"]').click()"); await waitFor(seen("EstateOS does not move money"), "the payment dialog"); await dialogButton("Save"); await waitFor(`${closed} && ${inCard("Paid")} && ${inCard("Changes (4)")}`, "the paid share");
+  await evaluate(`(${card}).querySelector('details').open = true`); await evaluate(`${card}.scrollIntoView()`); await pause(300); await screenshot("commission-card");
+  assert.ok(await evaluate(`${inCard("marked paid")} && ${inCard("Fee from the buyer added: AED 40,000")}`), "the owner's record of changes");
+  const stored = (await dc.executeGraphql("query ($d: UUID!) { dealFees(where: {dealId: {eq: $d}}) {id revision amountMinor dealShares_on_fee {id membershipId status}} }", {variables: {d: sale}})).data.dealFees[0];
+  assert.equal(String(stored.amountMinor), "4000000");
+  // The database gives IDs without dashes; the app always sends them with dashes.
+  const dashed = value => uuid(value).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+  stored.id = dashed(stored.id); for (const share of stored.dealShares_on_fee) share.id = dashed(share.id);
+  assert.equal((await send(`${feePath}/${stored.id}/status`, {revision: stored.revision, status: "INVOICED", reason: "Mistake"})).status, 409, "a paid share holds the fee still");
+  assert.equal((await send(`${feePath}/${stored.id}/remove`, {revision: stored.revision})).status, 409);
+  assert.equal((await send(feePath, {payer: "SELLER", basis: "AMOUNT", value: "5,000", shares: [{membershipId: f.memberAgentA, percent: "80"}, {membershipId: f.memberManagerA, percent: "30"}]})).status, 400, "shares over 100%");
+  assert.equal((await send(feePath, {payer: "SELLER", basis: "AMOUNT", value: "5,000", amountMinor: 1, shares: []})).status, 400, "the browser cannot send a result");
+  await load(`/deals/${sale}`, inCard("Buyer pays"), phone); await fits("commission card"); await evaluate(`${card}.scrollIntoView()`); await screenshot("commission-card-phone");
+  await load("/finance", `${seen("Due to agents")} && ${seen("Partner")} && ${seen("Sara Example")}`); await screenshot("finance");
+  await load("/finance", seen("Sara Example"), phone); await fits("Finance"); await screenshot("finance-phone");
+  await load("/finance?status=EXPECTED", seen("Nothing matches"));
+  const file = (await api("/api/finance/export")).body;
+  assert.match(file, /^\uFEFF?"?Deal"?,/); assert.match(file, /Partner Realty/); assert.match(file, /42000/); assert.match(file, /INV-7/);
+  await load("/workspace/finance", "location.pathname === '/finance'");
+  pass("An owner records a fee, its invoice, its payment and an agent's payout; Finance and the export show it all");
+
+  await signIn("agent-a");
+  /** Everything of the owner's that must not reach an agent, in the page itself or in the data sent with it. */
+  const secret = /Partner Realty|INV-7|\b(4000000|1000000|300000|1500000|200000|42000|40000|15000)\b|40,000|15,000|AED 3,000|Agency keeps/;
+  await load(`/deals/${sale}`, inCard("AED 12,000")); assert.ok(await evaluate(inCard("Paid"))); await screenshot("commission-agent");
+  await load("/finance", `${seen("AED 12,000")} && !${seen("Due to agents")}`); await screenshot("finance-agent");
+  for (const path of [`/deals/${sale}`, "/finance", `/finance?agent=${f.memberManagerA}`, "/api/finance/export"]) { const page = await api(path); assert.equal(page.status, 200); assert.doesNotMatch(page.body, secret, path); }
+  const deny = [[feePath, {payer: "BUYER", basis: "PERCENT", value: "2", shares: []}], [`${feePath}/${stored.id}/remove`, {revision: stored.revision}], [`${feePath}/${stored.id}/status`, {revision: stored.revision, status: "EXPECTED", reason: "x"}], [`${feePath}/${stored.id}/shares/${stored.dealShares_on_fee[0].id}`, {revision: stored.revision, status: "PAID"}], ["/api/commission/settings", {vatRegistered: false}], ["/api/commission/agents", {membershipId: f.memberAgentA, percent: "90"}]];
+  for (const [path, body] of deny) assert.equal((await send(path, body)).status, 403, path);
+  await load("/settings/commission"); await pause(1500); assert.ok(!await evaluate(seen("Usual shares")), "commission settings are for owners and administrators");
+  pass("An agent sees their own share and its status; totals and a colleague's share are not in the page, the data or the export");
+
+  await signIn("manager-a");
+  await load(`/deals/${sale}`, inCard("AED 3,000")); assert.ok(await evaluate(inCard("Due")));
+  assert.ok(!await evaluate(`${seen("Edit terms")} || ${seen("Mark won")} || ${seen("Ask for approval")} || ${seen("Fell through")} || ${seen("Add person")} || !!document.querySelector('ol[aria-label=Stages] button:not(:disabled)')`), "a deal shared through commission is read only"); await screenshot("commission-colleague");
+  assert.equal((await send(`/api/deals/${sale}/notes`, {note: "x"})).status, 403);
+  await signIn("owner-b");
+  assert.equal((await send(feePath, {payer: "BUYER", basis: "PERCENT", value: "2", shares: []}, "POST", f.orgB)).status, 404);
+  assert.equal((await send(`${feePath}/${stored.id}/remove`, {revision: stored.revision}, "POST", f.orgB)).status, 404);
+  assert.doesNotMatch((await api("/api/finance/export")).body, /Sara Example/);
+  pass("A colleague with a share can read the deal but not change it, and another company reaches nothing");
 
   assert.deepEqual(exceptions.filter(message => !/ResizeObserver/.test(message)), [], "no uncaught browser exceptions");
   console.log(`\n${checks} deal end-to-end checks passed.`);

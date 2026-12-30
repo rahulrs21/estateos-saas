@@ -2,7 +2,7 @@
 
 A lead that makes an offer becomes a deal: which property, what price, which stage, which documents are in, and who earns what. It replaces the "planned" pages at **Deals** and **Finance**.
 
-**Status:** the owner approved building on 2026-12-28. **D1 is on staging** since 2026-12-30 (`3d053d5`); nobody has tried it there signed in yet. D2 to D4 are not started.
+**Status:** the owner approved building on 2026-12-28. **D1 is on staging** since 2026-12-30 (`3d053d5`); nobody has tried it there signed in yet. **D2 (commission) is built and tested locally** since 2026-12-30, and is not on staging yet. D3 and D4 are not started.
 
 ## Decided by the owner (2026-12-28)
 
@@ -104,6 +104,7 @@ Each type has its own fixed stages in the first version. **A working broker shou
 | `DealFee` | Who pays, rate or amount, VAT, partner share, status |
 | `DealShare` | Agent, percentage, amount, status |
 | `AgentCommissionDefault` | Each agent's usual percentage. Kept off `Membership`, which many screens read |
+| `CommissionSettings` | Whether the company adds VAT |
 | `DealDocument` | Private files and the checklist item each one answers |
 
 - D1 built the first three tables. A deal has no contact of its own: it reads the client through its lead.
@@ -144,9 +145,25 @@ Official Dubai forms are stored, not produced: they are made and signed in the g
 - **Removing deals** is not possible in D1: a deal created by mistake is closed as fallen through.
 - **Tests:** `npm run test:deals`, `npm run test:deals:e2e`, and the "Phase 9 deals" cases in `npm run test:dataconnect`.
 
+## D2 as built
+
+- **Screens:** a Commission card on each deal, `/finance` with filters, totals and a CSV export, and **Settings → Commission** for VAT and usual shares. `/workspace/finance` redirects.
+- **Rules:** [commission.ts](../src/modules/deals/commission.ts) does the sums and says what may change, with no database. The browser sends percentages only: the server works out every amount from the deal's price, and the database refuses a fee worked out from an older price.
+- **Rounding:** the fee, VAT and partner's part go to the nearest fils. Agents' shares round down, and the agency keeps the difference, so the parts always add up.
+- **Shares belong to a fee,** so a deal with two fees can split each one differently. At most 6 fees a deal and 4 agents a fee.
+- **A new price does not change a fee by itself.** Owners and administrators see a notice, and editing and saving the fee works it out again.
+- **VAT:** a fee keeps the VAT it was made with. The company switch affects new fees only.
+- **Corrections:** only an expected fee can be removed. Changing or undoing a received fee needs a reason. While any agent's share of it is marked paid, the fee cannot change.
+- **Two paths on the server:** owners and administrators load whole fees; everyone else loads only the amount, status and paid date of their own shares, through separate operations. A percentage is not shown to agents, because with the amount it gives away the total.
+- **Commission changes are not in the deal's history,** which agents read. They are in the audit log and listed on the card for owners and administrators.
+- **A share opens the deal:** a colleague with a share can read the deal, but not change it. This ends when the share is removed.
+- **Finance:** the dates filter on the day a fee was received (for agents, the day they were paid). Expected fees of a deal that fell through are left out.
+- **Notification:** an agent is told when their share is marked paid.
+- **Tests:** `npm run test:deals`, `npm run test:deals:e2e`, and the "Phase 9 deals: commission" cases in `npm run test:dataconnect`.
+
 ## Open decisions
 
-The first two were built as recommended, after the owner's "Build it". The recommendation is used unless the owner says otherwise.
+The first three were built as recommended, after the owner's "Build it". The recommendation is used unless the owner says otherwise.
 
 | Decision | Recommendation | Needed before |
 | --- | --- | --- |

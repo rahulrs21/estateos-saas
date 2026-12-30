@@ -576,7 +576,7 @@ try {
   pass("The screen fits a phone");
 
   // ------------------------------------------------------------ the Settings menu
-  const PAGES = ["company", "team", "team/invitations", "lead-distribution", "lead-forms", "meta-lead-ads", "integrations", "property-portals", "ai-content"];
+  const PAGES = ["company", "team", "team/invitations", "commission", "lead-distribution", "lead-forms", "meta-lead-ads", "integrations", "property-portals", "ai-content"];
   const links = () => evaluate("[...document.querySelectorAll('[data-testid=settings-nav] a')].map(link=>link.getAttribute('href'))");
   for (const page of PAGES) {
     const heading = "!!document.querySelector('main h1') && !document.querySelector('main [aria-label=\"Loading page\"]')";
