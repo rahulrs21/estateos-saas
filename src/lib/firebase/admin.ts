@@ -14,6 +14,8 @@ const ADMIN_APP_NAME = "estateos-admin";
 const MESSAGING_APP_NAME = "estateos-admin-messaging";
 /** The same, for the "integrations" connector. */
 const INTEGRATIONS_APP_NAME = "estateos-admin-integrations";
+/** The same, for the "deals" connector. */
+const DEALS_APP_NAME = "estateos-admin-deals";
 
 /** Never import this module into a Client Component. Credentials stay on the server. */
 export function getFirebaseAdminApp() {
@@ -28,6 +30,11 @@ export function getFirebaseAdminMessagingApp() {
 /** The admin app for the "integrations" SQL Connect connector only. */
 export function getFirebaseAdminIntegrationsApp() {
   return adminApp(INTEGRATIONS_APP_NAME);
+}
+
+/** The admin app for the "deals" SQL Connect connector only. */
+export function getFirebaseAdminDealsApp() {
+  return adminApp(DEALS_APP_NAME);
 }
 
 function adminApp(name: string) {

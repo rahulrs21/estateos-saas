@@ -94,6 +94,7 @@ const AuditTargetType = {
   API_KEY: "API_KEY",
   WEBHOOK_ENDPOINT: "WEBHOOK_ENDPOINT",
   MAILCHIMP_CONNECTION: "MAILCHIMP_CONNECTION",
+  DEAL: "DEAL",
 }
 exports.AuditTargetType = AuditTargetType;
 
@@ -232,6 +233,7 @@ const InAppNotificationType = {
   INBOX_ASSIGNED: "INBOX_ASSIGNED",
   AI_CALL: "AI_CALL",
   VIDEO_CALL: "VIDEO_CALL",
+  DEAL: "DEAL",
 }
 exports.InAppNotificationType = InAppNotificationType;
 

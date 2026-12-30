@@ -73,6 +73,12 @@ Avoid unnecessary animations.
 12. Never access or expose production secrets.
 
 ## Current Priority
+Phase 9: deals and commissions.
+Plan, decisions and rules: docs/DEALS_PLAN.md. D1 (deals,
+stages, property reservation) is built, not on staging yet;
+next is D2 (commission), when the owner asks. Deals record
+money owed and paid; they never move money.
+
 Phase 8: integrations with outside apps.
 Plan, order and rules: docs/INTEGRATIONS_PLAN.md.
 Staging is live (estateos-staging on App Hosting).

@@ -56,10 +56,11 @@ export function registerMobileCases({sdk, run, forbidden, dc}) {
 
     it("queues new notifications until they are marked as pushed, and finds the recipient's phones", async () => {
       await register("agent-a", f.orgA);
+      // Only from here on: suites before this one can leave more than one page (100) waiting within a minute.
+      const since = new Date(Date.now() - 1_000).toISOString();
       const notificationId = randomUUID();
       await dc.executeGraphql(`mutation N($org: UUID!, $id: UUID!, $member: UUID!) { inAppNotification_insert(data: {organizationId: $org, id: $id, audience: MEMBER, recipientMembershipId: $member, type: LEAD_ASSIGNED, title: "New lead assigned", body: "Fictional lead", actorUid: "owner-a"}) }`,
         {variables: {org: f.orgA, id: notificationId, member: f.memberAgentA}});
-      const since = new Date(Date.now() - 60_000).toISOString();
       const queued = (await server(sdk.pendingPushNotifications, {since, limit: 100})).notifications.map(row => key(row.id));
       assert.ok(queued.includes(key(notificationId)));
       const phones = await server(sdk.pushDevices, {organizationId: f.orgA, membershipId: f.memberAgentA, admins: false});

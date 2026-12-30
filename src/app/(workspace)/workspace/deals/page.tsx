@@ -1,8 +1,4 @@
-import type { Metadata } from "next";
-import { ModulePreview } from "@/modules/workspace/components/module-preview";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Deals" };
-
-export default function DealsPage() {
-  return <ModulePreview slug="deals" />;
-}
+/** Deals moved to /deals when the module was built (docs/DEALS_PLAN.md). */
+export default function LegacyDealsPage() { redirect("/deals"); }

@@ -38,7 +38,7 @@ export const navigationGroups: NavigationGroup[] = [
       { title: "Projects", href: "/projects", icon: FolderKanban, description: "Bring project details, inventory, and sales materials together." },
       { title: "Properties", href: "/properties", icon: House, description: "Manage company property inventory and availability." },
       { title: "Listings", href: "/listings", icon: Megaphone, description: "Prepare separate property marketing listings for review." },
-      { title: "Deals", href: "/workspace/deals", icon: Handshake, description: "Follow opportunities from first conversation to a completed deal." },
+      { title: "Deals", href: "/deals", icon: Handshake, description: "Offers and sales in progress, from the first offer to the final registration." },
     ],
   },
   {

@@ -1,3 +1,4 @@
+import { DEAL_STAGE_LABELS, type DealStage } from "../deals/model";
 import { AI_CALL_OUTCOME_LABELS, AI_CALL_SKIP_MESSAGES, type AiCallOutcome, type AiCallSkipReason } from "../ai-calls/model";
 import { CALL_DIRECTION_LABELS, CALL_OUTCOME_LABELS, CALL_STATUS_LABELS, type CallDirection, type CallOutcome, type CallStatus } from "../communications/model";
 import { formatLeadDate } from "./format-date";
@@ -20,6 +21,7 @@ export const leadActivityLabels: Record<string, string> = {
   LEAD_QUALIFICATION_UPDATED: "Qualification updated", INBOX_LINKED: "Conversation linked",
   AUTOMATION_EXECUTION_CHANGED: "Note added by a workflow", MEETING_SCHEDULED: "Meeting scheduled", MEETING_COMPLETED: "Meeting completed",
   VIDEO_CALL_CREATED: "Video call created", VIDEO_CALL_STARTED: "Video call started", VIDEO_CALL_ENDED: "Video call ended",
+  DEAL_CREATED: "Deal created", DEAL_UPDATED: "Deal updated", DEAL_STAGE_CHANGED: "Deal moved", DEAL_WON: "Deal won", DEAL_LOST: "Deal fell through", DEAL_REOPENED: "Deal reopened",
 };
 
 export const leadActivityLabel = (kind: string) => leadActivityLabels[kind] || "Lead activity";
@@ -57,6 +59,10 @@ export function leadActivityDescription(activity: Pick<LeadActivity, "kind" | "m
     const name = (value: unknown) => typeof value === "string" && value.trim() ? value.trim().slice(0, 120) : null;
     const app = name(metadata.app), source = name(metadata.source);
     if (app) return source && source !== app ? `Sent by ${app}, source ${source}.` : `Sent by ${app}.`;
+  }
+  if (activity.kind.startsWith("DEAL_") && typeof metadata.reference === "string") {
+    const stage = activity.kind === "DEAL_STAGE_CHANGED" ? DEAL_STAGE_LABELS[metadata.to as DealStage] : undefined;
+    return `${metadata.reference}${stage ? `, now at ${stage}` : ""}. Details are in Deals.`;
   }
   if (activity.kind === "AI_CALL_SKIPPED") return AI_CALL_SKIP_MESSAGES[metadata.reason as AiCallSkipReason] ?? null;
   if (activity.kind === "AI_CALL_COMPLETED" && typeof metadata.outcome === "string" && metadata.outcome in AI_CALL_OUTCOME_LABELS) return `${AI_CALL_OUTCOME_LABELS[metadata.outcome as AiCallOutcome]}.`;

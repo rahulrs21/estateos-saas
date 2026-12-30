@@ -231,3 +231,21 @@ See [AI sales intelligence](AI_SALES_INTELLIGENCE.md).
 - **Audit:** creating and revoking keys and every webhook change are written to `AuditLog`. Keys and secrets never are.
 
 See [Public API and webhooks](PUBLIC_API.md).
+
+## Phase 9: deals access
+
+| Action | OWNER, ADMIN | MANAGER, AGENT |
+| --- | --- | --- |
+| See, edit and move a deal; people and notes | All deals | Deals they are responsible for |
+| Create a deal | From any lead, for any active member | From leads assigned to them, for themselves |
+| Put an inventory property on it | Any | AGENT: assigned to them. MANAGER: none, they type it in |
+| Mark won | Yes | Ask for approval |
+| Decline a request, reopen, change the agent | Yes | No |
+| Mark the lead Lost with the deal | Yes | Only while the lead is assigned to them |
+
+- **Enforcement:** checked by the server and again inside each database operation. All of them are NO_ACCESS.
+- **A deal follows its responsible agent, not the lead.** If the lead moves to a colleague, the agent keeps the deal but no longer sees the lead's phone number and email.
+- **Moving a deal changes its property and listings** even where the agent could not change them by hand, but only the ones the deal reserved.
+- **Audited:** every change except notes, which are in the deal's history.
+
+See [Deals and commissions](DEALS_PLAN.md).

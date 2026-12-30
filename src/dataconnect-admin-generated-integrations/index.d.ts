@@ -666,6 +666,24 @@ export interface CreateWebhookEndpointVariables {
   host: string;
 }
 
+export interface DealEvent_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealEvent_Key';
+}
+
+export interface DealParty_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealParty_Key';
+}
+
+export interface Deal_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'Deal_Key';
+}
+
 export interface DeleteWebhookEndpointData {
   webhookEndpoint_delete?: WebhookEndpoint_Key | null;
   auditLog_insert: AuditLog_Key;

@@ -44,7 +44,9 @@ export interface DistributionSettingsData {
 
 export interface InAppNotification {
   id: string;
-  type: "LEAD_ASSIGNED" | "LEAD_UNASSIGNED" | "AUTOMATION" | "APPROVAL_REQUESTED" | "INBOX_MESSAGE" | "INBOX_ASSIGNED" | "AI_CALL" | "VIDEO_CALL";
+  type: "LEAD_ASSIGNED" | "LEAD_UNASSIGNED" | "AUTOMATION" | "APPROVAL_REQUESTED" | "INBOX_MESSAGE" | "INBOX_ASSIGNED" | "AI_CALL" | "VIDEO_CALL" | "DEAL";
+  /** The deal a DEAL notification opens. */
+  dealId?: string | null;
   title: string;
   body: string;
   readAt: string | null;

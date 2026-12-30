@@ -309,7 +309,7 @@ query ListInAppNotifications($organizationId: UUID!, $limit: Int! = 20, $offset:
  notifications: inAppNotifications(where: {_and: [{organizationId: {eq: $organizationId}}, {_or: [
   {audience: {eq: MEMBER}, recipientMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}},
   {audience: {eq: ADMIN}, organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}
- ]}]}, limit: $limit, offset: $offset, orderBy: [{createdAt: DESC}, {id: DESC}]) {id audience recipientMembershipId type title body readAt createdAt lead {id fullName leadNumber}}
+ ]}]}, limit: $limit, offset: $offset, orderBy: [{createdAt: DESC}, {id: DESC}]) {id audience recipientMembershipId type dealId title body readAt createdAt lead {id fullName leadNumber}}
  total: inAppNotifications(where: {_and: [{organizationId: {eq: $organizationId}}, {_or: [
   {audience: {eq: MEMBER}, recipientMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}},
   {audience: {eq: ADMIN}, organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}

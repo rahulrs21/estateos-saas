@@ -1,0 +1,85 @@
+# Phase 9 deals (docs/DEALS_PLAN.md). A lead that makes an offer becomes a deal. Every row belongs to one company, and
+# references between rows reuse organizationId, so PostgreSQL refuses a link to another company's record.
+
+enum DealType { OFF_PLAN_SALE READY_SALE RENTAL }
+enum DealStatus { OPEN WON LOST }
+# Every stage of every type; src/modules/deals/model.ts says which belong to which type, and in what order.
+enum DealStage { OFFER RESERVED SPA_SIGNED OQOOD_REGISTERED FORM_F_SIGNED NOC_RECEIVED TRANSFERRED CONTRACT_SIGNED EJARI_REGISTERED }
+enum DealPartyRole { BUYER SELLER LANDLORD TENANT PARTNER_BROKER DEVELOPER OTHER }
+enum DealEventKind { CREATED TERMS_CHANGED STAGE_CHANGED WIN_REQUESTED WIN_DECLINED WON LOST REOPENED AGENT_CHANGED PARTY_ADDED PARTY_REMOVED NOTE }
+
+type Deal @table(key: ["organization", "id"])
+  @index(fields: ["organizationId", "status", "dealType", "updatedAt"], order: [ASC, ASC, ASC, DESC])
+  @index(fields: ["organizationId", "responsibleMembershipId", "status"])
+  @index(fields: ["organizationId", "leadId"])
+  @index(fields: ["organizationId", "propertyId"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  dealType: DealType!
+  status: DealStatus! @default(value: OPEN)
+  stage: DealStage! @default(value: OFFER)
+  stageChangedAt: Timestamp! @default(expr: "request.time")
+  leadId: UUID!
+  lead: Lead! @ref(fields: ["organizationId", "leadId"], references: ["organizationId", "id"], constraintName: "deal_lead_fkey")
+  # From inventory, or typed in: exactly one of the two.
+  propertyId: UUID
+  property: Property @ref(fields: ["organizationId", "propertyId"], references: ["organizationId", "id"], constraintName: "deal_property_fkey")
+  propertyText: String @col(dataType: "varchar(200)")
+  # The price, or a year's rent, in fils.
+  priceMinor: Int64! @col(dataType: "numeric(18,0)")
+  depositMinor: Int64 @col(dataType: "numeric(18,0)")
+  currency: String! @col(dataType: "varchar(3)") @default(value: "AED")
+  expectedCompletion: Date
+  notes: String @col(dataType: "varchar(4000)")
+  responsibleMembershipId: UUID!
+  responsibleMembership: Membership! @ref(fields: ["organizationId", "responsibleMembershipId"], references: ["organizationId", "id"], constraintName: "deal_responsible_fkey")
+  # This deal reserved (or sold) the property and these listings, so it is the one that gives them back.
+  propertyHeld: Boolean! @default(value: false)
+  heldListingIds: [UUID!]
+  # Closing this deal is what made the lead Won or Lost; reopening it takes that back.
+  leadClosed: Boolean! @default(value: false)
+  # An agent asked an owner or administrator to mark the deal won.
+  winRequestedAt: Timestamp
+  winRequestedBy: UserProfile
+  closedAt: Timestamp
+  lostReason: String @col(dataType: "varchar(40)")
+  # Every change carries the revision the person saw, so two people cannot overwrite each other.
+  revision: Int! @default(value: 1)
+  createdBy: UserProfile!
+  updatedBy: UserProfile!
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# Other people and companies on the deal: seller, landlord, partner broker.
+type DealParty @table(key: ["organization", "id"])
+  @index(fields: ["organizationId", "dealId"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  dealId: UUID!
+  deal: Deal! @ref(fields: ["organizationId", "dealId"], references: ["organizationId", "id"], constraintName: "deal_party_deal_fkey")
+  role: DealPartyRole!
+  name: String! @col(dataType: "varchar(160)")
+  company: String @col(dataType: "varchar(160)")
+  phone: String @col(dataType: "varchar(32)")
+  email: String @col(dataType: "varchar(254)")
+  createdBy: UserProfile!
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# The deal's history. Rows are only ever added.
+type DealEvent @table(key: ["organization", "id"])
+  @index(fields: ["organizationId", "dealId", "createdAt"], order: [ASC, ASC, DESC]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  dealId: UUID!
+  deal: Deal! @ref(fields: ["organizationId", "dealId"], references: ["organizationId", "id"], constraintName: "deal_event_deal_fkey")
+  kind: DealEventKind!
+  actor: UserProfile!
+  note: String @col(dataType: "varchar(1000)")
+  metadata: Any
+  createdAt: Timestamp! @default(expr: "request.time")
+}

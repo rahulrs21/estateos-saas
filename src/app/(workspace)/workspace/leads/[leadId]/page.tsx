@@ -6,6 +6,7 @@ import { LeadSalesPanel } from "@/modules/ai/sales/components/lead-sales-panel";
 import { LeadAiCallCard } from "@/modules/ai-calls/components/lead-ai-call-card";
 import { CallPanel } from "@/modules/communications/components/call-panel";
 import { MeetingPanel } from "@/modules/communications/components/meetings";
+import { LeadDealsSection } from "@/modules/deals/components/record-deals-section";
 import { LeadDetail } from "@/modules/leads/components/lead-detail";
 import { LeadPropertySection } from "@/modules/leads/components/lead-property-section";
 import { LeadsAccessState } from "@/modules/leads/components/leads-access-state";
@@ -29,7 +30,7 @@ async function LeadDetailContent({ params, searchParams }: DetailProps) {
     if (error instanceof WorkspaceError) return <LeadsAccessState error={error} scope="detail" />;
     throw error;
   }
-  return <LeadDetail data={data} callSection={<><LeadAiCallCard leadId={data.lead.id} organizationId={data.organization.id} /><CallPanel subject={{kind: "LEAD", id: data.lead.id}} organizationId={data.organization.id} /><VideoCallPanel subject={{kind: "LEAD", id: data.lead.id, name: data.lead.fullName}} organizationId={data.organization.id} canStart={!data.lead.archivedAt} /><MeetingPanel subject={{kind: "LEAD", id: data.lead.id}} organizationId={data.organization.id} /></>} salesSection={<LeadSalesPanel leadId={data.lead.id} organizationId={data.organization.id} />} propertySection={!data.lead.archivedAt && <Suspense fallback={<div role="status" className="animate-pulse rounded-xl border p-6 text-sm text-muted-foreground">Loading properties and viewings...</div>}><LeadPropertySection key={data.lead.updatedAt} leadId={data.lead.id} /></Suspense>} />;
+  return <LeadDetail data={data} dealSection={<Suspense fallback={<div role="status" className="animate-pulse rounded-xl border p-6 text-sm text-muted-foreground">Loading deals…</div>}><LeadDealsSection key={data.lead.updatedAt} leadId={data.lead.id} /></Suspense>} callSection={<><LeadAiCallCard leadId={data.lead.id} organizationId={data.organization.id} /><CallPanel subject={{kind: "LEAD", id: data.lead.id}} organizationId={data.organization.id} /><VideoCallPanel subject={{kind: "LEAD", id: data.lead.id, name: data.lead.fullName}} organizationId={data.organization.id} canStart={!data.lead.archivedAt} /><MeetingPanel subject={{kind: "LEAD", id: data.lead.id}} organizationId={data.organization.id} /></>} salesSection={<LeadSalesPanel leadId={data.lead.id} organizationId={data.organization.id} />} propertySection={!data.lead.archivedAt && <Suspense fallback={<div role="status" className="animate-pulse rounded-xl border p-6 text-sm text-muted-foreground">Loading properties and viewings...</div>}><LeadPropertySection key={data.lead.updatedAt} leadId={data.lead.id} /></Suspense>} />;
 }
 
 export default function LeadDetailPage(props: DetailProps) {

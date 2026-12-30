@@ -272,3 +272,12 @@ See [dev-data/README.md](../dev-data/README.md).
 - **8D enum values:** `ActivityKind` gains `CONTACT_MARKETING_CONSENT_CHANGED` and `MAILCHIMP_CHANGED`; `AuditTargetType` gains `MAILCHIMP_CONNECTION`.
 - **Local reset:** `ResetEstateOSIntegrations` runs before `ResetEstateOSWebsites`, because one mutation can hold at most 50 deletes.
 - **Hosted databases:** no hosted migration was performed.
+
+## Phase 9: deals (additive)
+
+- **Tables:** `Deal`, `DealParty` and `DealEvent`, in [deals.gql](../dataconnect/schema/deals.gql), with their own enums.
+- **Enum values:** `ActivityKind` gains `DEAL_CREATED`, `DEAL_UPDATED`, `DEAL_STAGE_CHANGED`, `DEAL_WON`, `DEAL_LOST` and `DEAL_REOPENED`; `AuditTargetType` and `InAppNotificationType` gain `DEAL`.
+- **Column:** `InAppNotification.dealId`, nullable: the deal a notification opens.
+- **Operations:** in the fourth connector, [connector-deals](../dataconnect/connector-deals), all NO_ACCESS.
+- **Local reset:** the three tables are cleared first in `ResetEstateOSIntegrations`.
+- **Hosted databases:** no hosted migration was performed.

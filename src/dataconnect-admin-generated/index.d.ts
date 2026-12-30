@@ -157,6 +157,12 @@ export enum ActivityKind {
   WEBHOOK_ENDPOINT_CHANGED = "WEBHOOK_ENDPOINT_CHANGED",
   CONTACT_MARKETING_CONSENT_CHANGED = "CONTACT_MARKETING_CONSENT_CHANGED",
   MAILCHIMP_CHANGED = "MAILCHIMP_CHANGED",
+  DEAL_CREATED = "DEAL_CREATED",
+  DEAL_UPDATED = "DEAL_UPDATED",
+  DEAL_STAGE_CHANGED = "DEAL_STAGE_CHANGED",
+  DEAL_WON = "DEAL_WON",
+  DEAL_LOST = "DEAL_LOST",
+  DEAL_REOPENED = "DEAL_REOPENED",
 }
 export enum AdPlatform {
   GOOGLE = "GOOGLE",
@@ -307,6 +313,7 @@ export enum AuditTargetType {
   API_KEY = "API_KEY",
   WEBHOOK_ENDPOINT = "WEBHOOK_ENDPOINT",
   MAILCHIMP_CONNECTION = "MAILCHIMP_CONNECTION",
+  DEAL = "DEAL",
 }
 export enum AutomationApprovalStatus {
   PENDING = "PENDING",
@@ -471,6 +478,7 @@ export enum InAppNotificationType {
   INBOX_ASSIGNED = "INBOX_ASSIGNED",
   AI_CALL = "AI_CALL",
   VIDEO_CALL = "VIDEO_CALL",
+  DEAL = "DEAL",
 }
 export enum InboxChannel {
   WHATSAPP = "WHATSAPP",
@@ -2794,6 +2802,24 @@ export interface CreateWebsiteSectionTemplateVariables {
   category: string;
   sectionType: string;
   sectionData: string;
+}
+
+export interface DealEvent_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealEvent_Key';
+}
+
+export interface DealParty_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealParty_Key';
+}
+
+export interface Deal_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'Deal_Key';
 }
 
 export interface DecideAutomationApprovalData {
@@ -6526,6 +6552,7 @@ export interface ListInAppNotificationsData {
     audience: NotificationAudience;
     recipientMembershipId?: UUIDString | null;
     type: InAppNotificationType;
+    dealId?: UUIDString | null;
     title: string;
     body: string;
     readAt?: TimestampString | null;

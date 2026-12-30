@@ -9,6 +9,9 @@ import { z } from "zod";
 
 export const NOTIFICATION_TYPES = ["LEAD_ASSIGNED", "LEAD_UNASSIGNED", "AUTOMATION", "APPROVAL_REQUESTED", "INBOX_MESSAGE", "INBOX_ASSIGNED", "AI_CALL", "VIDEO_CALL"] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+/** Kinds the website has and phones do not. Installed apps refuse a list holding a kind they do not know, so they receive it as a general one. */
+export type AnyNotificationType = NotificationType | "DEAL";
+export const phoneNotificationType = (type: AnyNotificationType): NotificationType => (NOTIFICATION_TYPES as readonly string[]).includes(type) ? type as NotificationType : "AUTOMATION";
 
 export const mobileNotificationsSchema = z.object({
   notifications: z.array(z.object({
@@ -27,7 +30,7 @@ export type MobileNotifications = z.infer<typeof mobileNotificationsSchema>;
 export type MobileNotification = MobileNotifications["notifications"][number];
 
 /** The only words a push carries: fixed per kind, so no customer name or message reaches Google or the lock screen. */
-export const PUSH_TITLES: Record<NotificationType, string> = {
+export const PUSH_TITLES: Record<AnyNotificationType, string> = {
   LEAD_ASSIGNED: "A lead was assigned to you",
   LEAD_UNASSIGNED: "A new lead is waiting in the unassigned queue",
   AUTOMATION: "A workflow needs your attention",
@@ -36,6 +39,7 @@ export const PUSH_TITLES: Record<NotificationType, string> = {
   INBOX_ASSIGNED: "A conversation was assigned to you",
   AI_CALL: "An AI call has an update",
   VIDEO_CALL: "You are invited to a video call",
+  DEAL: "A deal needs your attention",
 };
 
 /** The data a push carries (strings only, as FCM requires). */
@@ -48,8 +52,8 @@ export const pushDataSchema = z.object({
 export type PushData = z.infer<typeof pushDataSchema>;
 
 /** Builds a push for a notification: the fixed title and IDs only. */
-export function pushMessage(notification: { id: string; organizationId: string; type: NotificationType; leadId?: string | null }) {
-  const data: PushData = { notificationId: notification.id, organizationId: notification.organizationId, type: notification.type, ...(notification.leadId ? { leadId: notification.leadId } : {}) };
+export function pushMessage(notification: { id: string; organizationId: string; type: AnyNotificationType; leadId?: string | null }) {
+  const data: PushData = { notificationId: notification.id, organizationId: notification.organizationId, type: phoneNotificationType(notification.type), ...(notification.leadId ? { leadId: notification.leadId } : {}) };
   return { title: PUSH_TITLES[notification.type], body: "Open EstateOS to see it.", data };
 }
 

@@ -2,7 +2,7 @@
 
 A lead that makes an offer becomes a deal: which property, what price, which stage, which documents are in, and who earns what. It replaces the "planned" pages at **Deals** and **Finance**.
 
-**Status:** plan only, written 2026-12-28. Nothing is built. Building starts when the owner approves it.
+**Status:** the owner approved building on 2026-12-28. **D1 is built** (2026-12-30) and not released: staging needs the database step and the owner's approval. D2 to D4 are not started.
 
 ## Decided by the owner (2026-12-28)
 
@@ -15,7 +15,7 @@ A lead that makes an offer becomes a deal: which property, what price, which sta
 
 ## Stages
 
-Each type has its own fixed stages in the first version. **Confirm them with a working broker before D1 is built:** they come from published guides ([sources](#sources)), not from the Dubai Land Department itself.
+Each type has its own fixed stages in the first version. **A working broker should still confirm them:** they come from published guides ([sources](#sources)), not from the Dubai Land Department itself.
 
 | Type | Stages | Won at |
 | --- | --- | --- |
@@ -81,7 +81,7 @@ Each type has its own fixed stages in the first version. **Confirm them with a w
 | See deals | All | Deals they are responsible for or have a share in |
 | Create a deal | From any lead | From leads assigned to them |
 | Edit terms, move stages | Yes | Deals they are responsible for |
-| Win a deal | Yes | Ask for approval (recommended, see [open decisions](#open-decisions)) |
+| Win a deal | Yes | Ask for approval |
 | Reopen, or change the responsible agent | Yes | No |
 | Set fees, shares and usual percentages | Yes | No |
 | See commission | Everything | Their own share: amount and status |
@@ -106,6 +106,7 @@ Each type has its own fixed stages in the first version. **Confirm them with a w
 | `AgentCommissionDefault` | Each agent's usual percentage. Kept off `Membership`, which many screens read |
 | `DealDocument` | Private files and the checklist item each one answers |
 
+- D1 built the first three tables. A deal has no contact of its own: it reads the client through its lead.
 - Every table is keyed by company, and every operation checks membership, role and record access again in the database. Each change carries the revision the person saw, so two people cannot overwrite each other.
 - Sensitive changes go to `AuditLog`. New list values there mean Firebase will probably ask for `--force` once, with the owner's approval.
 - Code lives in `src/modules/deals`. The commission calculation is pure code with no database, so it can be tested on its own and shared with the mobile app.
@@ -127,9 +128,25 @@ Each phase is released to staging separately, with the owner's approval.
 
 Official Dubai forms are stored, not produced: they are made and signed in the government's own systems.
 
+## D1 as built
+
+- **Pages:** `/deals` (board and list) and `/deals/<id>`, plus a deals card on each lead and property. `/workspace/deals` redirects.
+- **Rules:** [model.ts](../src/modules/deals/model.ts) works out everything one move changes, with no database. The `MoveDeal` operation writes it in one transaction and checks each starting state again.
+- **Leaving Offer** needs the property to be Available. It becomes Reserved, and its active listings for the same purpose become Under offer: at most four, more are refused with a message.
+- **Backup offers:** a deal can name a property that is already Reserved, but cannot leave Offer until it is Available again.
+- **Going back to Offer, or falling through,** gives back only what this deal reserved. If someone changed the property by hand, it stays as it is and the history says so.
+- **After Offer** the kind of deal and the property are locked. The price, deposit, date and notes can still change.
+- **Reopening** a won deal returns it to the stage before the last, with the property Reserved. A deal that fell through starts again at Offer.
+- **The lead** goes back to Negotiation on reopening only if closing this deal is what closed it, and no other deal of the lead is won.
+- **The board** shows up to 300 open deals of one kind, and the ones won in the last 30 days. The list has all of them.
+- **Notifications:** owners and administrators are told of approval requests. The agent is told when someone else gives them a deal, wins, declines, closes or reopens it.
+- **Installed phone apps** refuse notification kinds they do not know, so the server sends them deal notifications as a general kind. Deals have no phone screens yet.
+- **Removing deals** is not possible in D1: a deal created by mistake is closed as fallen through.
+- **Tests:** `npm run test:deals`, `npm run test:deals:e2e`, and the "Phase 9 deals" cases in `npm run test:dataconnect`.
+
 ## Open decisions
 
-Building D1 needs the first two. The recommendation is used unless the owner says otherwise.
+The first two were built as recommended, after the owner's "Build it". The recommendation is used unless the owner says otherwise.
 
 | Decision | Recommendation | Needed before |
 | --- | --- | --- |

@@ -97,6 +97,7 @@ export enum AuditTargetType {
   API_KEY = "API_KEY",
   WEBHOOK_ENDPOINT = "WEBHOOK_ENDPOINT",
   MAILCHIMP_CONNECTION = "MAILCHIMP_CONNECTION",
+  DEAL = "DEAL",
 }
 export enum CallConsentStatus {
   NOTICE_GIVEN = "NOTICE_GIVEN",
@@ -203,6 +204,7 @@ export enum InAppNotificationType {
   INBOX_ASSIGNED = "INBOX_ASSIGNED",
   AI_CALL = "AI_CALL",
   VIDEO_CALL = "VIDEO_CALL",
+  DEAL = "DEAL",
 }
 export enum InboxAttachmentScan {
   PENDING = "PENDING",
@@ -2019,6 +2021,24 @@ export interface CreateVoiceAssistantConfigVariables {
   maxTurns: number;
   maxSessionMinutes: number;
   maxReplyTokens: number;
+}
+
+export interface DealEvent_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealEvent_Key';
+}
+
+export interface DealParty_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealParty_Key';
+}
+
+export interface Deal_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'Deal_Key';
 }
 
 export interface DecideCallAiSuggestionData {

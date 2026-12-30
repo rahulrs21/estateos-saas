@@ -44,11 +44,6 @@ const capabilities: Record<string, Capability[]> = {
     { title: "Media and documents", description: "Property images and documents protected by organization access rules." },
     { title: "Portal feeds", description: "Future reviewed publishing workflows with external portal integrations." },
   ],
-  deals: [
-    { title: "Opportunity pipeline", description: "Track deal stages and relationships to clients and properties." },
-    { title: "Deal milestones", description: "Coordinate viewings, offers, approvals, and completion milestones." },
-    { title: "Audit history", description: "A reliable record of sensitive updates and ownership changes." },
-  ],
   tasks: [
     { title: "Follow-up planning", description: "Due dates and priorities linked to your team's CRM records." },
     { title: "Viewing coordination", description: "Assigned activities with clear responsibility and completion status." },

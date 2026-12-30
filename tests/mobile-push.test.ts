@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mobileNotificationsSchema, PUSH_TITLES, pushDataSchema, pushMessage } from "../src/modules/mobile/notifications";
+import { mobileNotificationsSchema, phoneNotificationType, PUSH_TITLES, pushDataSchema, pushMessage } from "../src/modules/mobile/notifications";
 import { deliverPush, deviceId, type PendingNotification, type PushPorts } from "../src/modules/mobile/push-delivery";
 
 const orgA = "11111111-1111-4111-8111-111111111111";
@@ -68,4 +68,12 @@ test("the phone's notification list matches the web bell's response", () => {
   const parsed = mobileNotificationsSchema.parse(view);
   assert.equal(parsed.notifications[0]?.lead?.fullName, "Omar");
   assert.equal(parsed.unread, 1);
+});
+
+test("a deal reaches a phone as a general kind, because installed apps refuse a kind they do not know", () => {
+  assert.equal(phoneNotificationType("DEAL"), "AUTOMATION");
+  assert.equal(phoneNotificationType("VIDEO_CALL"), "VIDEO_CALL");
+  const message = pushMessage({ id: "n1", organizationId: orgA, type: "DEAL" });
+  assert.equal(message.title, "A deal needs your attention");
+  assert.equal(pushDataSchema.parse(message.data).type, "AUTOMATION");
 });

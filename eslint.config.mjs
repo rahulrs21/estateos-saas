@@ -19,6 +19,7 @@ const eslintConfig = defineConfig([
     "src/dataconnect-admin-generated/**",
     "src/dataconnect-admin-generated-messaging/**",
     "src/dataconnect-admin-generated-integrations/**",
+    "src/dataconnect-admin-generated-deals/**",
     "src/dataconnect-generated/**",
     "next-env.d.ts",
     // The Expo app has its own ESLint config and dependencies (npm run mobile:lint).

@@ -12,6 +12,26 @@ export class WorkspaceError extends Error {
   }
 }
 
+/** What the checks of the deal operations (dataconnect/connector-deals) mean in words. */
+function dealProblem(message: string) {
+  const problems: Record<string, [string, WorkspaceError["status"], string]> = {
+    DEAL_NOT_FOUND: ["NOT_FOUND", 404, "This deal was not found, or it belongs to a colleague."],
+    DEAL_ADMIN_REQUIRED: ["PERMISSION_DENIED", 403, "Only an owner or administrator can do this with a deal."],
+    DEAL_CHANGED_RELOAD: ["CONFLICT", 409, "Someone else changed this deal. Reload it and try again."],
+    DEAL_LEAD_CHANGED: ["CONFLICT", 409, "The lead changed in the meantime. Reload the deal and try again."],
+    DEAL_PROPERTY_TAKEN: ["CONFLICT", 409, "This property was just changed or reserved by someone else. Reload the deal to see its status."],
+    DEAL_LISTING_CHANGED: ["CONFLICT", 409, "A listing of this property was just changed. Reload the deal and try again."],
+    DEAL_PROPERTY_INVALID: ["VALIDATION_ERROR", 400, "This property cannot be used for the deal. Choose one that is Available or Reserved, or type it in."],
+    DEAL_PROPERTY_LOCKED: ["CONFLICT", 409, "The kind of deal and the property can change only at the Offer stage."],
+    DEAL_AGENT_INVALID: ["VALIDATION_ERROR", 400, "Choose an active member of your company."],
+    DEAL_PARTY_LIMIT: ["CONFLICT", 409, "A deal can have at most 12 people. Remove one first."],
+    DEAL_PARTY_NOT_FOUND: ["NOT_FOUND", 404, "This person is no longer on the deal."],
+  };
+  const token = /\bDEAL_[A-Z_]+\b/.exec(message)?.[0];
+  const known = token ? problems[token] : undefined;
+  return known ? new WorkspaceError(...known) : null;
+}
+
 export function mapWorkspaceDataError(error: unknown): WorkspaceError {
   if (error instanceof WorkspaceError) return error;
   const providerError = typeof error === "object" && error !== null ? error as { code?: unknown; message?: unknown } : undefined;
@@ -28,6 +48,10 @@ export function mapWorkspaceDataError(error: unknown): WorkspaceError {
     const message = typeof providerError?.message === "string" ? providerError.message : "";
     if (/\b(?:SHORTLIST_CHANGED_RELOAD|LEAD_CHANGED_RELOAD|VIEWING_CHANGED_RELOAD|VIEWING_CHANGED_OR_FORBIDDEN)\b/.test(message)) {
       return new WorkspaceError("CONFLICT", 409, "This record changed or is no longer editable. Reload the lead and try again.");
+    }
+    if (/\bDEAL_[A-Z_]+\b/.test(message)) {
+      const deal = dealProblem(message);
+      if (deal) return deal;
     }
     if (message.includes("PROPERTY_UNAVAILABLE_OR_FORBIDDEN")) {
       return new WorkspaceError("PERMISSION_DENIED", 403, "This property is unavailable or outside your permitted inventory. Refresh the lead to see current availability.");

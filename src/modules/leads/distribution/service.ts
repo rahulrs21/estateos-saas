@@ -1,6 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
+import { phoneNotificationType } from "@/modules/mobile/notifications";
 import * as sdk from "@dataconnect/admin-generated";
 import { executeWorkspaceOperation } from "@/lib/firebase/dataconnect";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
@@ -229,7 +230,8 @@ export async function setAgentAvailability(input: unknown, expectedOrganizationI
   }, context.request.options));
 }
 
-export async function listNotifications(input: unknown = {}) {
+/** `phone`: the mobile app is asking, which knows fewer kinds of notification than the website. */
+export async function listNotifications(input: unknown = {}, phone = false) {
   const context = await requireActiveOrganizationRequest();
   const parsed = validateInput(notificationListSchema, input);
   const result = await executeWorkspaceOperation(() => sdk.listInAppNotifications(context.request.dc, {
@@ -237,9 +239,10 @@ export async function listNotifications(input: unknown = {}) {
   }, context.request.options));
   return {
     notifications: result.notifications.map(row => ({
-      id: canonicalUuid(row.id), type: row.type, title: row.title, body: row.body,
+      id: canonicalUuid(row.id), type: phone ? phoneNotificationType(row.type) : row.type, title: row.title, body: row.body,
       readAt: row.readAt ?? null, createdAt: row.createdAt,
       lead: row.lead ? { id: canonicalUuid(row.lead.id), fullName: row.lead.fullName, leadNumber: row.lead.leadNumber ?? null } : null,
+      dealId: row.dealId ? canonicalUuid(row.dealId) : null,
     })),
     total: result.total[0]?.count ?? 0,
     unread: result.unread[0]?.count ?? 0,
