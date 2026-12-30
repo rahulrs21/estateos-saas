@@ -2,7 +2,7 @@
 
 A lead that makes an offer becomes a deal: which property, what price, which stage, which documents are in, and who earns what. It replaces the "planned" pages at **Deals** and **Finance**.
 
-**Status:** the owner approved building on 2026-12-28. **D1 is on staging** since 2026-12-30 (`3d053d5`); nobody has tried it there signed in yet. **D2 (commission) is on staging** since 2026-12-30 (`07ebb9a`), also not tried there signed in yet. **D3 (documents) is on staging** since 2026-12-30 (`75daaf3`, [how it works](#d3-plan-documents)), also not tried there signed in yet. D4 is not started.
+**Status:** the owner approved building on 2026-12-28. **D1 is on staging** since 2026-12-30 (`3d053d5`); nobody has tried it there signed in yet. **D2 (commission) is on staging** since 2026-12-30 (`07ebb9a`), also not tried there signed in yet. **D3 (documents) is on staging** since 2026-12-30 (`75daaf3`, [how it works](#d3-plan-documents)), also not tried there signed in yet. D4 (connections) is [planned](#d4-plan-connections) and waits for the owner's approval.
 
 ## Decided by the owner (2026-12-28)
 
@@ -225,6 +225,108 @@ The Ministry of Economy said in 2022 that brokers must keep records and transact
 
 Expiry reminders, e-signature, producing forms, reading documents with AI, sending files to clients, and phone app screens.
 
+## D4 plan: connections
+
+**Status:** planned on 2026-12-30, waiting for the owner's approval. D4 lets the rest of EstateOS use deals. It adds no new way to change a deal.
+
+It is released in two parts, because the second one can send deal data to other systems:
+
+| Part | What ships |
+| --- | --- |
+| **D4.1** Numbers | Deals on the dashboard, a Deals report, revenue for each campaign |
+| **D4.2** Connections | Workflow triggers, public API and webhooks, Zapier, Copilot questions |
+
+### Rules for every figure
+
+- **Sales and rentals are never added together.** A price and a year's rent are different things, so each has its own total.
+- **Same access as the Deals pages.** Owners and administrators see the company. Everyone else sees the deals they are responsible for; a deal where they only have a share is not counted as theirs.
+- **Commission totals go to owners and administrators only.** They are loaded by a separate operation, so they are not in anyone else's page data.
+- **A deal is won on the day it was marked won,** in Dubai time. Reopening it takes it out of the figures again.
+- **A lead marked Won by hand, without a deal, has no value.** Won leads and won deals are shown as two different figures.
+
+### Dashboard
+
+A Deals card:
+
+- open deals: how many, and their value;
+- won in the chosen period: how many, their value, and the change from the period before;
+- expected to complete in the next 30 days, and past their expected date;
+- waiting for approval (owners and administrators).
+
+Each figure opens the Deals list with the matching filter, where the list has one.
+
+### Deals report
+
+A second tab on **Reports**, with the same dates as the lead report:
+
+- deals won and their value over time, and by kind of deal;
+- deals that fell through, by reason;
+- the average number of days from creating a deal to winning it;
+- by agent: deals won and value (owners and administrators);
+- commission on the won deals: earned, received and still to come (owners and administrators).
+
+### Campaign revenue
+
+The Marketing page shows today what a campaign cost and how many of its leads were won. For owners and administrators, D4 adds:
+
+- **Deals won** and their value;
+- **Revenue:** the commission on those deals, without VAT and after the partner broker's part. This is what the company earned before paying its agents. The part already received is shown next to it;
+- **Return:** revenue for each AED 1 spent. Shown only when all of the campaign's spend is in AED, because currencies are never converted;
+- **Still open:** how many deals from these leads are in progress, and their value.
+
+Good to know:
+
+- **Property price is not revenue.** A AED 2,000,000 sale with a 2% fee brings AED 40,000, and that is what the spend is compared with.
+- **The dates choose the leads, not the deals,** as the page does today. A sale can take months, so a recent period looks low at first. "Still open" shows what may follow.
+- **A won deal without a fee** counts as won with no revenue. The page says how many there are, so the total is not trusted by mistake.
+- **Managers** see the Marketing page, but not these figures, because they may not see commission.
+- Nothing about deals is sent to Meta or Google.
+
+### Workflows
+
+| Trigger | When |
+| --- | --- |
+| Deal created | An agent creates a deal |
+| Deal stage changed | It moves forward or back a stage |
+| Deal won | It is marked won |
+| Deal fell through | It is closed without a sale |
+| Deal reopened | A closed deal is opened again |
+
+- **Conditions:** kind of deal, stage, previous stage, status, price, responsible agent and the reason it fell through, plus the lead's facts that exist today.
+- **Steps:** create a task, send an in-app notification, add a note to the lead, wait, ask for approval, end, pause. **No step can move a deal, approve it, or touch commission or documents.**
+- **"Assigned agent" means the deal's agent,** who may not be the lead's agent. The task is a work task linked to the deal, so the agent does not gain access to a colleague's lead.
+- A change starts one deal trigger only: winning does not also count as a stage change. The lead and listing triggers that a deal causes today stay as they are.
+
+### Public API, webhooks and Zapier
+
+- **New permission "Read deals"** (`deals:read`), with `GET /api/v1/deals` and `GET /api/v1/deals/{id}`.
+- **Five webhook events,** matching the triggers above: `deal.created`, `deal.stage_changed`, `deal.won`, `deal.lost` and `deal.reopened`. They use the signing, retries and switch-off that exist.
+- **What is sent:** the deal's ID and reference, kind, status, stage, price, expected date, the client's name and lead ID, the property's reference or the typed-in property, the responsible agent, and the reason it fell through.
+- **What is never sent:** commission, documents and checklists, notes, and the other people on the deal. The client's phone number and email need the "Read leads" permission, as today.
+- **Reading only.** Other systems cannot create or change a deal.
+- **Existing keys do not gain the permission.** A key's permissions are fixed when it is made, so the owner creates a new Zapier key and reconnects the account in Zapier.
+- **Zapier app 1.1.0:** New Deal, Deal Stage Changed, Deal Won and Deal Fell Through. The owner uploads it with their own Zapier sign-in, as with 1.0.0.
+
+### Copilot
+
+- Two read-only tools: find deals (by status, kind, stage, agent, price or expected date), and read one deal.
+- They follow the signed-in person's own access, checked in the database each time.
+- **Commission, documents, notes and people's contact details are left out,** because answers are made by an outside AI company (Anthropic). Asked about commission, the Copilot points to Finance.
+- Deal cards appear in the web version. Installed phone apps refuse card kinds they do not know, so there the answer is text only.
+
+### How it is built
+
+- New queries in the `deals` connector, all server-only. The public API's queries go in `integrations`, like the ones it has.
+- **Database:** one new optional column, `WorkTask.dealId`, and the new events written in the same transaction as each deal change. No table is changed otherwise. Trigger and event names are plain text, so `--force` may not be needed; that is checked and asked at the release.
+- **Only events from after the release count.** Old deals start no workflows and send no webhooks.
+- **Before building D4.1,** check again what lead results to Meta (7H) has changed, because it works with won leads too.
+
+**Tests:** every role and two companies for each figure; that a manager's and an agent's page data hold no commission; sums checked against hand-made examples, including rentals, a reopened deal, a lead with two deals, a deal without a fee and spend in another currency; one event per change; a key without the permission; that no message or Copilot answer holds commission, documents or notes; the Zapier app against the local app.
+
+### Not in D4
+
+Changing deals from outside, commission or document events, sending deal values to ad platforms, reminders before an expected completion date, forecasts, scheduled report emails, and phone app screens.
+
 ## Open decisions
 
 The first three were built as recommended, after the owner's "Build it". The recommendation is used unless the owner says otherwise.
@@ -238,6 +340,9 @@ The first three were built as recommended, after the owner's "Build it". The rec
 | Does a missing document stop a deal? | No, it warns. Papers differ between deals, and "Not needed" would otherwise be used to get past it | D3 |
 | How long are identity documents kept? | At least five years, and never deleted automatically. A compliance adviser confirms the start date and rentals | Real client documents |
 | Where may client documents be stored? | Ask the compliance adviser before choosing the live system's region | Real client documents |
+| What counts as a campaign's revenue? | The company's commission without VAT and after the partner broker, not the property's price | D4.1 |
+| Do managers see campaign revenue? | No. They do not see commission anywhere else | D4.1 |
+| May the Copilot read commission? | No. It would go to an outside AI company, and Finance already shows it | D4.2 |
 
 ## Sources
 
