@@ -2,7 +2,7 @@
 
 A lead that makes an offer becomes a deal: which property, what price, which stage, which documents are in, and who earns what. It replaces the "planned" pages at **Deals** and **Finance**.
 
-**Status:** the owner approved building on 2026-12-28. **D1 is on staging** since 2026-12-30 (`3d053d5`); nobody has tried it there signed in yet. **D2 (commission) is on staging** since 2026-12-30 (`07ebb9a`), also not tried there signed in yet. D3 and D4 are not started.
+**Status:** the owner approved building on 2026-12-28. **D1 is on staging** since 2026-12-30 (`3d053d5`); nobody has tried it there signed in yet. **D2 (commission) is on staging** since 2026-12-30 (`07ebb9a`), also not tried there signed in yet. D3 (documents) is [planned](#d3-plan-documents) and waits for the owner's approval. D4 is not started.
 
 ## Decided by the owner (2026-12-28)
 
@@ -105,7 +105,8 @@ Each type has its own fixed stages in the first version. **A working broker shou
 | `DealShare` | Agent, percentage, amount, status |
 | `AgentCommissionDefault` | Each agent's usual percentage. Kept off `Membership`, which many screens read |
 | `CommissionSettings` | Whether the company adds VAT |
-| `DealDocument` | Private files and the checklist item each one answers |
+| `DealDocument` | Private files and the checklist item each one answers (D3) |
+| `DealChecklistMark` | Checklist items marked "Not needed", with the reason (D3) |
 
 - D1 built the first three tables. A deal has no contact of its own: it reads the client through its lead.
 - Every table is keyed by company, and every operation checks membership, role and record access again in the database. Each change carries the revision the person saw, so two people cannot overwrite each other.
@@ -161,6 +162,69 @@ Official Dubai forms are stored, not produced: they are made and signed in the g
 - **Notification:** an agent is told when their share is marked paid.
 - **Tests:** `npm run test:deals`, `npm run test:deals:e2e`, and the "Phase 9 deals: commission" cases in `npm run test:dataconnect`.
 
+## D3 plan: documents
+
+A Documents card on each deal: a checklist for the kind of deal, and the files that answer it.
+
+### Checklists
+
+| Stage | Off-plan sale | Ready property sale | Rental |
+| --- | --- | --- | --- |
+| Offer | Buyer's ID, booking form | Buyer's ID, seller's ID, Form A, Form B, title deed | Tenant's ID, landlord's ID, title deed |
+| Second | Booking payment receipt | Form F, deposit receipt or cheque copy | Tenancy contract, deposit and rent cheque copies |
+| Third | SPA | NOC | |
+| Last | Oqood certificate | New title deed | Ejari certificate |
+
+- **When a client is a company:** trade licence and beneficial owners' IDs, as extra items that start as optional.
+- **Other:** any file that fits no item, with a name typed in.
+- **Each item** is Missing, Received or Not needed. "Not needed" asks for a short reason, because the guides disagree on some papers, such as the NOC.
+- **A missing document warns but does not stop a stage or a win.** Whoever moves or approves the deal sees what is missing first.
+- The lists are fixed in the first version and need the same check by a working broker as the stages.
+
+### Who can do what
+
+| Action | OWNER, ADMIN | Responsible agent | Colleague with a share |
+| --- | --- | --- | --- |
+| See the checklist | Yes | Yes | Yes |
+| Add a file, mark an item not needed | Yes | Yes | No |
+| Open ordinary files | Yes | Yes | No |
+| Open identity documents | Yes | Yes | No |
+| Remove a file (it is kept and can be restored) | Yes | Their own uploads, while the deal is open | No |
+| Delete a file for good | Yes, with a reason | No | No |
+
+- If the deal moves to another agent, the first agent loses access to its files at once.
+- Every opening of an identity document is written to the audit log: who, which and when. So are removing, restoring and deleting.
+
+### Keeping and deleting
+
+The Ministry of Economy said in 2022 that brokers must keep records and transaction data, with ID copies, contracts and receipts, for **at least five years**. Its 2026 guidance says the records must be available on request, and counts arranging a lease as starting a client relationship. So:
+
+- **Nothing is deleted automatically,** and "Remove" only hides a file.
+- **Deleting for good** warns about the five years. It is meant for a wrong file, or for records past the period.
+- The notice does not say when the five years start. The agency's compliance adviser should confirm that, and whether rentals follow the same rule.
+- EstateOS stores the papers. It does not check identities, screen people or file reports with the authorities.
+
+### Files
+
+- PDF, JPEG, PNG and WebP, up to 20 MB each and 60 files a deal. On a phone, the camera can be used.
+- **Private:** kept in the closed storage bucket under the company's own folder, and sent only through a server route that checks the session, company, role and deal each time. There are no public or shareable links.
+- The type is checked from the file's contents, not its name. Files are **not scanned for viruses**, and the screen says so. PDFs download instead of opening inside EstateOS.
+- Documents do not appear on the lead or property, in search, exports, notifications, webhooks or the public API, and the Copilot cannot read them. The deal's history names the checklist item, never the file.
+
+### How it is built
+
+- Two new tables, with their operations in the `deals` connector. New audit and history values mean Firebase will probably ask for `--force` once more.
+- Uploads follow the property files: a pending record, then the file, then active. A failed upload is cleaned up. The size and content checks move into one shared helper used by both.
+- **Tests:** every role, a colleague with a share, two companies, an agent who lost the deal, a wrong file type, a file too large, a failed upload, remove and restore, and that opening an ID is recorded.
+
+### Before real client documents
+
+**Use made-up documents on staging.** It has no database backups, and its database is in the United States (`us-east4`). Before real passports are stored, the live system needs backups, protection against deleted files, and the adviser's answer on where the data may be kept.
+
+### Not in D3
+
+Expiry reminders, e-signature, producing forms, reading documents with AI, sending files to clients, and phone app screens.
+
 ## Open decisions
 
 The first three were built as recommended, after the owner's "Build it". The recommendation is used unless the owner says otherwise.
@@ -171,7 +235,9 @@ The first three were built as recommended, after the owner's "Build it". The rec
 | Can an agent mark a deal Won alone? | No. An owner or administrator approves, because it marks the property Sold and the lead Won | D1 |
 | VAT | 5%, on by default, one switch per company | D2 |
 | Who can open identity documents (passport, Emirates ID)? | Owners, administrators and the responsible agent | D3 |
-| How long are identity documents kept? | Ask the agency's compliance adviser. Until then, only an owner or administrator can delete them | D3 |
+| Does a missing document stop a deal? | No, it warns. Papers differ between deals, and "Not needed" would otherwise be used to get past it | D3 |
+| How long are identity documents kept? | At least five years, and never deleted automatically. A compliance adviser confirms the start date and rentals | Real client documents |
+| Where may client documents be stored? | Ask the compliance adviser before choosing the live system's region | Real client documents |
 
 ## Sources
 
@@ -180,3 +246,10 @@ Read as search summaries on 2026-12-28, so confirm before relying on them.
 - Sale steps: [Form F (Meraas)](https://meraas.com/en/latest-post/journal/complete-guide-form-f-dubai), [transfer process (Engel & Völkers)](https://www.engelvoelkers.com/ae/en/resources/property-transfer-in-dubai-understanding-the-legal-process), [off-plan resale (Bayut)](https://www.bayut.com/mybayut/sell-off-plan-property-dubai)
 - Commission: [Dubai commission guide](https://realestateclubdubai.com/blog/buying-guide/dubai-real-estate-agent-commission-who-pays-how-much-is-it-negotiable-2026). It gives 2% plus 5% VAT as usual for sales and says the law sets no rate; other guides disagree
 - Official: [DLD brokerage practice guide 2024](https://dubailand.gov.ae/media/i31iv1n0/real_estate_brokerage_practice_guide_2024.pdf)
+
+For D3, checked on 2026-12-30. The two ministry sources were read directly, the rest as search summaries.
+
+- Record keeping: [Ministry of Economy notice, 2022](https://www.moet.gov.ae/en/-/ministry-of-economy-obligates-real-estate-brokers-agents-in-the-country-to-maintain-records-transactions-data-for-at-least-five-years), [Supplemental Guidance for Real Estate Agents and Brokers, 2026](https://www.moet.gov.ae/documents/20121/4623433/Supplemental+Guidance+for+Real+Estate+Agents+%26+Brokers+-+2026-en.pdf)
+- Ready sales: [RERA forms (Bayut)](https://www.bayut.com/mybayut/guide-rera-forms-dubai/), [contracts and documents (Dubizzle)](https://www.dubizzle.com/blog/property/contracts-documentation-buying-properties-dubai/)
+- Off-plan: [SPA, Oqood and escrow (fam Properties)](https://famproperties.com/dubai-real-estate-guides/off-plan-spa-oqood-escrow-dubai), [reservation forms (Mondaq)](https://www.mondaq.com/real-estate/1821222/is-a-reservation-form-binding-in-a-dubai-off-plan-purchase)
+- Rentals: [Ejari registration (Property Finder)](https://www.propertyfinder.ae/blog/ejari-registration-in-dubai), [documents for renting (Dubizzle)](https://www.dubizzle.com/blog/property/documents-renting-property-dubai/)
