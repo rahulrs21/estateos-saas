@@ -2,7 +2,7 @@
 
 A lead that makes an offer becomes a deal: which property, what price, which stage, which documents are in, and who earns what. It replaces the "planned" pages at **Deals** and **Finance**.
 
-**Status:** the owner approved building on 2026-12-28. **D1 is on staging** since 2026-12-30 (`3d053d5`); nobody has tried it there signed in yet. **D2 (commission) is on staging** since 2026-12-30 (`07ebb9a`), also not tried there signed in yet. **D3 (documents) is on staging** since 2026-12-30 (`75daaf3`, [how it works](#d3-plan-documents)), also not tried there signed in yet. **D4.1 (numbers) is built** on 2026-12-30 and not on staging yet ([how it works](#d41-as-built)). D4.2 (workflows, public API, Zapier, Copilot) is [planned](#d4-plan-connections).
+**Status:** the owner approved building on 2026-12-28. **D1 is on staging** since 2026-12-30 (`3d053d5`); nobody has tried it there signed in yet. **D2 (commission) is on staging** since 2026-12-30 (`07ebb9a`), also not tried there signed in yet. **D3 (documents) is on staging** since 2026-12-30 (`75daaf3`, [how it works](#d3-plan-documents)), also not tried there signed in yet. **D4.1 (numbers) is on staging** since 2026-12-30 (`7b7ab10`, [how it works](#d41-as-built)). Its queries were checked there against the sample company; nobody has tried the screens there signed in yet. D4.2 (workflows, public API, Zapier, Copilot) is [planned](#d4-plan-connections).
 
 ## Decided by the owner (2026-12-28)
 
