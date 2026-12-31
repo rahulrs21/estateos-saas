@@ -63,7 +63,7 @@ Remaining daily CRM scope:
 - Lead deduplication, imports/exports, bulk distribution and a reviewed sharing/team model.
 - Contacts and relationship management for buyers, sellers, landlords, tenants, and partners.
 - Agent and branch administration backed by verified memberships.
-- Tasks, viewings, reminders, and in-app notifications.
+- Tasks, viewings, reminders, and in-app notifications. A team calendar, booking link, client reminders and Google or Outlook copies are planned, see [CALENDAR_PLAN.md](CALENDAR_PLAN.md).
 - Initial dashboard metrics and activity derived from real, authorized records.
 - Tests for assignment rules, state transitions, cross-tenant access, and sensitive audit events.
 

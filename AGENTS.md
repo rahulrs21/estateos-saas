@@ -73,6 +73,10 @@ Avoid unnecessary animations.
 12. Never access or expose production secrets.
 
 ## Current Priority
+Phase 10: calendar and viewing booking (planned, not approved
+for building yet). Plan, decisions and rules:
+docs/CALENDAR_PLAN.md.
+
 Phase 9: deals and commissions.
 Plan, decisions and rules: docs/DEALS_PLAN.md. D1 (deals,
 stages, property reservation), D2 (commission, Finance) and
