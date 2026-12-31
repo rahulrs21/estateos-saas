@@ -63,21 +63,27 @@ After testing more of it live, update the lists here, in `docs/INTEGRATIONS_PLAN
 
 For 1.1.0, once the EstateOS version with deals in its public API is live. Run these in this folder.
 
-1. Upload the new version (after `login`, as above):
+1. If this folder has no `.zapierapprc` file, link it to the app you already have (after `login`, as above). Choose **EstateOS** from the list, and do not use `register` again, because that makes a second app:
+
+   ```powershell
+   npx zapier-platform-cli@19.4.0 link
+   ```
+
+2. Upload the new version:
 
    ```powershell
    npx zapier-platform-cli@19.4.0 push
    ```
 
-2. Tell it where EstateOS is:
+3. Tell it where EstateOS is:
 
    ```powershell
    npx zapier-platform-cli@19.4.0 env:set 1.1.0 ESTATEOS_URL=https://YOUR-ESTATEOS-ADDRESS
    ```
 
-3. In EstateOS, create a new key from **Zapier → Set up**. The old key cannot read deals.
-4. In Zapier, make a Zap with version 1.1.0, connect it with the new key, and try the deal triggers with test data.
-5. When your Zaps work with 1.1.0, revoke the old key in EstateOS. Zaps that still use the old connection stop.
+4. In EstateOS, create a new key from **Zapier → Set up**. The old key cannot read deals.
+5. In Zapier, make a Zap with version 1.1.0, connect it with the new key, and try the deal triggers with test data.
+6. When your Zaps work with 1.1.0, revoke the old key in EstateOS. Zaps that still use the old connection stop.
 
 ## Good to know
 
