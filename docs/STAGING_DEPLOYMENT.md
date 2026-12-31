@@ -50,7 +50,7 @@ A hosted SQL Connect connector may hold at most **800 KB** of operation source. 
 | `messaging` | `dataconnect/connector-messaging/` | inbox, WhatsApp, email, calls and meetings | `@dataconnect/admin-generated-messaging` |
 | `integrations` | `dataconnect/connector-integrations/` | API keys, the public API, outgoing webhooks | `@dataconnect/admin-generated-integrations` |
 | `deals` | `dataconnect/connector-deals/` | deals and their history | `@dataconnect/admin-generated-deals` |
-| `calendar` | `dataconnect/connector-calendar/` | the calendar page, moving viewings, working hours, busy time and agent reminders | `@dataconnect/admin-generated-calendar` |
+| `calendar` | `dataconnect/connector-calendar/` | the calendar page, moving viewings, working hours, busy time, agent reminders and booking links | `@dataconnect/admin-generated-calendar` |
 
 **How the app uses them:**
 - **One handle.** The server uses a single handle (`sqlConnectHandle()` in `src/lib/firebase/sql-connect-handle.ts`). It runs each operation on the connector that holds it, by operation name (`src/lib/firebase/connector-routing.mjs`).

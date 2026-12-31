@@ -16,6 +16,7 @@ export const leadActivityLabels: Record<string, string> = {
   FOLLOW_UP_SCHEDULED: "Follow-up scheduled", FOLLOW_UP_COMPLETED: "Follow-up completed",
   LEAD_PROPERTY_INTEREST_CHANGED: "Property shortlist updated", LEAD_PRIMARY_INTEREST_CHANGED: "Interested inventory updated",
   LEAD_PROPERTY_VIEWING_SCHEDULED: "Property viewing scheduled", LEAD_PROPERTY_VIEWING_UPDATED: "Property viewing updated",
+  LEAD_VIEWING_REQUEST_CHANGED: "Viewing request",
   CALL_LOGGED: "Call logged", CALL_UPDATED: "Call updated", CALL_STARTED: "Call started",
   AI_CALL_STARTED: "AI call started", AI_CALL_COMPLETED: "AI call finished", AI_CALL_SKIPPED: "AI call not placed",
   LEAD_REQUIREMENT_SUGGESTION_DECIDED: "AI call suggestion reviewed", LEAD_RESPONSE_MARKED: "Marked as being handled",
@@ -30,8 +31,17 @@ export const leadActivityLabels: Record<string, string> = {
 
 export const leadActivityLabel = (kind: string) => leadActivityLabels[kind] || "Lead activity";
 
+/** What happened with a booking link (docs/CALENDAR_PLAN.md, "10B"). */
+const BOOKING_STEPS: Record<string, { text: string; byClient?: boolean }> = {
+  LINK_CREATED: { text: "Booking link created" }, OFFERED: { text: "Another time offered" }, DECLINED: { text: "Request declined" },
+  REQUESTED: { text: "Asked for a viewing", byClient: true }, WITHDRAWN: { text: "Took back the request", byClient: true }, VIEWING_CANCELLED: { text: "Cancelled the viewing", byClient: true },
+};
+
 /** Who an entry is from: the capture channel for automatic entries, otherwise the member. */
-export function leadActivityActor(activity: Pick<LeadActivity, "kind" | "actor">) {
+export function leadActivityActor(activity: Pick<LeadActivity, "kind" | "actor"> & { metadata?: unknown }) {
+  const metadata = typeof activity.metadata === "object" && activity.metadata !== null ? activity.metadata as Record<string, unknown> : {};
+  // A client has no account, so the database names their agent; the step says who really did it.
+  if (metadata.byClient === true || (activity.kind === "LEAD_VIEWING_REQUEST_CHANGED" && BOOKING_STEPS[String(metadata.step)]?.byClient)) return "The client, through the booking link";
   if (activity.kind === "WEBSITE_LEAD_CAPTURED") return "From the website form";
   if (activity.kind === "AD_LEAD_CAPTURED") return "From a Facebook or Instagram lead ad";
   if (activity.kind === "API_LEAD_CAPTURED") return "From a connected app";
@@ -71,6 +81,10 @@ export function leadActivityDescription(activity: Pick<LeadActivity, "kind" | "m
   if (activity.kind === "LEAD_PROPERTY_VIEWING_UPDATED" && typeof metadata.previousScheduledAt === "string" && typeof metadata.scheduledAt === "string") {
     return Date.parse(metadata.previousScheduledAt) === Date.parse(metadata.scheduledAt) && typeof metadata.durationMinutes === "number" ? `It now lasts ${lengthLabel(metadata.durationMinutes)}.`
       : `Moved from ${formatLeadDate(metadata.previousScheduledAt, true)} to ${formatLeadDate(metadata.scheduledAt, true)} (Dubai time).`;
+  }
+  if (activity.kind === "LEAD_VIEWING_REQUEST_CHANGED") {
+    const step = BOOKING_STEPS[String(metadata.step)];
+    return step ? `${step.text}${typeof metadata.startsAt === "string" ? ` for ${formatLeadDate(metadata.startsAt, true)} (Dubai time)` : ""}.` : null;
   }
   if (activity.kind === "LEAD_PROPERTY_VIEWING_SCHEDULED" && typeof metadata.scheduledAt === "string") return `For ${formatLeadDate(metadata.scheduledAt, true)} (Dubai time).`;
   if (activity.kind === "AI_CALL_SKIPPED") return AI_CALL_SKIP_MESSAGES[metadata.reason as AiCallSkipReason] ?? null;

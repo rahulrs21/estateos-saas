@@ -305,3 +305,12 @@ See [Deals and commissions](DEALS_PLAN.md).
 | Tasks and follow-ups on the calendar | Their own | Their own | Their own |
 
 Hidden details are removed on the server ([redact.ts](../src/modules/calendar/redact.ts)): the browser gets a start, an end and the word "Busy", never a record's ID. See [Calendar and viewing booking](CALENDAR_PLAN.md).
+
+## Phase 10B: booking links
+
+| Action | Owner, administrator | Manager | Agent |
+| --- | --- | --- | --- |
+| Make or replace a booking link | Any lead and property | No | Only when they hold both |
+| See requests, confirm, offer, decline | All | No | Their own, while they hold both |
+
+A client has no account. They hold a signed link, checked on every step ([booking.ts](../src/modules/calendar/server/booking.ts)), and can only ask for a free time, accept an offered one, take back a request or cancel their own viewing. A wrong, expired and replaced link look the same. The page and its requests are rate limited, and the page carries no record ID, client name, unit or address.

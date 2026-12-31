@@ -69,6 +69,7 @@ export enum ActivityKind {
   LEAD_PRIMARY_INTEREST_CHANGED = "LEAD_PRIMARY_INTEREST_CHANGED",
   LEAD_PROPERTY_VIEWING_SCHEDULED = "LEAD_PROPERTY_VIEWING_SCHEDULED",
   LEAD_PROPERTY_VIEWING_UPDATED = "LEAD_PROPERTY_VIEWING_UPDATED",
+  LEAD_VIEWING_REQUEST_CHANGED = "LEAD_VIEWING_REQUEST_CHANGED",
   PORTAL_CONNECTION_UPDATED = "PORTAL_CONNECTION_UPDATED",
   PORTAL_FIELD_MAPPING_CHANGED = "PORTAL_FIELD_MAPPING_CHANGED",
   LISTING_PUBLICATION_VALIDATED = "LISTING_PUBLICATION_VALIDATED",
@@ -2445,6 +2446,18 @@ export interface VideoCall_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'VideoCall_Key';
+}
+
+export interface ViewingReminderAgreement_Key {
+  organizationId: UUIDString;
+  contactId: UUIDString;
+  __typename?: 'ViewingReminderAgreement_Key';
+}
+
+export interface ViewingRequest_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'ViewingRequest_Key';
 }
 
 export interface VoiceAssistantConfig_Key {

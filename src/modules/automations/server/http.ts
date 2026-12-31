@@ -24,6 +24,7 @@ import { syncDueMetaAdAccounts } from "@/modules/campaigns/server/meta-ads";
 import { syncDueGoogleAdsAccounts } from "@/modules/campaigns/server/google-ads";
 import { generateWorkflowDraft } from "./generate";
 import { completeWorkTask, listMyTasks } from "./tasks";
+import {remindWaitingRequests} from "@/modules/calendar/server/booking";
 import { remindViewingAgents } from "@/modules/calendar/server/reminders";
 import { runAiCallTick } from "@/modules/ai-calls/server/worker";
 import {
@@ -230,12 +231,17 @@ export async function tickResponse(request: Request) {
       console.error(JSON.stringify({event: "calendar.reminders_failed", name: error instanceof Error ? error.name : typeof error}));
       return null;
     });
+    // Phase 10B: booking requests nobody answered go to the agent and administrators once more; its failure never fails the tick.
+    const requestReminders = await remindWaitingRequests().catch(error => {
+      console.error(JSON.stringify({event: "calendar.request_reminders_failed", name: error instanceof Error ? error.name : typeof error}));
+      return null;
+    });
     // New in-app notifications to the members' phones (docs/MOBILE_APP.md#push), after everything above wrote its notifications; its failure never fails the tick.
     const push = await deliverPushNotifications().catch(error => {
       console.error(JSON.stringify({event: "mobile.push_failed", name: error instanceof Error ? error.name : typeof error, code: (error as {code?: unknown})?.code ?? null}));
       return null;
     });
-    return Response.json({data: {...result, errors: result.errors.length, communications, inbox, inboxRetention, mailboxes, media, metaLeads, metaPolls, metaSpend, googleSpend, push, webhooks, mailchimp, viewingReminders,
+    return Response.json({data: {...result, errors: result.errors.length, communications, inbox, inboxRetention, mailboxes, media, metaLeads, metaPolls, metaSpend, googleSpend, push, webhooks, mailchimp, viewingReminders, requestReminders,
       aiCalls: aiCalls ? {...aiCalls, errors: aiCalls.errors.length} : null}}, {headers: {"Cache-Control": "no-store"}});
   } catch (error) {
     console.error(JSON.stringify({event: "automations.tick_failed", name: error instanceof Error ? error.name : typeof error, detail: error instanceof Error ? error.message.slice(0, 200) : undefined}));

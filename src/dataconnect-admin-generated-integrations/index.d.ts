@@ -1596,6 +1596,18 @@ export interface VideoCall_Key {
   __typename?: 'VideoCall_Key';
 }
 
+export interface ViewingReminderAgreement_Key {
+  organizationId: UUIDString;
+  contactId: UUIDString;
+  __typename?: 'ViewingReminderAgreement_Key';
+}
+
+export interface ViewingRequest_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'ViewingRequest_Key';
+}
+
 export interface VoiceAssistantConfig_Key {
   organizationId: UUIDString;
   __typename?: 'VoiceAssistantConfig_Key';

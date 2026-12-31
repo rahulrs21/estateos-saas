@@ -59,6 +59,8 @@ export function mapWorkspaceDataError(error: unknown): WorkspaceError {
     if (message.includes("VIEWING_CLASH_BOTH")) return new WorkspaceError("VIEWING_CLASH", 409, "The agent is busy at this time, and the property already has a viewing then.");
     if (message.includes("VIEWING_CLASH_AGENT")) return new WorkspaceError("VIEWING_CLASH", 409, "The agent is busy at this time.");
     if (message.includes("VIEWING_CLASH_PROPERTY")) return new WorkspaceError("VIEWING_CLASH", 409, "The property already has a viewing at this time.");
+    if (message.includes("VIEWING_REQUEST_CHANGED")) return new WorkspaceError("CONFLICT", 409, "This request changed in the meantime. Reload to see where it stands.");
+    if (message.includes("VIEWING_TIME_TAKEN")) return new WorkspaceError("TIME_TAKEN", 409, "This time was just taken. Please choose another.");
     if (message.includes("CALENDAR_BLOCK_NOT_FOUND")) return new WorkspaceError("NOT_FOUND", 404, "This busy time was already removed.");
     if (/\bDEAL_[A-Z_]+\b/.test(message)) {
       const deal = dealProblem(message);

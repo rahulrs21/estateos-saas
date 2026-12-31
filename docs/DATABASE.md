@@ -305,3 +305,9 @@ See [dev-data/README.md](../dev-data/README.md).
 - **Hosted databases:** applied to staging on 2026-12-31.
 
 See [Calendar and viewing booking](CALENDAR_PLAN.md).
+
+## Phase 10B: booking links (additive)
+
+- **Tables:** `ViewingRequest` (one row per lead and property; the link itself is never stored) and `ViewingReminderAgreement` (one row per contact), in [calendar.gql](../dataconnect/schema/calendar.gql).
+- **Activity kind:** `LEAD_VIEWING_REQUEST_CHANGED`. Its `metadata.step` says what happened, and which steps were the client's.
+- **Operations:** [booking.gql](../dataconnect/connector-calendar/booking.gql), all NO_ACCESS. Every client operation names the link version it was signed for.

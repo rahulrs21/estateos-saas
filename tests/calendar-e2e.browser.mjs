@@ -10,7 +10,7 @@ import { getAuth } from "firebase-admin/auth";
 import { localDataConnect } from "../scripts/sql-connect-local.mjs";
 import { fixture as f } from "./fixtures/sql-connect-fixtures.mjs";
 
-// Phase 10A against the real app: booking, moving and seeing viewings as the agent, a manager, the owner and another company.
+// Phase 10A and 10B against the real app: booking, moving and seeing viewings as the agent, a manager, the owner and another company, and the client's booking link.
 // Run through `npm run test:calendar:e2e`. Synthetic people on isolated emulators.
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const workspace = process.env.ESTATEOS_E2E_WORKSPACE, executable = process.env.ESTATEOS_TEST_BROWSER, authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -52,7 +52,7 @@ const server = spawn(process.execPath, [join(root, "node_modules/next/dist/bin/n
   env: {
     ...process.env, NEXT_TELEMETRY_DISABLED: "1", NODE_ENV: "test", __NEXT_PROCESSED_ENV: "true", ESTATEOS_NEXT_DIST_DIR: ".tmp/ai-e2e/next", ESTATEOS_TSCONFIG_PATH: ".tmp/ai-e2e/tsconfig.json",
     APP_ORIGIN: origin, FIREBASE_PROJECT_ID: "demo-estateos-test", NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-estateos-test", NEXT_PUBLIC_FIREBASE_API_KEY: "demo-key", NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "127.0.0.1", NEXT_PUBLIC_FIREBASE_APP_ID: "demo-app",
-    RATE_LIMIT_BACKEND: "sql-connect", FIREBASE_STORAGE_BUCKET: BUCKET, AUTOMATION_WORKER_SECRET: workerSecret,
+    RATE_LIMIT_BACKEND: "sql-connect", FIREBASE_STORAGE_BUCKET: BUCKET, AUTOMATION_WORKER_SECRET: workerSecret, INBOX_TOKEN_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
   },
 });
 for (const stream of [server.stdout, server.stderr]) stream.on("data", data => { serverLog = (serverLog + data).slice(-30000); });
@@ -274,10 +274,69 @@ try {
   assert.equal(Date.parse((await viewings())[0].scheduledAt), Date.parse(dubai(wednesday, "15:00")));
   pass("Owners see appointments, managers see only busy times, another company sees nothing, and hidden details never reach the browser");
 
+  // ------------------------------------------------------------ the booking link (10B)
+  const contact = randomUUID();
+  await dc.executeGraphql("mutation ($o: UUID!, $id: UUID!, $lead: UUID!) @transaction { contact_insert(data: {organizationId: $o, id: $id, fullName: \"Sara Example\", phone: \"+971500000001\", normalizedPhone: \"+971500000001\", createdByUid: \"owner-a\"}) lead_update(key: {organizationId: $o, id: $lead}, data: {contactId: $id}) }", {variables: {o: org, id: contact, lead}});
+  const bookingsPath = `/api/leads/${lead}/bookings`, wanted = {propertyId: unitId, assignedMembershipId: agent, durationMinutes: 60};
+  assert.ok((await send(bookingsPath, wanted, f.orgB)).status >= 400);
+  await signIn("manager-a"); assert.equal((await send(bookingsPath, wanted)).status, 403);
+  await signIn("agent-a"); await load(`/leads/${lead}`, seen("Saved property shortlist"));
+  await clickText("Send booking link", "button"); await waitFor(open, "the booking link form"); await screenshot("booking-link-form"); await dialogButton("Create link");
+  await waitFor("!!document.querySelector('[data-testid=client-message]')", "the new link"); await pause(400); await screenshot("booking-link-ready");
+  const invite = await evaluate("document.querySelector('[data-testid=client-message]').textContent"), linkPath = new URL(/https?:\S+/.exec(invite)[0]).pathname;
+  assert.match(invite, /^Hello Sara, please choose a time to view the apartment in Dubai Marina with /); assert.match(linkPath, /^\/viewing\/[A-Za-z0-9_-]{75}$/);
+  pass("An agent makes a booking link; a manager and another company cannot");
+
+  /** The client has no account: no cookies at all. */
+  const asClient = async (ready, viewport) => { await command("Network.clearBrowserCookies"); await load(linkPath, ready, viewport); };
+  const act = (body, path = linkPath) => evaluate(`fetch('/api/public'+${JSON.stringify(path.replace("/viewing/", "/viewings/"))},{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:${JSON.stringify(JSON.stringify(body))}}).then(async r=>({status:r.status,body:await r.json()}))`);
+  const picker = "document.querySelectorAll('form fieldset button').length > 2", request = async () => (await dc.executeGraphql("query ($o: UUID!) { viewingRequests(where: {organizationId: {eq: $o}}) {status startsAt viewingId version clientNote} }", {variables: {o: org}})).data.viewingRequests[0];
+  await asClient(picker, phone); await screenshot("booking-client-phone");
+  const clientPage = await page(linkPath);
+  assert.doesNotMatch(clientPage, /MARINA-1204|Sara|\+9715/); for (const id of [lead, unitId, org, contact, agent]) assert.ok(!clientPage.includes(id), "the client's page carries no ID"); assert.match(clientPage, /noindex/);
+  assert.ok(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "no sideways scrolling on a phone");
+  assert.equal(await evaluate("document.querySelector('input[type=checkbox]').checked"), false, "the reminder box is never ticked for them");
+  await evaluate("[...document.querySelectorAll('form fieldset')][0].querySelectorAll('button')[2].click()"); await pause(200); await evaluate("[...document.querySelectorAll('form fieldset')][1].querySelector('button').click()");
+  await fill("form textarea", "Is there parking?"); await evaluate("document.querySelector('input[type=checkbox]').click()"); await clickText("Ask for this time", "button");
+  await waitFor(seen("Waiting for confirmation"), "the request"); await screenshot("booking-client-waiting");
+  const asked = await request(); assert.equal(asked.status, "REQUESTED"); assert.equal(asked.viewingId ?? null, null, "asking books nothing");
+  const {viewingReminderAgreements: agreements} = (await dc.executeGraphql("query ($o: UUID!) { viewingReminderAgreements(where: {organizationId: {eq: $o}}) {wording normalizedPhone} }", {variables: {o: org}})).data;
+  assert.equal(agreements.length, 1); assert.match(agreements[0].wording, /may send me WhatsApp reminders about my viewings\.$/); assert.equal(agreements[0].normalizedPhone, "+971500000001");
+  assert.equal((await act({action: "request", startsAt: new Date(Date.now() + 3_600_000).toISOString()})).body.error.code, "TIME_TAKEN", "the server works out the free times itself");
+  assert.equal((await act({action: "accept", startsAt: asked.startsAt})).status, 409, "a client cannot confirm their own request");
+  const wrong = linkPath.slice(0, -1) + (linkPath.endsWith("A") ? "B" : "A");
+  assert.equal((await act({action: "withdraw"}, wrong)).status, 404); assert.equal((await fetch(origin + "/api/public" + linkPath.replace("/viewing/", "/viewings/"), {method: "POST", headers: {"Content-Type": "application/json", Origin: "https://elsewhere.test"}, body: "{}"})).status, 403);
+  await load(wrong, seen("This link is not valid"));
+  pass("A client asks for a free time without an account; the page names no unit, client or ID, and wrong links look alike");
+
+  await signIn("agent-a"); await load("/calendar", seen("Clients waiting for your answer")); assert.ok(await evaluate(seen("Is there parking?"))); await screenshot("booking-waiting");
+  const count = (await viewings()).length;
+  await clickText("Offer another time", "[data-testid=booking-request] button"); await waitFor(open, "the offer form");
+  await field("Date and time", `${day(3)}T11:00`); await field("Message to the client", "The keys are there from 11."); await screenshot("booking-offer"); await dialogButton("Offer this time");
+  await waitFor(closed + " && !" + seen("Clients waiting for your answer"), "the offer"); assert.equal((await viewings()).length, count);
+  await asClient(seen("offers another time")); assert.ok(await evaluate(`${seen("The keys are there from 11.")} && ${seen("at 11:00 AM")}`)); await screenshot("booking-client-offer");
+  await clickText("Accept this time", "button"); await waitFor(seen("Your viewing is confirmed"), "the confirmed viewing"); await screenshot("booking-client-confirmed");
+  const booked = (await viewings()).at(-1); assert.equal((await viewings()).length, count + 1); assert.equal(Date.parse(booked.scheduledAt), Date.parse(dubai(day(3), "11:00"))); assert.equal(booked.customerConfirmation, "CONFIRMED");
+  pass("The agent offers another time, and it is booked when the client accepts it");
+
+  await clickText("Ask for another time", "button"); await waitFor(picker, "the times"); await evaluate("[...document.querySelectorAll('form fieldset')][0].querySelectorAll('button')[1].click()"); await pause(200); await evaluate("[...document.querySelectorAll('form fieldset')][1].querySelector('button:last-of-type').click()"); await clickText("Ask for this time", "button");
+  await waitFor(seen("You still have a confirmed viewing"), "the change"); const change = await request();
+  await signIn("agent-a"); await load(`/leads/${lead}`, "!!document.querySelector('#lead-viewings [data-testid=booking-request]')"); await clickText("Confirm", "[data-testid=booking-request] button");
+  await waitFor("document.querySelector('[role=dialog]')?.innerText.includes('Tell Sara Example')", "the message for the client"); await pause(2500); assert.ok(await evaluate("document.querySelector('[role=dialog]')?.innerText.includes('Tell Sara Example')"), "the message stays until it is closed"); await screenshot("booking-tell");
+  await dialogButton("Put in a reply"); await waitFor(seen("no conversation in the inbox yet"), "a lead without a conversation");
+  await command("Input.dispatchKeyEvent", {type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27}); await waitFor(closed + " && document.querySelector('#lead-viewings [data-testid=booking-request]')?.innerText.includes('Confirmation message')", "the booked viewing on the page");
+  assert.equal((await viewings()).length, count + 1, "the booked viewing moved instead of a second one"); assert.equal(Date.parse((await viewings()).at(-1).scheduledAt), Date.parse(change.startsAt));
+  await load(`/leads/${lead}`, "document.body.textContent.includes('The client, through the booking link')"); await evaluate("document.querySelector('#lead-viewings').scrollIntoView()"); await pause(300); await screenshot("booking-lead");
+  await asClient(seen("Your viewing is confirmed")); await clickText("Cancel my viewing", "button"); await clickText("Cancel the viewing", "button"); await waitFor(seen("This viewing is cancelled"), "the cancelled viewing");
+  const {leadPropertyViewing: cancelled} = (await dc.executeGraphql("query ($o: UUID!, $id: UUID!) { leadPropertyViewing(key: {organizationId: $o, id: $id}) {status} }", {variables: {o: org, id: booked.id}})).data; assert.equal(cancelled.status, "CANCELLED");
+  await signIn("agent-a"); assert.equal((await send(bookingsPath, wanted)).status, 200); assert.equal((await act({action: "withdraw"})).status, 404);
+  await asClient(seen("This link is not valid")); await screenshot("booking-client-invalid");
+  pass("A change keeps the old time until it is confirmed, the client can cancel, and a replaced link stops working");
+
   // ------------------------------------------------------------ the reminder
   await dc.executeGraphql("mutation ($o: UUID!, $id: UUID!, $at: Timestamp!) { leadPropertyViewing_update(key: {organizationId: $o, id: $id}, data: {scheduledAt: $at}) }", {variables: {o: org, id: first.id, at: new Date(Date.now() + 30 * 60_000).toISOString()}});
   for (let index = 0; index < 2; index++) { const response = await fetch(origin + "/api/internal/automations/tick", {method: "POST", headers: {Authorization: `Bearer ${workerSecret}`}}), body = await response.json(); assert.deepEqual([response.status, body.data.viewingReminders], [200, {sent: index ? 0 : 1, failed: 0}], serverLog.slice(-1500)); }
-  const {inAppNotifications: notices} = (await dc.executeGraphql("query ($o: UUID!) { inAppNotifications(where: {organizationId: {eq: $o}, type: {eq: VIEWING}}) {recipientMembershipId title body} }", {variables: {o: org}})).data;
+  const {inAppNotifications: notices} = (await dc.executeGraphql("query ($o: UUID!) { inAppNotifications(where: {organizationId: {eq: $o}, type: {eq: VIEWING}, title: {startsWith: \"Viewing at\"}}) {recipientMembershipId title body} }", {variables: {o: org}})).data;
   assert.equal(notices.length, 1); assert.equal(notices[0].recipientMembershipId.replaceAll("-", ""), agent.replaceAll("-", "")); assert.match(notices[0].title, /^Viewing at \d+:\d\d [AP]M$/); assert.equal(notices[0].body, "Sara Example · MARINA-1204, Dubai Marina");
   pass("The agent is reminded once, an hour before the viewing");
 

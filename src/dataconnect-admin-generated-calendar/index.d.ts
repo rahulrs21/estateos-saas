@@ -39,6 +39,14 @@ export enum VideoCallStatus {
   ENDED = "ENDED",
   CANCELLED = "CANCELLED",
 }
+export enum ViewingRequestStatus {
+  OPEN = "OPEN",
+  REQUESTED = "REQUESTED",
+  OFFERED = "OFFERED",
+  DECLINED = "DECLINED",
+  CONFIRMED = "CONFIRMED",
+  CANCELLED = "CANCELLED",
+}
 
 export interface Activity_Key {
   organizationId: UUIDString;
@@ -210,6 +218,44 @@ export interface AutomationWorkflow_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'AutomationWorkflow_Key';
+}
+
+export interface BookingBusyTimesData {
+  viewings: ({
+    scheduledAt: TimestampString;
+    durationMinutes?: number | null;
+  })[];
+  meetings: ({
+    startsAt: TimestampString;
+    endsAt: TimestampString;
+  })[];
+  videoCalls: ({
+    startsAt: TimestampString;
+    durationMinutes: number;
+  })[];
+  blocks: ({
+    startsAt: TimestampString;
+    endsAt: TimestampString;
+  })[];
+  held: ({
+    startsAt?: TimestampString | null;
+    durationMinutes: number;
+  })[];
+  hours?: {
+    week: unknown;
+  };
+}
+
+export interface BookingBusyTimesVariables {
+  organizationId: UUIDString;
+  membershipId: UUIDString;
+  propertyId: UUIDString;
+  id: UUIDString;
+  viewingId: UUIDString;
+  from: TimestampString;
+  to: TimestampString;
+  viewingsFrom: TimestampString;
+  callsFrom: TimestampString;
 }
 
 export interface Branch_Key {
@@ -417,6 +463,32 @@ export interface ChannelCredential_Key {
   __typename?: 'ChannelCredential_Key';
 }
 
+export interface CloseViewingRequestByClientData {
+  request?: ViewingRequest_Key | null;
+  viewing?: LeadPropertyViewing_Key | null;
+  notice: InAppNotification_Key;
+  activity_insert: Activity_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface CloseViewingRequestByClientVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  version: number;
+  expectedUpdatedAt: TimestampString;
+  leadId: UUIDString;
+  propertyId: UUIDString;
+  membershipId: UUIDString;
+  actorUid: string;
+  status: ViewingRequestStatus;
+  cancelViewing: boolean;
+  viewingId: UUIDString;
+  step: string;
+  noticeLeadId?: UUIDString | null;
+  title: string;
+  body: string;
+}
+
 export interface CommissionSettings_Key {
   organizationId: UUIDString;
   __typename?: 'CommissionSettings_Key';
@@ -461,6 +533,44 @@ export interface CommunicationSuppression_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'CommunicationSuppression_Key';
+}
+
+export interface ConfirmViewingRequestData {
+  lead?: Lead_Key | null;
+  firstResponse: number;
+  viewing: LeadPropertyViewing_Key;
+  moved?: LeadPropertyViewing_Key | null;
+  request?: ViewingRequest_Key | null;
+  bookedActivity: Activity_Key;
+  bookedAudit: AuditLog_Key;
+  movedActivity: Activity_Key;
+  movedAudit: AuditLog_Key;
+  viewingEvent: AutomationEvent_Key;
+  notice: InAppNotification_Key;
+}
+
+export interface ConfirmViewingRequestVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  id: UUIDString;
+  leadId: UUIDString;
+  propertyId: UUIDString;
+  membershipId: UUIDString;
+  expectedUpdatedAt: TimestampString;
+  fromStatus: ViewingRequestStatus;
+  startsAt: TimestampString;
+  durationMinutes: number;
+  viewingId: UUIDString;
+  book: boolean;
+  move: boolean;
+  expiresAt: TimestampString;
+  notes?: string | null;
+  byClient: boolean;
+  notify: boolean;
+  noticeLeadId?: UUIDString | null;
+  title: string;
+  body: string;
+  refuseClash?: boolean;
 }
 
 export interface Contact_Key {
@@ -509,6 +619,21 @@ export interface Deal_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'Deal_Key';
+}
+
+export interface DeclineViewingRequestData {
+  request?: ViewingRequest_Key | null;
+  activity_insert: Activity_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface DeclineViewingRequestVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  id: UUIDString;
+  leadId: UUIDString;
+  expectedUpdatedAt: TimestampString;
+  note?: string | null;
 }
 
 export interface DemoFixtureRecord_Key {
@@ -708,6 +833,55 @@ export interface LeadSource_Key {
   __typename?: 'LeadSource_Key';
 }
 
+export interface LeadViewingRequestsData {
+  requests: ({
+    id: UUIDString;
+    leadId: UUIDString;
+    lead: {
+      fullName: string;
+    };
+    propertyId: UUIDString;
+    property: {
+      propertyReference: string;
+      propertyType: PropertyType;
+      bedrooms?: number | null;
+      community?: string | null;
+      area?: string | null;
+      emirate?: Emirate | null;
+      project?: {
+        projectName: string;
+      };
+    };
+    membershipId: UUIDString;
+    membership: {
+      email: string;
+      userProfile?: {
+        displayName: string;
+      };
+    };
+    durationMinutes: number;
+    version: number;
+    expiresAt: TimestampString;
+    status: ViewingRequestStatus;
+    startsAt?: TimestampString | null;
+    clientNote?: string | null;
+    agentNote?: string | null;
+    updatedAt: TimestampString;
+    viewing?: {
+      id: UUIDString;
+      scheduledAt: TimestampString;
+      durationMinutes?: number | null;
+      status: LeadPropertyViewingStatus;
+    };
+  })[];
+}
+
+export interface LeadViewingRequestsVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  leadId: UUIDString;
+}
+
 export interface Lead_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -783,6 +957,23 @@ export interface MoveLeadPropertyViewingVariables {
   scheduledAt: TimestampString;
   durationMinutes: number;
   refuseClash?: boolean;
+}
+
+export interface OfferViewingTimeData {
+  request?: ViewingRequest_Key | null;
+  activity_insert: Activity_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface OfferViewingTimeVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  id: UUIDString;
+  leadId: UUIDString;
+  expectedUpdatedAt: TimestampString;
+  startsAt: TimestampString;
+  heldUntil: TimestampString;
+  note?: string | null;
 }
 
 export interface OrganizationPortalConnection_Key {
@@ -927,6 +1118,24 @@ export interface RemindViewingAgentVariables {
   body: string;
 }
 
+export interface RemindViewingRequestData {
+  claimed?: ViewingRequest_Key | null;
+  notice: InAppNotification_Key;
+  admins: InAppNotification_Key;
+}
+
+export interface RemindViewingRequestVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  expectedUpdatedAt: TimestampString;
+  membershipId: UUIDString;
+  actorUid: string;
+  leadId: UUIDString;
+  noticeLeadId?: UUIDString | null;
+  title: string;
+  body: string;
+}
+
 export interface RemoveCalendarBlockData {
   removed: number;
 }
@@ -935,6 +1144,57 @@ export interface RemoveCalendarBlockVariables {
   organizationId: UUIDString;
   actorUid: string;
   id: UUIDString;
+}
+
+export interface RequestViewingTimeData {
+  request?: ViewingRequest_Key | null;
+  agreement: ViewingReminderAgreement_Key;
+  notice: InAppNotification_Key;
+  activity_insert: Activity_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface RequestViewingTimeVariables {
+  organizationId: UUIDString;
+  id: UUIDString;
+  version: number;
+  expectedUpdatedAt: TimestampString;
+  leadId: UUIDString;
+  propertyId: UUIDString;
+  membershipId: UUIDString;
+  actorUid: string;
+  startsAt: TimestampString;
+  durationMinutes: number;
+  heldUntil: TimestampString;
+  remindAt: TimestampString;
+  note?: string | null;
+  agreed: boolean;
+  contactId: UUIDString;
+  phone: string;
+  wording: string;
+  noticeLeadId?: UUIDString | null;
+  title: string;
+  body: string;
+}
+
+export interface SaveViewingLinkData {
+  link: ViewingRequest_Key;
+  restarted?: ViewingRequest_Key | null;
+  activity_insert: Activity_Key;
+  auditLog_insert: AuditLog_Key;
+}
+
+export interface SaveViewingLinkVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  id: UUIDString;
+  version: number;
+  leadId: UUIDString;
+  propertyId: UUIDString;
+  membershipId: UUIDString;
+  durationMinutes: number;
+  expiresAt: TimestampString;
+  restart: boolean;
 }
 
 export interface SaveWorkingHoursData {
@@ -977,6 +1237,141 @@ export interface VideoCall_Key {
   __typename?: 'VideoCall_Key';
 }
 
+export interface ViewingLinkForData {
+  requests: ({
+    id: UUIDString;
+    version: number;
+    status: ViewingRequestStatus;
+    startsAt?: TimestampString | null;
+    viewing?: {
+      scheduledAt: TimestampString;
+      durationMinutes?: number | null;
+      status: LeadPropertyViewingStatus;
+    };
+  })[];
+}
+
+export interface ViewingLinkForVariables {
+  organizationId: UUIDString;
+  leadId: UUIDString;
+  propertyId: UUIDString;
+}
+
+export interface ViewingReminderAgreementForData {
+  agreement?: {
+    normalizedPhone: string;
+    withdrawnAt?: TimestampString | null;
+  };
+}
+
+export interface ViewingReminderAgreementForVariables {
+  organizationId: UUIDString;
+  contactId: UUIDString;
+}
+
+export interface ViewingReminderAgreement_Key {
+  organizationId: UUIDString;
+  contactId: UUIDString;
+  __typename?: 'ViewingReminderAgreement_Key';
+}
+
+export interface ViewingRequestForServerData {
+  requests: ({
+    organizationId: UUIDString;
+    organization: {
+      name: string;
+    };
+    id: UUIDString;
+    leadId: UUIDString;
+    lead: {
+      fullName: string;
+      assignedMembershipId?: UUIDString | null;
+      contactId?: UUIDString | null;
+      contact?: {
+        normalizedPhone?: string | null;
+      };
+    };
+    propertyId: UUIDString;
+    property: {
+      propertyReference: string;
+      propertyType: PropertyType;
+      bedrooms?: number | null;
+      community?: string | null;
+      area?: string | null;
+      emirate?: Emirate | null;
+      inventoryStatus: InventoryStatus;
+      assignedMembershipId?: UUIDString | null;
+      project?: {
+        projectName: string;
+      };
+    };
+    membershipId: UUIDString;
+    membership: {
+      status: MembershipStatus;
+      role: MembershipRole;
+      email: string;
+      userProfileUid?: string | null;
+      userProfile?: {
+        displayName: string;
+      };
+    };
+    durationMinutes: number;
+    version: number;
+    expiresAt: TimestampString;
+    status: ViewingRequestStatus;
+    startsAt?: TimestampString | null;
+    agentNote?: string | null;
+    updatedAt: TimestampString;
+    viewingId?: UUIDString | null;
+    viewing?: {
+      scheduledAt: TimestampString;
+      durationMinutes?: number | null;
+      status: LeadPropertyViewingStatus;
+      updatedAt: TimestampString;
+    };
+  } & ViewingRequest_Key)[];
+}
+
+export interface ViewingRequestForServerVariables {
+  id: UUIDString;
+}
+
+export interface ViewingRequest_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'ViewingRequest_Key';
+}
+
+export interface ViewingRequestsToRemindData {
+  requests: ({
+    organizationId: UUIDString;
+    id: UUIDString;
+    leadId: UUIDString;
+    startsAt?: TimestampString | null;
+    updatedAt: TimestampString;
+    membershipId: UUIDString;
+    membership: {
+      userProfileUid?: string | null;
+      role: MembershipRole;
+    };
+    lead: {
+      fullName: string;
+      assignedMembershipId?: UUIDString | null;
+    };
+    property: {
+      propertyReference: string;
+      community?: string | null;
+      project?: {
+        projectName: string;
+      };
+    };
+  } & ViewingRequest_Key)[];
+}
+
+export interface ViewingRequestsToRemindVariables {
+  limit: number;
+}
+
 export interface ViewingsToRemindData {
   viewings: ({
     organizationId: UUIDString;
@@ -1017,6 +1412,54 @@ export interface VoiceAssistantTestSession_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'VoiceAssistantTestSession_Key';
+}
+
+export interface WaitingViewingRequestsData {
+  requests: ({
+    id: UUIDString;
+    leadId: UUIDString;
+    lead: {
+      fullName: string;
+    };
+    propertyId: UUIDString;
+    property: {
+      propertyReference: string;
+      propertyType: PropertyType;
+      bedrooms?: number | null;
+      community?: string | null;
+      area?: string | null;
+      emirate?: Emirate | null;
+      project?: {
+        projectName: string;
+      };
+    };
+    membershipId: UUIDString;
+    membership: {
+      email: string;
+      userProfile?: {
+        displayName: string;
+      };
+    };
+    durationMinutes: number;
+    version: number;
+    expiresAt: TimestampString;
+    status: ViewingRequestStatus;
+    startsAt?: TimestampString | null;
+    clientNote?: string | null;
+    agentNote?: string | null;
+    updatedAt: TimestampString;
+    viewing?: {
+      id: UUIDString;
+      scheduledAt: TimestampString;
+      durationMinutes?: number | null;
+      status: LeadPropertyViewingStatus;
+    };
+  })[];
+}
+
+export interface WaitingViewingRequestsVariables {
+  organizationId: UUIDString;
+  actorUid: string;
 }
 
 export interface WebPushDevice_Key {
@@ -1078,6 +1521,76 @@ export interface WorkingHours_Key {
   membershipId: UUIDString;
   __typename?: 'WorkingHours_Key';
 }
+
+/** Generated Node Admin SDK operation action function for the 'LeadViewingRequests' Query. Allow users to execute without passing in DataConnect. */
+export function leadViewingRequests(dc: DataConnect, vars: LeadViewingRequestsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<LeadViewingRequestsData>>;
+/** Generated Node Admin SDK operation action function for the 'LeadViewingRequests' Query. Allow users to pass in custom DataConnect instances. */
+export function leadViewingRequests(vars: LeadViewingRequestsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<LeadViewingRequestsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'WaitingViewingRequests' Query. Allow users to execute without passing in DataConnect. */
+export function waitingViewingRequests(dc: DataConnect, vars: WaitingViewingRequestsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<WaitingViewingRequestsData>>;
+/** Generated Node Admin SDK operation action function for the 'WaitingViewingRequests' Query. Allow users to pass in custom DataConnect instances. */
+export function waitingViewingRequests(vars: WaitingViewingRequestsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<WaitingViewingRequestsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ViewingLinkFor' Query. Allow users to execute without passing in DataConnect. */
+export function viewingLinkFor(dc: DataConnect, vars: ViewingLinkForVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ViewingLinkForData>>;
+/** Generated Node Admin SDK operation action function for the 'ViewingLinkFor' Query. Allow users to pass in custom DataConnect instances. */
+export function viewingLinkFor(vars: ViewingLinkForVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ViewingLinkForData>>;
+
+/** Generated Node Admin SDK operation action function for the 'SaveViewingLink' Mutation. Allow users to execute without passing in DataConnect. */
+export function saveViewingLink(dc: DataConnect, vars: SaveViewingLinkVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveViewingLinkData>>;
+/** Generated Node Admin SDK operation action function for the 'SaveViewingLink' Mutation. Allow users to pass in custom DataConnect instances. */
+export function saveViewingLink(vars: SaveViewingLinkVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<SaveViewingLinkData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ViewingRequestForServer' Query. Allow users to execute without passing in DataConnect. */
+export function viewingRequestForServer(dc: DataConnect, vars: ViewingRequestForServerVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ViewingRequestForServerData>>;
+/** Generated Node Admin SDK operation action function for the 'ViewingRequestForServer' Query. Allow users to pass in custom DataConnect instances. */
+export function viewingRequestForServer(vars: ViewingRequestForServerVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ViewingRequestForServerData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ViewingReminderAgreementFor' Query. Allow users to execute without passing in DataConnect. */
+export function viewingReminderAgreementFor(dc: DataConnect, vars: ViewingReminderAgreementForVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ViewingReminderAgreementForData>>;
+/** Generated Node Admin SDK operation action function for the 'ViewingReminderAgreementFor' Query. Allow users to pass in custom DataConnect instances. */
+export function viewingReminderAgreementFor(vars: ViewingReminderAgreementForVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ViewingReminderAgreementForData>>;
+
+/** Generated Node Admin SDK operation action function for the 'BookingBusyTimes' Query. Allow users to execute without passing in DataConnect. */
+export function bookingBusyTimes(dc: DataConnect, vars: BookingBusyTimesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<BookingBusyTimesData>>;
+/** Generated Node Admin SDK operation action function for the 'BookingBusyTimes' Query. Allow users to pass in custom DataConnect instances. */
+export function bookingBusyTimes(vars: BookingBusyTimesVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<BookingBusyTimesData>>;
+
+/** Generated Node Admin SDK operation action function for the 'RequestViewingTime' Mutation. Allow users to execute without passing in DataConnect. */
+export function requestViewingTime(dc: DataConnect, vars: RequestViewingTimeVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RequestViewingTimeData>>;
+/** Generated Node Admin SDK operation action function for the 'RequestViewingTime' Mutation. Allow users to pass in custom DataConnect instances. */
+export function requestViewingTime(vars: RequestViewingTimeVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RequestViewingTimeData>>;
+
+/** Generated Node Admin SDK operation action function for the 'CloseViewingRequestByClient' Mutation. Allow users to execute without passing in DataConnect. */
+export function closeViewingRequestByClient(dc: DataConnect, vars: CloseViewingRequestByClientVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CloseViewingRequestByClientData>>;
+/** Generated Node Admin SDK operation action function for the 'CloseViewingRequestByClient' Mutation. Allow users to pass in custom DataConnect instances. */
+export function closeViewingRequestByClient(vars: CloseViewingRequestByClientVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CloseViewingRequestByClientData>>;
+
+/** Generated Node Admin SDK operation action function for the 'OfferViewingTime' Mutation. Allow users to execute without passing in DataConnect. */
+export function offerViewingTime(dc: DataConnect, vars: OfferViewingTimeVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<OfferViewingTimeData>>;
+/** Generated Node Admin SDK operation action function for the 'OfferViewingTime' Mutation. Allow users to pass in custom DataConnect instances. */
+export function offerViewingTime(vars: OfferViewingTimeVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<OfferViewingTimeData>>;
+
+/** Generated Node Admin SDK operation action function for the 'DeclineViewingRequest' Mutation. Allow users to execute without passing in DataConnect. */
+export function declineViewingRequest(dc: DataConnect, vars: DeclineViewingRequestVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DeclineViewingRequestData>>;
+/** Generated Node Admin SDK operation action function for the 'DeclineViewingRequest' Mutation. Allow users to pass in custom DataConnect instances. */
+export function declineViewingRequest(vars: DeclineViewingRequestVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<DeclineViewingRequestData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ConfirmViewingRequest' Mutation. Allow users to execute without passing in DataConnect. */
+export function confirmViewingRequest(dc: DataConnect, vars: ConfirmViewingRequestVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ConfirmViewingRequestData>>;
+/** Generated Node Admin SDK operation action function for the 'ConfirmViewingRequest' Mutation. Allow users to pass in custom DataConnect instances. */
+export function confirmViewingRequest(vars: ConfirmViewingRequestVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ConfirmViewingRequestData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ViewingRequestsToRemind' Query. Allow users to execute without passing in DataConnect. */
+export function viewingRequestsToRemind(dc: DataConnect, vars: ViewingRequestsToRemindVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ViewingRequestsToRemindData>>;
+/** Generated Node Admin SDK operation action function for the 'ViewingRequestsToRemind' Query. Allow users to pass in custom DataConnect instances. */
+export function viewingRequestsToRemind(vars: ViewingRequestsToRemindVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ViewingRequestsToRemindData>>;
+
+/** Generated Node Admin SDK operation action function for the 'RemindViewingRequest' Mutation. Allow users to execute without passing in DataConnect. */
+export function remindViewingRequest(dc: DataConnect, vars: RemindViewingRequestVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemindViewingRequestData>>;
+/** Generated Node Admin SDK operation action function for the 'RemindViewingRequest' Mutation. Allow users to pass in custom DataConnect instances. */
+export function remindViewingRequest(vars: RemindViewingRequestVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemindViewingRequestData>>;
 
 /** Generated Node Admin SDK operation action function for the 'CalendarPeriod' Query. Allow users to execute without passing in DataConnect. */
 export function calendarPeriod(dc: DataConnect, vars: CalendarPeriodVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<CalendarPeriodData>>;

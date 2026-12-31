@@ -40,7 +40,7 @@ export const PUSH_TITLES: Record<AnyNotificationType, string> = {
   AI_CALL: "An AI call has an update",
   VIDEO_CALL: "You are invited to a video call",
   DEAL: "A deal needs your attention",
-  VIEWING: "You have a viewing soon",
+  VIEWING: "A viewing needs your attention",
 };
 
 /** The data a push carries (strings only, as FCM requires). */

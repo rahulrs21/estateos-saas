@@ -2,7 +2,7 @@
 
 One calendar for the team, a link where clients ask for a viewing time, WhatsApp reminders before viewings, and a copy of each agent's appointments in Google or Outlook.
 
-**Status:** planned 2026-12-31. The owner answered the four business questions below the same day. They approved building part 10A the same day. **10A is on staging since 2026-12-31** (`c84aedd`). 10B to 10D are not approved for building.
+**Status:** planned 2026-12-31. The owner answered the four business questions below the same day. They approved building part 10A the same day. **10A is on staging since 2026-12-31** (`c84aedd`). **10B is built (2026-12-31), not on staging yet.** 10B to 10D are not approved for building.
 
 ## Decisions by the owner (2026-12-31)
 
@@ -71,6 +71,21 @@ One calendar for the team, a link where clients ask for a viewing time, WhatsApp
 - **Notice:** the earliest time offered is 4 hours ahead.
 - **Telling the client:** EstateOS prepares a confirmation message for the agent to approve. Only reminders are automatic.
 - **Link safety:** made from a server key and a version number, never stored, valid for 14 days or until replaced. A wrong, expired or replaced link all look the same. Requests are rate limited, and search engines are told not to list the page.
+
+### How 10B works
+
+- **Records:** `ViewingRequest` holds one row for each lead and property: the agent, length, link version and expiry, the state (`OPEN`, `REQUESTED`, `OFFERED`, `DECLINED`, `CONFIRMED`, `CANCELLED`), the asked or offered time and the viewing booked through it. What the client sees follows that viewing, so a time the agent moves or cancels by hand shows correctly.
+- **The link:** `/viewing/` followed by the row's ID and a signature over the ID and version ([booking-link.ts](../src/modules/calendar/booking-link.ts)). The signing key is derived from `INBOX_TOKEN_ENCRYPTION_KEY`, so there is no new secret. Changing that key ends every link. **Make a new link** raises the version. Once a viewing is booked, the link works until the viewing is over, so the client can still cancel.
+- **Free times** ([booking.ts](../src/modules/calendar/booking.ts)): half-hour starts inside the agent's working hours, leaving out their viewings, meetings, video calls and blocked time, other viewings of the property, and times held for other clients. The server works them out again when a client asks, and never says why a time is missing.
+- **Accepting an offer** books at once, because the agent agreed to the time by offering it. If something was booked there meanwhile, the client is asked to choose again.
+- **Changing a booked viewing:** the old time stays until the new one is confirmed, and then the same viewing moves.
+- **Two people at once:** confirming locks the agent and the property, and checks the clash again in the same transaction. The agent can still **Book anyway**; a client can't.
+- **What the client reads** about the property is built from its type, bedrooms, community and emirate. The reference, project and address are never used, because a reference can hold the unit number.
+- **Reminder agreement:** `ViewingReminderAgreement` keeps the words, number, source and time, apart from marketing consent. The box shows only if the lead has a contact with a phone number. **Nothing is sent yet**: reminders are part 10C.
+- **Unanswered requests:** the agent and administrators are reminded once, after 24 hours or 2 hours before the asked time, whichever is sooner (the every-minute tick).
+- **History:** a client's steps are recorded on the lead as "The client, through the booking link".
+- **Messages:** the invitation and confirmation are prepared text. The agent copies them, opens WhatsApp with them, or saves them as a draft reply in the lead's newest conversation, where the usual approval applies.
+- **Handover:** if the lead or property goes to a colleague, the old link stops offering times. The new agent makes a new link and takes over a waiting request.
 
 ## 10C: WhatsApp reminders to clients
 

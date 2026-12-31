@@ -11,6 +11,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { cn } from "@/lib/utils";
 import { CALENDAR_VIEWS, MAX_PEOPLE, periodLabel, step, type CalendarEntry, type CalendarView } from "../model";
 import type { CalendarData } from "../types";
+import { BookingRequests } from "./booking-links";
 import { BookViewingDialog } from "./book-viewing-dialog";
 import { Legend } from "./calendar-ui";
 import { DayList } from "./day-list";
@@ -43,6 +44,7 @@ export function CalendarPage({ data }: { data: CalendarData }) {
       <Button variant="outline" onClick={() => setOpen({ kind: "block" })}><Coffee aria-hidden="true" />Block time</Button>
       {data.canBook && <Button onClick={() => setOpen({ kind: "book" })}><CalendarPlus aria-hidden="true" />Book viewing</Button>}
     </PageHeader>
+    {data.canBook && <section aria-label="Booking requests" className={data.requests.length ? "space-y-3" : "contents"}>{data.requests.length > 0 && <h2 className="text-sm font-semibold">Clients waiting for your answer</h2>}<BookingRequests bookings={data.requests} organizationId={data.organizationId} withClient /></section>}
     <Card className="gap-0 overflow-hidden py-0 shadow-xs ring-border">
       <div className="flex flex-wrap items-center gap-2 border-b p-3">
         <Link href={href({ date: data.today })} className={cn(buttonVariants({ variant: "outline" }), "h-9")}>Today</Link>
