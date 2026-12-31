@@ -75,8 +75,8 @@ Avoid unnecessary animations.
 ## Current Priority
 Phase 10: calendar and viewing booking. Plan, decisions and
 rules: docs/CALENDAR_PLAN.md. 10A (calendar page, moving
-viewings, working hours, agent reminders) is built, not on
-staging yet. 10B (booking link), 10C (client reminders) and
+viewings, working hours, agent reminders) is on staging
+since 2026-12-31. 10B (booking link), 10C (client reminders) and
 10D (Google and Outlook) are not approved for building yet.
 
 Phase 9: deals and commissions.

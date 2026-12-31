@@ -2,7 +2,7 @@
 
 One calendar for the team, a link where clients ask for a viewing time, WhatsApp reminders before viewings, and a copy of each agent's appointments in Google or Outlook.
 
-**Status:** planned 2026-12-31. The owner answered the four business questions below the same day. They approved building part 10A the same day. **10A is built, but not on staging yet.** 10B to 10D are not approved for building.
+**Status:** planned 2026-12-31. The owner answered the four business questions below the same day. They approved building part 10A the same day. **10A is on staging since 2026-12-31** (`c84aedd`). 10B to 10D are not approved for building.
 
 ## Decisions by the owner (2026-12-31)
 

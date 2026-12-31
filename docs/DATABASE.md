@@ -302,5 +302,6 @@ See [dev-data/README.md](../dev-data/README.md).
 - **New value:** `VIEWING` in `InAppNotificationType`.
 - **Operations:** in the fifth connector, [connector-calendar](../dataconnect/connector-calendar), all NO_ACCESS. Booking stays in the main connector (`ScheduleLeadPropertyViewing`), which gained an optional length and clash check.
 - **Private titles:** the query for the page reads a busy time's title only for the person it belongs to.
+- **Hosted databases:** applied to staging on 2026-12-31.
 
 See [Calendar and viewing booking](CALENDAR_PLAN.md).
