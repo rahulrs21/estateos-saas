@@ -80,7 +80,7 @@ Plan written 2026-12-26. Provider facts were read from official documentation on
 - New leads follow the same rules as website leads: contact matching, round-robin assignment and workflows.
 - Keys work only on `/api/v1`, never on the app's own endpoints. Browser sessions do not work on `/api/v1`.
 
-**Added in 9 D4.2 (not on staging yet):** `GET /deals`, `GET /deals/{id}` and five deal events, with Zapier app 1.1.0.
+**Added in 9 D4.2 (on staging since 2026-12-31):** `GET /deals`, `GET /deals/{id}` and five deal events, with Zapier app 1.1.0.
 
 **Events offered first:** `lead.created`, `lead.status_changed`, `lead.assigned`, `lead.unassigned`, `contact.created`, `viewing.scheduled`, `viewing.completed`, `listing.created`, `listing.status_changed`, `website_form.submitted`. Events produced only while a workflow is scanning (`lead.followup_due`, `task.overdue`) are not offered, because they would be missing for companies without such a workflow. Inbox and call events wait until we decide what content may leave EstateOS.
 
