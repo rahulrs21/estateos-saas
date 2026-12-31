@@ -254,6 +254,9 @@ type WorkTask @table(key: ["organization", "id"])
   listing: PropertyListing @ref(fields: ["organizationId", "listingId"], references: ["organizationId", "id"])
   leadId: UUID
   lead: Lead @ref(fields: ["organizationId", "leadId"], references: ["organizationId", "id"])
+  # A task a deal workflow made (docs/DEALS_PLAN.md, D4.2). It names the deal, never its lead, so it opens nothing new.
+  dealId: UUID
+  deal: Deal @ref(fields: ["organizationId", "dealId"], references: ["organizationId", "id"], constraintName: "work_task_deal_fkey")
   sourceExecutionId: UUID
   status: WorkTaskStatus! @default(value: PENDING)
   dueAt: Timestamp!

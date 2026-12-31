@@ -79,6 +79,16 @@ describe("EstateOS for Zapier", () => {
     }
   });
 
+  it("shows a deal's stage before and after, and keeps other triggers as they were", async () => {
+    const change = { previousStatus: "OPEN", status: "OPEN", previousStage: "OFFER", stage: "RESERVED" };
+    const message = { id: "e2", type: "deal.stage_changed", createdAt: "2026-12-31T08:00:00Z", change, data: { deal: { ...samples.deal, stage: "RESERVED" } } };
+    const [item] = await appTester(App.triggers.deal_stage_changed.operation.perform, { authData, cleanedRequest: message });
+    assert.deepEqual([item.previousStatus, item.newStatus, item.previousStage, item.newStage, item.deal.reference], ["OPEN", "OPEN", "OFFER", "RESERVED", "D-00000000"]);
+    const sample = App.triggers.deal_won.operation.sample;
+    assert.deepEqual([sample.deal.status, sample.deal.stage], ["WON", "TRANSFERRED"]);
+    assert.equal("newStage" in App.triggers.lead_status_changed.operation.sample, false, "existing Zaps see the same fields as before");
+  });
+
   it("creates a lead with only the fields that were filled in, once per unique ID", async () => {
     answer = () => ({ status: 201, body: { data: samples.lead } });
     const { perform } = App.creates.create_lead.operation;

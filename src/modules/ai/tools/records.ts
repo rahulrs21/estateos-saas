@@ -1,3 +1,4 @@
+import { DEAL_LOST_LABELS, DEAL_STAGE_LABELS, DEAL_STATUS_LABELS, DEAL_TYPE_LABELS, describeEvent, STAGES_BY_TYPE, type DealEventKind, type DealLostReason, type DealStage, type DealStatus, type DealType } from "../../deals/model";
 import { canonicalUuid } from "../../organizations/server/identifiers";
 import { areaText, cleanText, formatMoney, humanize, memberName, minorToMajor, money, presentLocation, recordLinks } from "./present";
 
@@ -134,5 +135,35 @@ export function presentLeadSummary(row: LeadRow, nowMs: number) {
     nextFollowUpAt: followUp, followUpOverdue: followUp ? Date.parse(followUp) < nowMs : false,
     assignedAgent: row.assignedMembership ? memberName(row.assignedMembership) : "Unassigned",
     createdAt: row.createdAt, updatedAt: row.updatedAt,
+  };
+}
+
+/** What a deal tool may read of a deal: the board's own card. */
+export interface DealRow {
+  id: string; reference: string; type: DealType; status: DealStatus; stage: DealStage; stageChangedAt: string; client: string; property: string; price: number; currency: string;
+  expectedCompletion: string | null; agent: string; winRequested: boolean; closedAt: string | null;
+}
+
+export function presentDealSummary(row: DealRow) {
+  return {
+    id: row.id, reference: row.reference, link: recordLinks.deal(row.id), client: cleanText(row.client, 120), property: cleanText(row.property, 160),
+    kind: DEAL_TYPE_LABELS[row.type], status: DEAL_STATUS_LABELS[row.status], stage: DEAL_STAGE_LABELS[row.stage], atThisStageSince: row.stageChangedAt,
+    price: money(row.price, row.currency, row.type === "RENTAL" ? "yearly rent of this deal" : "agreed or offered sale price of this deal"),
+    // An agent without a display name is listed by email on the deal pages; an email never goes to the model.
+    responsibleAgent: row.agent.includes("@") ? null : cleanText(row.agent, 120),
+    expectedCompletion: row.expectedCompletion, waitingForApproval: row.winRequested, closedAt: row.closedAt,
+  };
+}
+
+const TIMELINE: readonly DealEventKind[] = ["CREATED", "STAGE_CHANGED", "WIN_REQUESTED", "WIN_DECLINED", "WON", "LOST", "REOPENED"];
+/** One deal without its commission, documents, notes, deposit, people or contact details. */
+export function presentDealDetails(row: DealRow & {lostReason: DealLostReason | null; createdAt: string; events: Array<{kind: DealEventKind; metadata: Record<string, unknown>; createdAt: string}>}, leadLink: string | null) {
+  const stages = STAGES_BY_TYPE[row.type];
+  const next = row.status === "OPEN" ? stages[stages.indexOf(row.stage) + 1] : undefined;
+  return {
+    ...presentDealSummary(row), leadLink, nextStage: next ? DEAL_STAGE_LABELS[next] : null, createdAt: row.createdAt,
+    whyItFellThrough: row.status === "LOST" && row.lostReason ? DEAL_LOST_LABELS[row.lostReason] : null,
+    timeline: row.events.filter(event => TIMELINE.includes(event.kind)).slice(0, 20).map(event => ({at: event.createdAt, what: describeEvent(event).title})),
+    notIncluded: "Commission, documents, notes and contact details are on the deal's own page.",
   };
 }

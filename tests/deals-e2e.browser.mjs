@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {createServer as createHttpServer} from "node:http";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -11,7 +12,7 @@ import { getStorage } from "firebase-admin/storage";
 import { localDataConnect } from "../scripts/sql-connect-local.mjs";
 import { fixture as f } from "./fixtures/sql-connect-fixtures.mjs";
 
-// Phase 9 against the real app: a deal from an offer to a sale (D1), its commission (D2), its documents (D3) and the figures (D4.1), as the agent and as the owner. Run through
+// Phase 9 against the real app: a deal from an offer to a sale (D1), its commission (D2), its documents (D3) the figures (D4.1) and connections (D4.2), as the agent and as the owner. Run through
 // `npm run test:deals:e2e`. Synthetic people on isolated emulators.
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const workspace = process.env.ESTATEOS_E2E_WORKSPACE, executable = process.env.ESTATEOS_TEST_BROWSER, authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -42,6 +43,28 @@ async function idToken(uid) {
   return body.idToken;
 }
 
+/** Stands in for Anthropic's Messages API: a question "TOOL <name> <json>" makes it use that tool, and then it answers "Done." Keeps what it was sent. */
+const asked = [];
+const model = createHttpServer((request, response) => {
+  let body = "";
+  request.on("data", chunk => { body += chunk; });
+  request.on("end", () => {
+    if (request.method !== "POST" || !request.url.startsWith("/v1/messages") || !body) { response.writeHead(404, {"Content-Type": "application/json"}).end("{}"); return; }
+    const sent = JSON.parse(body), last = sent.messages.at(-1).content, results = Array.isArray(last) ? last.filter(block => block.type === "tool_result") : [];
+    if (results.length) asked.push(JSON.stringify(results.map(block => block.content)));
+    const text = Array.isArray(last) ? last.map(block => block.text ?? "").join("") : last, [, name, input] = /TOOL (\w+) (\{.*\})/.exec(text) ?? [], use = name && !results.length;
+    const send = (type, data) => response.write(`event: ${type}\ndata: ${JSON.stringify({type, ...data})}\n\n`);
+    response.writeHead(200, {"Content-Type": "text/event-stream"});
+    send("message_start", {message: {id: "msg_1", type: "message", role: "assistant", model: sent.model, content: [], stop_reason: null, stop_sequence: null, usage: {input_tokens: 1, output_tokens: 1}}});
+    send("content_block_start", {index: 0, content_block: use ? {type: "tool_use", id: "toolu_1", name, input: {}} : {type: "text", text: ""}});
+    send("content_block_delta", {index: 0, delta: use ? {type: "input_json_delta", partial_json: input} : {type: "text_delta", text: "Done."}});
+    send("content_block_stop", {index: 0});
+    send("message_delta", {delta: {stop_reason: use ? "tool_use" : "end_turn", stop_sequence: null}, usage: {output_tokens: 1}});
+    send("message_stop", {}); response.end();
+  });
+});
+await new Promise(done => model.listen(0, "127.0.0.1", done));
+
 const reservation = createServer();
 await new Promise(done => reservation.listen(0, "127.0.0.1", done));
 const port = reservation.address().port;
@@ -54,6 +77,7 @@ const server = spawn(process.execPath, [join(root, "node_modules/next/dist/bin/n
     ...process.env, NEXT_TELEMETRY_DISABLED: "1", NODE_ENV: "test", __NEXT_PROCESSED_ENV: "true", ESTATEOS_NEXT_DIST_DIR: ".tmp/ai-e2e/next", ESTATEOS_TSCONFIG_PATH: ".tmp/ai-e2e/tsconfig.json",
     APP_ORIGIN: origin, FIREBASE_PROJECT_ID: "demo-estateos-test", NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-estateos-test", NEXT_PUBLIC_FIREBASE_API_KEY: "demo-key", NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "127.0.0.1", NEXT_PUBLIC_FIREBASE_APP_ID: "demo-app",
     RATE_LIMIT_BACKEND: "sql-connect", FIREBASE_STORAGE_BUCKET: BUCKET, AUTOMATION_WORKER_SECRET: workerSecret,
+    ESTATEOS_AI_ENABLED: "true", ANTHROPIC_API_KEY: `sk-ant-api03-e2e-invalid-${"x".repeat(40)}`, ANTHROPIC_BASE_URL: `http://127.0.0.1:${model.address().port}`, AI_REQUESTS_PER_MINUTE_PER_MEMBER: "20",
   },
 });
 for (const stream of [server.stdout, server.stderr]) stream.on("data", data => { serverLog = (serverLog + data).slice(-30000); });
@@ -522,11 +546,67 @@ try {
   assert.doesNotMatch((await api("/workspace/marketing")).body, /41,234|Constructor/); assert.doesNotMatch((await api("/workspace/reports/deals")).body, /41,234|Palm 7/);
   pass("Managers and agents get their own deals only and no commission, and another company sees none of it");
 
+  // ------------------------------------------------------------ connections (D4.2)
+  const colleagueLead = randomUUID(), code = value => `D-${uuid(value).slice(0, 8).toUpperCase()}`;
+  await put("lead", {id: colleagueLead, fullName: "Private Lead", status: "QUALIFIED", assignedMembershipId: f.memberOwnerA, phone: "+971500000099", ...people});
+  await signIn("owner-a");
+  const definition = {schemaVersion: 1, name: "E2E NOC received", description: "", trigger: "deal.stage_changed", conditions: {field: "deal.stage", operator: "eq", value: "NOC_RECEIVED"}, steps: [
+    {id: "task", type: "task.create", title: "Book the transfer for {{deal.reference}}", dueMinutes: 60}, {id: "tell", type: "notification.create", audience: "ASSIGNEE", title: "{{deal.reference}} has its NOC", message: "Book the transfer."}]};
+  assert.equal((await send("/api/automations", {definition: {...definition, steps: [{id: "x", type: "lead.reassign", reason: "x", expiresInMinutes: 60}]}})).status, 400, "a deal workflow cannot move people");
+  const made = await send("/api/automations", {definition}); assert.equal(made.status, 201, JSON.stringify(made.body));
+  for (const [action, extra] of [["submit"], ["approve", {versionNumber: 1}], ["activate"]]) {
+    const {workflow} = (await api(`/api/automations/${made.body.data.id}`)).body.data, done = await send(`/api/automations/${made.body.data.id}/transition`, {action, expectedRevision: workflow.revision, ...extra});
+    assert.equal(done.status, 200, `${action}: ${JSON.stringify(done.body)}`);
+  }
+  const linked = (await send("/api/deals", {leadId: colleagueLead, type: "READY_SALE", propertyText: "Downtown 77", price: "3,100,000", responsibleMembershipId: f.memberAgentA, notes: "PRIVATE-NOTE"})).body.data.id;
+  const change = async body => { const {deal} = await row("query ($o: UUID!, $id: UUID!) { deal(key: {organizationId: $o, id: $id}) {revision} }", linked), result = await send(`/api/deals/${linked}/move`, {...body, revision: deal.revision}); assert.equal(result.status, 200, JSON.stringify(result.body)); };
+  const ticked = async () => { for (let index = 0; index < 2; index++) { const response = await fetch(origin + "/api/internal/automations/tick", {method: "POST", headers: {Authorization: `Bearer ${workerSecret}`}}), body = await response.json(); assert.deepEqual([response.status, body.data.errors], [200, 0], serverLog.slice(-1500)); } };
+  const dealTasks = async () => (await dc.executeGraphql("query ($id: UUID!) { workTasks(where: {dealId: {eq: $id}}) {title assignedMembershipId leadId} }", {variables: {id: linked}})).data.workTasks;
+  await change({action: "STAGE", stage: "FORM_F_SIGNED", acceptMissing: true}); await ticked(); assert.deepEqual(await dealTasks(), [], "the condition does not match yet");
+  await change({action: "STAGE", stage: "NOC_RECEIVED", acceptMissing: true}); await ticked();
+  assert.deepEqual((await dealTasks()).map(item => [item.title, uuid(item.assignedMembershipId), item.leadId]), [[`Book the transfer for ${code(linked)}`, uuid(f.memberAgentA), null]]);
+  await change({action: "WIN", acceptMissing: true}); await ticked(); assert.equal((await dealTasks()).length, 1, "winning is not also a stage change");
+  const written = (await dc.executeGraphql("query ($id: UUID!) { automationEvents(where: {targetId: {eq: $id}}, orderBy: [{createdAt: ASC}]) {triggerType} }", {variables: {id: linked}})).data.automationEvents.map(item => item.triggerType);
+  assert.deepEqual(written, ["deal.created", "deal.stage_changed", "deal.stage_changed", "deal.won"]);
+  await signIn("agent-a");
+  await load("/workspace/tasks", seen(`Book the transfer for ${code(linked)}`)); await screenshot("connections-task");
+  assert.equal((await api(`/api/leads/${colleagueLead}`)).status, 403, "the task does not open a colleague's lead");
+  assert.ok((await dc.executeGraphql("query ($id: UUID!) { inAppNotifications(where: {dealId: {eq: $id}, type: {eq: AUTOMATION}}) {leadId} }", {variables: {id: linked}})).data.inAppNotifications.every(item => item.leadId === null));
+  await load("/workspace/tasks", seen(`Deal ${code(linked)}`)); await clickText(`Book the transfer for ${code(linked)}`, "a"); await waitFor(`location.pathname.startsWith("/deals/") && ${seen("Downtown 77")}`, "the task opens the deal");
+  pass("A workflow reminds the deal's agent when the deal reaches a stage, once, without opening the colleague's lead");
+
+  /** One Copilot question; returns what the model was given and the cards the person sees. */
+  const ask = async (tool, input) => {
+    const result = await send("/api/ai/chat", {message: `TOOL ${tool} ${JSON.stringify(input)}`}), lines = String(result.body).split("\n").filter(Boolean).map(line => JSON.parse(line));
+    assert.ok(lines.some(line => line.type === "text" && line.text.includes("Done.")), JSON.stringify(result.body));
+    return {given: asked.at(-1), cards: lines.filter(line => line.type === "cards").flatMap(line => line.cards), conversation: lines.find(line => line.type === "start").conversationId};
+  };
+  const every = {search: "", status: "ANY", dealType: "ANY", stage: "ANY", onlyMine: false, agentName: "", minPrice: 0, maxPrice: 0, completionFrom: "", completionTo: "", limit: 25};
+  const hidden = /41,234|4123400|5123400|Partner Realty|PRIVATE-NOTE|passport|INV-7|\+9715|@example\.test|deposit/i;
+  const agentsView = await ask("searchDeals", every);
+  assert.ok(agentsView.given.includes(code(linked)) && !agentsView.given.includes(code(renewal)), "an agent's Copilot finds the agent's deals only"); assert.doesNotMatch(agentsView.given, hidden);
+  assert.ok(agentsView.cards.length && agentsView.cards.every(card => card.kind === "deal" && card.link.startsWith("/deals/")));
+  const details = await ask("getDealDetails", {dealId: linked});
+  assert.match(details.given, /Moved to NOC received/); assert.match(details.given, /leadLink\\*":null/); assert.doesNotMatch(details.given, hidden);
+  assert.match((await ask("getDealDetails", {dealId: renewal})).given, /NOT_FOUND/, "a colleague's deal by its ID");
+  await signIn("owner-a");
+  assert.match((await ask("getDealDetails", {dealId: sale})).given, /AED 2,000,000/); assert.doesNotMatch(asked.at(-1), hidden);
+  const byReference = await ask("searchDeals", {...every, search: code(linked).toLowerCase()}); assert.deepEqual(byReference.cards.map(card => uuid(card.id)), [uuid(linked)]);
+  assert.deepEqual((await ask("searchDeals", {...every, search: "Downtown", status: "WON", dealType: "READY_SALE", minPrice: 3_000_000, maxPrice: 3_200_000})).cards.map(card => uuid(card.id)), [uuid(linked)]);
+  assert.deepEqual((await ask("searchDeals", {...every, search: "Downtown", minPrice: 3_200_000})).cards, []);
+  const saved = await api(`/api/ai/conversations/${byReference.conversation}`), shownCards = body => body.data.messages.flatMap(item => item.cards.map(card => card.kind));
+  assert.deepEqual(shownCards(saved.body), ["deal"]);
+  const onPhone = await fetch(`${origin}/api/ai/conversations/${byReference.conversation}`, {headers: {Authorization: `Bearer ${await idToken("owner-a")}`, "X-EstateOS-Organization": org}}), phoneBody = await onPhone.json();
+  assert.equal(onPhone.status, 200, JSON.stringify(phoneBody)); assert.deepEqual(shownCards(phoneBody), [], "installed phone apps do not know deal cards"); assert.equal(phoneBody.data.messages.length, saved.body.data.messages.length);
+  await load("/ai-copilot", seen("TOOL searchDeals")); await clickText(`TOOL searchDeals {"search":"d-`); await waitFor(seen(code(linked)), "the deal's card in the conversation"); await pause(500); await screenshot("connections-copilot");
+  await signIn("owner-b"); assert.match((await api("/api/ai/chat", {method: "POST", headers: {"X-EstateOS-Organization": f.orgB}, body: JSON.stringify({message: `TOOL getDealDetails ${JSON.stringify({dealId: linked})}`})})).body, /Done/); assert.match(asked.at(-1), /NOT_FOUND/);
+  pass("The Copilot reads deals with the person's own access, and is never given commission, documents, notes or contact details");
+
   assert.deepEqual(exceptions.filter(message => !/ResizeObserver/.test(message)), [], "no uncaught browser exceptions");
   console.log(`\n${checks} deal end-to-end checks passed.`);
 } catch (error) { failure = error; await screenshot("deals-failure").catch(() => {}); } finally {
   try { socket?.close(); } catch { /* closed */ }
-  stop(browser); stop(server);
+  stop(browser); stop(server); model.close();
   await deleteApp(authApp).catch(() => {}); for (const sqlApp of sqlApps) await deleteApp(sqlApp).catch(() => {});
 }
 if (failure) { console.error(failure); console.error(`--- Next.js server log (tail) ---

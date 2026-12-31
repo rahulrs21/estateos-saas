@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { FEE_PAYERS, FEE_STATUSES, feeProblem, MAX_SHARES, parseFeeAmount, parsePercent } from "./commission";
 import { DOCUMENT_ITEMS } from "./document-items";
+import { canonicalUuid } from "../organizations/server/identifiers";
 import { DEAL_LOST_REASONS, DEAL_PARTY_ROLES, DEAL_STAGES, DEAL_TYPES, parsePrice } from "./model";
 
 const optionalText = (max: number, message: string) => z.string().trim().max(max, message).nullish().transform(value => value || null);
-const id = z.string().uuid("Choose a valid record.").transform(value => value.toLowerCase());
+/** The database gives IDs without dashes, so a link may hold either form. */
+const id = z.string().max(40).transform(canonicalUuid).pipe(z.uuid("Choose a valid record."));
 const revision = z.number().int().min(1).max(1_000_000_000);
 const price = z.union([z.string(), z.number()]).transform((value, context) => {
   const minor = parsePrice(String(value));

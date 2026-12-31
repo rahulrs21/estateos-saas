@@ -464,6 +464,30 @@ export const ConstructionStatus = {
   ON_HOLD: "ON_HOLD",
 }
 
+export const DealStage = {
+  OFFER: "OFFER",
+  RESERVED: "RESERVED",
+  SPA_SIGNED: "SPA_SIGNED",
+  OQOOD_REGISTERED: "OQOOD_REGISTERED",
+  FORM_F_SIGNED: "FORM_F_SIGNED",
+  NOC_RECEIVED: "NOC_RECEIVED",
+  TRANSFERRED: "TRANSFERRED",
+  CONTRACT_SIGNED: "CONTRACT_SIGNED",
+  EJARI_REGISTERED: "EJARI_REGISTERED",
+}
+
+export const DealStatus = {
+  OPEN: "OPEN",
+  WON: "WON",
+  LOST: "LOST",
+}
+
+export const DealType = {
+  OFF_PLAN_SALE: "OFF_PLAN_SALE",
+  READY_SALE: "READY_SALE",
+  RENTAL: "RENTAL",
+}
+
 export const DeveloperStatus = {
   ACTIVE: "ACTIVE",
   INACTIVE: "INACTIVE",

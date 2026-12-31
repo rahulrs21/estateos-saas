@@ -8,7 +8,7 @@ import { fixture as f } from "./fixtures/sql-connect-fixtures.mjs";
 const uuid = value => String(value).replaceAll("-", "").toLowerCase();
 const PIPELINE = "00000000-0000-4000-8000-000000000100";
 
-export function registerDealCases({ sdk, forbidden, dc }) {
+export function registerDealCases({ sdk, run, forbidden, dc }) {
   describe("Phase 9 deals", { concurrency: false }, () => {
     const server = async (operation, variables) => (await operation(dc, variables)).data;
     const admin = async (query, variables = {}) => (await dc.executeGraphql(query, { variables })).data;
@@ -130,8 +130,9 @@ export function registerDealCases({ sdk, forbidden, dc }) {
       const word = `Zed${randomUUID().slice(0, 6)}`, id = await create(owner, { leadId: await newLead({ fullName: `${word} Buyer` }) });
       const list = async changes => { const data = await server(sdk.listDeals, { ...owner, search: `%${word}%`, ...changes }); return [data.deals.map(row => uuid(row.id)), data.total[0]?.count ?? 0]; };
       assert.deepEqual(await list({}), [[uuid(id)], 1]);
+      assert.deepEqual(await list({ stage: "OFFER", minimumPriceMinor: "200000000", maximumPriceMinor: "200000000" }), [[uuid(id)], 1]);
       assert.deepEqual(await list({ status: "OPEN", dealType: "READY_SALE", responsibleMembershipId: f.memberOwnerA }), [[uuid(id)], 1]);
-      for (const changes of [{ status: "WON" }, { dealType: "RENTAL" }, { responsibleMembershipId: f.memberAgentA }]) assert.deepEqual(await list(changes), [[], 0]);
+      for (const changes of [{ status: "WON" }, { dealType: "RENTAL" }, { responsibleMembershipId: f.memberAgentA }, { stage: "FORM_F_SIGNED" }, { minimumPriceMinor: "200000001" }, { maximumPriceMinor: "199999999" }]) assert.deepEqual(await list(changes), [[], 0]);
     });
 
     it("leaving Offer reserves the unit and its listings with their history; a second deal cannot reserve it too", async () => {
@@ -242,6 +243,65 @@ export function registerDealCases({ sdk, forbidden, dc }) {
       for (const list of [ofLead, ofUnit]) { assert.deepEqual(await list(agent), [uuid(id)]); assert.deepEqual((await list(owner)).sort(), [uuid(id), uuid(hidden)].sort()); }
       assert.equal((await server(sdk.leadDeals, { ...as("shared-agent"), leadId })).lead, null);
       assert.deepEqual(await ofUnit(ownerB), []);
+    });
+
+    // --- Connections (D4.2) ---
+    it("each change of a deal leaves exactly one event, with where it came from, and a refused or unrelated change leaves none", async () => {
+      const leadId = await newLead({ status: "NEGOTIATION" }), id = await create(agent, { leadId }), seen = async () => (await events(id)).map(row => [row.triggerType, row.payload]);
+      const closing = { closedAt: new Date().toISOString() }, on = (previousStage, stage, previousStatus = "OPEN", status = "OPEN") => ({ leadId: uuid(leadId), previousStage, stage, previousStatus, status });
+      await move(id);
+      await move(id, agent, { stage: "OFFER" });
+      await assert.rejects(() => move(id, agent, { status: "WON", stage: "TRANSFERRED", kind: "WON", action: "DEAL_WON", ...closing }), adminOnly);
+      await server(sdk.addDealNote, { ...agent, id, note: "Called the client" });
+      await move(id, owner, { status: "WON", stage: "TRANSFERRED", kind: "WON", action: "DEAL_WON", ...closing });
+      await move(id, owner, { stage: "NOC_RECEIVED", kind: "REOPENED", action: "DEAL_REOPENED" });
+      await move(id, agent, { status: "LOST", stage: "NOC_RECEIVED", kind: "LOST", action: "DEAL_LOST", lostReason: "CLIENT_WITHDREW", ...closing });
+      const rows = (await seen()).map(([type, payload]) => [type, { ...payload, leadId: uuid(payload.leadId) }]);
+      assert.deepEqual(rows, [
+        ["deal.created", { leadId: uuid(leadId), stage: "OFFER", status: "OPEN" }],
+        ["deal.stage_changed", on("OFFER", "FORM_F_SIGNED")], ["deal.stage_changed", on("FORM_F_SIGNED", "OFFER")],
+        ["deal.won", on("OFFER", "TRANSFERRED", "OPEN", "WON")], ["deal.reopened", on("TRANSFERRED", "NOC_RECEIVED", "WON", "OPEN")],
+        ["deal.lost", on("NOC_RECEIVED", "NOC_RECEIVED", "OPEN", "LOST")],
+      ]);
+    });
+
+    it("a workflow reads a deal as the person it runs for: all for owners, a manager only their own, never another company's", async () => {
+      const facts = (uid, dealId, organizationId = f.orgA) => run(sdk.automationFacts, uid, { organizationId, since: new Date(0).toISOString(), hasLead: false, hasListing: false, hasViewing: false, hasFollowUp: false, hasWorkTask: false, hasContact: false, dealId, hasDeal: true });
+      const id = await create(), theirs = await create(owner, { responsibleMembershipId: f.memberManagerA });
+      const shown = (await facts("owner-a", id)).deal;
+      assert.deepEqual([shown.status, shown.stage, String(shown.priceMinor), uuid(shown.responsibleMembershipId)], ["OPEN", "OFFER", "200000000", uuid(f.memberAgentA)]);
+      assert.deepEqual(Object.keys(shown).sort(), ["dealType", "id", "leadId", "lostReason", "priceMinor", "responsibleMembershipId", "stage", "status"], "no commission, deposit or notes");
+      assert.equal((await facts("manager-a", id)).deal, null); assert.ok((await facts("manager-a", theirs)).deal);
+      assert.equal((await facts("owner-b", id, f.orgB)).deal, null);
+      await assert.rejects(() => facts("agent-a", id), /EXECUTOR_NOT_AUTHORIZED/);
+    });
+
+    it("a workflow's task and notification carry the deal, and only a deal of the same company", async () => {
+      const id = await create(), other = randomUUID();
+      const { memberships } = await admin("query ($o: UUID!) { memberships(where: {organizationId: {eq: $o}}, limit: 1) {id} }", { o: f.orgB });
+      await admin("mutation ($data: Deal_Data!) { deal_insert(data: $data) }", { data: { organizationId: f.orgB, id: other, leadId: f.leadB, dealType: "RENTAL", propertyText: "B flat", priceMinor: "100", responsibleMembershipId: memberships[0].id, createdByUid: "owner-b", updatedByUid: "owner-b" } });
+      const task = { organizationId: f.orgA, id: randomUUID(), title: "Chase the NOC", dueAt: new Date().toISOString(), assignedMembershipId: f.memberAgentA, listingId: null, leadId: null, dealId: id, eventId: randomUUID(),
+        originalEventId: randomUUID(), parentExecutionId: randomUUID(), originWorkflowId: randomUUID(), chainDepth: 1 };
+      await run(sdk.automationCreateWorkTask, "owner-a", task);
+      const mine = (await run(sdk.listMyTasks, "agent-a", { organizationId: f.orgA, limit: 100 })).workTasks.find(row => uuid(row.id) === uuid(task.id));
+      assert.deepEqual([uuid(mine.dealId), mine.leadId], [uuid(id), null]);
+      await assert.rejects(() => run(sdk.automationCreateWorkTask, "owner-a", { ...task, id: randomUUID(), eventId: randomUUID(), dealId: other }), /AUTOMATION_TARGET_INVALID/);
+      const notice = { organizationId: f.orgA, id: randomUUID(), audience: "MEMBER", recipientMembershipId: f.memberAgentA, leadId: null, dealId: id, title: "Deal moved", body: "D-1" };
+      await run(sdk.automationNotify, "owner-a", notice);
+      await assert.rejects(() => run(sdk.automationNotify, "owner-a", { ...notice, id: randomUUID(), dealId: other }), /AUTOMATION_TARGET_INVALID/);
+    });
+
+    it("the public API reads the key's company only, while its creator is an owner or administrator, and no commission or notes", async () => {
+      const id = await create(agent, { notes: "PRIVATE-NOTE" }), read = async changes => (await server(sdk.apiDeals, { organizationId: f.orgA, actorUid: "owner-a", limit: 100, ...changes })).deals;
+      const [shown] = await read({ dealId: id });
+      assert.deepEqual([shown.status, shown.stage, shown.price, shown.client_name, shown.property_text, shown.agent_email], ["OPEN", "OFFER", 2_000_000, "Deal Client", "Marina 1204", "agent-a@example.test"]);
+      assert.doesNotMatch(JSON.stringify(shown), /PRIVATE-NOTE|commission|deposit|fee|phone/i);
+      for (const actorUid of ["agent-a", "manager-a", "owner-b", "nobody"]) assert.deepEqual(await read({ actorUid }), [], actorUid);
+      assert.deepEqual(await read({ organizationId: f.orgB, actorUid: "owner-b", dealId: id }), []);
+      assert.deepEqual(await read({ dealId: id, status: "WON" }), []); assert.deepEqual(await read({ dealId: id, type: "RENTAL" }), []);
+      const [first, ...rest] = await read({}), after = await read({ beforeAt: first.created_at, beforeId: first.id });
+      assert.deepEqual(after.map(row => row.id), rest.map(row => row.id), "the next page continues without a gap or a repeat");
+      await forbidden(sdk.apiDeals, "owner-a", { organizationId: f.orgA, actorUid: "owner-a", limit: 1 });
     });
 
     it("a notification about a deal carries its ID to the bell", async () => {

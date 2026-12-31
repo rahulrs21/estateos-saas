@@ -72,6 +72,7 @@ test("the task agenda merges follow-ups and work tasks soonest first, with count
     [
       {id: "w1", title: "Check listing photos", dueAt: "2026-11-24T06:00:00Z", listingId: "listing-1", listing: {title: "Marina flat", listingReference: "L-1"}},
       {id: "w2", title: "Team review", dueAt: "2026-11-25T12:00:00Z"},
+      {id: "w3", title: "Chase the NOC", dueAt: "2026-11-27T06:00:00Z", dealId: "deal-1"},
     ],
     now, 100,
   );
@@ -79,10 +80,11 @@ test("the task agenda merges follow-ups and work tasks soonest first, with count
     ["w-w1", "OVERDUE", "/listings/listing-1"],
     ["w-w2", "TODAY", null],
     ["f-f1", "THIS_WEEK", "/leads/lead-1"],
+    ["w-w3", "THIS_WEEK", "/deals/deal-1"],
   ]);
   assert.equal(agenda.overdue, 1);
   assert.equal(agenda.dueToday, 1);
-  assert.equal(agenda.dueNext7Days, 2);
+  assert.equal(agenda.dueNext7Days, 3);
   assert.equal(agenda.truncated, false);
   assert.equal(taskAgenda([], [{id: "w", title: "t", dueAt: "2026-11-26T06:00:00Z"}], now, 1).truncated, true);
 });

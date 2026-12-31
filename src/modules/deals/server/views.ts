@@ -6,7 +6,7 @@ import { requireActiveOrganizationRequest } from "@/modules/organizations/server
 import { escapeLeadSearch } from "@/modules/leads/validation";
 import { calendarDate } from "@/modules/dashboard/dashboard-model";
 import { DEAL_DUES, dueWindow, type DealDue } from "../insights";
-import { DEAL_STATUSES, DEAL_TYPES, dealReference, isRefusal, LEAD_CLOSED, planCreate, propertyStatusLabel, type DealLostReason, type DealStatus, type DealType } from "../model";
+import { DEAL_STATUSES, DEAL_TYPES, dealReference, isRefusal, LEAD_CLOSED, planCreate, propertyStatusLabel, type DealLostReason, type DealStage, type DealStatus, type DealType } from "../model";
 import type { DealCard, DealDetail, DealMember, DealPageData, DealsPageData, LeadDealsData, PropertyChoice } from "../types";
 import { dealIdSchema } from "../validation";
 import { getDealCommission } from "./commission-views";
@@ -67,6 +67,20 @@ export async function getDealsPageData(params: Params = {}): Promise<DealsPageDa
   }
   const [members, data] = await Promise.all([membersPromise, asServer("ListDeals", dc => sdk.listDeals(dc, { ...scope, ...(type ? { dealType: type as sdk.DealType } : {}), ...(due ? { status: "OPEN" as sdk.DealStatus, ...dueWindow(due, calendarDate(new Date())) } : status ? { status: status as sdk.DealStatus } : {}), limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }))]);
   return { ...base, members, deals: data.deals.map(dealCard), total: data.total[0]?.count ?? 0, boardFull: false };
+}
+
+export interface DealFilters {
+  search: string; status?: DealStatus; type?: DealType; stage?: DealStage; agentId?: string; minimumPriceMinor?: string; maximumPriceMinor?: string; expectedFrom?: string; expectedTo?: string;
+}
+/** The deals the person may see, narrowed by filters (the Copilot's search). The same query as the list, so the same access. */
+export async function findDeals(context: Context, filters: DealFilters, limit: number, offset: number): Promise<{ rows: DealCard[]; total: number }> {
+  const { search, status, type, stage, agentId, ...range } = filters;
+  const given = Object.fromEntries(Object.entries(range).filter(([, value]) => value !== undefined));
+  const data = await asServer("ListDeals", dc => sdk.listDeals(dc, {
+    organizationId: context.organizationId, actorUid: context.request.user.uid, search: escapeLeadSearch(search), ...given,
+    ...(status ? { status: status as sdk.DealStatus } : {}), ...(type ? { dealType: type as sdk.DealType } : {}), ...(stage ? { stage: stage as sdk.DealStage } : {}), ...(agentId ? { responsibleMembershipId: agentId } : {}), limit, offset,
+  }));
+  return { rows: data.deals.map(dealCard), total: data.total[0]?.count ?? 0 };
 }
 
 /** One deal as the database holds it; not found when the person may not open it. */

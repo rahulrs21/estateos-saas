@@ -230,6 +230,21 @@ export interface ApiContactsVariables {
   limit: number;
 }
 
+export interface ApiDealsData {
+  deals?: unknown[] | null;
+}
+
+export interface ApiDealsVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId?: UUIDString | null;
+  status?: string | null;
+  type?: string | null;
+  beforeAt?: TimestampString | null;
+  beforeId?: UUIDString | null;
+  limit: number;
+}
+
 export interface ApiIdempotencyKey_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -1856,6 +1871,11 @@ export function apiListings(vars: ApiListingsVariables, options?: OperationOptio
 export function apiViewings(dc: DataConnect, vars: ApiViewingsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ApiViewingsData>>;
 /** Generated Node Admin SDK operation action function for the 'ApiViewings' Query. Allow users to pass in custom DataConnect instances. */
 export function apiViewings(vars: ApiViewingsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ApiViewingsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ApiDeals' Query. Allow users to execute without passing in DataConnect. */
+export function apiDeals(dc: DataConnect, vars: ApiDealsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ApiDealsData>>;
+/** Generated Node Admin SDK operation action function for the 'ApiDeals' Query. Allow users to pass in custom DataConnect instances. */
+export function apiDeals(vars: ApiDealsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ApiDealsData>>;
 
 /** Generated Node Admin SDK operation action function for the 'ApiLeadSource' Query. Allow users to execute without passing in DataConnect. */
 export function apiLeadSource(dc: DataConnect, vars: ApiLeadSourceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ApiLeadSourceData>>;

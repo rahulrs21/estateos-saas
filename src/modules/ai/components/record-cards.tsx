@@ -1,16 +1,16 @@
 import Link from "next/link";
-import { Building2, FolderKanban, Home, UserRound } from "lucide-react";
+import { Building2, FolderKanban, Handshake, Home, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { RecordCard, RecordCardKind } from "../tools/cards";
 
 /*
- * Records found while answering (listings, properties, projects, leads), shown
+ * Records found while answering (listings, properties, projects, leads, deals), shown
  * under the answer in the chat and under the caption in voice mode. Each card
  * opens the record's own page, where the usual permissions apply again.
  */
 
-const ICONS: Record<RecordCardKind, typeof Home> = {listing: Home, property: Building2, project: FolderKanban, lead: UserRound};
-const KIND_LABELS: Record<RecordCardKind, string> = {listing: "Listing", property: "Property", project: "Project", lead: "Lead"};
+const ICONS: Record<RecordCardKind, typeof Home> = {listing: Home, property: Building2, project: FolderKanban, lead: UserRound, deal: Handshake};
+const KIND_LABELS: Record<RecordCardKind, string> = {listing: "Listing", property: "Property", project: "Project", lead: "Lead", deal: "Deal"};
 
 export function RecordCards({cards, tone = "default", className}: {cards: RecordCard[]; tone?: "default" | "dark"; className?: string}) {
   if (!cards.length) return null;
@@ -59,6 +59,12 @@ const TABLES: Array<{kinds: RecordCardKind[]; label: string; columns: Column[]}>
     {label: "Wants", value: card => card.fields.type ?? null},
     {label: "Location", value: card => card.fields.location ?? null},
     {label: "Budget", value: card => card.price, className: "text-right tabular-nums"},
+  ]},
+  {kinds: ["deal"], label: "Deals", columns: [
+    {label: "Stage", value: card => card.fields.status ?? null},
+    {label: "Kind", value: card => card.fields.type ?? null},
+    {label: "Property", value: card => card.fields.location ?? null},
+    {label: "Price", value: card => card.price, className: "text-right tabular-nums"},
   ]},
 ];
 

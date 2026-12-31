@@ -7,7 +7,7 @@ Members build workflows visually, from a template, from blank, or from a Claude 
 | Route | Purpose |
 | --- | --- |
 | `/automations` | Dashboard: workflows, executions and average duration from stored data (last 30 days), most-triggered workflows, the workflow list with a status filter, and execution history with filters (workflow, status, agent, date, trigger) and step details |
-| `/automations/new` | Describe it to Claude, start from templates A–F, or start blank. Nothing is saved until the editor saves a draft |
+| `/automations/new` | Describe it to Claude, start from templates A–K, or start blank. Nothing is saved until the editor saves a draft |
 | `/automations/[id]` | The read-only graph, status actions allowed for the member's role, versions, a dry-run tester, "Run now" for manual workflows and the workflow's execution history |
 | `/automations/[id]/edit` | The visual editor. Saving creates a new draft version |
 | `/approvals` | Pending and decided approvals ([details](WORKFLOW_APPROVALS.md)) |
@@ -42,6 +42,7 @@ Templates live in `templates.ts`. Each is an ordinary definition with safe defau
 | H | Summarise answered calls | `call.completed` | Wait 30 minutes for notes → Claude call summary (needs Claude call analysis and an owner or administrator as executor) |
 | I | Meeting follow-up | `meeting.completed` | Follow-up for the next day |
 | J | Unanswered inbox conversation | `inbox.conversation.unanswered` (unanswered, not opted out) | Notify the assignee → notify managers → reply task for the assignee (nothing is sent to the customer) |
+| K | Deal progress reminder | `deal.stage_changed` | Wait 7 days → task for the deal's agent if the deal is still open |
 
 ## Claude workflow drafts
 

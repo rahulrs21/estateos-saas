@@ -283,4 +283,12 @@ Every opening of an identity document is written to the audit log before the fil
 
 Commission figures come from separate operations that refuse other roles in the database, so they are not in anyone else's page data.
 
+**Connections (D4.2).** None of these can change a deal, and none reads commission, documents or notes.
+
+| Reader | Which deals |
+| --- | --- |
+| A workflow | Those of the person it runs for: all for an owner or administrator, their own for a manager |
+| An API key with "Read deals", and its webhooks | All of its company's, while the person who made the key is an owner or administrator |
+| The Copilot | The same as the signed-in person sees on the Deals page |
+
 See [Deals and commissions](DEALS_PLAN.md).

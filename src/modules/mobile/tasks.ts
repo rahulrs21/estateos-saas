@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { dealReference } from "../deals/model";
 import { canonicalUuid as canonical } from "../organizations/server/identifiers";
 import { COMPANY_ROLES } from "./api";
 
@@ -20,7 +21,7 @@ export const mobileTaskSchema = z.object({
   /** The lead the task is about (follow-ups always; work tasks sometimes). */
   leadId: text,
   leadName: text,
-  /** A listing a work task is about ("REF-001 · Marina apartment"). */
+  /** What a work task is about: a listing ("REF-001 · Marina apartment") or a deal ("Deal D-4F2A91C0"), as text, so installed apps show both. */
   listing: text,
   /** An unassigned work task in the team queue (owners, admins and managers see these). */
   queue: z.boolean(),
@@ -41,7 +42,7 @@ export type MobileTasks = z.infer<typeof mobileTasksSchema>;
 
 interface TasksRow {
   followUps: { id: string; title: string; dueAt: string; leadId: string; lead?: { fullName: string } | null }[];
-  workTasks: { id: string; title: string; dueAt: string; assignedMembershipId?: string | null; listingId?: string | null; listing?: { title: string; listingReference: string } | null; leadId?: string | null; sourceExecutionId?: string | null }[];
+  workTasks: { id: string; title: string; dueAt: string; assignedMembershipId?: string | null; listingId?: string | null; listing?: { title: string; listingReference: string } | null; dealId?: string | null; leadId?: string | null; sourceExecutionId?: string | null }[];
   role: string;
 }
 
@@ -57,7 +58,7 @@ export function toMobileTasks(companyId: string, data: TasksRow): MobileTasks {
     ...data.workTasks.map(row => ({
       kind: "WORK_TASK" as const, id: canonical(row.id), title: row.title, dueAt: row.dueAt,
       leadId: row.leadId ? canonical(row.leadId) : null, leadName: null,
-      listing: row.listing ? `${row.listing.listingReference} · ${row.listing.title}` : null,
+      listing: row.dealId ? `Deal ${dealReference(canonical(row.dealId))}` : row.listing ? `${row.listing.listingReference} · ${row.listing.title}` : null,
       queue: !row.assignedMembershipId, fromWorkflow: Boolean(row.sourceExecutionId),
     })),
   ].sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt) || a.id.localeCompare(b.id));

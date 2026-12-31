@@ -1,5 +1,6 @@
 import "server-only";
 
+import { usesAuthorizationHeader } from "@/modules/auth/server/credentials";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { getSession } from "@/lib/auth/session";
@@ -15,6 +16,7 @@ import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { conversationListSchema } from "../policy";
 import { aiConfiguration, checkModelAvailability } from "./anthropic";
 import { voiceConfiguration } from "./voice";
+import { phoneRecordCards } from "../tools/cards";
 import { deleteConversation, getConversation, listConversations, purgeExpiredConversations, usageSummary } from "./store";
 
 const conversationIdSchema = z.string().trim().transform(canonicalUuid).pipe(z.uuid());
@@ -44,7 +46,8 @@ export async function getConversationResponse(request: Request, rawId: string) {
     await authorizeLeadRead(request);
     const conversationId = validateInput(conversationIdSchema, rawId);
     const context = await requireActiveOrganizationRequest();
-    return authJson({data: await getConversation(context, conversationId, 200)});
+    const data = await getConversation(context, conversationId, 200);
+    return authJson({data: usesAuthorizationHeader(request) ? {...data, messages: data.messages.map(row => ({...row, cards: phoneRecordCards(row.cards)}))} : data});
   } catch (error) { return leadErrorResponse(error); }
 }
 

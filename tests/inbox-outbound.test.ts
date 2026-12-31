@@ -173,7 +173,7 @@ test("workflow registry: conversation triggers, the approved reassignment and te
   const definition = parseWorkflowDefinition(template.definition);
   assert.equal(definition.trigger, "inbox.conversation.unanswered");
   assert.deepEqual(definition.steps.map(step => step.type), ["notification.create", "notification.create", "task.create"]);
-  assert.equal(WORKFLOW_TEMPLATES.length, 10);
+  assert.equal(WORKFLOW_TEMPLATES.length, 11, "K came with 9 D4.2");
   assert.throws(() => parseWorkflowDefinition({...template.definition, conditions: null, steps: [{id: "x", type: "inbox.draft_reply"}], trigger: "lead.created"}), /does not work with/);
   assert.throws(() => parseWorkflowDefinition({...template.definition, steps: [{id: "x", type: "lead.reassign", reason: "Reassign."}]}), /does not work with/, "lead steps do not apply to conversations");
 });

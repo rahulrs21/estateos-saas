@@ -57,6 +57,7 @@ Plan written 2026-12-26. Provider facts were read from official documentation on
 | `leads:write` | Create leads, add notes |
 | `contacts:read` | Read contacts |
 | `inventory:read` | Read properties and listings |
+| `deals:read` | Read deals, without commission (added in [9 D4.2](DEALS_PLAN.md#d42-as-built)) |
 | `webhooks:manage` | Create and remove webhook subscriptions (Zapier needs it) |
 
 **Audit.** Creating and revoking keys, connecting and disconnecting apps, and webhook changes are written to `AuditLog`. Secrets never are.
@@ -78,6 +79,8 @@ Plan written 2026-12-26. Provider facts were read from official documentation on
 - `POST /leads` accepts an `Idempotency-Key`, so a retry never creates a second lead.
 - New leads follow the same rules as website leads: contact matching, round-robin assignment and workflows.
 - Keys work only on `/api/v1`, never on the app's own endpoints. Browser sessions do not work on `/api/v1`.
+
+**Added in 9 D4.2 (not on staging yet):** `GET /deals`, `GET /deals/{id}` and five deal events, with Zapier app 1.1.0.
 
 **Events offered first:** `lead.created`, `lead.status_changed`, `lead.assigned`, `lead.unassigned`, `contact.created`, `viewing.scheduled`, `viewing.completed`, `listing.created`, `listing.status_changed`, `website_form.submitted`. Events produced only while a workflow is scanning (`lead.followup_due`, `task.overdue`) are not offered, because they would be missing for companies without such a workflow. Inbox and call events wait until we decide what content may leave EstateOS.
 

@@ -104,7 +104,7 @@ describe("SQL Connect tenant and authorization integration", { concurrency: fals
   registerIntegrationCases({sdk,run,forbidden,dc});
   registerMailchimpCases({sdk,forbidden,dc});
   registerFormMarketingCases({sdk,run,forbidden,dc});
-  registerDealCases({sdk,forbidden,dc});
+  registerDealCases({sdk,run,forbidden,dc});
   registerCommissionCases({sdk,forbidden,dc});
   registerDealDocumentCases({sdk,forbidden,dc});
   registerDealInsightCases({sdk,forbidden,dc});

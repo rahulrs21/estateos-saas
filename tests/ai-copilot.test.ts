@@ -56,7 +56,7 @@ function scriptedModel(steps: Array<BetaMessage | Error>) {
 
 function noHandlers(): ToolHandlers {
   const fail = async () => { throw new Error("handler must not run"); };
-  return {searchProperties: fail, getPropertyDetails: fail, searchProjects: fail, getProjectDetails: fail, searchLeads: fail, getLeadDetails: fail, getDashboardSummary: fail, getMatchingPropertiesForLead: fail, getLeadQualification: fail};
+  return {searchProperties: fail, getPropertyDetails: fail, searchProjects: fail, getProjectDetails: fail, searchLeads: fail, getLeadDetails: fail, getDashboardSummary: fail, getMatchingPropertiesForLead: fail, getLeadQualification: fail, searchDeals: fail, getDealDetails: fail};
 }
 
 async function turn(steps: Array<BetaMessage | Error>, handlers: Partial<ToolHandlers> = {}, overrides: Partial<AiConfig> = {}, signal = new AbortController().signal) {

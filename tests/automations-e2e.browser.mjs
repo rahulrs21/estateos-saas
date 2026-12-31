@@ -422,7 +422,7 @@ try {
   const usageRows = await automationUsage();
   assert.equal(usageRows.length, 1);
   assert.equal(usageRows[0].status, "FAILED");
-  assert.equal(usageRows[0].promptVersion, "automation-draft-1");
+  assert.equal(usageRows[0].promptVersion, "automation-draft-2");
   assert.equal(await workflowCount(), workflowsBefore, "a draft request never creates a workflow");
   pass("Claude drafting validates input, fails safely when Anthropic rejects the key, records AUTOMATION usage and saves nothing");
 

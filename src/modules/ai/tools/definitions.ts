@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type Anthropic from "@anthropic-ai/sdk";
+import { DEAL_STAGES, DEAL_STATUSES, DEAL_TYPES } from "../../deals/model";
 
 /**
  * The Copilot's complete, read-only tool registry. Each tool has:
@@ -84,6 +85,29 @@ export const getLeadDetailsInput = z.strictObject({leadId: uuid});
 export const getDashboardSummaryInput = z.strictObject({});
 export const getMatchingPropertiesForLeadInput = z.strictObject({leadId: uuid, limit: limit(20, 10)});
 export const getLeadQualificationInput = z.strictObject({leadId: uuid});
+
+/*
+ * The optional and nullable parameters allowed across all tools are used up (STRICT_* below), so every parameter of the
+ * deal tools is required and has a value that means "no filter": ANY, an empty text or 0.
+ */
+const anyText = (max: number) => z.string().trim().max(max).default("");
+const anyDate = z.union([z.literal(""), calendarDate]).default("");
+export const searchDealsInput = z.strictObject({
+  search: anyText(120),
+  status: z.enum(["ANY", ...DEAL_STATUSES]).default("ANY"),
+  dealType: z.enum(["ANY", ...DEAL_TYPES]).default("ANY"),
+  stage: z.enum(["ANY", ...DEAL_STAGES]).default("ANY"),
+  onlyMine: z.boolean().default(false),
+  agentName: anyText(120),
+  minPrice: amount.default(0),
+  maxPrice: amount.default(0),
+  completionFrom: anyDate,
+  completionTo: anyDate,
+  limit: limit(25, 10),
+}).refine(value => !value.maxPrice || value.minPrice <= value.maxPrice, "minPrice cannot be greater than maxPrice.")
+  .refine(value => !value.completionFrom || !value.completionTo || value.completionFrom <= value.completionTo, "completionFrom cannot be after completionTo.")
+  .refine(value => !(value.onlyMine && value.agentName), "Use either onlyMine or agentName, not both.");
+export const getDealDetailsInput = z.strictObject({dealId: uuid});
 
 type JsonSchema = Anthropic.Messages.Tool.InputSchema;
 const str = (description: string) => ({type: "string", description});
@@ -185,6 +209,28 @@ export const AI_TOOL_DEFINITIONS = [
     description: "Evaluate one permitted lead with EstateOS's rule-based qualification (Phase 6C): score 0-100 or insufficient data, priority label, each factor's points and evidence, missing information, the latest stored assessment and any human review, and follow-up suggestions (overdue follow-ups, unanswered enquiry, unconfirmed viewings and similar). The score is calculated by EstateOS rules; explain it, never change it.",
     input_schema: object({leadId: str("Lead id returned by searchLeads.")}, ["leadId"]),
   },
+  {
+    name: "searchDeals",
+    description: "Search the deals the user is permitted to see (agents and managers: deals they are responsible for or have a share in). A deal is an offer that a client made on a property, and moves through the stages of its kind until it is won or falls through. Filters: client name, property or deal reference such as D-4F2A91C0, status, kind, stage, agent, price in AED (yearly rent for rentals) and expected completion dates. Returns summaries and the total number that match. Never add sale prices and yearly rents together. Commission, documents and notes are not included.",
+    input_schema: object({
+      search: str("Client name, property reference or text, or a deal reference such as D-4F2A91C0. Empty for no text filter."),
+      status: oneOf(["ANY", ...DEAL_STATUSES], "OPEN, WON or LOST (fell through). ANY for all."),
+      dealType: oneOf(["ANY", ...DEAL_TYPES], "Kind of deal. ANY for all."),
+      stage: oneOf(["ANY", ...DEAL_STAGES], "Current stage. ANY for all."),
+      onlyMine: {type: "boolean", description: "True for only the deals the user is responsible for."},
+      agentName: str("Name of the responsible agent (owners and administrators). Empty for any agent."),
+      minPrice: num("Minimum price in AED. 0 for no minimum."),
+      maxPrice: num("Maximum price in AED. 0 for no maximum."),
+      completionFrom: str("Expected completion on or after this date (YYYY-MM-DD). Empty for no limit."),
+      completionTo: str("Expected completion on or before this date (YYYY-MM-DD). Empty for no limit."),
+      limit: int("Maximum results, 1-25. Use 10 unless more are needed."),
+    }, ["search", "status", "dealType", "stage", "onlyMine", "agentName", "minPrice", "maxPrice", "completionFrom", "completionTo", "limit"]),
+  },
+  {
+    name: "getDealDetails",
+    description: "Get one permitted deal by id: client, property, price, kind, status, stage and the next stage, expected completion, responsible agent, whether it waits for approval, why it fell through, and when it changed stage. Commission, documents, notes and contact details are not included.",
+    input_schema: object({dealId: str("Deal id returned by searchDeals.")}, ["dealId"]),
+  },
 ] as const;
 
 export type AiToolName = (typeof AI_TOOL_DEFINITIONS)[number]["name"];
@@ -199,6 +245,8 @@ export const AI_TOOL_INPUT_SCHEMAS = {
   getDashboardSummary: getDashboardSummaryInput,
   getMatchingPropertiesForLead: getMatchingPropertiesForLeadInput,
   getLeadQualification: getLeadQualificationInput,
+  searchDeals: searchDealsInput,
+  getDealDetails: getDealDetailsInput,
 } satisfies Record<AiToolName, z.ZodType>;
 
 export type AiToolInputs = {[K in AiToolName]: z.output<(typeof AI_TOOL_INPUT_SCHEMAS)[K]>};
@@ -259,4 +307,6 @@ export const AI_TOOL_LABELS: Record<AiToolName, string> = {
   getDashboardSummary: "Loading dashboard figures",
   getMatchingPropertiesForLead: "Matching properties to the lead",
   getLeadQualification: "Evaluating lead qualification",
+  searchDeals: "Searching deals",
+  getDealDetails: "Reading deal details",
 };

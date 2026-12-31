@@ -206,6 +206,8 @@ async function routeEvent(dc: Dc, organizationId: string, claimToken: string, ev
     try {
       const context = await executorContext(organizationId, workflow.executorUid!);
       const state = await loadRunState(context, event);
+      // The workflow acts with its executor's access: a manager's workflow covers only the deals they are responsible for.
+      if (event.targetType === "DEAL" && !state.deal) continue;
       if (!evaluateCondition(definition.conditions, state.facts, now)) continue;
       const executionId = stableUuid("automation-execution", workflow.id, event.id);
       await raw(() => sdk.startAutomationExecution(dc, {organizationId, claimToken, executionId, jobId: stableUuid("automation-job", executionId), workflowId: workflow.id, workflowVersionId: versionId,

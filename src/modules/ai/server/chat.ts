@@ -8,6 +8,7 @@ import { assertExpectedOrganization, parseWorkspaceJsonRequest } from "@/lib/htt
 import { enforceRateLimit, requestClientIp } from "@/lib/rate-limit/server";
 import type { RateLimitRule } from "@/lib/rate-limit/limiter";
 import { authCookies, getAppOrigin } from "@/modules/auth/server/config";
+import { usesAuthorizationHeader } from "@/modules/auth/server/credentials";
 import { AUTH_RESPONSE_HEADERS } from "@/modules/auth/server/http";
 import { validateMutationRequest } from "@/modules/auth/server/request-policy";
 import { leadErrorResponse } from "@/modules/leads/server/http";
@@ -18,7 +19,7 @@ import type { AiConfig } from "../config";
 import { runCopilotTurn, type HistoryMessage } from "../loop";
 import { chatRequestSchema } from "../policy";
 import { requestContextPrompt } from "../prompt";
-import { encodeEvent, type ChatStreamEvent } from "../protocol";
+import { encodeEvent, phoneEvent, type ChatStreamEvent } from "../protocol";
 import { isRetryableAiError, mapAnthropicError } from "../provider-errors";
 import { serializeRecordCards } from "../tools/cards";
 import { createToolExecutor } from "../tools/registry";
@@ -95,6 +96,7 @@ export async function copilotChatResponse(request: Request): Promise<Response> {
   const onClientAbort = () => controller.abort(new WorkspaceError("AI_CANCELLED", 409, "The response was stopped."));
   request.signal.addEventListener("abort", onClientAbort, {once: true});
   const encoder = new TextEncoder();
+  const phone = usesAuthorizationHeader(request);
   const executeTool = createToolExecutor(copilotToolHandlers, {timeoutMs: config.toolTimeoutMs});
 
   const body = new ReadableStream<Uint8Array>({
@@ -102,7 +104,7 @@ export async function copilotChatResponse(request: Request): Promise<Response> {
       let open = true;
       const send = (event: ChatStreamEvent) => {
         if (!open) return;
-        try { stream.enqueue(encoder.encode(encodeEvent(event))); } catch { open = false; }
+        try { stream.enqueue(encoder.encode(encodeEvent(phone ? phoneEvent(event) : event))); } catch { open = false; }
       };
       send({type: "start", requestId, conversationId, isNew});
       const result = await runCopilotTurn({

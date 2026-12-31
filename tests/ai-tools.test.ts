@@ -6,21 +6,21 @@ import { WorkspaceError } from "../src/modules/organizations/server/errors";
 import { AI_TOOL_DEFINITIONS, AI_TOOL_INPUT_SCHEMAS, anthropicTools, STRICT_OPTIONAL_PARAMETER_LIMIT, STRICT_UNION_PARAMETER_LIMIT } from "../src/modules/ai/tools/definitions";
 import { createToolExecutor, MAX_TOOL_RESULT_CHARS, safeToolError, type ToolHandlers } from "../src/modules/ai/tools/registry";
 import { budgetOverlaps, cleanText, dubaiDayRange, locationMatches, majorToMinor, minorToMajor, presentLocation } from "../src/modules/ai/tools/present";
-import { collect, coverage, presentLeadSummary, presentListingSummary, presentProjectSummary, presentPropertySummary } from "../src/modules/ai/tools/records";
+import { collect, coverage, presentLeadSummary, presentListingSummary, presentProjectSummary, presentPropertySummary, presentDealDetails } from "../src/modules/ai/tools/records";
 
 const root = process.cwd();
 const never = async () => { throw new Error("must not run"); };
 const handlers = (overrides: Partial<ToolHandlers> = {}): ToolHandlers => ({
   searchProperties: never, getPropertyDetails: never, searchProjects: never, getProjectDetails: never,
-  searchLeads: never, getLeadDetails: never, getDashboardSummary: never, getMatchingPropertiesForLead: never, getLeadQualification: never, ...overrides,
+  searchLeads: never, getLeadDetails: never, getDashboardSummary: never, getMatchingPropertiesForLead: never, getLeadQualification: never, searchDeals: never, getDealDetails: never, ...overrides,
 });
 const signal = new AbortController().signal;
 
 describe("Copilot tool registry", () => {
-  it("exposes exactly the nine read-only tools (eight from Phase 6A, one from 6C)", () => {
+  it("exposes exactly the eleven read-only tools (eight from Phase 6A, one from 6C, two from 9 D4.2)", () => {
     assert.deepEqual(AI_TOOL_DEFINITIONS.map(tool => tool.name), [
       "searchProperties", "getPropertyDetails", "searchProjects", "getProjectDetails",
-      "searchLeads", "getLeadDetails", "getDashboardSummary", "getMatchingPropertiesForLead", "getLeadQualification",
+      "searchLeads", "getLeadDetails", "getDashboardSummary", "getMatchingPropertiesForLead", "getLeadQualification", "searchDeals", "getDealDetails",
     ]);
     for (const tool of AI_TOOL_DEFINITIONS) {
       assert.doesNotMatch(tool.name, /create|update|delete|archive|assign|send|publish|set|save|schedule|move/i, `${tool.name} must be read-only`);
@@ -72,6 +72,17 @@ describe("Copilot tool registry", () => {
     const outcome = await execute("searchLeads", {status: null, followUp: null, limit: null, search: "Ahmed"}, signal);
     assert.equal(outcome.status, "SUCCEEDED");
     assert.deepEqual(received, {search: "Ahmed", followUp: "ANY", assignment: "ANY", limit: 10});
+  });
+
+  it("deal filters have a value for \"not used\", and refuse ranges that make no sense", async () => {
+    let received: unknown;
+    const execute = createToolExecutor(handlers({searchDeals: async input => { received = input; return {data: {results: []}}; }}), {timeoutMs: 1000});
+    const none = {search: "", status: "ANY", dealType: "ANY", stage: "ANY", onlyMine: false, agentName: "", minPrice: 0, maxPrice: 0, completionFrom: "", completionTo: "", limit: 10};
+    assert.equal((await execute("searchDeals", none, signal)).status, "SUCCEEDED");
+    assert.deepEqual(received, none);
+    for (const change of [{minPrice: 5, maxPrice: 1}, {completionFrom: "2027-02-01", completionTo: "2027-01-01"}, {completionFrom: "soon"}, {onlyMine: true, agentName: "Sara"}, {status: "CLOSED"}, {organizationId: "x"}]) {
+      assert.equal((await execute("searchDeals", {...none, ...change}, signal)).errorCode, "INVALID_ARGUMENTS", JSON.stringify(change));
+    }
   });
 
   it("rejects unknown tools and invalid arguments before any handler runs", async () => {
@@ -181,6 +192,19 @@ describe("Copilot data minimization and map privacy", () => {
     assert.equal(presented.name, "Contact Name");
     assert.equal(presented.followUpOverdue, true);
     assert.deepEqual(presented.budget, {from: "AED 900,000", to: "AED 1,200,000"});
+  });
+
+  it("a deal leaves out commission, documents, notes, the deposit, people and contact details", () => {
+    const deal = {id: "33333333-3333-4333-8333-333333333333", reference: "D-33333333", type: "RENTAL" as const, status: "OPEN" as const, stage: "OFFER" as const, stageChangedAt: "2026-12-30T08:00:00Z", client: "Omar Haddad", property: "P-1",
+      price: 9_000_000, currency: "AED", expectedCompletion: null, agent: "agent@secret.test", winRequested: false, closedAt: null, lostReason: null, createdAt: "2026-12-30T08:00:00Z",
+      notes: "SECRET", deposit: 777, commission: {total: 777}, parties: [{name: "SECRET"}], lead: {phone: "SECRET", email: "SECRET"},
+      events: [{kind: "NOTE" as const, note: "SECRET", metadata: {}, createdAt: "x"}, {kind: "DOCUMENT_ADDED" as const, metadata: {item: "BUYER_ID"}, createdAt: "x"}, {kind: "PARTY_ADDED" as const, metadata: {name: "SECRET"}, createdAt: "x"},
+        {kind: "STAGE_CHANGED" as const, metadata: {from: "OFFER", to: "CONTRACT_SIGNED"}, createdAt: "2026-12-30T09:00:00Z"}]};
+    const shown = presentDealDetails(deal, null), text = JSON.stringify(shown);
+    assert.doesNotMatch(text, /SECRET|secret\.test|777|deposit/);
+    assert.deepEqual(shown.timeline, [{at: "2026-12-30T09:00:00Z", what: "Moved to Contract signed"}]);
+    assert.equal(shown.nextStage, "Contract signed"); assert.equal(shown.price?.display, "AED 90,000"); assert.match(shown.price!.kind, /yearly rent/);
+    assert.equal(shown.leadLink, null, "a colleague's lead is not linked"); assert.equal(shown.responsibleAgent, null, "an email never stands in for a name");
   });
 
   it("labels listing, project and rent prices with their basis", () => {

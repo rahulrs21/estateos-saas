@@ -64,7 +64,8 @@ function placeholders(run: StepRun) {
   return {"lead.fullName": run.state.lead?.fullName ?? null, "lead.status": run.state.lead?.status?.toLowerCase().replaceAll("_", " ") ?? null,
     "listing.title": run.state.listing?.title ?? null, "workflow.name": run.workflowName, "task.title": run.state.task?.title ?? null,
     // The name the channel reported, else a neutral label (never the phone number or email).
-    "conversation.customerName": run.state.conversation ? run.state.lead?.fullName ?? run.state.conversation.customerName ?? "A customer" : null};
+    "conversation.customerName": run.state.conversation ? run.state.lead?.fullName ?? run.state.conversation.customerName ?? "A customer" : null,
+    "deal.reference": run.state.deal?.reference ?? null};
 }
 const fill = (run: StepRun, text: string) => fillPlaceholders(text, placeholders(run));
 const lineage = (run: StepRun) => ({
@@ -72,13 +73,15 @@ const lineage = (run: StepRun) => ({
   parentExecutionId: run.execution.id, originWorkflowId: run.execution.workflowId, chainDepth: run.execution.chainDepth + 1,
 });
 const dueAt = (run: StepRun, minutes: number) => new Date(run.now.getTime() + minutes * 60_000).toISOString();
-/** The agent responsible for the target: the lead's, the listing's or the task's. */
-const assigneeOf = (state: RunState) => state.lead?.assignedMembershipId ?? state.listing?.assignedMembershipId ?? state.task?.assignedMembershipId
+/** The agent responsible for the target: the deal's first, who may not be its lead's, then the lead's, the listing's or the task's. */
+const assigneeOf = (state: RunState) => state.deal?.assignedMembershipId ?? state.lead?.assignedMembershipId ?? state.listing?.assignedMembershipId ?? state.task?.assignedMembershipId
   ?? state.call?.agentMembershipId ?? state.meeting?.organizerMembershipId ?? state.conversation?.assignedMembershipId ?? null;
 
 async function createTask(run: StepRun, title: string, minutes: number, assignee: "ASSIGNEE" | "UNASSIGNED"): Promise<StepOutcome> {
   const {context, organizationId} = run;
-  const leadId = run.state.lead?.id ?? null;
+  // On a deal this is a work task that names the deal: a follow-up would go to the lead's agent, or open a colleague's lead to the deal's.
+  const dealId = run.state.deal?.id ?? null;
+  const leadId = dealId ? null : run.state.lead?.id ?? null;
   if (leadId) {
     const id = stableUuid("automation-follow-up", run.execution.id, run.position);
     const result = await once(() => raw(() => sdk.automationCreateLeadFollowUp(context.request.dc, {organizationId, id, leadId, title: fill(run, title), dueAt: dueAt(run, minutes),
@@ -88,7 +91,7 @@ async function createTask(run: StepRun, title: string, minutes: number, assignee
   const id = stableUuid("automation-work-task", run.execution.id, run.position);
   const assignedMembershipId = assignee === "ASSIGNEE" ? assigneeOf(run.state) : null;
   const result = await once(() => raw(() => sdk.automationCreateWorkTask(context.request.dc, {organizationId, id, title: fill(run, title), dueAt: dueAt(run, minutes), assignedMembershipId,
-    listingId: run.state.listing?.id ?? null, leadId: null, eventId: stableUuid("automation-event", run.execution.id, run.position), ...lineage(run)}, context.request.options)));
+    listingId: run.state.listing?.id ?? null, dealId, leadId: null, eventId: stableUuid("automation-event", run.execution.id, run.position), ...lineage(run)}, context.request.options)));
   return {status: "SUCCEEDED", resultType: "WORK_TASK", resultId: id, summary: result === "DUPLICATE" ? "Task already created." : assignedMembershipId ? "Task created for the assigned agent." : "Task created in the team queue."};
 }
 
@@ -96,11 +99,13 @@ async function notify(run: StepRun, action: Extract<Action, {type: "notification
   const {context, organizationId} = run;
   const title = fill(run, action.title).slice(0, 160) || run.workflowName;
   const body = fill(run, action.message).slice(0, 500);
-  const leadId = run.state.lead?.id ?? null;
+  // One link only: a deal's notification opens the deal, not the lead, which may be a colleague's.
+  const dealId = run.state.deal?.id ?? null;
+  const leadId = dealId ? null : run.state.lead?.id ?? null;
   const send = (recipient: string | null) => {
     const id = stableUuid("automation-notification", run.execution.id, run.position, recipient ?? "ADMIN");
     return once(() => raw(() => sdk.automationNotify(context.request.dc, {organizationId, id, audience: recipient ? sdk.NotificationAudience.MEMBER : sdk.NotificationAudience.ADMIN,
-      recipientMembershipId: recipient, leadId, title, body}, context.request.options)));
+      recipientMembershipId: recipient, leadId, dealId, title, body}, context.request.options)));
   };
   if (action.audience === "ADMINISTRATORS") {
     await send(null);
@@ -209,6 +214,8 @@ async function draftInboxReply(run: StepRun): Promise<StepOutcome> {
 
 /** Runs one side-effect action. Waiting and approvals are handled by the engine. */
 export async function runAction(run: StepRun, action: Action): Promise<StepOutcome> {
+  // The executor lost access to the deal after the run started: stop, instead of acting on the deal's lead.
+  if (run.event.targetType === "DEAL" && !run.state.deal) throw new PermanentStepError("AUTOMATION_TARGET_INVALID", "No deal.");
   switch (action.type) {
     case "task.create": return createTask(run, action.title, action.dueMinutes, action.assignee);
     case "viewing.followup": return createTask(run, action.title, action.dueMinutes, "ASSIGNEE");

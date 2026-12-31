@@ -439,6 +439,27 @@ export enum ConstructionStatus {
   COMPLETED = "COMPLETED",
   ON_HOLD = "ON_HOLD",
 }
+export enum DealStage {
+  OFFER = "OFFER",
+  RESERVED = "RESERVED",
+  SPA_SIGNED = "SPA_SIGNED",
+  OQOOD_REGISTERED = "OQOOD_REGISTERED",
+  FORM_F_SIGNED = "FORM_F_SIGNED",
+  NOC_RECEIVED = "NOC_RECEIVED",
+  TRANSFERRED = "TRANSFERRED",
+  CONTRACT_SIGNED = "CONTRACT_SIGNED",
+  EJARI_REGISTERED = "EJARI_REGISTERED",
+}
+export enum DealStatus {
+  OPEN = "OPEN",
+  WON = "WON",
+  LOST = "LOST",
+}
+export enum DealType {
+  OFF_PLAN_SALE = "OFF_PLAN_SALE",
+  READY_SALE = "READY_SALE",
+  RENTAL = "RENTAL",
+}
 export enum DeveloperStatus {
   ACTIVE = "ACTIVE",
   INACTIVE = "INACTIVE",
@@ -1440,6 +1461,7 @@ export interface AutomationCreateWorkTaskVariables {
   dueAt: TimestampString;
   assignedMembershipId?: UUIDString | null;
   listingId?: UUIDString | null;
+  dealId?: UUIDString | null;
   leadId?: UUIDString | null;
   eventId: UUIDString;
   originalEventId: UUIDString;
@@ -1612,6 +1634,16 @@ export interface AutomationFactsData {
     lastOutboundAt?: TimestampString | null;
     simulated: boolean;
   };
+  deal?: {
+    id: UUIDString;
+    leadId: UUIDString;
+    dealType: DealType;
+    status: DealStatus;
+    stage: DealStage;
+    priceMinor: Int64String;
+    responsibleMembershipId: UUIDString;
+    lostReason?: string | null;
+  };
 }
 
 export interface AutomationFactsVariables {
@@ -1635,6 +1667,8 @@ export interface AutomationFactsVariables {
   hasMeeting?: boolean;
   conversationId?: UUIDString | null;
   hasConversation?: boolean;
+  dealId?: UUIDString | null;
+  hasDeal?: boolean;
 }
 
 export interface AutomationMetricsData {
@@ -1671,6 +1705,7 @@ export interface AutomationNotifyVariables {
   audience: NotificationAudience;
   recipientMembershipId?: UUIDString | null;
   leadId?: UUIDString | null;
+  dealId?: UUIDString | null;
   title: string;
   body: string;
 }
@@ -7704,6 +7739,7 @@ export interface ListMyTasksData {
       title: string;
       listingReference: string;
     };
+    dealId?: UUIDString | null;
     leadId?: UUIDString | null;
     sourceExecutionId?: UUIDString | null;
   })[];

@@ -19,7 +19,7 @@ A definition is versioned JSON (`schemaVersion: 1`), validated by `workflowDefin
 
 Limits (`LIMITS` in `definition.ts`): 24 steps, condition depth 3, chain depth 3, 3 Claude steps per workflow, delays up to 30 days, executions expire after 90 days, 3 attempts per step, 1,000 executions and 50 Claude steps per company per UTC day, 10 steps per tick per execution, 120-second leases, 50 active and 200 total workflows per company.
 
-Text fields (task titles, messages, notes, reasons, instructions) are plain text: no `<` or `>`, no links, and only the placeholders `{{lead.fullName}}`, `{{lead.status}}`, `{{listing.title}}`, `{{workflow.name}}` and `{{task.title}}`, filled from records read at run time.
+Text fields (task titles, messages, notes, reasons, instructions) are plain text: no `<` or `>`, no links, and only the placeholders `{{lead.fullName}}`, `{{lead.status}}`, `{{listing.title}}`, `{{deal.reference}}`, `{{workflow.name}}` and `{{task.title}}`, filled from records read at run time.
 
 ## Triggers
 
@@ -34,6 +34,8 @@ Text fields (task titles, messages, notes, reasons, instructions) are plain text
 | `viewing.scheduled` | `ScheduleLeadPropertyViewing` | Viewing and its lead |
 | `viewing.completed` | `UpdateLeadPropertyViewing` when completed | Viewing and its lead |
 | `listing.created`, `listing.status_changed` | `CreatePropertyListing`, `SetPropertyListingStatus` | Listing |
+| `deal.created` | `CreateDeal` (9 D4.2) | Deal and its lead |
+| `deal.stage_changed`, `deal.won`, `deal.lost`, `deal.reopened` | `MoveDeal`, exactly one for each move (payload: previous and new stage and status) | Deal and its lead |
 | `website_form.submitted` | Website capture | Lead |
 | `task.created`, `task.completed` | Follow-ups and work tasks, including those workflows create | Task |
 | `task.overdue` | Worker scan of pending follow-ups and work tasks | Task |
@@ -47,6 +49,8 @@ Text fields (task titles, messages, notes, reasons, instructions) are plain text
 | `inbox.conversation.unanswered` | Worker scan: once per customer message that waited longer than the company's unanswered time with no later reply | Conversation and its lead |
 | `workflow.manual` | "Run now" (optionally for one lead) | Lead or none |
 | `workflow.scheduled` | Worker scheduler | None |
+
+**Deal workflows** can create a task, notify, add a note to the lead, wait, ask for approval, end or pause. No step can move a deal, reassign its lead, or read commission, documents or notes. The deal is read with the executor's access: owners and administrators all deals, a manager only their own. An event about any other deal starts nothing. "Assigned agent" is the deal's agent, and the task belongs to the deal, so it gives no access to a colleague's lead.
 
 ## Events (transactional outbox)
 

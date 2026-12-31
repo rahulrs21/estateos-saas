@@ -11,7 +11,7 @@ query ListMyTasks($organizationId: UUID!, $limit: Int! = 50)
   workTasks: workTasks(where: {_and: [{organizationId: {eq: $organizationId}, status: {eq: PENDING}}, {_or: [
     {assignedMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}},
     {assignedMembershipId: {isNull: true}, organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN, MANAGER]}}}}}
-  ]}]}, orderBy: [{dueAt: ASC}, {id: ASC}], limit: $limit) {id title dueAt assignedMembershipId listingId listing {title listingReference} leadId sourceExecutionId}
+  ]}]}, orderBy: [{dueAt: ASC}, {id: ASC}], limit: $limit) {id title dueAt assignedMembershipId listingId listing {title listingReference} dealId leadId sourceExecutionId}
 }
 
 # Completes a work task: its assignee, or an OWNER, ADMIN or MANAGER of the company. Emits task.completed in the same transaction.

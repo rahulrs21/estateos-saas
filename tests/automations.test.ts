@@ -145,7 +145,18 @@ test("every trigger declares its facts and target; every action declares where i
     assert.ok(TRIGGERS[trigger].label && TRIGGERS[trigger].source, trigger);
   }
   for (const type of ACTION_TYPES) assert.ok(ACTIONS[type].targets.length > 0, type);
-  assert.equal(TRIGGER_TYPES.length, 29, "16 from 6E, 7 communication triggers from 6F.6 and 6 inbox triggers from 7A.5");
+  assert.equal(TRIGGER_TYPES.length, 34, "16 from 6E, 7 communication triggers from 6F.6, 6 inbox triggers from 7A.5 and 5 deal triggers from 9 D4.2");
+});
+
+test("a deal workflow can remind and tell people, and cannot touch the deal, its lead's agent or commission", () => {
+  const deals = TRIGGER_TYPES.filter(trigger => trigger.startsWith("deal."));
+  assert.deepEqual(deals, ["deal.created", "deal.stage_changed", "deal.won", "deal.lost", "deal.reopened"]);
+  assert.deepEqual(ACTION_TYPES.filter(type => ACTIONS[type].targets.includes("DEAL")).sort(), ["approval.request", "delay", "end", "lead.activity", "notification.create", "pause", "task.create"]);
+  for (const trigger of deals) assert.doesNotMatch(Object.keys(TRIGGERS[trigger].facts).join(), /commission|fee|share|document|note|deposit/i, trigger);
+  const definition = (step: object) => ({schemaVersion: 1, name: "Deal", trigger: "deal.won", steps: [{id: "one", ...step}]});
+  assert.ok(parseWorkflowDefinition({...definition({type: "task.create", title: "Send keys for {{deal.reference}}", dueMinutes: 60}), conditions: {mode: "AND", conditions: [{field: "deal.type", operator: "eq", value: "RENTAL"}, {field: "deal.price", operator: "gt", value: 100000}]}}));
+  assert.throws(() => parseWorkflowDefinition(definition({type: "lead.reassign", reason: "x", expiresInMinutes: 60})), WorkflowDefinitionError);
+  assert.throws(() => parseWorkflowDefinition({...definition({type: "end"}), conditions: {mode: "AND", conditions: [{field: "deal.commission", operator: "gt", value: 1}]}}), WorkflowDefinitionError);
 });
 
 test("scheduling: business and quiet hours in the company's timezone, UTC results", () => {
@@ -179,8 +190,8 @@ test("deterministic IDs and keys make repeated steps idempotent", () => {
   assert.equal(canonicalJson({b: 1, a: [2, {d: 1, c: 2}]}), canonicalJson({a: [2, {c: 2, d: 1}], b: 1}), "key order does not change the hash input");
 });
 
-test("templates A-J are valid definitions with only allowlisted, internal actions", () => {
-  assert.deepEqual(WORKFLOW_TEMPLATES.map(template => template.key), ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]);
+test("templates A-K are valid definitions with only allowlisted, internal actions", () => {
+  assert.deepEqual(WORKFLOW_TEMPLATES.map(template => template.key), ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"]);
   for (const template of WORKFLOW_TEMPLATES) {
     const definition = parseWorkflowDefinition(template.definition);
     assert.ok(definition.steps.every(step => ACTION_TYPES.includes(step.type)), template.key);

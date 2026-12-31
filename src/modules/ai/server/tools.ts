@@ -8,6 +8,8 @@ import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { getInventoryRecord, listInventory } from "@/modules/inventory/server/service";
 import { getLead, leadListOperation, leadQueryVariables, listLeads } from "@/modules/leads/server/service";
 import { getLeadPropertyData } from "@/modules/leads/server/property-service";
+import { dealDetail, findDeals, loadDeal } from "@/modules/deals/server/views";
+import type { DealCard } from "@/modules/deals/types";
 import type { AiToolInputs } from "../tools/definitions";
 import type { ToolHandlers, ToolResultData } from "../tools/registry";
 import {
@@ -16,7 +18,7 @@ import {
 } from "../tools/present";
 import { liveQualification } from "../sales/server/service";
 import {
-  annualRent, collect, coverage, listingPrice, presentLeadSummary, presentListingSummary, presentProjectSummary, presentPropertySummary,
+  annualRent, collect, coverage, listingPrice, presentDealDetails, presentDealSummary, presentLeadSummary, presentListingSummary, presentProjectSummary, presentPropertySummary,
   type LeadRow, type ListingRow, type Page, type ProjectRow, type PropertyRow,
 } from "../tools/records";
 
@@ -374,6 +376,38 @@ async function getLeadQualification(input: AiToolInputs["getLeadQualification"])
   return {resultCount: 1, data: await liveQualification(context, input.leadId)};
 }
 
+const DEAL_REFERENCE = /^D-?([0-9A-F]{8})$/i;
+
+async function searchDeals(input: AiToolInputs["searchDeals"]): Promise<ToolResultData> {
+  const context = await requireActiveOrganizationRequest();
+  let agentId = input.onlyMine ? canonicalUuid(context.membership.id) : undefined;
+  if (input.agentName) {
+    const agents = await resolveAgent(input.agentName);
+    if (!agents.length) return {resultCount: 0, data: {results: [], message: "No agent the user can see matches that name."}};
+    if (agents.length > 1) return {resultCount: 0, data: {results: [], ambiguousAgent: true, candidates: agents.map(agent => agent.name), message: "Several agents match. Ask which one."}};
+    agentId = agents[0].id;
+  }
+  // A reference is the start of the deal's ID, which the database cannot search by, so those are matched here.
+  const reference = DEAL_REFERENCE.exec(input.search)?.[1]?.toUpperCase();
+  const any = <T extends string>(value: T) => value === "ANY" ? undefined : value as Exclude<T, "ANY">;
+  const filters = {
+    search: reference ? "" : input.search, status: any(input.status), type: any(input.dealType), stage: any(input.stage), agentId,
+    minimumPriceMinor: input.minPrice ? majorToMinor(input.minPrice) : undefined, maximumPriceMinor: input.maxPrice ? majorToMinor(input.maxPrice) : undefined,
+    expectedFrom: input.completionFrom || undefined, expectedTo: input.completionTo || undefined,
+  };
+  const result = await collect<DealCard>((limit, offset) => findDeals(context, filters, limit, offset), reference ? row => row.reference === `D-${reference}` : null, input.limit);
+  return {resultCount: result.rows.length, data: {
+    scope: context.membership.role === "OWNER" || context.membership.role === "ADMIN" ? "company deals" : "deals this user is responsible for or has a share in",
+    results: result.rows.map(presentDealSummary), coverage: coverage(result),
+  }};
+}
+
+async function getDealDetails(input: AiToolInputs["getDealDetails"]): Promise<ToolResultData> {
+  const context = await requireActiveOrganizationRequest();
+  const deal = dealDetail(context, await loadDeal(context, canonicalUuid(input.dealId)));
+  return {resultCount: 1, data: presentDealDetails(deal, deal.lead.canOpen ? recordLinks.lead(deal.leadId) : null)};
+}
+
 export const copilotToolHandlers: ToolHandlers = {
   searchProperties,
   getPropertyDetails,
@@ -384,4 +418,6 @@ export const copilotToolHandlers: ToolHandlers = {
   getDashboardSummary,
   getMatchingPropertiesForLead,
   getLeadQualification,
+  searchDeals,
+  getDealDetails,
 };

@@ -692,6 +692,7 @@ export interface CreateDealData {
   dealEvent_insert: DealEvent_Key;
   activity_insert: Activity_Key;
   auditLog_insert: AuditLog_Key;
+  dealCreatedEvent: AutomationEvent_Key;
   leadChange?: Lead_Key | null;
   leadFirstResponse: number;
   leadActivity: Activity_Key;
@@ -1771,6 +1772,9 @@ export interface ListDealsVariables {
   actorUid: string;
   status?: DealStatus | null;
   dealType?: DealType | null;
+  stage?: DealStage | null;
+  minimumPriceMinor?: Int64String | null;
+  maximumPriceMinor?: Int64String | null;
   responsibleMembershipId?: UUIDString | null;
   search?: string;
   expectedFrom?: DateString | null;
@@ -1883,6 +1887,7 @@ export interface MoveDealData {
   dealEvent_insert: DealEvent_Key;
   activity_insert: Activity_Key;
   auditLog_insert: AuditLog_Key;
+  dealMovedEvent: AutomationEvent_Key;
   notice: InAppNotification_Key;
 }
 

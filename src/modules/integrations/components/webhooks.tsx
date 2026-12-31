@@ -106,7 +106,7 @@ export function Webhooks({ webhooks, ready, organizationId, onChanged }: { webho
   }
   return <section className="overflow-hidden rounded-lg border bg-card" aria-labelledby="webhooks-title">
     <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
-      <div><h2 id="webhooks-title" className="text-sm font-semibold">Webhooks</h2><p className="text-xs text-muted-foreground">Signed messages to other systems when a lead, contact, viewing or listing changes. Zapier adds its own here.</p></div>
+      <div><h2 id="webhooks-title" className="text-sm font-semibold">Webhooks</h2><p className="text-xs text-muted-foreground">Signed messages to other systems when a lead, contact, viewing, listing or deal changes. Zapier adds its own here.</p></div>
       <Button size="sm" variant="outline" onClick={() => setAdding(true)} disabled={!ready} data-testid="add-webhook"><Plus aria-hidden="true" />Add webhook</Button>
     </header>
     {!ready && <p role="note" className="border-b bg-amber-500/10 px-4 py-2 text-xs text-amber-900 dark:text-amber-200">Webhooks are not set up on this server yet. For the EstateOS administrator, missing: <code>INBOX_TOKEN_ENCRYPTION_KEY</code>.</p>}

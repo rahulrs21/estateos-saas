@@ -496,6 +496,33 @@ const ConstructionStatus = {
 }
 exports.ConstructionStatus = ConstructionStatus;
 
+const DealStage = {
+  OFFER: "OFFER",
+  RESERVED: "RESERVED",
+  SPA_SIGNED: "SPA_SIGNED",
+  OQOOD_REGISTERED: "OQOOD_REGISTERED",
+  FORM_F_SIGNED: "FORM_F_SIGNED",
+  NOC_RECEIVED: "NOC_RECEIVED",
+  TRANSFERRED: "TRANSFERRED",
+  CONTRACT_SIGNED: "CONTRACT_SIGNED",
+  EJARI_REGISTERED: "EJARI_REGISTERED",
+}
+exports.DealStage = DealStage;
+
+const DealStatus = {
+  OPEN: "OPEN",
+  WON: "WON",
+  LOST: "LOST",
+}
+exports.DealStatus = DealStatus;
+
+const DealType = {
+  OFF_PLAN_SALE: "OFF_PLAN_SALE",
+  READY_SALE: "READY_SALE",
+  RENTAL: "RENTAL",
+}
+exports.DealType = DealType;
+
 const DeveloperStatus = {
   ACTIVE: "ACTIVE",
   INACTIVE: "INACTIVE",

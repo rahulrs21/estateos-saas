@@ -14,8 +14,8 @@ import { mapWorkspaceDataError, WorkspaceError } from "@/modules/organizations/s
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { keyRefusal, missingScopes, presentedKeyHash, sha256 } from "../keys";
 import { eventScope, isApiScope, isWebhookEvent, WEBHOOK_EVENTS, type ApiScope, type WebhookEvent } from "../model";
-import { contactRecord, leadRecord, listingRecord, pageOf, webhookMessage } from "../present";
-import { apiIdSchema, apiNoteSchema, apiWebhookSchema, createApiLeadSchema, firstProblem, idempotencyKeySchema, listContactsSchema, listLeadsSchema, listListingsSchema, type CreateApiLead } from "../validation";
+import { contactRecord, dealRecord, leadRecord, listingRecord, pageOf, webhookMessage } from "../present";
+import { apiIdSchema, apiNoteSchema, apiWebhookSchema, createApiLeadSchema, firstProblem, idempotencyKeySchema, listContactsSchema, listDealsSchema, listLeadsSchema, listListingsSchema, type CreateApiLead } from "../validation";
 import { asServer, eventRows, isDuplicate, rowsOf, sdk, serverDataConnect } from "./data";
 import { addWebhookEndpoint } from "./settings";
 
@@ -127,6 +127,21 @@ export const listListingsResponse = (request: Request) => respond(request, "list
   return { body: { data: page.items.map(row => listingRecord(row, origin)), nextCursor: page.nextCursor } };
 });
 
+/** Reading only: a deal reserves a property and needs an administrator to win it, so that stays with people (docs/DEALS_PLAN.md, D4.2). */
+export const listDealsResponse = (request: Request) => respond(request, "deals.list", async context => {
+  requireScopes(context, "deals:read");
+  const input = parse(listDealsSchema, query(request));
+  const rows = rowsOf((await asServer("ApiDeals", dc => sdk.apiDeals(dc, { ...reader(context), ...before(input.cursor), status: input.status ?? null, type: input.type ?? null, limit: input.limit + 1 }))).deals);
+  const page = pageOf(rows, input.limit), origin = getAppOrigin();
+  return { body: { data: page.items.map(row => dealRecord(row, origin)), nextCursor: page.nextCursor } };
+});
+export const getDealResponse = (request: Request, id: string) => respond(request, "deals.get", async context => {
+  requireScopes(context, "deals:read");
+  const [row] = await eventRows(context.organizationId, context.actorUid, "deal.created", { id: identifier(id) });
+  if (!row) throw new WorkspaceError("NOT_FOUND", 404, "This deal was not found.");
+  return { body: { data: dealRecord(row, getAppOrigin()) } };
+});
+
 // ---------------------------------------------------------------- Creating leads and notes
 
 /** The company's "Connected apps (API)" lead source, made the first time an app adds a lead. */
@@ -235,5 +250,6 @@ export const samplesResponse = (request: Request, name: string) => respond(reque
   const rows = await eventRows(context.organizationId, context.actorUid, event, { newest: 3 }), origin = getAppOrigin();
   const now = new Date().toISOString();
   return { body: { data: rows.map(row => webhookMessage({ id: String(row.id), type: event, createdAt: String(row.created_at ?? now),
-    payload: event.endsWith("status_changed") ? { previousStatus: row.status, status: row.status } : null }, row, origin)) } };
+    payload: event.endsWith("status_changed") ? { previousStatus: row.status, status: row.status }
+      : event.startsWith("deal.") && event !== "deal.created" ? { previousStatus: row.status, status: row.status, previousStage: row.stage, stage: row.stage } : null }, row, origin)) } };
 });

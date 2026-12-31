@@ -74,7 +74,7 @@ Gate: no fabricated activity or placeholder business statistics may be presented
 - Developer profiles, relationship contacts, and project associations.
 - Project details, locations, delivery milestones, payment-plan metadata, and supporting documents.
 - Property inventory, sale/rent listings, availability, media, and permission-controlled file storage.
-- Deals, offers, pipeline milestones, transaction documents, and approval workflows. Deals, stages and approval (D1), commission with Finance (D2), private documents with a checklist (D3) and deal figures on the dashboard, Reports and Marketing (D4.1) are built, see [DEALS_PLAN.md](DEALS_PLAN.md).
+- Deals, offers, pipeline milestones, transaction documents, and approval workflows. Deals, stages and approval (D1), commission with Finance (D2), private documents with a checklist (D3) and deal figures on the dashboard, Reports and Marketing (D4.1), and deals in workflows, the public API, Zapier and the Copilot (D4.2) are built, see [DEALS_PLAN.md](DEALS_PLAN.md).
 - Related record consistency, ownership controls, validation, and audit trails.
 
 ## Phase 3 — Communication and operational workflows

@@ -4,6 +4,7 @@
  * (tests/dashboard-model.test.ts). Data access lives in server/dashboard-data.ts.
  */
 
+import { dealReference } from "../deals/model";
 import { leadActivityLabel } from "../leads/activity";
 
 export const DASHBOARD_TIME_ZONE = "Asia/Dubai";
@@ -183,7 +184,7 @@ export type AgendaDue = "OVERDUE" | "TODAY" | "THIS_WEEK" | "LATER";
 export type AgendaItem = {id: string; kind: "FOLLOW_UP" | "WORK_TASK"; title: string; context: string; dueAt: string; due: AgendaDue; href: string | null};
 
 type FollowUpRow = {id: string; title: string; dueAt: string; leadId: string; lead?: {fullName: string} | null};
-type WorkTaskRow = {id: string; title: string; dueAt: string; leadId?: string | null; listingId?: string | null; listing?: {title: string; listingReference: string} | null};
+type WorkTaskRow = {id: string; title: string; dueAt: string; leadId?: string | null; listingId?: string | null; listing?: {title: string; listingReference: string} | null; dealId?: string | null};
 
 /** Overdue before now; otherwise by the calendar day of the due time in the reporting time zone. */
 export function classifyDue(dueAt: string, now: Date, timeZone = DASHBOARD_TIME_ZONE): AgendaDue {
@@ -208,9 +209,9 @@ export function taskAgenda(followUps: readonly FollowUpRow[], workTasks: readonl
     })),
     ...workTasks.map(row => ({
       id: `w-${row.id}`, kind: "WORK_TASK" as const, title: row.title,
-      context: row.listing ? `${row.listing.listingReference} · ${row.listing.title}` : "Team task",
+      context: row.dealId ? `Deal ${dealReference(row.dealId)}` : row.listing ? `${row.listing.listingReference} · ${row.listing.title}` : "Team task",
       dueAt: row.dueAt, due: classifyDue(row.dueAt, now, timeZone),
-      href: row.leadId ? `/leads/${row.leadId}` : row.listingId ? `/listings/${row.listingId}` : null,
+      href: row.dealId ? `/deals/${row.dealId}` : row.leadId ? `/leads/${row.leadId}` : row.listingId ? `/listings/${row.listingId}` : null,
     })),
   ].sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt) || a.id.localeCompare(b.id));
   const count = (due: AgendaDue) => items.filter(item => item.due === due).length;

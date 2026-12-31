@@ -28,5 +28,7 @@ export async function eventRows(organizationId: string, actorUid: string, event:
     case "contact": return rowsOf((await asServer("ApiContacts", dc => sdk.apiContacts(dc, { ...base, contactId: id }))).contacts);
     case "listing": return rowsOf((await asServer("ApiListings", dc => sdk.apiListings(dc, { ...base, listingId: id }))).listings);
     case "viewing": return rowsOf((await asServer("ApiViewings", dc => sdk.apiViewings(dc, { ...base, viewingId: id, status: !id && event === "viewing.completed" ? "COMPLETED" : null }))).viewings);
+    // The examples of a won deal are won deals.
+    case "deal": return rowsOf((await asServer("ApiDeals", dc => sdk.apiDeals(dc, { ...base, dealId: id, status: id ? null : event === "deal.won" ? "WON" : event === "deal.lost" ? "LOST" : null }))).deals);
   }
 }

@@ -2,7 +2,7 @@
 
 A lead that makes an offer becomes a deal: which property, what price, which stage, which documents are in, and who earns what. It replaces the "planned" pages at **Deals** and **Finance**.
 
-**Status:** the owner approved building on 2026-12-28. **D1 is on staging** since 2026-12-30 (`3d053d5`); nobody has tried it there signed in yet. **D2 (commission) is on staging** since 2026-12-30 (`07ebb9a`), also not tried there signed in yet. **D3 (documents) is on staging** since 2026-12-30 (`75daaf3`, [how it works](#d3-plan-documents)), also not tried there signed in yet. **D4.1 (numbers) is on staging** since 2026-12-30 (`7b7ab10`, [how it works](#d41-as-built)). Its queries were checked there against the sample company; nobody has tried the screens there signed in yet. D4.2 (workflows, public API, Zapier, Copilot) is [planned](#d4-plan-connections).
+**Status:** the owner approved building on 2026-12-28. **D1 is on staging** since 2026-12-30 (`3d053d5`); nobody has tried it there signed in yet. **D2 (commission) is on staging** since 2026-12-30 (`07ebb9a`), also not tried there signed in yet. **D3 (documents) is on staging** since 2026-12-30 (`75daaf3`, [how it works](#d3-plan-documents)), also not tried there signed in yet. **D4.1 (numbers) is on staging** since 2026-12-30 (`7b7ab10`, [how it works](#d41-as-built)). Its queries were checked there against the sample company; nobody has tried the screens there signed in yet. **D4.2 (workflows, public API, Zapier, Copilot) is built** (2026-12-31, [how it works](#d42-as-built)) and not on staging yet.
 
 ## Decided by the owner (2026-12-28)
 
@@ -227,7 +227,7 @@ Expiry reminders, e-signature, producing forms, reading documents with AI, sendi
 
 ## D4 plan: connections
 
-**Status:** the owner approved building D4.1 on 2026-12-30, and it is [built](#d41-as-built). D4.2 waits for the owner's go-ahead. D4 lets the rest of EstateOS use deals. It adds no new way to change a deal.
+**Status:** the owner approved building D4.1 on 2026-12-30, and it is [built](#d41-as-built). The owner approved building D4.2 on 2026-12-31, and it is [built](#d42-as-built). D4 lets the rest of EstateOS use deals. It adds no new way to change a deal.
 
 It is released in two parts, because the second one can send deal data to other systems:
 
@@ -331,6 +331,17 @@ Good to know:
 - **Queries:** `DealSummary`, `DealReport`, `DealReportCommission` and `CampaignDeals` in `connector-deals/insights.gql`. No table changed. The last two refuse everyone except owners and administrators in the database, and the server does not call them for anyone else.
 - **The phone app** shows none of this yet.
 - **Rules** are in `src/modules/deals/insights.ts`, tested in `tests/deal-insights.test.ts`, `tests/sql-connect-deal-insights.cases.mjs` and the Deals browser test.
+
+### D4.2 as built
+
+- **Events:** `CreateDeal` and `MoveDeal` write one event in the same transaction as the change, with the stage and status before and after.
+- **Workflows:** five deal triggers and template K, "Deal progress reminder". A workflow reads a deal with the access of the person who activated it, so a manager's workflow covers only the deals that manager is responsible for. Other deals start nothing.
+- **Tasks:** a task made for a deal shows the deal and opens it, in My tasks and on the dashboard. The phone app shows the deal's reference as text.
+- **Public API:** see [PUBLIC_API.md](PUBLIC_API.md). A key reads deals only while the person who made it is still an owner or administrator.
+- **Zapier app 1.1.0:** built and tested against the local app. The owner still has to upload it ([steps](../integrations/zapier/README.md#update-it)).
+- **Copilot:** `searchDeals` and `getDealDetails`, see [AI_TOOLS.md](AI_TOOLS.md#searchdeals). An agent without a display name is left out, because their email address would stand in for it.
+- **Not tested live:** the new Zapier triggers, and real Copilot answers about deals. The browser test uses a stand-in for the AI company, which proves what the AI is given but not how well it answers.
+- **Tests:** `tests/sql-connect-deals.cases.mjs`, `tests/integrations.test.ts`, `tests/automations.test.ts`, `tests/ai-tools.test.ts`, and the Deals and integrations browser tests.
 
 ### Not in D4
 

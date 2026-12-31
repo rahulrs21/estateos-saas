@@ -78,8 +78,9 @@ Plan, decisions and rules: docs/DEALS_PLAN.md. D1 (deals,
 stages, property reservation), D2 (commission, Finance) and
 D3 (private documents) are on staging since 2026-12-30.
 D4.1 (deal figures on the dashboard, Reports and Marketing)
-is on staging since 2026-12-30. D4.2 (workflows, public API,
-Zapier, Copilot) is planned and waits for the owner. Deals record money owed and paid; they never move money.
+is on staging since 2026-12-30. D4.2 (deals in workflows, the
+public API, Zapier and the Copilot) is built and waits for the
+owner to approve its staging release. Deals record money owed and paid; they never move money.
 
 Phase 8: integrations with outside apps.
 Plan, order and rules: docs/INTEGRATIONS_PLAN.md.

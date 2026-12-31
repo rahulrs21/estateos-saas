@@ -65,7 +65,7 @@ export function IntegrationsSettings({ organizationId, initialTab = "apps" }: { 
     <Dialog open={zapier} onOpenChange={setZapier}><DialogContent className="sm:max-w-lg" data-testid="zapier-panel">
       <DialogHeader className="flex-row items-center gap-3"><AppLogo id="zapier" /><div className="space-y-1"><DialogTitle>Connect Zapier</DialogTitle><DialogDescription>Send leads to and from thousands of other apps.</DialogDescription></div></DialogHeader>
       <ol className="space-y-3 text-sm">{ZAPIER_STEPS.map((step, index) => <li key={step} className="flex gap-3"><span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold" aria-hidden="true">{index + 1}</span><span className="pt-0.5">{step}</span></li>)}</ol>
-      <p className="text-xs leading-5 text-muted-foreground">Tested with a live Zapier account: New Lead, Create Lead, Find Lead and Add Note to Lead. The other triggers are not tested live yet, so try them with test data first.</p>
+      <p className="text-xs leading-5 text-muted-foreground">Tested with a live Zapier account: New Lead, Create Lead, Find Lead and Add Note to Lead. The other triggers, including the deal ones, are not tested live yet, so try them with test data first. A key made before deals were added cannot read them: create a new key and reconnect Zapier.</p>
       <DialogFooter><Button variant="outline" onClick={() => { setZapier(false); open("keys"); }}>See API keys</Button>
         <Button onClick={() => { setZapier(false); setNewKey({ name: "Zapier", scopes: ZAPIER_SCOPES }); }} data-testid="zapier-key">Create a key for Zapier</Button></DialogFooter>
     </DialogContent></Dialog>

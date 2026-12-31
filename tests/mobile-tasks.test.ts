@@ -27,6 +27,12 @@ test("GET /api/mobile/tasks merges follow-ups and work tasks, soonest first, and
   assert.equal(view.truncated, false);
 });
 
+test("a deal's task names the deal in text, because installed apps have no deal screen, and still fits their schema", () => {
+  const view = toMobileTasks(company, { role: "AGENT", followUps: [], workTasks: [{ id: "w1", title: "Chase the NOC", dueAt: "2026-12-10T06:00:00.000Z", assignedMembershipId: "m1", dealId: "4f2a91c0000040008000000000000001" }] });
+  assert.deepEqual(mobileTasksSchema.parse(view), view);
+  assert.equal(view.tasks[0]?.listing, "Deal D-4F2A91C0"); assert.equal(view.tasks[0]?.leadId ?? null, null);
+});
+
 test("tasks are grouped by Dubai calendar day, as on the web", () => {
   const now = new Date("2026-12-09T10:00:00.000Z"); // 2 PM in Dubai
   assert.equal(classifyDue("2026-12-09T09:00:00.000Z", now), "OVERDUE");
