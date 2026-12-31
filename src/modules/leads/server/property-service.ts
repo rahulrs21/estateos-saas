@@ -78,7 +78,7 @@ export async function saveLeadPropertyInterest(input: unknown, expectedOrganizat
 export async function scheduleLeadPropertyViewing(input: unknown, expectedOrganizationId: string | null) {
   const data = validateInput(leadPropertyViewingSchema, input);
   const {request, organizationId} = await propertyContext(expectedOrganizationId);
-  return executeWorkspaceOperation(() => sql.scheduleLeadPropertyViewing(request.dc, {...data, organizationId, notes: data.notes ?? null,
+  return executeWorkspaceOperation(() => sql.scheduleLeadPropertyViewing(request.dc, {...data, organizationId, notes: data.notes ?? null, durationMinutes: data.durationMinutes ?? null,
     customerConfirmation: sql.LeadPropertyViewingConfirmation[data.customerConfirmation]}, request.options), "ScheduleLeadPropertyViewing");
 }
 export async function updateLeadPropertyViewing(input: unknown, expectedOrganizationId: string | null) {

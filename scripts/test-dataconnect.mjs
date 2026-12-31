@@ -26,11 +26,13 @@ cpSync(join(root, "dataconnect", "connector"), join(configDir, "dataconnect", "c
 cpSync(join(root, "dataconnect", "connector-messaging"), join(configDir, "dataconnect", "connector-messaging"), { recursive: true });
 cpSync(join(root, "dataconnect", "connector-integrations"), join(configDir, "dataconnect", "connector-integrations"), { recursive: true });
 cpSync(join(root, "dataconnect", "connector-deals"), join(configDir, "dataconnect", "connector-deals"), { recursive: true });
+cpSync(join(root, "dataconnect", "connector-calendar"), join(configDir, "dataconnect", "connector-calendar"), { recursive: true });
 copyFileSync(join(root, "dataconnect", "dataconnect.yaml"), join(configDir, "dataconnect", "dataconnect.yaml"));
 writeFileSync(join(configDir, "dataconnect", "connector", "connector.yaml"), "connectorId: example\n");
 writeFileSync(join(configDir, "dataconnect", "connector-messaging", "connector.yaml"), "connectorId: messaging\n");
 writeFileSync(join(configDir, "dataconnect", "connector-integrations", "connector.yaml"), "connectorId: integrations\n");
 writeFileSync(join(configDir, "dataconnect", "connector-deals", "connector.yaml"), "connectorId: deals\n");
+writeFileSync(join(configDir, "dataconnect", "connector-calendar", "connector.yaml"), "connectorId: calendar\n");
 copyFileSync(join(root, "storage.rules"), join(configDir, "storage.rules"));
 const config = structuredClone(base);
 config.emulators.dataconnect.dataDir = relative(configDir, join(root, base.emulators.dataconnect.dataDir)).replaceAll("\\", "/");

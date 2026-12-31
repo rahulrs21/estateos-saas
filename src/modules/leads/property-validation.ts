@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { viewingMinutesSchema } from "../calendar/model";
 import { uuidSchema } from "../organizations/server/validation";
 
 const notes = z.string().trim().max(4000).nullable().optional();
@@ -27,6 +28,10 @@ export const leadPropertyViewingSchema = z.strictObject({
   assignedMembershipId: uuidSchema,
   customerConfirmation: z.enum(viewingConfirmationValues).default("PENDING"),
   scheduledAt: timestamp.refine(withinNextYear, "Choose a future viewing within one year."),
+  /** Left out by the phone app: the viewing then counts as an hour, and is booked without the warning below. */
+  durationMinutes: viewingMinutesSchema.nullable().optional(),
+  /** Refuse once when the agent or the property has something else then, so the person can decide (docs/CALENDAR_PLAN.md). */
+  refuseClash: z.boolean().default(false),
 });
 export const updateLeadPropertyViewingSchema = z.strictObject({
   leadId: uuidSchema, viewingId: uuidSchema, notes,

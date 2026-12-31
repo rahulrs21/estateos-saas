@@ -11,6 +11,7 @@ const example = require("@dataconnect/admin-generated");
 const messaging = require("@dataconnect/admin-generated-messaging");
 const integrations = require("@dataconnect/admin-generated-integrations");
 const deals = require("@dataconnect/admin-generated-deals");
+const calendar = require("@dataconnect/admin-generated-calendar");
 // fileURLToPath decodes the path (a folder named "Rahul RS" would otherwise stay "Rahul%20RS").
 const root = fileURLToPath(new URL("..", import.meta.url));
 /** Operation names declared in a connector folder's .gql files. */
@@ -18,7 +19,7 @@ const declared = folder => new Set(readdirSync(join(root, "dataconnect", folder)
   .flatMap(file => [...readFileSync(join(root, "dataconnect", folder, file), "utf8").matchAll(/^[ \t]*(?:query|mutation) ([A-Za-z0-9_]+)/gm)].map(match => match[1])));
 
 test("each connector stays under the hosted 800 KB limit, with room to grow", () => {
-  for (const folder of ["connector", "connector-messaging", "connector-integrations", "connector-deals"]) {
+  for (const folder of ["connector", "connector-messaging", "connector-integrations", "connector-deals", "connector-calendar"]) {
     const bytes = readdirSync(join(root, "dataconnect", folder)).filter(file => file.endsWith(".gql"))
       .reduce((total, file) => total + readFileSync(join(root, "dataconnect", folder, file)).length, 0);
     assert.ok(bytes < 720_000, `${folder} is ${bytes} bytes; split it further before it reaches 800 KB`);
@@ -34,7 +35,9 @@ test("the operation names derived from each generated SDK are exactly the operat
   assert.deepEqual([...operationNames(integrations)].sort(), [...declared("connector-integrations")].sort());
   assert.equal(deals.connectorConfig.connector, "deals");
   assert.deepEqual([...operationNames(deals)].sort(), [...declared("connector-deals")].sort());
-  const all = [example, messaging, integrations, deals].flatMap(sdk => [...operationNames(sdk)]);
+  assert.equal(calendar.connectorConfig.connector, "calendar");
+  assert.deepEqual([...operationNames(calendar)].sort(), [...declared("connector-calendar")].sort());
+  const all = [example, messaging, integrations, deals, calendar].flatMap(sdk => [...operationNames(sdk)]);
   assert.equal(new Set(all).size, all.length, "no operation is in two connectors");
 });
 

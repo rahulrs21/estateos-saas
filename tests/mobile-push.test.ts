@@ -72,6 +72,7 @@ test("the phone's notification list matches the web bell's response", () => {
 
 test("a deal reaches a phone as a general kind, because installed apps refuse a kind they do not know", () => {
   assert.equal(phoneNotificationType("DEAL"), "AUTOMATION");
+  assert.equal(phoneNotificationType("VIEWING"), "AUTOMATION");
   assert.equal(phoneNotificationType("VIDEO_CALL"), "VIDEO_CALL");
   const message = pushMessage({ id: "n1", organizationId: orgA, type: "DEAL" });
   assert.equal(message.title, "A deal needs your attention");

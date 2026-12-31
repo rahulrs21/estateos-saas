@@ -1,5 +1,6 @@
 import { DEAL_STAGE_LABELS, type DealStage } from "../deals/model";
 import { AI_CALL_OUTCOME_LABELS, AI_CALL_SKIP_MESSAGES, type AiCallOutcome, type AiCallSkipReason } from "../ai-calls/model";
+import { lengthLabel } from "../calendar/model";
 import { CALL_DIRECTION_LABELS, CALL_OUTCOME_LABELS, CALL_STATUS_LABELS, type CallDirection, type CallOutcome, type CallStatus } from "../communications/model";
 import { formatLeadDate } from "./format-date";
 import { leadStatusLabels } from "./status";
@@ -67,6 +68,11 @@ export function leadActivityDescription(activity: Pick<LeadActivity, "kind" | "m
     const stage = activity.kind === "DEAL_STAGE_CHANGED" ? DEAL_STAGE_LABELS[metadata.to as DealStage] : undefined;
     return `${metadata.reference}${stage ? `, now at ${stage}` : ""}. Details are in Deals.`;
   }
+  if (activity.kind === "LEAD_PROPERTY_VIEWING_UPDATED" && typeof metadata.previousScheduledAt === "string" && typeof metadata.scheduledAt === "string") {
+    return Date.parse(metadata.previousScheduledAt) === Date.parse(metadata.scheduledAt) && typeof metadata.durationMinutes === "number" ? `It now lasts ${lengthLabel(metadata.durationMinutes)}.`
+      : `Moved from ${formatLeadDate(metadata.previousScheduledAt, true)} to ${formatLeadDate(metadata.scheduledAt, true)} (Dubai time).`;
+  }
+  if (activity.kind === "LEAD_PROPERTY_VIEWING_SCHEDULED" && typeof metadata.scheduledAt === "string") return `For ${formatLeadDate(metadata.scheduledAt, true)} (Dubai time).`;
   if (activity.kind === "AI_CALL_SKIPPED") return AI_CALL_SKIP_MESSAGES[metadata.reason as AiCallSkipReason] ?? null;
   if (activity.kind === "AI_CALL_COMPLETED" && typeof metadata.outcome === "string" && metadata.outcome in AI_CALL_OUTCOME_LABELS) return `${AI_CALL_OUTCOME_LABELS[metadata.outcome as AiCallOutcome]}.`;
   if (activity.kind === "LEAD_REQUIREMENT_SUGGESTION_DECIDED" && typeof metadata.accepted === "boolean") return metadata.accepted ? "The suggested detail was accepted." : "The suggested detail was dismissed.";

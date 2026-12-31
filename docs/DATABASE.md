@@ -294,3 +294,13 @@ See [dev-data/README.md](../dev-data/README.md).
 - **Files** are in the private bucket under `organizations/{company}/deals/{deal}/`. The database holds only where; no query for a screen returns the path.
 - **Status:** `PENDING` → `ACTIVE` → `REMOVED` (can be restored) → `DELETING` → `DELETED`. A deleted row stays as a record without the file's name.
 - **Hosted databases:** applied to staging on 2026-12-30.
+
+## Phase 10A: calendar (additive)
+
+- **Tables:** `WorkingHours` (one row per member; no row means Monday to Saturday, 9 AM to 6 PM) and `CalendarBlock` (a member's own busy time), in [calendar.gql](../dataconnect/schema/calendar.gql).
+- **New columns:** `LeadPropertyViewing.durationMinutes` and `agentRemindedAt`, both optional, with an index on status and time for the reminder worker.
+- **New value:** `VIEWING` in `InAppNotificationType`.
+- **Operations:** in the fifth connector, [connector-calendar](../dataconnect/connector-calendar), all NO_ACCESS. Booking stays in the main connector (`ScheduleLeadPropertyViewing`), which gained an optional length and clash check.
+- **Private titles:** the query for the page reads a busy time's title only for the person it belongs to.
+
+See [Calendar and viewing booking](CALENDAR_PLAN.md).

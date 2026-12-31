@@ -504,6 +504,7 @@ export enum InAppNotificationType {
   AI_CALL = "AI_CALL",
   VIDEO_CALL = "VIDEO_CALL",
   DEAL = "DEAL",
+  VIEWING = "VIEWING",
 }
 export enum InboxChannel {
   WHATSAPP = "WHATSAPP",
@@ -1821,6 +1822,12 @@ export interface Building_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'Building_Key';
+}
+
+export interface CalendarBlock_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'CalendarBlock_Key';
 }
 
 export interface CallAiSuggestion_Key {
@@ -4537,6 +4544,7 @@ export interface GetLeadPropertyContextData {
   viewings: ({
     id: UUIDString;
     propertyId: UUIDString;
+    durationMinutes?: number | null;
     scheduledAt: TimestampString;
     status: LeadPropertyViewingStatus;
     viewingNotes?: string | null;
@@ -10071,6 +10079,8 @@ export interface ScheduleLeadPropertyViewingVariables {
   notes?: string | null;
   assignedMembershipId: UUIDString;
   customerConfirmation?: LeadPropertyViewingConfirmation;
+  durationMinutes?: number | null;
+  refuseClash?: boolean;
 }
 
 export interface ScheduledAutomationJob_Key {
@@ -11126,6 +11136,12 @@ export interface WorkTask_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'WorkTask_Key';
+}
+
+export interface WorkingHours_Key {
+  organizationId: UUIDString;
+  membershipId: UUIDString;
+  __typename?: 'WorkingHours_Key';
 }
 
 /** Generated Node Admin SDK operation action function for the 'ListAiContentDrafts' Query. Allow users to execute without passing in DataConnect. */

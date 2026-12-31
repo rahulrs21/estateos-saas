@@ -29,6 +29,7 @@ import {registerMailchimpCases} from "./sql-connect-mailchimp.cases.mjs";
 import {registerDealCases} from "./sql-connect-deals.cases.mjs";
 import {registerCommissionCases} from "./sql-connect-commission.cases.mjs";
 import {registerDealDocumentCases} from "./sql-connect-deal-documents.cases.mjs";
+import {registerCalendarCases} from "./sql-connect-calendar.cases.mjs";
 import {registerDealInsightCases} from "./sql-connect-deal-insights.cases.mjs";
 import {registerAiCallCases} from "./sql-connect-ai-calls.cases.mjs";
 import {registerMobileCases} from "./sql-connect-mobile.cases.mjs";
@@ -108,6 +109,7 @@ describe("SQL Connect tenant and authorization integration", { concurrency: fals
   registerCommissionCases({sdk,forbidden,dc});
   registerDealDocumentCases({sdk,forbidden,dc});
   registerDealInsightCases({sdk,forbidden,dc});
+  registerCalendarCases({sdk,run,forbidden,dc});
   registerAiCallCases({sdk,run,forbidden,dc});
   registerMobileCases({sdk,run,forbidden,dc});
   registerVideoCallCases({sdk,run,forbidden,dc});

@@ -1,0 +1,27 @@
+# Phase 10 calendar (docs/CALENDAR_PLAN.md). Viewings, meetings and video calls keep their own tables; here is only what
+# the calendar adds: each person's working week and the time they keep free for themselves.
+
+# A person without a row works Monday to Saturday, 9 AM to 6 PM.
+type WorkingHours @table(key: ["organization", "membershipId"]) {
+  organizationId: UUID!
+  organization: Organization!
+  membershipId: UUID!
+  membership: Membership! @ref(fields: ["organizationId", "membershipId"], references: ["organizationId", "id"], constraintName: "working_hours_membership_fkey")
+  # Monday to Sunday: seven entries, each {"start": "09:00", "end": "18:00"} or null for a day off (src/modules/calendar/model.ts).
+  week: Any!
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# Time a person keeps for themselves. Only they may read its title.
+type CalendarBlock @table(key: ["organization", "id"])
+  @index(fields: ["organizationId", "membershipId", "startsAt"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  membershipId: UUID!
+  membership: Membership! @ref(fields: ["organizationId", "membershipId"], references: ["organizationId", "id"], constraintName: "calendar_block_membership_fkey")
+  title: String @col(dataType: "varchar(160)")
+  startsAt: Timestamp!
+  endsAt: Timestamp!
+  createdAt: Timestamp! @default(expr: "request.time")
+}

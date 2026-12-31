@@ -73,9 +73,11 @@ Avoid unnecessary animations.
 12. Never access or expose production secrets.
 
 ## Current Priority
-Phase 10: calendar and viewing booking (planned, not approved
-for building yet). Plan, decisions and rules:
-docs/CALENDAR_PLAN.md.
+Phase 10: calendar and viewing booking. Plan, decisions and
+rules: docs/CALENDAR_PLAN.md. 10A (calendar page, moving
+viewings, working hours, agent reminders) is built, not on
+staging yet. 10B (booking link), 10C (client reminders) and
+10D (Google and Outlook) are not approved for building yet.
 
 Phase 9: deals and commissions.
 Plan, decisions and rules: docs/DEALS_PLAN.md. D1 (deals,

@@ -2,7 +2,7 @@
 
 One calendar for the team, a link where clients ask for a viewing time, WhatsApp reminders before viewings, and a copy of each agent's appointments in Google or Outlook.
 
-**Status:** planned 2026-12-31. The owner answered the four business questions below the same day. Building has not been approved yet.
+**Status:** planned 2026-12-31. The owner answered the four business questions below the same day. They approved building part 10A the same day. **10A is built, but not on staging yet.** 10B to 10D are not approved for building.
 
 ## Decisions by the owner (2026-12-31)
 
@@ -40,11 +40,24 @@ One calendar for the team, a link where clients ask for a viewing time, WhatsApp
 - **Team view:** choose colleagues to see side by side.
 - **Booking from the calendar:** choose a free time, then the lead and property. The existing rules stay: the property must be on the lead's shortlist and available, and an agent must be assigned to both.
 - **Length:** a viewing takes 60 minutes unless changed (15 minutes to 4 hours). Viewings booked before this release count as 60 minutes.
-- **Moving a viewing:** drag it, or change the time on the form. The history keeps the old and new time, and the client's confirmation goes back to "Pending", because they agreed to another time.
+- **Moving a viewing:** drag it, or change the time on the form. The history keeps the old and new time, and the client's confirmation goes back to "Awaiting confirmation", because they agreed to another time.
 - **Two bookings at once:** a warning, not a block. It appears when the agent is busy or when the property already has a viewing then. The person can choose **Book anyway**. The warning never names a client the person may not see.
 - **Working hours:** each person sets their own week. The starting value is Monday to Saturday, 9 AM to 6 PM.
 - **Busy time:** a person can block time for themselves. Only they see its title; everyone else, owners included, sees "Busy".
-- **Agent reminder:** a notification one hour before each viewing, in EstateOS and as a push where it is turned on.
+- **Agent reminder:** a notification one hour before each viewing, in EstateOS and on the phone app where notifications are turned on.
+
+### How 10A works
+
+- **Code:** [src/modules/calendar](../src/modules/calendar). `model.ts` holds the rules for days, lengths, working hours and input; `redact.ts` decides what a person may see, before anything is sent to the browser.
+- **Address:** `/calendar?view=week&date=2027-01-04&people=<ids>`, up to six people. The page always shows Dubai days, whatever clock the computer uses.
+- **Clash check:** done in the database, in the transaction that saves the viewing. It counts the agent's viewings, meetings, planned video calls and busy time, and the property's other viewings. The refusal has the code `VIEWING_CLASH` and says only "the agent is busy" or "the property already has a viewing". **Book anyway** sends the same request without the check.
+- **The phone app** books as before: without a length (an hour) and without the warning.
+- **Dragging** opens the form with the new time filled in. Nothing moves until it is saved.
+- **Moving is not a new viewing:** it does not start "Viewing scheduled" workflows again.
+- **After a lead or property changes hands,** the old agent still sees their appointment as "Viewing", without the details they can no longer open. An administrator can assign it to someone else.
+- **Private from owners too:** the title of someone's busy time, and team video calls they are not in.
+- **Reminders:** sent by the every-minute worker and marked in the same transaction as the notification, so each is sent once. A new time brings a new reminder. A viewing booked less than an hour ahead is announced within about a minute.
+- **Limits:** up to 1,000 appointments of each kind on one page; the page says when some are missing. Holidays and public days off are not known to EstateOS.
 
 ## 10B: booking link
 

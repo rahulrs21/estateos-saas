@@ -55,6 +55,11 @@ export function mapWorkspaceDataError(error: unknown): WorkspaceError {
     if (/\b(?:SHORTLIST_CHANGED_RELOAD|LEAD_CHANGED_RELOAD|VIEWING_CHANGED_RELOAD|VIEWING_CHANGED_OR_FORBIDDEN)\b/.test(message)) {
       return new WorkspaceError("CONFLICT", 409, "This record changed or is no longer editable. Reload the lead and try again.");
     }
+    // The code is CLASH_CODE in src/modules/calendar/model.ts: screens then offer "Book anyway". The words never say what is booked.
+    if (message.includes("VIEWING_CLASH_BOTH")) return new WorkspaceError("VIEWING_CLASH", 409, "The agent is busy at this time, and the property already has a viewing then.");
+    if (message.includes("VIEWING_CLASH_AGENT")) return new WorkspaceError("VIEWING_CLASH", 409, "The agent is busy at this time.");
+    if (message.includes("VIEWING_CLASH_PROPERTY")) return new WorkspaceError("VIEWING_CLASH", 409, "The property already has a viewing at this time.");
+    if (message.includes("CALENDAR_BLOCK_NOT_FOUND")) return new WorkspaceError("NOT_FOUND", 404, "This busy time was already removed.");
     if (/\bDEAL_[A-Z_]+\b/.test(message)) {
       const deal = dealProblem(message);
       if (deal) return deal;

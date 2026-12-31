@@ -18,7 +18,7 @@ enum LeadAssignmentType { INITIAL MANUAL ROUND_ROBIN REASSIGNMENT }
 enum LeadDistributionMode { MANUAL ROUND_ROBIN }
 enum AgentAvailabilityStatus { AVAILABLE UNAVAILABLE }
 enum NotificationAudience { MEMBER ADMIN }
-enum InAppNotificationType { LEAD_ASSIGNED LEAD_UNASSIGNED AUTOMATION APPROVAL_REQUESTED INBOX_MESSAGE INBOX_ASSIGNED AI_CALL VIDEO_CALL DEAL }
+enum InAppNotificationType { LEAD_ASSIGNED LEAD_UNASSIGNED AUTOMATION APPROVAL_REQUESTED INBOX_MESSAGE INBOX_ASSIGNED AI_CALL VIDEO_CALL DEAL VIEWING }
 enum LeadFollowUpStatus { PENDING COMPLETED CANCELLED }
 enum LeadPropertyInterestStatus { SAVED INTERESTED NOT_INTERESTED REMOVED }
 enum LeadPropertyViewingStatus { SCHEDULED COMPLETED CANCELLED }
@@ -810,7 +810,9 @@ type LeadPropertyViewing @table(key: ["organization", "id"])
   @index(fields: ["organizationId", "leadId", "scheduledAt"])
   @index(fields: ["organizationId", "propertyId", "scheduledAt"])
   @index(fields: ["organizationId", "status", "scheduledAt"])
-  @index(fields: ["organizationId", "assignedMembershipId", "scheduledAt"]) {
+  @index(fields: ["organizationId", "assignedMembershipId", "scheduledAt"])
+  # The reminder worker's queue: viewings of every company that start soon (docs/CALENDAR_PLAN.md).
+  @index(fields: ["status", "scheduledAt"]) {
   organizationId: UUID!
   organization: Organization!
   id: UUID! @default(expr: "uuidV4()")
@@ -819,6 +821,10 @@ type LeadPropertyViewing @table(key: ["organization", "id"])
   propertyId: UUID!
   property: Property! @ref(fields: ["organizationId", "propertyId"], references: ["organizationId", "id"])
   scheduledAt: Timestamp!
+  # Null counts as 60 minutes: viewings from before Phase 10 and from the phone app.
+  durationMinutes: Int
+  # When the agent was reminded of it; moving the viewing clears it, so the new time is reminded again.
+  agentRemindedAt: Timestamp
   status: LeadPropertyViewingStatus! @default(value: SCHEDULED)
   viewingNotes: String @col(dataType: "varchar(4000)")
   # Nullable so appointments created before agent assignment remain valid; every

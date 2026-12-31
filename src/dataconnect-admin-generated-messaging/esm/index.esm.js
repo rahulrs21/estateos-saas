@@ -216,6 +216,7 @@ export const InAppNotificationType = {
   AI_CALL: "AI_CALL",
   VIDEO_CALL: "VIDEO_CALL",
   DEAL: "DEAL",
+  VIEWING: "VIEWING",
 }
 
 export const InboxAttachmentScan = {

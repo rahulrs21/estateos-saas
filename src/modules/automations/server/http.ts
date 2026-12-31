@@ -24,6 +24,7 @@ import { syncDueMetaAdAccounts } from "@/modules/campaigns/server/meta-ads";
 import { syncDueGoogleAdsAccounts } from "@/modules/campaigns/server/google-ads";
 import { generateWorkflowDraft } from "./generate";
 import { completeWorkTask, listMyTasks } from "./tasks";
+import { remindViewingAgents } from "@/modules/calendar/server/reminders";
 import { runAiCallTick } from "@/modules/ai-calls/server/worker";
 import {
   WorkflowValidationError, automationMetrics, createWorkflow, getExecution, getWorkflow, listExecutions, listWorkflows, runWorkflow, saveWorkflow, transitionWorkflow,
@@ -224,12 +225,17 @@ export async function tickResponse(request: Request) {
         return null;
       }),
     ]);
+    // Phase 10A: agents are told of a viewing an hour before it (docs/CALENDAR_PLAN.md), before the phones are notified; its failure never fails the tick.
+    const viewingReminders = await remindViewingAgents().catch(error => {
+      console.error(JSON.stringify({event: "calendar.reminders_failed", name: error instanceof Error ? error.name : typeof error}));
+      return null;
+    });
     // New in-app notifications to the members' phones (docs/MOBILE_APP.md#push), after everything above wrote its notifications; its failure never fails the tick.
     const push = await deliverPushNotifications().catch(error => {
       console.error(JSON.stringify({event: "mobile.push_failed", name: error instanceof Error ? error.name : typeof error, code: (error as {code?: unknown})?.code ?? null}));
       return null;
     });
-    return Response.json({data: {...result, errors: result.errors.length, communications, inbox, inboxRetention, mailboxes, media, metaLeads, metaPolls, metaSpend, googleSpend, push, webhooks, mailchimp,
+    return Response.json({data: {...result, errors: result.errors.length, communications, inbox, inboxRetention, mailboxes, media, metaLeads, metaPolls, metaSpend, googleSpend, push, webhooks, mailchimp, viewingReminders,
       aiCalls: aiCalls ? {...aiCalls, errors: aiCalls.errors.length} : null}}, {headers: {"Cache-Control": "no-store"}});
   } catch (error) {
     console.error(JSON.stringify({event: "automations.tick_failed", name: error instanceof Error ? error.name : typeof error, detail: error instanceof Error ? error.message.slice(0, 200) : undefined}));

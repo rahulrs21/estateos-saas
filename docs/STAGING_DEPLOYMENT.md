@@ -50,13 +50,14 @@ A hosted SQL Connect connector may hold at most **800 KB** of operation source. 
 | `messaging` | `dataconnect/connector-messaging/` | inbox, WhatsApp, email, calls and meetings | `@dataconnect/admin-generated-messaging` |
 | `integrations` | `dataconnect/connector-integrations/` | API keys, the public API, outgoing webhooks | `@dataconnect/admin-generated-integrations` |
 | `deals` | `dataconnect/connector-deals/` | deals and their history | `@dataconnect/admin-generated-deals` |
+| `calendar` | `dataconnect/connector-calendar/` | the calendar page, moving viewings, working hours, busy time and agent reminders | `@dataconnect/admin-generated-calendar` |
 
 **How the app uses them:**
 - **One handle.** The server uses a single handle (`sqlConnectHandle()` in `src/lib/firebase/sql-connect-handle.ts`). It runs each operation on the connector that holds it, by operation name (`src/lib/firebase/connector-routing.mjs`).
 - **Rules unchanged.** Every operation keeps its own `@auth` rules and impersonation.
 - **Which SDK.** Inbox and communications code uses the messaging SDK (`src/modules/communications/server/data.ts`). The few calls that cross over import from the other package.
-- **One internal app each.** firebase-admin keeps one handle per app and service, so the messaging, integrations and deals connectors use their own internal admin apps with the same credentials.
-- **Deploy order.** Deploy the schema and all connectors before the app version that uses them. All four are deployed (`integrations` since 2026-12-26, `deals` since 2026-12-30). Adding values to an enum makes Firebase list "breaking" changes and ask for `--force`: first check that every item only adds values, and get the owner's OK.
+- **One internal app each.** firebase-admin keeps one handle per app and service, so the messaging, integrations, deals and calendar connectors use their own internal admin apps with the same credentials.
+- **Deploy order.** Deploy the schema and all connectors before the app version that uses them. Four are deployed (`integrations` since 2026-12-26, `deals` since 2026-12-30); `calendar` is not deployed yet. Adding values to an enum makes Firebase list "breaking" changes and ask for `--force`: first check that every item only adds values, and get the owner's OK.
 
 `tests/connector-routing.test.mjs` checks three things:
 - each connector stays under 720 KB, so split again before reaching the limit;

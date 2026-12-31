@@ -3,6 +3,7 @@ import { initializeApp } from "firebase-admin/app";
 import { getDataConnect } from "firebase-admin/data-connect";
 import * as exampleSdk from "@dataconnect/admin-generated";
 import * as dealsSdk from "@dataconnect/admin-generated-deals";
+import * as calendarSdk from "@dataconnect/admin-generated-calendar";
 import * as integrationsSdk from "@dataconnect/admin-generated-integrations";
 import * as messagingSdk from "@dataconnect/admin-generated-messaging";
 import { operationNames, routedDataConnect } from "../src/lib/firebase/connector-routing.mjs";
@@ -10,14 +11,15 @@ import { assertResetAllowed } from "./local-db-lib.mjs";
 
 const { connectorConfig } = exampleSdk;
 /** Every connector's generated functions and enums in one object, for the untyped tests and tooling. */
-export const sdk = { ...dealsSdk, ...integrationsSdk, ...messagingSdk, ...exampleSdk };
+export const sdk = { ...calendarSdk, ...dealsSdk, ...integrationsSdk, ...messagingSdk, ...exampleSdk };
 
-/** One handle that runs each operation on its own connector ("example", "messaging", "integrations" or "deals"), as the app does. */
-export function routedLocalHandle(app, messagingApp, integrationsApp, dealsApp) {
+/** One handle that runs each operation on its own connector ("example", "messaging", "integrations", "deals" or "calendar"), as the app does. */
+export function routedLocalHandle(app, messagingApp, integrationsApp, dealsApp, calendarApp) {
   return routedDataConnect(getDataConnect(connectorConfig, app), [
     { names: operationNames(messagingSdk), dc: getDataConnect(messagingSdk.connectorConfig, messagingApp) },
     { names: operationNames(integrationsSdk), dc: getDataConnect(integrationsSdk.connectorConfig, integrationsApp) },
     { names: operationNames(dealsSdk), dc: getDataConnect(dealsSdk.connectorConfig, dealsApp) },
+    { names: operationNames(calendarSdk), dc: getDataConnect(calendarSdk.connectorConfig, calendarApp) },
   ]);
 }
 
@@ -48,7 +50,8 @@ export function localDataConnect() {
   const messagingApp = initializeApp({ projectId }, `estateos-local-${process.pid}-messaging`);
   const integrationsApp = initializeApp({ projectId }, `estateos-local-${process.pid}-integrations`);
   const dealsApp = initializeApp({ projectId }, `estateos-local-${process.pid}-deals`);
-  return { app, apps: [app, messagingApp, integrationsApp, dealsApp], dc: routedLocalHandle(app, messagingApp, integrationsApp, dealsApp) };
+  const calendarApp = initializeApp({ projectId }, `estateos-local-${process.pid}-calendar`);
+  return { app, apps: [app, messagingApp, integrationsApp, dealsApp, calendarApp], dc: routedLocalHandle(app, messagingApp, integrationsApp, dealsApp, calendarApp) };
 }
 
 export async function seedLocalDatabase(dc) {

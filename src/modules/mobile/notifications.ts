@@ -10,7 +10,7 @@ import { z } from "zod";
 export const NOTIFICATION_TYPES = ["LEAD_ASSIGNED", "LEAD_UNASSIGNED", "AUTOMATION", "APPROVAL_REQUESTED", "INBOX_MESSAGE", "INBOX_ASSIGNED", "AI_CALL", "VIDEO_CALL"] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 /** Kinds the website has and phones do not. Installed apps refuse a list holding a kind they do not know, so they receive it as a general one. */
-export type AnyNotificationType = NotificationType | "DEAL";
+export type AnyNotificationType = NotificationType | "DEAL" | "VIEWING";
 export const phoneNotificationType = (type: AnyNotificationType): NotificationType => (NOTIFICATION_TYPES as readonly string[]).includes(type) ? type as NotificationType : "AUTOMATION";
 
 export const mobileNotificationsSchema = z.object({
@@ -40,6 +40,7 @@ export const PUSH_TITLES: Record<AnyNotificationType, string> = {
   AI_CALL: "An AI call has an update",
   VIDEO_CALL: "You are invited to a video call",
   DEAL: "A deal needs your attention",
+  VIEWING: "You have a viewing soon",
 };
 
 /** The data a push carries (strings only, as FCM requires). */

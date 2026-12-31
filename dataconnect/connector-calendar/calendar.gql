@@ -1,0 +1,86 @@
+# Phase 10 calendar (docs/CALENDAR_PLAN.md). Server only (NO_ACCESS): the server resolves the member and company from the session
+# first, and each operation checks again here that the member is active. Whose details a person may see is decided in
+# src/modules/calendar/server/views.ts before anything reaches a browser; the title of someone else's busy time is not even read.
+
+# Everything with a time in a period, for the chosen people. A viewing lasts at most 4 hours and a video call at most 8, so
+# the server also asks for those that began that much earlier.
+query CalendarPeriod($organizationId: UUID!, $actorUid: String!, $membershipIds: [UUID!]!, $from: Timestamp!, $to: Timestamp!, $viewingsFrom: Timestamp!, $callsFrom: Timestamp!, $limit: Int! = 1000) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+  members: memberships(where: {organizationId: {eq: $organizationId}, status: {eq: ACTIVE}, userProfileUid: {isNull: false}}, orderBy: [{email: ASC}], limit: 500) {id role email userProfile {displayName}}
+  viewings: leadPropertyViewings(where: {organizationId: {eq: $organizationId}, assignedMembershipId: {in: $membershipIds}, status: {in: [SCHEDULED, COMPLETED]}, scheduledAt: {gt: $viewingsFrom, lt: $to}}, orderBy: [{scheduledAt: ASC}, {id: ASC}], limit: $limit) {id leadId lead {fullName assignedMembership {userProfileUid}} propertyId property {propertyReference community project {projectName} assignedMembership {userProfileUid}} scheduledAt durationMinutes status customerConfirmation assignedMembershipId updatedAt}
+  meetings: communicationMeetings(where: {_and: [{organizationId: {eq: $organizationId}, status: {in: [SCHEDULED, COMPLETED]}, startsAt: {lt: $to}, endsAt: {gt: $from}}, {_or: [{organizerMembershipId: {in: $membershipIds}}, {communicationMeetingAttendees_on_meeting: {exist: {membershipId: {in: $membershipIds}}}}]}]}, orderBy: [{startsAt: ASC}, {id: ASC}], limit: $limit) {id title startsAt endsAt status organizerMembershipId lead {fullName} contact {fullName} attendees: communicationMeetingAttendees_on_meeting(limit: 50) {membershipId}}
+  videoCalls: videoCalls(where: {_and: [{organizationId: {eq: $organizationId}, scheduled: {eq: true}, status: {ne: CANCELLED}, startsAt: {gt: $callsFrom, lt: $to}}, {_or: [{hostMembershipId: {in: $membershipIds}}, {videoCallInvitees_on_call: {exist: {membershipId: {in: $membershipIds}, status: {ne: DECLINED}}}}]}]}, orderBy: [{startsAt: ASC}, {id: ASC}], limit: $limit) {id kind title startsAt durationMinutes status hostMembershipId lead {fullName} contact {fullName} invitees: videoCallInvitees_on_call(where: {status: {ne: DECLINED}}, limit: 50) {membershipId}}
+  ownBlocks: calendarBlocks(where: {organizationId: {eq: $organizationId}, membership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}, startsAt: {lt: $to}, endsAt: {gt: $from}}, orderBy: [{startsAt: ASC}, {id: ASC}], limit: $limit) {id membershipId title startsAt endsAt}
+  busyBlocks: calendarBlocks(where: {organizationId: {eq: $organizationId}, membershipId: {in: $membershipIds}, membership: {userProfileUid: {ne: $actorUid}}, startsAt: {lt: $to}, endsAt: {gt: $from}}, orderBy: [{startsAt: ASC}, {id: ASC}], limit: $limit) {membershipId startsAt endsAt}
+  hours: workingHourss(where: {_and: [{organizationId: {eq: $organizationId}}, {_or: [{membershipId: {in: $membershipIds}}, {membership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}]}]}, limit: 50) {membershipId week}
+  # Follow-ups and tasks are the person's own only, and take no time.
+  followUps: leadFollowUps(where: {organizationId: {eq: $organizationId}, status: {eq: PENDING}, dueAt: {ge: $from, lt: $to}, assignedUser: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}, lead: {archivedAt: {isNull: true}}}, orderBy: [{dueAt: ASC}, {id: ASC}], limit: $limit) {id title dueAt leadId lead {fullName}}
+  workTasks: workTasks(where: {organizationId: {eq: $organizationId}, status: {eq: PENDING}, dueAt: {ge: $from, lt: $to}, assignedMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, orderBy: [{dueAt: ASC}, {id: ASC}], limit: $limit) {id title dueAt dealId listingId leadId}
+}
+
+# A person's own working week. Nobody sets a colleague's.
+mutation SaveWorkingHours($organizationId: UUID!, $actorUid: String!, $week: Any!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact { actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id} }
+  workingHours_upsert(data: {organizationId: $organizationId, membershipId_expr: "response.before.actor.id", week: $week, updatedAt_expr: "request.time"})
+}
+
+# Busy time is always the person's own.
+mutation AddCalendarBlock($organizationId: UUID!, $actorUid: String!, $title: String, $startsAt: Timestamp!, $endsAt: Timestamp!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact { actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && timestamp(vars.endsAt) > timestamp(vars.startsAt)", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id} }
+  block: calendarBlock_insert(data: {organizationId: $organizationId, membershipId_expr: "response.before.actor.id", title: $title, startsAt: $startsAt, endsAt: $endsAt})
+}
+
+mutation RemoveCalendarBlock($organizationId: UUID!, $actorUid: String!, $id: UUID!) @auth(level: NO_ACCESS) @transaction {
+  removed: calendarBlock_deleteMany(where: {organizationId: {eq: $organizationId}, id: {eq: $id}, membership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this == 1", message: "CALENDAR_BLOCK_NOT_FOUND")
+}
+
+# A viewing's new time or length. The same people may do it as may book one: an owner or administrator, or an agent with both the
+# lead and the property, and the property must still be available. A new time puts the client's confirmation back to "awaiting"
+# and lets the agent be reminded again. It starts no workflow: "Viewing scheduled" is for a new viewing.
+mutation MoveLeadPropertyViewing($organizationId: UUID!, $actorUid: String!, $leadId: UUID!, $viewingId: UUID!, $expectedUpdatedAt: Timestamp!, $scheduledAt: Timestamp!, $durationMinutes: Int!, $refuseClash: Boolean! = true) @auth(level: NO_ACCESS) @transaction {
+  # The person's own row is locked, as when booking, so two of their bookings at the same moment see each other.
+  actor: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN, AGENT]}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null && timestamp(vars.scheduledAt) > request.time && vars.durationMinutes >= 15 && vars.durationMinutes <= 240", message: "INVENTORY_ACCESS_REQUIRED")
+  # Lock the property without changing it, so availability and another viewing of it cannot change meanwhile.
+  propertyGuard: property_update(first: {where: {_and: [{organizationId: {eq: $organizationId}, archivedAt: {isNull: true}, inventoryStatus: {eq: AVAILABLE}, leadPropertyViewings_on_property: {exist: {id: {eq: $viewingId}, leadId: {eq: $leadId}}}}, {_or: [{assignedMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}, data: {organizationId: $organizationId}) @redact @check(expr: "this != null", message: "PROPERTY_UNAVAILABLE_OR_FORBIDDEN")
+  before: query @redact {
+    lead: lead(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $leadId}, archivedAt: {isNull: true}}, {_or: [{assignedMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "LEAD_NOT_FOUND_OR_FORBIDDEN") {id updatedAt}
+    viewing: leadPropertyViewing(first: {where: {organizationId: {eq: $organizationId}, leadId: {eq: $leadId}, id: {eq: $viewingId}, status: {eq: SCHEDULED}, updatedAt: {eq: $expectedUpdatedAt}}}) @check(expr: "this != null", message: "VIEWING_CHANGED_RELOAD") {propertyId assignedMembershipId scheduledAt durationMinutes customerConfirmation agentRemindedAt}
+  }
+  # Something else at this time, read in the transaction that saves the viewing: a warning the person may accept, never a rule.
+  # It says who or what is taken and nothing more. A viewing lasts at most 4 hours and a video call at most 8.
+  clash: query @redact @include(if: $refuseClash) {
+    agentViewings: leadPropertyViewings(where: {organizationId: {eq: $organizationId}, assignedMembershipId: {eq_expr: "response.before.viewing.assignedMembershipId != null ? response.before.viewing.assignedMembershipId : vars.viewingId"}, status: {eq: SCHEDULED}, id: {ne: $viewingId}, scheduledAt: {gt_expr: "timestamp(vars.scheduledAt) - duration('14400s')", lt_expr: "timestamp(vars.scheduledAt) + duration(string(int(vars.durationMinutes) * 60) + 's')"}}, limit: 100) {scheduledAt durationMinutes}
+    propertyViewings: leadPropertyViewings(where: {organizationId: {eq: $organizationId}, propertyId: {eq_expr: "response.before.viewing.propertyId"}, status: {eq: SCHEDULED}, id: {ne: $viewingId}, scheduledAt: {gt_expr: "timestamp(vars.scheduledAt) - duration('14400s')", lt_expr: "timestamp(vars.scheduledAt) + duration(string(int(vars.durationMinutes) * 60) + 's')"}}, limit: 100) {scheduledAt durationMinutes}
+    meetings: communicationMeetings(where: {_and: [{organizationId: {eq: $organizationId}, status: {eq: SCHEDULED}, startsAt: {lt_expr: "timestamp(vars.scheduledAt) + duration(string(int(vars.durationMinutes) * 60) + 's')"}, endsAt: {gt: $scheduledAt}}, {_or: [{organizerMembershipId: {eq_expr: "response.before.viewing.assignedMembershipId != null ? response.before.viewing.assignedMembershipId : vars.viewingId"}}, {communicationMeetingAttendees_on_meeting: {exist: {membershipId: {eq_expr: "response.before.viewing.assignedMembershipId != null ? response.before.viewing.assignedMembershipId : vars.viewingId"}}}}]}]}, limit: 1) {id}
+    videoCalls: videoCalls(where: {_and: [{organizationId: {eq: $organizationId}, scheduled: {eq: true}, status: {in: [SCHEDULED, LIVE]}, startsAt: {gt_expr: "timestamp(vars.scheduledAt) - duration('28800s')", lt_expr: "timestamp(vars.scheduledAt) + duration(string(int(vars.durationMinutes) * 60) + 's')"}}, {_or: [{hostMembershipId: {eq_expr: "response.before.viewing.assignedMembershipId != null ? response.before.viewing.assignedMembershipId : vars.viewingId"}}, {videoCallInvitees_on_call: {exist: {membershipId: {eq_expr: "response.before.viewing.assignedMembershipId != null ? response.before.viewing.assignedMembershipId : vars.viewingId"}, status: {ne: DECLINED}}}}]}]}, limit: 100) {startsAt durationMinutes}
+    blocks: calendarBlocks(where: {organizationId: {eq: $organizationId}, membershipId: {eq_expr: "response.before.viewing.assignedMembershipId != null ? response.before.viewing.assignedMembershipId : vars.viewingId"}, startsAt: {lt_expr: "timestamp(vars.scheduledAt) + duration(string(int(vars.durationMinutes) * 60) + 's')"}, endsAt: {gt: $scheduledAt}}, limit: 1) {id}
+  }
+  clashRules: query @redact @include(if: $refuseClash) {
+    both: organization(key: {id: $organizationId}) @check(expr: "!((response.clash.agentViewings.exists(v, timestamp(v.scheduledAt) + duration(string((v.durationMinutes != null ? int(v.durationMinutes) : 60) * 60) + 's') > timestamp(vars.scheduledAt)) || response.clash.videoCalls.exists(v, timestamp(v.startsAt) + duration(string(int(v.durationMinutes) * 60) + 's') > timestamp(vars.scheduledAt)) || response.clash.meetings.size() > 0 || response.clash.blocks.size() > 0) && response.clash.propertyViewings.exists(v, timestamp(v.scheduledAt) + duration(string((v.durationMinutes != null ? int(v.durationMinutes) : 60) * 60) + 's') > timestamp(vars.scheduledAt)))", message: "VIEWING_CLASH_BOTH") {id}
+    agent: organization(key: {id: $organizationId}) @check(expr: "!(response.clash.agentViewings.exists(v, timestamp(v.scheduledAt) + duration(string((v.durationMinutes != null ? int(v.durationMinutes) : 60) * 60) + 's') > timestamp(vars.scheduledAt)) || response.clash.videoCalls.exists(v, timestamp(v.startsAt) + duration(string(int(v.durationMinutes) * 60) + 's') > timestamp(vars.scheduledAt)) || response.clash.meetings.size() > 0 || response.clash.blocks.size() > 0)", message: "VIEWING_CLASH_AGENT") {id}
+    property: organization(key: {id: $organizationId}) @check(expr: "!response.clash.propertyViewings.exists(v, timestamp(v.scheduledAt) + duration(string((v.durationMinutes != null ? int(v.durationMinutes) : 60) * 60) + 's') > timestamp(vars.scheduledAt))", message: "VIEWING_CLASH_PROPERTY") {id}
+  }
+  lead: lead_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $leadId}, updatedAt: {eq_expr: "response.before.lead.updatedAt"}}}, data: {updatedByUid: $actorUid, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "LEAD_CHANGED_RELOAD")
+  viewing: leadPropertyViewing_update(first: {where: {organizationId: {eq: $organizationId}, leadId: {eq: $leadId}, id: {eq: $viewingId}, status: {eq: SCHEDULED}, updatedAt: {eq: $expectedUpdatedAt}}}, data: {
+    scheduledAt: $scheduledAt, durationMinutes: $durationMinutes,
+    customerConfirmation_expr: "timestamp(response.before.viewing.scheduledAt) == timestamp(vars.scheduledAt) ? response.before.viewing.customerConfirmation : 'PENDING'",
+    agentRemindedAt_expr: "timestamp(response.before.viewing.scheduledAt) == timestamp(vars.scheduledAt) ? dyn(response.before.viewing.agentRemindedAt) : dyn(null)",
+    updatedByUid: $actorUid, updatedAt_expr: "request.time"
+  }) @check(expr: "this != null", message: "VIEWING_CHANGED_RELOAD")
+  activity_insert(data: {organizationId: $organizationId, actorUid: $actorUid, kind: LEAD_PROPERTY_VIEWING_UPDATED, leadId: $leadId, targetId: $leadId, metadata_expr: "{'propertyId': response.before.viewing.propertyId, 'viewingId': vars.viewingId, 'previousScheduledAt': string(response.before.viewing.scheduledAt), 'scheduledAt': string(vars.scheduledAt), 'durationMinutes': vars.durationMinutes}"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: LEAD_PROPERTY_VIEWING_UPDATED, targetType: LEAD, targetId: $leadId, metadata_expr: "{'propertyId': response.before.viewing.propertyId, 'viewingId': vars.viewingId, 'previousScheduledAt': string(response.before.viewing.scheduledAt), 'scheduledAt': string(vars.scheduledAt), 'durationMinutes': vars.durationMinutes}"})
+}
+
+# The reminder worker: viewings of every company that start within the hour, whose agent was not told yet.
+query ViewingsToRemind($from: Timestamp!, $to: Timestamp!, $limit: Int!) @auth(level: NO_ACCESS) {
+  viewings: leadPropertyViewings(where: {status: {eq: SCHEDULED}, agentRemindedAt: {isNull: true}, scheduledAt: {gt: $from, le: $to}, assignedMembership: {status: {eq: ACTIVE}, userProfileUid: {isNull: false}}, lead: {archivedAt: {isNull: true}}}, orderBy: [{scheduledAt: ASC}, {id: ASC}], limit: $limit) {
+    organizationId id scheduledAt leadId assignedMembershipId assignedMembership {userProfileUid role} lead {fullName assignedMembershipId} property {propertyReference community project {projectName}}
+  }
+}
+
+# Marks the viewing and writes the notification together, so a reminder is sent once. If the viewing moved or was cancelled since
+# it was read, nothing is written.
+mutation RemindViewingAgent($organizationId: UUID!, $viewingId: UUID!, $scheduledAt: Timestamp!, $membershipId: UUID!, $actorUid: String!, $leadId: UUID, $title: String!, $body: String!) @auth(level: NO_ACCESS) @transaction {
+  claimed: leadPropertyViewing_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $viewingId}, status: {eq: SCHEDULED}, scheduledAt: {eq: $scheduledAt}, assignedMembershipId: {eq: $membershipId}, agentRemindedAt: {isNull: true}}}, data: {agentRemindedAt_expr: "request.time"}) @check(expr: "this != null", message: "VIEWING_CHANGED_RELOAD")
+  notice: inAppNotification_insert(data: {organizationId: $organizationId, audience: MEMBER, recipientMembershipId: $membershipId, leadId: $leadId, type: VIEWING, title: $title, body: $body, actorUid: $actorUid})
+}

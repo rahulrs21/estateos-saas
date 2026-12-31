@@ -292,3 +292,16 @@ Commission figures come from separate operations that refuse other roles in the 
 | The Copilot | The same as the signed-in person sees on the Deals page |
 
 See [Deals and commissions](DEALS_PLAN.md).
+
+## Phase 10A: calendar access
+
+| | Owner, administrator | Manager | Agent |
+| --- | --- | --- | --- |
+| Own calendar, working hours and busy time | Yes | Yes | Yes |
+| Colleagues' viewings, meetings and client video calls | Full details | Busy times only | Busy times only |
+| A team video call they are not in | Busy time only | Busy time only | Busy time only |
+| The title of a colleague's busy time | No | No | No |
+| Book and move viewings | All | No | Their own leads and properties |
+| Tasks and follow-ups on the calendar | Their own | Their own | Their own |
+
+Hidden details are removed on the server ([redact.ts](../src/modules/calendar/redact.ts)): the browser gets a start, an end and the word "Busy", never a record's ID. See [Calendar and viewing booking](CALENDAR_PLAN.md).
