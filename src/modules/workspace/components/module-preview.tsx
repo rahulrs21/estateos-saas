@@ -44,11 +44,6 @@ const capabilities: Record<string, Capability[]> = {
     { title: "Media and documents", description: "Property images and documents protected by organization access rules." },
     { title: "Portal feeds", description: "Future reviewed publishing workflows with external portal integrations." },
   ],
-  deals: [
-    { title: "Opportunity pipeline", description: "Track deal stages and relationships to clients and properties." },
-    { title: "Deal milestones", description: "Coordinate viewings, offers, approvals, and completion milestones." },
-    { title: "Audit history", description: "A reliable record of sensitive updates and ownership changes." },
-  ],
   tasks: [
     { title: "Follow-up planning", description: "Due dates and priorities linked to your team's CRM records." },
     { title: "Viewing coordination", description: "Assigned activities with clear responsibility and completion status." },
@@ -68,11 +63,6 @@ const capabilities: Record<string, Capability[]> = {
     { title: "Workflow rules", description: "Explicit triggers and conditions for repeatable agency processes." },
     { title: "Controlled execution", description: "Permission checks, retries, and safeguards for each automated action." },
     { title: "Run history", description: "Visible execution results and audit records for operational oversight." },
-  ],
-  finance: [
-    { title: "Deal finances", description: "Authorized access to financial records linked to completed deals." },
-    { title: "Commission rules", description: "Validated calculations and approval workflows for agent commissions." },
-    { title: "Financial reporting", description: "Reconciled records and controlled exports for your finance team." },
   ],
   reports: [
     { title: "Agency performance", description: "Real lead, pipeline, and team metrics with clear definitions." },

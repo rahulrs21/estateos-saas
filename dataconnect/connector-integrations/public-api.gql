@@ -82,6 +82,29 @@ query ApiViewings($organizationId: UUID!, $actorUid: String!, $viewingId: UUID, 
   """, params: [$organizationId, $actorUid, $viewingId, $status, $limit])
 }
 
+# Deals (9 D4.2). Never selected: commission, deposits, documents, notes and the other people on the deal. The client is
+# their name and lead ID: contact details come only with the lead, which needs its own permission.
+query ApiDeals($organizationId: UUID!, $actorUid: String!, $dealId: UUID, $status: String, $type: String, $beforeAt: Timestamp, $beforeId: UUID, $limit: Int!) @auth(level: NO_ACCESS) {
+  deals: _select(sql: """
+   SELECT d.id::text AS id, d.deal_type::text AS type, d.status::text AS status, d.stage::text AS stage, (d.price_minor / 100.0)::float8 AS price, d.currency,
+    to_char(d.expected_completion, 'YYYY-MM-DD') AS expected_completion, d.lost_reason, d.lead_id::text AS lead_id, l.full_name AS client_name,
+    d.property_id::text AS property_id, p.property_reference, d.property_text, u.display_name AS agent_name, m.email AS agent_email,
+    to_char(d.closed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS closed_at,
+    to_char(d.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at, to_char(d.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at
+   FROM deal d
+   JOIN lead l ON l.organization_id = d.organization_id AND l.id = d.lead_id
+   LEFT JOIN property p ON p.organization_id = d.organization_id AND p.id = d.property_id
+   LEFT JOIN membership m ON m.organization_id = d.organization_id AND m.id = d.responsible_membership_id
+   LEFT JOIN user_profile u ON u.uid = m.user_profile_uid
+   WHERE d.organization_id = $1
+    AND EXISTS (SELECT 1 FROM membership v WHERE v.organization_id = $1 AND v.user_profile_uid = $2 AND v.status = 'ACTIVE' AND v.role IN ('OWNER', 'ADMIN'))
+    AND ($3::uuid IS NULL OR d.id = $3::uuid)
+    AND ($4::text IS NULL OR d.status::text = $4::text) AND ($5::text IS NULL OR d.deal_type::text = $5::text)
+    AND ($6::timestamptz IS NULL OR (d.created_at, d.id) < ($6::timestamptz, $7::uuid))
+   ORDER BY d.created_at DESC, d.id DESC LIMIT $8
+  """, params: [$organizationId, $actorUid, $dealId, $status, $type, $beforeAt, $beforeId, $limit])
+}
+
 # ---------------------------------------------------------------- Creating a lead
 
 query ApiLeadSource($organizationId: UUID!) @auth(level: NO_ACCESS) {

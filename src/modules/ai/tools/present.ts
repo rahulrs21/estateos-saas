@@ -142,6 +142,7 @@ export const recordLinks = {
   project: (id: string) => `/projects/${id}`,
   developer: (id: string) => `/developers/${id}`,
   lead: (id: string) => `/leads/${id}`,
+  deal: (id: string) => `/deals/${id}`,
 };
 
 /** Display name for a team member; never the email address. */

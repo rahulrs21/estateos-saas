@@ -27,4 +27,10 @@ const viewing = {
   property: { id: listing.property.id, reference: "PR-1", community: "Dubai Marina" }, agent, createdAt: at,
 };
 
-module.exports = { contact, lead, listing, viewing };
+const deal = {
+  id: "00000000-0000-4000-8000-000000000006", reference: "D-00000000", type: "READY_SALE", status: "OPEN", stage: "OFFER", price: 2000000, currency: "AED", expectedCompletion: "2027-02-15", lostReason: null,
+  client: { leadId: lead.id, fullName: lead.fullName }, property: { id: listing.property.id, reference: "PR-1", description: null },
+  agent, url: "https://estateos.example.com/deals/00000000-0000-4000-8000-000000000006", closedAt: null, createdAt: at, updatedAt: at,
+};
+
+module.exports = { contact, deal, lead, listing, viewing };

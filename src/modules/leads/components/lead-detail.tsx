@@ -11,6 +11,7 @@ import { LeadEditorDialog } from "./lead-form";
 import { LeadAdEnquiryCard } from "./lead-ad-enquiry";
 import { LeadSourceCard } from "./lead-source";
 import { formatLeadDate, LeadAvatar, LeadStatusBadge, leadStatusLabels } from "./lead-ui";
+import { ScrollToSection } from "./scroll-to-section";
 import { enquiryFields, leadBudget, leadPriorityLabels } from "../presentation";
 import { cn } from "@/lib/utils";
 import { AiContentLink } from "@/modules/ai/content/components/ai-content-link";
@@ -40,7 +41,7 @@ function timelineTone(kind: string) {
   return { icon: <Activity className="size-3" aria-hidden="true" />, tone: "bg-background text-muted-foreground" };
 }
 
-export function LeadDetail({ data, propertySection, salesSection, callSection }: { data: LeadDetailData; propertySection?: ReactNode; salesSection?: ReactNode; callSection?: ReactNode }) {
+export function LeadDetail({ data, propertySection, salesSection, callSection, dealSection }: { data: LeadDetailData; dealSection?: ReactNode; propertySection?: ReactNode; salesSection?: ReactNode; callSection?: ReactNode }) {
   const { lead, organization, membership, activities, activityPage, hasMoreActivities, followUps, followUpPage, followUpTotal, hasMoreFollowUps } = data;
   const currency = lead.currency ?? "AED";
   const amount = (value?: number | null) => value == null ? null : `${new Intl.NumberFormat("en-AE", { maximumFractionDigits: 2 }).format(value)} ${currency}`;
@@ -56,6 +57,7 @@ export function LeadDetail({ data, propertySection, salesSection, callSection }:
     callSection && { href: "#calls", label: "Calls" },
     { href: "#lead-requirements", label: "Requirements" },
     propertySection && { href: "#properties", label: "Properties" },
+    dealSection && { href: "#deals", label: "Deals" },
     { href: "#timeline", label: "Activity" },
     { href: "#follow-up-history", label: `Follow-ups${followUpTotal ? ` · ${followUpTotal}` : ""}` },
   ].filter((section): section is { href: string; label: string } => Boolean(section));
@@ -103,6 +105,7 @@ export function LeadDetail({ data, propertySection, salesSection, callSection }:
     </Card>
     {lead.archivedAt && <div role="status" className="rounded-xl border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">Archived on {formatLeadDate(lead.archivedAt, true)}. This record and its history are available for reference.</div>}
 
+    <ScrollToSection />
     <nav aria-label="Lead sections" className="sticky top-14 z-20 -mx-1 md:top-0 overflow-x-auto [scrollbar-width:none] bg-background/85 px-1 py-1.5 backdrop-blur supports-[backdrop-filter]:bg-background/70">
       <ul className="flex w-max gap-0.5 rounded-lg border bg-card p-0.5">{sections.map(section => <li key={section.href}><a href={section.href} className="block rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">{section.label}</a></li>)}</ul>
     </nav>
@@ -140,6 +143,8 @@ export function LeadDetail({ data, propertySection, salesSection, callSection }:
         </dl></CardContent></Card>
 
         {propertySection && <div id="properties" className="scroll-mt-24">{propertySection}</div>}
+
+        {dealSection}
 
         <Card id="timeline" className="scroll-mt-24 gap-0 py-5 shadow-xs ring-border"><CardHeader className="border-b px-5 pb-5 sm:px-6"><div className="flex items-center gap-2"><Activity className="size-4 text-muted-foreground" aria-hidden="true" /><CardTitle role="heading" aria-level={2}>Notes and activity</CardTitle></div><CardDescription>Conversations and changes, most recent first. Times are in Dubai.</CardDescription></CardHeader><CardContent className="border-b px-5 py-5 sm:px-6"><LeadNoteForm lead={lead} /></CardContent>
           <CardContent className="px-5 pt-6 sm:px-6">{activities.length === 0 ? <EmptyState icon={MessageSquareText} title="No activity on this page" description="Notes and lead updates will appear here as your team works on this opportunity." className="py-8" /> : <ol aria-label="Lead activity timeline">{activities.map((entry, index) => {

@@ -2,6 +2,8 @@ import "server-only";
 
 import * as sql from "@dataconnect/admin-generated";
 import { executeWorkspaceOperation } from "@/lib/firebase/dataconnect";
+import { viewingMinutes } from "@/modules/calendar/model";
+import { warnOutsideHours } from "@/modules/calendar/server/time-check";
 import { requireActiveOrganizationRequest } from "@/modules/organizations/server/context";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
@@ -77,8 +79,9 @@ export async function saveLeadPropertyInterest(input: unknown, expectedOrganizat
 }
 export async function scheduleLeadPropertyViewing(input: unknown, expectedOrganizationId: string | null) {
   const data = validateInput(leadPropertyViewingSchema, input);
-  const {request, organizationId} = await propertyContext(expectedOrganizationId);
-  return executeWorkspaceOperation(() => sql.scheduleLeadPropertyViewing(request.dc, {...data, organizationId, notes: data.notes ?? null,
+  const context = await propertyContext(expectedOrganizationId), {request, organizationId} = context;
+  if (data.refuseClash) await warnOutsideHours(context, {leadId: data.leadId, propertyId: data.propertyId, membershipId: data.assignedMembershipId, startsAt: data.scheduledAt, minutes: viewingMinutes(data.durationMinutes)});
+  return executeWorkspaceOperation(() => sql.scheduleLeadPropertyViewing(request.dc, {...data, organizationId, notes: data.notes ?? null, durationMinutes: data.durationMinutes ?? null,
     customerConfirmation: sql.LeadPropertyViewingConfirmation[data.customerConfirmation]}, request.options), "ScheduleLeadPropertyViewing");
 }
 export async function updateLeadPropertyViewing(input: unknown, expectedOrganizationId: string | null) {

@@ -1,3 +1,5 @@
+import { CLASH_WORDS } from "../../calendar/model";
+
 /** Messages are safe to return; never expose raw SQL Connect/provider errors. */
 export class WorkspaceError extends Error {
   constructor(
@@ -10,6 +12,32 @@ export class WorkspaceError extends Error {
     super(message);
     this.name = "WorkspaceError";
   }
+}
+
+/** What the checks of the deal operations (dataconnect/connector-deals) mean in words. */
+function dealProblem(message: string) {
+  const problems: Record<string, [string, WorkspaceError["status"], string]> = {
+    DEAL_NOT_FOUND: ["NOT_FOUND", 404, "This deal was not found, or it belongs to a colleague."],
+    DEAL_ADMIN_REQUIRED: ["PERMISSION_DENIED", 403, "Only an owner or administrator can do this with a deal."],
+    DEAL_CHANGED_RELOAD: ["CONFLICT", 409, "Someone else changed this deal. Reload it and try again."],
+    DEAL_LEAD_CHANGED: ["CONFLICT", 409, "The lead changed in the meantime. Reload the deal and try again."],
+    DEAL_PROPERTY_TAKEN: ["CONFLICT", 409, "This property was just changed or reserved by someone else. Reload the deal to see its status."],
+    DEAL_LISTING_CHANGED: ["CONFLICT", 409, "A listing of this property was just changed. Reload the deal and try again."],
+    DEAL_PROPERTY_INVALID: ["VALIDATION_ERROR", 400, "This property cannot be used for the deal. Choose one that is Available or Reserved, or type it in."],
+    DEAL_PROPERTY_LOCKED: ["CONFLICT", 409, "The kind of deal and the property can change only at the Offer stage."],
+    DEAL_AGENT_INVALID: ["VALIDATION_ERROR", 400, "Choose an active member of your company."],
+    DEAL_PARTY_LIMIT: ["CONFLICT", 409, "A deal can have at most 12 people. Remove one first."],
+    DEAL_FEE_CHANGED: ["CONFLICT", 409, "Someone else changed this commission. Reload the page and try again."],
+    DEAL_FEE_LIMIT: ["CONFLICT", 409, "A deal can have at most 6 fees."],
+    DEAL_SHARE_PAID: ["CONFLICT", 409, "An agent's share of this fee is marked as paid. Change that share back to due first."],
+    DEAL_DOCUMENT_CHANGED: ["CONFLICT", 409, "This document was just changed. Reload the page and try again."],
+    DEAL_DOCUMENT_LIMIT: ["CONFLICT", 409, "A deal can hold at most 60 files. Delete one you no longer need first."],
+    DEAL_DOCUMENT_FORBIDDEN: ["PERMISSION_DENIED", 403, "You can remove or restore only your own files, while the deal is open. Ask an owner or administrator."],
+    DEAL_PARTY_NOT_FOUND: ["NOT_FOUND", 404, "This person is no longer on the deal."],
+  };
+  const token = /\bDEAL_[A-Z_]+\b/.exec(message)?.[0];
+  const known = token ? problems[token] : undefined;
+  return known ? new WorkspaceError(...known) : null;
 }
 
 export function mapWorkspaceDataError(error: unknown): WorkspaceError {
@@ -32,6 +60,17 @@ export function mapWorkspaceDataError(error: unknown): WorkspaceError {
     // Inside a transaction a duplicate arrives as a query error naming the constraint, not as already-exists.
     if (/unique constraint[^\n]*(?:property|listing)_?reference/i.test(message)) {
       return new WorkspaceError("CONFLICT", 409, "Another record in your company already uses this reference; it may be archived. Choose a different one.");
+    }
+    // The code is CLASH_CODE in src/modules/calendar/model.ts: screens then offer "Book anyway". The words never say what is booked.
+    if (message.includes("VIEWING_CLASH_BOTH")) return new WorkspaceError("VIEWING_CLASH", 409, CLASH_WORDS.BOTH);
+    if (message.includes("VIEWING_CLASH_AGENT")) return new WorkspaceError("VIEWING_CLASH", 409, CLASH_WORDS.AGENT);
+    if (message.includes("VIEWING_CLASH_PROPERTY")) return new WorkspaceError("VIEWING_CLASH", 409, CLASH_WORDS.PROPERTY);
+    if (message.includes("VIEWING_REQUEST_CHANGED")) return new WorkspaceError("CONFLICT", 409, "This request changed in the meantime. Reload to see where it stands.");
+    if (message.includes("VIEWING_TIME_TAKEN")) return new WorkspaceError("TIME_TAKEN", 409, "This time was just taken. Please choose another.");
+    if (message.includes("CALENDAR_BLOCK_NOT_FOUND")) return new WorkspaceError("NOT_FOUND", 404, "This busy time was already removed.");
+    if (/\bDEAL_[A-Z_]+\b/.test(message)) {
+      const deal = dealProblem(message);
+      if (deal) return deal;
     }
     if (message.includes("PROPERTY_UNAVAILABLE_OR_FORBIDDEN")) {
       return new WorkspaceError("PERMISSION_DENIED", 403, "This property is unavailable or outside your permitted inventory. Refresh the lead to see current availability.");

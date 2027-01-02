@@ -46,7 +46,7 @@ export function CreateKeyDialog({ preset, organizationId, onClose, onCreated }: 
         <div className="space-y-1.5"><Label htmlFor="key-name">Name</Label><Input id="key-name" value={name} onChange={event => setName(event.target.value)} maxLength={60} required minLength={2} placeholder="For example Zapier" autoComplete="off" /></div>
         <fieldset className="space-y-1.5"><legend className="text-sm font-medium">Permissions</legend>
           <div className="divide-y rounded-lg border">{API_SCOPES.map(scope => <label key={scope} className="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-muted/40">
-            <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={scopes.includes(scope)} onChange={event => setScopes(current => event.target.checked ? [...current, scope] : current.filter(item => item !== scope))} />
+            <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={scopes.includes(scope)} onChange={event => setScopes(current => event.target.checked ? [...current, scope] : current.filter(item => item !== scope))} />
             <span><span className="block text-sm font-medium">{API_SCOPE_LABELS[scope].label}</span><span className="block text-xs text-muted-foreground">{API_SCOPE_LABELS[scope].description}</span></span>
           </label>)}</div>
         </fieldset>

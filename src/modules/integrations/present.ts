@@ -1,3 +1,4 @@
+import { dealReference } from "../deals/model";
 import { eventRecordKind, type RecordKind, type WebhookEvent } from "./model";
 
 /*
@@ -47,14 +48,26 @@ export function viewingRecord(row: Row, appOrigin: string) {
     agent: agent(row), createdAt: text(row.created_at),
   };
 }
-const PRESENTERS: Record<RecordKind, (row: Row, appOrigin: string) => object> = { lead: leadRecord, contact: contactRecord, listing: listingRecord, viewing: viewingRecord };
+/** Never commission, deposits, documents, notes, the other people on the deal, or the client's phone and email (docs/DEALS_PLAN.md, D4.2). */
+export function dealRecord(row: Row, appOrigin: string) {
+  return {
+    id: String(row.id), reference: dealReference(String(row.id)), type: text(row.type), status: text(row.status), stage: text(row.stage),
+    price: number(row.price), currency: text(row.currency), expectedCompletion: text(row.expected_completion), lostReason: text(row.lost_reason),
+    client: { leadId: text(row.lead_id), fullName: text(row.client_name) },
+    property: { id: text(row.property_id), reference: text(row.property_reference), description: text(row.property_text) },
+    agent: agent(row), url: `${appOrigin}/deals/${String(row.id)}`, closedAt: text(row.closed_at), createdAt: text(row.created_at), updatedAt: text(row.updated_at),
+  };
+}
+const PRESENTERS: Record<RecordKind, (row: Row, appOrigin: string) => object> = { lead: leadRecord, contact: contactRecord, listing: listingRecord, viewing: viewingRecord, deal: dealRecord };
 export const presentRecord = (kind: RecordKind, row: Row, appOrigin: string) => PRESENTERS[kind](row, appOrigin);
 
-/** The status before and after a change, when the event recorded them. Nothing else in an event's facts is sent. */
+/** The status (and a deal's stage) before and after a change, when the event recorded them. Nothing else in an event's facts is sent. */
 function statusChange(payload: unknown) {
   if (typeof payload !== "object" || payload === null) return null;
   const facts = payload as Row;
-  return text(facts.previousStatus) && text(facts.status) ? { previousStatus: text(facts.previousStatus), status: text(facts.status) } : null;
+  if (!text(facts.previousStatus) || !text(facts.status)) return null;
+  const status = { previousStatus: text(facts.previousStatus), status: text(facts.status) };
+  return text(facts.previousStage) && text(facts.stage) ? { ...status, previousStage: text(facts.previousStage), stage: text(facts.stage) } : status;
 }
 export interface EventFacts { id: string; type: WebhookEvent; createdAt: string; payload?: unknown }
 /** One webhook message. `id` stays the same for every retry, so the receiver can ignore a repeat. */

@@ -1,6 +1,6 @@
 import {
   Gauge, Globe,
-  BarChart3, Bot, BriefcaseBusiness, Building2, CalendarCheck2, ContactRound,
+  BarChart3, Bot, BriefcaseBusiness, Building2, CalendarCheck2, CalendarDays, ContactRound,
   FolderKanban, Handshake, House, Inbox, LayoutDashboard, Megaphone, MessagesSquare,
   Settings2, ShieldCheck, UsersRound, Video, WalletCards, Wand2, Workflow, type LucideIcon,
 } from "lucide-react";
@@ -38,12 +38,13 @@ export const navigationGroups: NavigationGroup[] = [
       { title: "Projects", href: "/projects", icon: FolderKanban, description: "Bring project details, inventory, and sales materials together." },
       { title: "Properties", href: "/properties", icon: House, description: "Manage company property inventory and availability." },
       { title: "Listings", href: "/listings", icon: Megaphone, description: "Prepare separate property marketing listings for review." },
-      { title: "Deals", href: "/workspace/deals", icon: Handshake, description: "Follow opportunities from first conversation to a completed deal." },
+      { title: "Deals", href: "/deals", icon: Handshake, description: "Offers and sales in progress, from the first offer to the final registration." },
     ],
   },
   {
     label: "Operations",
     items: [
+      { title: "Calendar", href: "/calendar", icon: CalendarDays, description: "Viewings, meetings and video calls by day, week or month." },
       { title: "Tasks", href: "/workspace/tasks", icon: CalendarCheck2, description: "Your open follow-ups and work tasks, including those workflows create." },
       { title: "Websites", href: "/websites", icon: Globe, description: "Build landing pages from CRM records, with Claude, review and publishing." },
       { title: "Marketing", href: "/workspace/marketing", icon: Megaphone, description: "Plan campaigns and understand where your inquiries come from." },
@@ -65,7 +66,7 @@ export const navigationGroups: NavigationGroup[] = [
   {
     label: "Business",
     items: [
-      { title: "Finance", href: "/workspace/finance", icon: WalletCards, description: "Track deal finances, commission rules, and payment records." },
+      { title: "Finance", href: "/finance", icon: WalletCards, description: "Commission from your deals: expected, invoiced, received and paid to agents." },
       { title: "Reports", href: "/workspace/reports", icon: BarChart3, description: "Understand agency performance with authorized, reliable reporting." },
       { title: "Settings", href: "/settings/company", icon: Settings2, description: "Manage your company profile and active workspace.", placement: "footer" },
     ],

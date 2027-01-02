@@ -9,7 +9,8 @@ import { runCopilotTurn, type CopilotEvent, type ModelStream } from "../src/modu
 import { chatRequestSchema } from "../src/modules/ai/policy";
 import { COPILOT_SYSTEM_PROMPT, requestContextPrompt, VOICE_MODE_PROMPT } from "../src/modules/ai/prompt";
 import { mapAnthropicError } from "../src/modules/ai/provider-errors";
-import { MAX_RECORD_CARDS, mergeRecordCards, parseRecordCards, recordCardsFor, serializeRecordCards, type RecordCard } from "../src/modules/ai/tools/cards";
+import { phoneEvent } from "../src/modules/ai/protocol";
+import { MAX_RECORD_CARDS, mergeRecordCards, parseRecordCards, phoneRecordCards, recordCardsFor, serializeRecordCards, type RecordCard } from "../src/modules/ai/tools/cards";
 import { createToolExecutor, type ToolHandlers } from "../src/modules/ai/tools/registry";
 import { deepgramFluxUrl, elevenLabsStreamUrl, readVoiceConfig } from "../src/modules/ai/voice/config";
 import { buildKeyterms, cleanKeyterm, MAX_KEYTERM_CHARS, MAX_KEYTERMS, UAE_KEYTERMS } from "../src/modules/ai/voice/keyterms";
@@ -215,6 +216,17 @@ describe("Record cards", () => {
     assert.deepEqual(parseRecordCards(serializeRecordCards([older])), [older], "answers saved before still open");
   });
 
+  it("shows a deal by its stage while open and by its outcome once closed, and never sends the card to a phone", () => {
+    const deal = {id: ID(6), reference: "D-4F2A91C0", client: "Omar Haddad", property: "P-1 · Unit 5", kind: "Rental", status: "Open", stage: "Contract signed", price: {display: "AED 90,000"}, link: `/deals/${ID(6)}`};
+    const [open] = recordCardsFor("searchDeals", {results: [deal]}), [won] = recordCardsFor("getDealDetails", {...deal, status: "Won"});
+    assert.deepEqual([open.kind, open.title, open.fields.status, open.fields.location, open.price, open.link], ["deal", "D-4F2A91C0 · Omar Haddad", "Contract signed", "P-1 · Unit 5", "AED 90,000", `/deals/${ID(6)}`]);
+    assert.equal(won.fields.status, "Won");
+    assert.deepEqual(parseRecordCards(serializeRecordCards([open])), [open]);
+    const [home] = recordCardsFor("searchProperties", {results: [listing(1)]});
+    assert.deepEqual(phoneRecordCards([open, home]), [home]);
+    assert.deepEqual(phoneEvent({type: "cards", cards: [open]}), {type: "cards", cards: []});
+    assert.deepEqual(phoneEvent({type: "text", text: "x"}), {type: "text", text: "x"});
+  });
   it("drops records without an internal record link, and tools without records give none", () => {
     assert.deepEqual(recordCardsFor("searchProperties", {results: [{...listing(1), listingLink: "https://evil.example/listings/x"}]}), []);
     assert.deepEqual(recordCardsFor("searchProperties", {results: [{...listing(1), listingLink: "javascript:alert(1)"}]}), []);
@@ -247,7 +259,7 @@ describe("Record cards", () => {
     };
     const fail = async () => { throw new Error("must not run"); };
     const handlers: ToolHandlers = {searchProperties: async () => ({data: {results: [listing(1), listing(2)]}, resultCount: 2}),
-      getPropertyDetails: fail, searchProjects: fail, getProjectDetails: fail, searchLeads: fail, getLeadDetails: fail, getDashboardSummary: fail, getMatchingPropertiesForLead: fail, getLeadQualification: fail};
+      getPropertyDetails: fail, searchProjects: fail, getProjectDetails: fail, searchLeads: fail, getLeadDetails: fail, getDashboardSummary: fail, getMatchingPropertiesForLead: fail, getLeadQualification: fail, searchDeals: fail, getDealDetails: fail};
     const events: CopilotEvent[] = [];
     const result = await runCopilotTurn({config: config.config, history: [], userMessage: "Marina listings", contextPrompt: "test", createStream,
       executeTool: createToolExecutor(handlers, {timeoutMs: 1000}), emit: event => events.push(event), signal: new AbortController().signal, mapError: mapAnthropicError});

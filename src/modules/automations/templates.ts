@@ -9,7 +9,7 @@ import type { WorkflowDefinitionInput } from "./definition";
  */
 
 export interface WorkflowTemplate {
-  key: "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J";
+  key: "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K";
   title: string;
   summary: string;
   /** What to check before activating; shown with the template. */
@@ -136,6 +136,18 @@ export const WORKFLOW_TEMPLATES: readonly WorkflowTemplate[] = [
         {id: "notify-assignee", type: "notification.create", audience: "ASSIGNEE", title: "Customer waiting for a reply", message: "{{conversation.customerName}} is waiting for a reply in the inbox."},
         {id: "notify-managers", type: "notification.create", audience: "MANAGERS", title: "Unanswered inbox conversation", message: "{{conversation.customerName}} has had no reply for longer than the agreed time."},
         {id: "reply-task", type: "task.create", title: "Reply to {{conversation.customerName}} in the inbox", dueMinutes: 30, assignee: "ASSIGNEE"},
+      ],
+    },
+  },
+  {
+    key: "K", title: "Deal progress reminder", summary: "When a deal moves to a new stage, waits a week. If it is still open, its agent gets a reminder task.",
+    setup: ["Adjust the waiting period to how long your stages usually take.", "Activated by an owner or administrator it covers every deal; activated by a manager, only that manager's own deals."],
+    definition: {
+      schemaVersion: 1, name: "Deal progress reminder", description: "Remind the deal's agent when a deal is still open a week after it moved.", trigger: "deal.stage_changed",
+      steps: [
+        {id: "wait", type: "delay", minutes: 10_080},
+        {id: "chase", type: "task.create", title: "Check progress of deal {{deal.reference}} with {{lead.fullName}}", dueMinutes: 1440, assignee: "ASSIGNEE",
+          when: {mode: "AND", conditions: [{field: "deal.status", operator: "eq", value: "OPEN"}]}},
       ],
     },
   },

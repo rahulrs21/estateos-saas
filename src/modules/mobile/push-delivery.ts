@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { pushMessage, type NotificationType } from "./notifications";
+import { pushMessage, type AnyNotificationType } from "./notifications";
 
 /**
  * Push delivery (docs/MOBILE_APP.md#push), without Firebase or the database so the rules can be
@@ -15,7 +15,7 @@ export interface PendingNotification {
   organizationId: string;
   audience: "MEMBER" | "ADMIN";
   recipientMembershipId: string | null;
-  type: NotificationType;
+  type: AnyNotificationType;
   leadId: string | null;
 }
 

@@ -118,6 +118,12 @@ export interface AgentAvailability_Key {
   __typename?: 'AgentAvailability_Key';
 }
 
+export interface AgentCommissionDefault_Key {
+  organizationId: UUIDString;
+  membershipId: UUIDString;
+  __typename?: 'AgentCommissionDefault_Key';
+}
+
 export interface AgreedMailchimpAddressesData {
   contacts: ({
     id: UUIDString;
@@ -219,6 +225,21 @@ export interface ApiContactsVariables {
   contactId?: UUIDString | null;
   email?: string | null;
   phone?: string | null;
+  beforeAt?: TimestampString | null;
+  beforeId?: UUIDString | null;
+  limit: number;
+}
+
+export interface ApiDealsData {
+  deals?: unknown[] | null;
+}
+
+export interface ApiDealsVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  dealId?: UUIDString | null;
+  status?: string | null;
+  type?: string | null;
   beforeAt?: TimestampString | null;
   beforeId?: UUIDString | null;
   limit: number;
@@ -387,6 +408,12 @@ export interface Building_Key {
   __typename?: 'Building_Key';
 }
 
+export interface CalendarBlock_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'CalendarBlock_Key';
+}
+
 export interface CallAiSuggestion_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -548,6 +575,11 @@ export interface ClaimWebhookDeliveryVariables {
   leaseUntil: TimestampString;
 }
 
+export interface CommissionSettings_Key {
+  organizationId: UUIDString;
+  __typename?: 'CommissionSettings_Key';
+}
+
 export interface CommunicationMeetingAttendee_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -664,6 +696,48 @@ export interface CreateWebhookEndpointVariables {
   secretCiphertext: string;
   secretKeyId: string;
   host: string;
+}
+
+export interface DealChecklistMark_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealChecklistMark_Key';
+}
+
+export interface DealDocument_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealDocument_Key';
+}
+
+export interface DealEvent_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealEvent_Key';
+}
+
+export interface DealFee_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealFee_Key';
+}
+
+export interface DealParty_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealParty_Key';
+}
+
+export interface DealShare_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealShare_Key';
+}
+
+export interface Deal_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'Deal_Key';
 }
 
 export interface DeleteWebhookEndpointData {
@@ -1522,6 +1596,18 @@ export interface VideoCall_Key {
   __typename?: 'VideoCall_Key';
 }
 
+export interface ViewingReminderAgreement_Key {
+  organizationId: UUIDString;
+  contactId: UUIDString;
+  __typename?: 'ViewingReminderAgreement_Key';
+}
+
+export interface ViewingRequest_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'ViewingRequest_Key';
+}
+
 export interface VoiceAssistantConfig_Key {
   organizationId: UUIDString;
   __typename?: 'VoiceAssistantConfig_Key';
@@ -1652,6 +1738,12 @@ export interface WorkTask_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'WorkTask_Key';
+}
+
+export interface WorkingHours_Key {
+  organizationId: UUIDString;
+  membershipId: UUIDString;
+  __typename?: 'WorkingHours_Key';
 }
 
 /** Generated Node Admin SDK operation action function for the 'IntegrationsOverview' Query. Allow users to execute without passing in DataConnect. */
@@ -1803,6 +1895,11 @@ export function apiListings(vars: ApiListingsVariables, options?: OperationOptio
 export function apiViewings(dc: DataConnect, vars: ApiViewingsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ApiViewingsData>>;
 /** Generated Node Admin SDK operation action function for the 'ApiViewings' Query. Allow users to pass in custom DataConnect instances. */
 export function apiViewings(vars: ApiViewingsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ApiViewingsData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ApiDeals' Query. Allow users to execute without passing in DataConnect. */
+export function apiDeals(dc: DataConnect, vars: ApiDealsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ApiDealsData>>;
+/** Generated Node Admin SDK operation action function for the 'ApiDeals' Query. Allow users to pass in custom DataConnect instances. */
+export function apiDeals(vars: ApiDealsVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ApiDealsData>>;
 
 /** Generated Node Admin SDK operation action function for the 'ApiLeadSource' Query. Allow users to execute without passing in DataConnect. */
 export function apiLeadSource(dc: DataConnect, vars: ApiLeadSourceVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ApiLeadSourceData>>;

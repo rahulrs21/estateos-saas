@@ -25,10 +25,14 @@ cpSync(join(root, "dataconnect", "schema"), join(configDir, "dataconnect", "sche
 cpSync(join(root, "dataconnect", "connector"), join(configDir, "dataconnect", "connector"), { recursive: true });
 cpSync(join(root, "dataconnect", "connector-messaging"), join(configDir, "dataconnect", "connector-messaging"), { recursive: true });
 cpSync(join(root, "dataconnect", "connector-integrations"), join(configDir, "dataconnect", "connector-integrations"), { recursive: true });
+cpSync(join(root, "dataconnect", "connector-deals"), join(configDir, "dataconnect", "connector-deals"), { recursive: true });
+cpSync(join(root, "dataconnect", "connector-calendar"), join(configDir, "dataconnect", "connector-calendar"), { recursive: true });
 copyFileSync(join(root, "dataconnect", "dataconnect.yaml"), join(configDir, "dataconnect", "dataconnect.yaml"));
 writeFileSync(join(configDir, "dataconnect", "connector", "connector.yaml"), "connectorId: example\n");
 writeFileSync(join(configDir, "dataconnect", "connector-messaging", "connector.yaml"), "connectorId: messaging\n");
 writeFileSync(join(configDir, "dataconnect", "connector-integrations", "connector.yaml"), "connectorId: integrations\n");
+writeFileSync(join(configDir, "dataconnect", "connector-deals", "connector.yaml"), "connectorId: deals\n");
+writeFileSync(join(configDir, "dataconnect", "connector-calendar", "connector.yaml"), "connectorId: calendar\n");
 copyFileSync(join(root, "storage.rules"), join(configDir, "storage.rules"));
 const config = structuredClone(base);
 config.emulators.dataconnect.dataDir = relative(configDir, join(root, base.emulators.dataconnect.dataDir)).replaceAll("\\", "/");
@@ -47,7 +51,7 @@ if (compile.status !== 0) { process.exitCode = compile.status ?? 1; throw new Er
 
 const tests = ["tests/sql-connect.integration.test.mjs", "tests/storage-rules.integration.test.mjs"].map(file => `"${join(root, file)}"`).join(" ");
 // Optional: ESTATEOS_TEST_NAME_PATTERN="Phase 6E" runs only matching suites (for example while developing one module).
-const pattern = process.env.ESTATEOS_TEST_NAME_PATTERN && /^[w .:-]{1,80}$/.test(process.env.ESTATEOS_TEST_NAME_PATTERN) ? ` --test-name-pattern="${process.env.ESTATEOS_TEST_NAME_PATTERN}"` : "";
+const pattern = process.env.ESTATEOS_TEST_NAME_PATTERN && /^[\w .:-]{1,80}$/.test(process.env.ESTATEOS_TEST_NAME_PATTERN) ? ` --test-name-pattern="${process.env.ESTATEOS_TEST_NAME_PATTERN}"` : "";
 const result = spawnSync(process.execPath, [
   ...firebaseCliCommand(), "emulators:exec", "--project", "demo-estateos-test",
   "--config", join(configDir, "firebase.json"), "--only", "dataconnect,storage", `node --test${pattern} ${tests}`,

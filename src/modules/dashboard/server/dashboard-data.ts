@@ -6,6 +6,7 @@ import { requireActiveOrganizationRequest } from "@/modules/organizations/server
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { getLeadAnalytics } from "@/modules/lead-capture/server/reports";
 import { listMyTasks } from "@/modules/automations/server/tasks";
+import { loadDealSummary } from "@/modules/deals/server/insights";
 import {
   DASHBOARD_TIME_ZONE, activityLabel, dashboardSections, fillVolumeSeries, orderStages, periodChange, previousPeriod,
   shareSlices, taskAgenda, toSection, topAgents,
@@ -34,13 +35,15 @@ export async function loadDashboard(period: DashboardPeriod) {
   const previous = previousPeriod(period);
   const {dc, options} = context.request;
 
-  const [analytics, priorAnalytics, metrics, tasks, activity] = await Promise.allSettled([
+  const [analytics, priorAnalytics, metrics, tasks, activity, dealFigures] = await Promise.allSettled([
     getLeadAnalytics({from, to, bucket, timeZone: DASHBOARD_TIME_ZONE}),
     // The equally long period before, for "vs previous period" on new and won leads (same scope and rules).
     getLeadAnalytics({from: previous.from, to: previous.to, bucket, timeZone: DASHBOARD_TIME_ZONE}),
     executeWorkspaceOperation(() => getLeadMetrics(dc, {organizationId: context.organizationId}, options), "GetLeadMetrics"),
     listMyTasks(context),
     executeWorkspaceOperation(() => listRecentLeadActivity(dc, {organizationId: context.organizationId, limit: ACTIVITY_LIMIT}, options), "ListRecentLeadActivity"),
+    // Phase 9 D4.1: company-wide for OWNER and ADMIN, otherwise the deals the member is responsible for (enforced in SQL).
+    loadDealSummary(context, period, now),
   ]);
 
   const leads = toSection(analytics, safeMessage, "Lead analytics could not be loaded.");
@@ -51,6 +54,7 @@ export async function loadDashboard(period: DashboardPeriod) {
   const prior = priorAnalytics.status === "fulfilled" ? priorAnalytics.value.summary : null;
 
   return {
+    deals: toSection(dealFigures, safeMessage, "Deal figures could not be loaded."),
     from, to, bucket, sections, now: now.toISOString(),
     canManageInventory: context.membership.role === "OWNER" || context.membership.role === "ADMIN",
     leads: leads.status === "ok" ? {status: "ok" as const, data: {

@@ -1,0 +1,210 @@
+# Phase 9 deals (docs/DEALS_PLAN.md). A lead that makes an offer becomes a deal. Every row belongs to one company, and
+# references between rows reuse organizationId, so PostgreSQL refuses a link to another company's record.
+
+enum DealType { OFF_PLAN_SALE READY_SALE RENTAL }
+enum DealStatus { OPEN WON LOST }
+# Every stage of every type; src/modules/deals/model.ts says which belong to which type, and in what order.
+enum DealStage { OFFER RESERVED SPA_SIGNED OQOOD_REGISTERED FORM_F_SIGNED NOC_RECEIVED TRANSFERRED CONTRACT_SIGNED EJARI_REGISTERED }
+enum DealPartyRole { BUYER SELLER LANDLORD TENANT PARTNER_BROKER DEVELOPER OTHER }
+enum DealEventKind { CREATED TERMS_CHANGED STAGE_CHANGED WIN_REQUESTED WIN_DECLINED WON LOST REOPENED AGENT_CHANGED PARTY_ADDED PARTY_REMOVED NOTE DOCUMENT_ADDED DOCUMENT_REMOVED DOCUMENT_RESTORED DOCUMENT_DELETED CHECKLIST_CHANGED }
+
+type Deal @table(key: ["organization", "id"])
+  @index(fields: ["organizationId", "status", "dealType", "updatedAt"], order: [ASC, ASC, ASC, DESC])
+  @index(fields: ["organizationId", "responsibleMembershipId", "status"])
+  @index(fields: ["organizationId", "leadId"])
+  @index(fields: ["organizationId", "propertyId"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  dealType: DealType!
+  status: DealStatus! @default(value: OPEN)
+  stage: DealStage! @default(value: OFFER)
+  stageChangedAt: Timestamp! @default(expr: "request.time")
+  leadId: UUID!
+  lead: Lead! @ref(fields: ["organizationId", "leadId"], references: ["organizationId", "id"], constraintName: "deal_lead_fkey")
+  # From inventory, or typed in: exactly one of the two.
+  propertyId: UUID
+  property: Property @ref(fields: ["organizationId", "propertyId"], references: ["organizationId", "id"], constraintName: "deal_property_fkey")
+  propertyText: String @col(dataType: "varchar(200)")
+  # The price, or a year's rent, in fils.
+  priceMinor: Int64! @col(dataType: "numeric(18,0)")
+  depositMinor: Int64 @col(dataType: "numeric(18,0)")
+  currency: String! @col(dataType: "varchar(3)") @default(value: "AED")
+  expectedCompletion: Date
+  notes: String @col(dataType: "varchar(4000)")
+  responsibleMembershipId: UUID!
+  responsibleMembership: Membership! @ref(fields: ["organizationId", "responsibleMembershipId"], references: ["organizationId", "id"], constraintName: "deal_responsible_fkey")
+  # This deal reserved (or sold) the property and these listings, so it is the one that gives them back.
+  propertyHeld: Boolean! @default(value: false)
+  heldListingIds: [UUID!]
+  # Closing this deal is what made the lead Won or Lost; reopening it takes that back.
+  leadClosed: Boolean! @default(value: false)
+  # An agent asked an owner or administrator to mark the deal won.
+  winRequestedAt: Timestamp
+  winRequestedBy: UserProfile
+  closedAt: Timestamp
+  lostReason: String @col(dataType: "varchar(40)")
+  # Every change carries the revision the person saw, so two people cannot overwrite each other.
+  revision: Int! @default(value: 1)
+  createdBy: UserProfile!
+  updatedBy: UserProfile!
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# Other people and companies on the deal: seller, landlord, partner broker.
+type DealParty @table(key: ["organization", "id"])
+  @index(fields: ["organizationId", "dealId"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  dealId: UUID!
+  deal: Deal! @ref(fields: ["organizationId", "dealId"], references: ["organizationId", "id"], constraintName: "deal_party_deal_fkey")
+  role: DealPartyRole!
+  name: String! @col(dataType: "varchar(160)")
+  company: String @col(dataType: "varchar(160)")
+  phone: String @col(dataType: "varchar(32)")
+  email: String @col(dataType: "varchar(254)")
+  createdBy: UserProfile!
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# The deal's history. Rows are only ever added.
+type DealEvent @table(key: ["organization", "id"])
+  @index(fields: ["organizationId", "dealId", "createdAt"], order: [ASC, ASC, DESC]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  dealId: UUID!
+  deal: Deal! @ref(fields: ["organizationId", "dealId"], references: ["organizationId", "id"], constraintName: "deal_event_deal_fkey")
+  kind: DealEventKind!
+  actor: UserProfile!
+  note: String @col(dataType: "varchar(1000)")
+  metadata: Any
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# Commission (D2). The amounts are worked out by the server (src/modules/deals/commission.ts) and stored in fils;
+# percentages are basis points (1% = 100). Records only: EstateOS moves no money. Only owners and administrators read a
+# fee; an agent reads the amount and status of their own share and nothing else.
+enum DealFeePayer { BUYER SELLER LANDLORD TENANT DEVELOPER }
+enum DealFeeStatus { EXPECTED INVOICED RECEIVED }
+enum DealShareStatus { NOT_DUE DUE PAID }
+
+type DealFee @table(key: ["organization", "id"])
+  @index(fields: ["organizationId", "dealId"])
+  @index(fields: ["organizationId", "status", "createdAt"], order: [ASC, ASC, DESC]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  dealId: UUID!
+  deal: Deal! @ref(fields: ["organizationId", "dealId"], references: ["organizationId", "id"], constraintName: "deal_fee_deal_fkey")
+  payer: DealFeePayer!
+  # A percentage of baseMinor (the deal's price when the fee was worked out), or a fixed amount when empty.
+  rateBps: Int
+  baseMinor: Int64! @col(dataType: "numeric(18,0)")
+  amountMinor: Int64! @col(dataType: "numeric(18,0)")
+  # On top of the fee, and never shared.
+  vatBps: Int!
+  vatMinor: Int64! @col(dataType: "numeric(18,0)")
+  partnerName: String @col(dataType: "varchar(160)")
+  partnerBps: Int! @default(value: 0)
+  partnerMinor: Int64! @col(dataType: "numeric(18,0)")
+  # What the agents get together, and what the agency keeps.
+  agentsMinor: Int64! @col(dataType: "numeric(18,0)")
+  agencyMinor: Int64! @col(dataType: "numeric(18,0)")
+  status: DealFeeStatus! @default(value: EXPECTED)
+  invoiceReference: String @col(dataType: "varchar(80)")
+  invoicedOn: Date
+  receivedOn: Date
+  revision: Int! @default(value: 1)
+  createdBy: UserProfile!
+  updatedBy: UserProfile!
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# One agent's part of one fee.
+type DealShare @table(key: ["organization", "id"])
+  @unique(fields: ["organizationId", "feeId", "membershipId"])
+  @index(fields: ["organizationId", "dealId"])
+  @index(fields: ["organizationId", "membershipId", "status"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  dealId: UUID!
+  deal: Deal! @ref(fields: ["organizationId", "dealId"], references: ["organizationId", "id"], constraintName: "deal_share_deal_fkey")
+  feeId: UUID!
+  fee: DealFee! @ref(fields: ["organizationId", "feeId"], references: ["organizationId", "id"], constraintName: "deal_share_fee_fkey")
+  membershipId: UUID!
+  membership: Membership! @ref(fields: ["organizationId", "membershipId"], references: ["organizationId", "id"], constraintName: "deal_share_membership_fkey")
+  shareBps: Int!
+  amountMinor: Int64! @col(dataType: "numeric(18,0)")
+  status: DealShareStatus! @default(value: NOT_DUE)
+  paidOn: Date
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# Each agent's usual percentage, filled in on new fees. Kept off Membership, which agents can read.
+type AgentCommissionDefault @table(key: ["organization", "membershipId"]) {
+  organizationId: UUID!
+  organization: Organization!
+  membershipId: UUID!
+  membership: Membership! @ref(fields: ["organizationId", "membershipId"], references: ["organizationId", "id"], constraintName: "agent_commission_default_membership_fkey")
+  shareBps: Int!
+  updatedBy: UserProfile!
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# A company without a row adds the standard 5% VAT to new fees.
+type CommissionSettings @table(key: ["organization"]) {
+  organizationId: UUID!
+  organization: Organization!
+  vatRegistered: Boolean! @default(value: true)
+  updatedBy: UserProfile!
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# Documents (D3). The bytes are in the private storage bucket and only reach a browser through a server route. PENDING:
+# the file is still being stored. REMOVED: hidden, and can be restored. DELETING and DELETED: gone for good; the row stays
+# as the record of it, without the file's name.
+enum DealDocumentStatus { PENDING ACTIVE REMOVED DELETING DELETED }
+
+type DealDocument @table(key: ["organization", "id"])
+  @unique(fields: ["storagePath"])
+  @index(fields: ["organizationId", "dealId", "status"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  dealId: UUID!
+  deal: Deal! @ref(fields: ["organizationId", "dealId"], references: ["organizationId", "id"], constraintName: "deal_document_deal_fkey")
+  # The checklist item this file answers (src/modules/deals/document-items.ts); OTHER carries a typed name.
+  item: String! @col(dataType: "varchar(40)")
+  label: String @col(dataType: "varchar(120)")
+  # A passport or Emirates ID: every opening is written to the audit log.
+  identity: Boolean!
+  fileName: String! @col(dataType: "varchar(180)")
+  contentType: String! @col(dataType: "varchar(100)")
+  byteSize: Int!
+  storagePath: String! @col(dataType: "varchar(512)")
+  status: DealDocumentStatus! @default(value: PENDING)
+  uploadedBy: UserProfile!
+  deleteReason: String @col(dataType: "varchar(500)")
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# A checklist item someone marked "Not needed" on this deal, and why.
+type DealChecklistMark @table(key: ["organization", "id"])
+  @unique(fields: ["organizationId", "dealId", "item"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  dealId: UUID!
+  deal: Deal! @ref(fields: ["organizationId", "dealId"], references: ["organizationId", "id"], constraintName: "deal_checklist_mark_deal_fkey")
+  item: String! @col(dataType: "varchar(40)")
+  reason: String! @col(dataType: "varchar(300)")
+  markedBy: UserProfile!
+  createdAt: Timestamp! @default(expr: "request.time")
+}

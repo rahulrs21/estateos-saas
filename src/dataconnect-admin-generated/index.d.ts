@@ -69,6 +69,7 @@ export enum ActivityKind {
   LEAD_PRIMARY_INTEREST_CHANGED = "LEAD_PRIMARY_INTEREST_CHANGED",
   LEAD_PROPERTY_VIEWING_SCHEDULED = "LEAD_PROPERTY_VIEWING_SCHEDULED",
   LEAD_PROPERTY_VIEWING_UPDATED = "LEAD_PROPERTY_VIEWING_UPDATED",
+  LEAD_VIEWING_REQUEST_CHANGED = "LEAD_VIEWING_REQUEST_CHANGED",
   PORTAL_CONNECTION_UPDATED = "PORTAL_CONNECTION_UPDATED",
   PORTAL_FIELD_MAPPING_CHANGED = "PORTAL_FIELD_MAPPING_CHANGED",
   LISTING_PUBLICATION_VALIDATED = "LISTING_PUBLICATION_VALIDATED",
@@ -157,6 +158,16 @@ export enum ActivityKind {
   WEBHOOK_ENDPOINT_CHANGED = "WEBHOOK_ENDPOINT_CHANGED",
   CONTACT_MARKETING_CONSENT_CHANGED = "CONTACT_MARKETING_CONSENT_CHANGED",
   MAILCHIMP_CHANGED = "MAILCHIMP_CHANGED",
+  DEAL_CREATED = "DEAL_CREATED",
+  DEAL_UPDATED = "DEAL_UPDATED",
+  DEAL_STAGE_CHANGED = "DEAL_STAGE_CHANGED",
+  DEAL_WON = "DEAL_WON",
+  DEAL_LOST = "DEAL_LOST",
+  DEAL_REOPENED = "DEAL_REOPENED",
+  DEAL_FEE_CHANGED = "DEAL_FEE_CHANGED",
+  COMMISSION_SETTINGS_CHANGED = "COMMISSION_SETTINGS_CHANGED",
+  DEAL_DOCUMENT_CHANGED = "DEAL_DOCUMENT_CHANGED",
+  DEAL_DOCUMENT_OPENED = "DEAL_DOCUMENT_OPENED",
 }
 export enum AdPlatform {
   GOOGLE = "GOOGLE",
@@ -307,6 +318,7 @@ export enum AuditTargetType {
   API_KEY = "API_KEY",
   WEBHOOK_ENDPOINT = "WEBHOOK_ENDPOINT",
   MAILCHIMP_CONNECTION = "MAILCHIMP_CONNECTION",
+  DEAL = "DEAL",
 }
 export enum AutomationApprovalStatus {
   PENDING = "PENDING",
@@ -428,6 +440,27 @@ export enum ConstructionStatus {
   COMPLETED = "COMPLETED",
   ON_HOLD = "ON_HOLD",
 }
+export enum DealStage {
+  OFFER = "OFFER",
+  RESERVED = "RESERVED",
+  SPA_SIGNED = "SPA_SIGNED",
+  OQOOD_REGISTERED = "OQOOD_REGISTERED",
+  FORM_F_SIGNED = "FORM_F_SIGNED",
+  NOC_RECEIVED = "NOC_RECEIVED",
+  TRANSFERRED = "TRANSFERRED",
+  CONTRACT_SIGNED = "CONTRACT_SIGNED",
+  EJARI_REGISTERED = "EJARI_REGISTERED",
+}
+export enum DealStatus {
+  OPEN = "OPEN",
+  WON = "WON",
+  LOST = "LOST",
+}
+export enum DealType {
+  OFF_PLAN_SALE = "OFF_PLAN_SALE",
+  READY_SALE = "READY_SALE",
+  RENTAL = "RENTAL",
+}
 export enum DeveloperStatus {
   ACTIVE = "ACTIVE",
   INACTIVE = "INACTIVE",
@@ -471,6 +504,8 @@ export enum InAppNotificationType {
   INBOX_ASSIGNED = "INBOX_ASSIGNED",
   AI_CALL = "AI_CALL",
   VIDEO_CALL = "VIDEO_CALL",
+  DEAL = "DEAL",
+  VIEWING = "VIEWING",
 }
 export enum InboxChannel {
   WHATSAPP = "WHATSAPP",
@@ -1018,6 +1053,12 @@ export interface AgentAvailability_Key {
   __typename?: 'AgentAvailability_Key';
 }
 
+export interface AgentCommissionDefault_Key {
+  organizationId: UUIDString;
+  membershipId: UUIDString;
+  __typename?: 'AgentCommissionDefault_Key';
+}
+
 export interface AiBrandProfile_Key {
   organizationId: UUIDString;
   __typename?: 'AiBrandProfile_Key';
@@ -1422,6 +1463,7 @@ export interface AutomationCreateWorkTaskVariables {
   dueAt: TimestampString;
   assignedMembershipId?: UUIDString | null;
   listingId?: UUIDString | null;
+  dealId?: UUIDString | null;
   leadId?: UUIDString | null;
   eventId: UUIDString;
   originalEventId: UUIDString;
@@ -1594,6 +1636,16 @@ export interface AutomationFactsData {
     lastOutboundAt?: TimestampString | null;
     simulated: boolean;
   };
+  deal?: {
+    id: UUIDString;
+    leadId: UUIDString;
+    dealType: DealType;
+    status: DealStatus;
+    stage: DealStage;
+    priceMinor: Int64String;
+    responsibleMembershipId: UUIDString;
+    lostReason?: string | null;
+  };
 }
 
 export interface AutomationFactsVariables {
@@ -1617,6 +1669,8 @@ export interface AutomationFactsVariables {
   hasMeeting?: boolean;
   conversationId?: UUIDString | null;
   hasConversation?: boolean;
+  dealId?: UUIDString | null;
+  hasDeal?: boolean;
 }
 
 export interface AutomationMetricsData {
@@ -1653,6 +1707,7 @@ export interface AutomationNotifyVariables {
   audience: NotificationAudience;
   recipientMembershipId?: UUIDString | null;
   leadId?: UUIDString | null;
+  dealId?: UUIDString | null;
   title: string;
   body: string;
 }
@@ -1768,6 +1823,12 @@ export interface Building_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'Building_Key';
+}
+
+export interface CalendarBlock_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'CalendarBlock_Key';
 }
 
 export interface CallAiSuggestion_Key {
@@ -2000,6 +2061,11 @@ export interface CloseAutomationApprovalVariables {
   resultStatus: string;
   resultErrorCode?: string | null;
   actorUid: string;
+}
+
+export interface CommissionSettings_Key {
+  organizationId: UUIDString;
+  __typename?: 'CommissionSettings_Key';
 }
 
 export interface CommunicationMeetingAttendee_Key {
@@ -2794,6 +2860,48 @@ export interface CreateWebsiteSectionTemplateVariables {
   category: string;
   sectionType: string;
   sectionData: string;
+}
+
+export interface DealChecklistMark_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealChecklistMark_Key';
+}
+
+export interface DealDocument_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealDocument_Key';
+}
+
+export interface DealEvent_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealEvent_Key';
+}
+
+export interface DealFee_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealFee_Key';
+}
+
+export interface DealParty_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealParty_Key';
+}
+
+export interface DealShare_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealShare_Key';
+}
+
+export interface Deal_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'Deal_Key';
 }
 
 export interface DecideAutomationApprovalData {
@@ -4437,6 +4545,7 @@ export interface GetLeadPropertyContextData {
   viewings: ({
     id: UUIDString;
     propertyId: UUIDString;
+    durationMinutes?: number | null;
     scheduledAt: TimestampString;
     status: LeadPropertyViewingStatus;
     viewingNotes?: string | null;
@@ -6526,6 +6635,7 @@ export interface ListInAppNotificationsData {
     audience: NotificationAudience;
     recipientMembershipId?: UUIDString | null;
     type: InAppNotificationType;
+    dealId?: UUIDString | null;
     title: string;
     body: string;
     readAt?: TimestampString | null;
@@ -7638,6 +7748,7 @@ export interface ListMyTasksData {
       title: string;
       listingReference: string;
     };
+    dealId?: UUIDString | null;
     leadId?: UUIDString | null;
     sourceExecutionId?: UUIDString | null;
   })[];
@@ -9969,6 +10080,8 @@ export interface ScheduleLeadPropertyViewingVariables {
   notes?: string | null;
   assignedMembershipId: UUIDString;
   customerConfirmation?: LeadPropertyViewingConfirmation;
+  durationMinutes?: number | null;
+  refuseClash?: boolean;
 }
 
 export interface ScheduledAutomationJob_Key {
@@ -10961,6 +11074,18 @@ export interface VideoCall_Key {
   __typename?: 'VideoCall_Key';
 }
 
+export interface ViewingReminderAgreement_Key {
+  organizationId: UUIDString;
+  contactId: UUIDString;
+  __typename?: 'ViewingReminderAgreement_Key';
+}
+
+export interface ViewingRequest_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'ViewingRequest_Key';
+}
+
 export interface VoiceAssistantConfig_Key {
   organizationId: UUIDString;
   __typename?: 'VoiceAssistantConfig_Key';
@@ -11024,6 +11149,12 @@ export interface WorkTask_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'WorkTask_Key';
+}
+
+export interface WorkingHours_Key {
+  organizationId: UUIDString;
+  membershipId: UUIDString;
+  __typename?: 'WorkingHours_Key';
 }
 
 /** Generated Node Admin SDK operation action function for the 'ListAiContentDrafts' Query. Allow users to execute without passing in DataConnect. */

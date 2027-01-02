@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, Blocks, Building2, Check, ChevronsUpDown, Globe, Inbox, Megaphone, Phone, Share2, Store, UsersRound, WandSparkles, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Blocks, Building2, Check, ChevronsUpDown, Globe, Inbox, Megaphone, Percent, Phone, Share2, Store, UsersRound, WandSparkles, type LucideIcon } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { settingsGroupsFor, settingsItemAt, type SettingsItem } from "@/config/settings-navigation";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<SettingsItem["id"], LucideIcon> = {
-  company: Building2, team: UsersRound, "lead-distribution": Share2, "lead-forms": Globe, "meta-lead-ads": Megaphone,
+  company: Building2, team: UsersRound, commission: Percent, "lead-distribution": Share2, "lead-forms": Globe, "meta-lead-ads": Megaphone,
   integrations: Blocks, "property-portals": Store, inbox: Inbox, calling: Phone, "ai-content": WandSparkles,
 };
 

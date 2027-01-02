@@ -1,0 +1,208 @@
+# Phase 9 deals (docs/DEALS_PLAN.md). Server only (NO_ACCESS): the server resolves the member and company from the session
+# first, and each operation checks again here that the member is active and may open the deal, lead and property it
+# names. A deal is visible to its responsible member, to members with a share of its commission, and to owners and
+# administrators; only the responsible member and owners and administrators change it.
+
+query DealBoard($organizationId: UUID!, $actorUid: String!, $dealType: DealType!, $responsibleMembershipId: UUID, $search: String! = "%", $wonSince: Timestamp!) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+  open: deals(where: {_and: [{organizationId: {eq: $organizationId}, dealType: {eq: $dealType}, responsibleMembershipId: {eq: $responsibleMembershipId}, status: {eq: OPEN}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {dealShares_on_deal: {exist: {membership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}, {_or: [{lead: {fullName: {pattern: {like: $search, ignoreCase: true}}}}, {propertyText: {pattern: {like: $search, ignoreCase: true}}}, {property: {propertyReference: {pattern: {like: $search, ignoreCase: true}}}}]}]}, orderBy: [{updatedAt: DESC}, {id: DESC}], limit: 300) {id dealType status stage stageChangedAt leadId lead {id fullName} propertyId property {id propertyReference unitNumber community project {projectName}} propertyText priceMinor currency expectedCompletion responsibleMembershipId responsibleMembership {id email userProfile {displayName}} winRequestedAt closedAt updatedAt revision}
+  won: deals(where: {_and: [{organizationId: {eq: $organizationId}, dealType: {eq: $dealType}, responsibleMembershipId: {eq: $responsibleMembershipId}, status: {eq: WON}, closedAt: {ge: $wonSince}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {dealShares_on_deal: {exist: {membership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}, {_or: [{lead: {fullName: {pattern: {like: $search, ignoreCase: true}}}}, {propertyText: {pattern: {like: $search, ignoreCase: true}}}, {property: {propertyReference: {pattern: {like: $search, ignoreCase: true}}}}]}]}, orderBy: [{closedAt: DESC}, {id: DESC}], limit: 60) {id dealType status stage stageChangedAt leadId lead {id fullName} propertyId property {id propertyReference unitNumber community project {projectName}} propertyText priceMinor currency expectedCompletion responsibleMembershipId responsibleMembership {id email userProfile {displayName}} winRequestedAt closedAt updatedAt revision}
+}
+
+query ListDeals($organizationId: UUID!, $actorUid: String!, $status: DealStatus, $dealType: DealType, $stage: DealStage, $minimumPriceMinor: Int64, $maximumPriceMinor: Int64, $responsibleMembershipId: UUID, $search: String! = "%", $expectedFrom: Date, $expectedTo: Date, $askedSince: Timestamp, $limit: Int! = 25, $offset: Int! = 0) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+  deals(where: {_and: [{organizationId: {eq: $organizationId}, dealType: {eq: $dealType}, responsibleMembershipId: {eq: $responsibleMembershipId}, status: {eq: $status}, stage: {eq: $stage}, priceMinor: {ge: $minimumPriceMinor, le: $maximumPriceMinor}, expectedCompletion: {ge: $expectedFrom, le: $expectedTo}, winRequestedAt: {ge: $askedSince}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {dealShares_on_deal: {exist: {membership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}, {_or: [{lead: {fullName: {pattern: {like: $search, ignoreCase: true}}}}, {propertyText: {pattern: {like: $search, ignoreCase: true}}}, {property: {propertyReference: {pattern: {like: $search, ignoreCase: true}}}}]}]}, orderBy: [{updatedAt: DESC}, {id: DESC}], limit: $limit, offset: $offset) {id dealType status stage stageChangedAt leadId lead {id fullName} propertyId property {id propertyReference unitNumber community project {projectName}} propertyText priceMinor currency expectedCompletion responsibleMembershipId responsibleMembership {id email userProfile {displayName}} winRequestedAt closedAt updatedAt revision}
+  total: deals(where: {_and: [{organizationId: {eq: $organizationId}, dealType: {eq: $dealType}, responsibleMembershipId: {eq: $responsibleMembershipId}, status: {eq: $status}, stage: {eq: $stage}, priceMinor: {ge: $minimumPriceMinor, le: $maximumPriceMinor}, expectedCompletion: {ge: $expectedFrom, le: $expectedTo}, winRequestedAt: {ge: $askedSince}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {dealShares_on_deal: {exist: {membership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}, {_or: [{lead: {fullName: {pattern: {like: $search, ignoreCase: true}}}}, {propertyText: {pattern: {like: $search, ignoreCase: true}}}, {property: {propertyReference: {pattern: {like: $search, ignoreCase: true}}}}]}]}) {count: _count}
+}
+
+# The people a deal can be given to, and filtered by. The server sends the list to owners and administrators only.
+query DealAgents($organizationId: UUID!, $actorUid: String!) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+  members: memberships(where: {organizationId: {eq: $organizationId}, status: {eq: ACTIVE}, userProfileUid: {isNull: false}}, orderBy: [{email: ASC}], limit: 500) {id role email userProfile {displayName}}
+}
+
+# One deal with everything its page shows, and everything the server needs to work out what a move changes.
+query GetDeal($organizationId: UUID!, $actorUid: String!, $id: UUID!, $events: Int! = 100) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+  deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {dealShares_on_deal: {exist: {membership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) {
+    id dealType status stage stageChangedAt leadId lead {id fullName status archivedAt pipelineId pipelineStageId assignedMembershipId assignedMembership {userProfileUid} phone email deals_on_lead {id status}} propertyId property {id propertyReference unitNumber community project {projectName} inventoryStatus archivedAt propertyListings_on_property(limit: 100) {id listingReference listingPurpose listingStatus archivedAt}} propertyText priceMinor currency expectedCompletion responsibleMembershipId responsibleMembership {id email userProfile {displayName}} winRequestedAt closedAt updatedAt revision depositMinor notes propertyHeld heldListingIds leadClosed lostReason createdAt createdBy {displayName} winRequestedBy {displayName}
+    parties: dealParties_on_deal(orderBy: [{createdAt: ASC}, {id: ASC}]) {id role name company phone email}
+    events: dealEvents_on_deal(orderBy: [{createdAt: DESC}, {id: DESC}], limit: $events) {id kind note metadata createdAt actor {displayName}}
+  }
+  stages: pipelineStages(where: {organizationId: {eq: $organizationId}, status: {in: [NEGOTIATION, WON, LOST]}}, orderBy: [{position: ASC}], limit: 100) {id pipelineId status}
+}
+
+# What the "Create deal" form needs about a lead, and the lead's deals this member may open.
+query LeadDeals($organizationId: UUID!, $actorUid: String!, $leadId: UUID!) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+  lead: lead(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $leadId}}, {_or: [{assignedMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) {
+    id fullName status archivedAt pipelineId pipelineStageId assignedMembershipId transactionType propertyInterest budgetMax currency
+    property {id propertyReference inventoryStatus archivedAt marketType referencePriceMinor assignedMembership {userProfileUid}}
+  }
+  deals(where: {_and: [{organizationId: {eq: $organizationId}, leadId: {eq: $leadId}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {dealShares_on_deal: {exist: {membership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}, orderBy: [{createdAt: DESC}], limit: 50) {id dealType status stage stageChangedAt leadId lead {id fullName} propertyId property {id propertyReference unitNumber community project {projectName}} propertyText priceMinor currency expectedCompletion responsibleMembershipId responsibleMembership {id email userProfile {displayName}} winRequestedAt closedAt updatedAt revision}
+  stages: pipelineStages(where: {organizationId: {eq: $organizationId}, status: {eq: NEGOTIATION}}, orderBy: [{position: ASC}], limit: 50) {id pipelineId status}
+}
+
+query PropertyDeals($organizationId: UUID!, $actorUid: String!, $propertyId: UUID!) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+  deals(where: {_and: [{organizationId: {eq: $organizationId}, propertyId: {eq: $propertyId}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {dealShares_on_deal: {exist: {membership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}, orderBy: [{createdAt: DESC}], limit: 50) {id dealType status stage stageChangedAt leadId lead {id fullName} propertyId property {id propertyReference unitNumber community project {projectName}} propertyText priceMinor currency expectedCompletion responsibleMembershipId responsibleMembership {id email userProfile {displayName}} winRequestedAt closedAt updatedAt revision}
+}
+
+# Inventory this member may put on a deal: all of it for owners and administrators, their own for agents, none for managers.
+query DealPropertyChoices($organizationId: UUID!, $actorUid: String!, $search: String! = "%", $limit: Int! = 20) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+  properties(where: {_and: [{organizationId: {eq: $organizationId}, archivedAt: {isNull: true}, inventoryStatus: {in: [AVAILABLE, RESERVED]}}, {_or: [{assignedMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {eq: AGENT}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]},
+    {_or: [{propertyReference: {pattern: {like: $search, ignoreCase: true}}}, {unitNumber: {pattern: {like: $search, ignoreCase: true}}}, {community: {pattern: {like: $search, ignoreCase: true}}}, {project: {projectName: {pattern: {like: $search, ignoreCase: true}}}}]}]},
+    orderBy: [{propertyReference: ASC}], limit: $limit) {id propertyReference unitNumber community inventoryStatus marketType referencePriceMinor project {projectName}}
+}
+
+# The lead moves to Negotiation in the same transaction, when it is not there or further already.
+mutation CreateDeal($organizationId: UUID!, $id: UUID!, $actorUid: String!, $leadId: UUID!, $dealType: DealType!, $propertyId: UUID, $propertyText: String, $priceMinor: Int64!, $depositMinor: Int64, $expectedCompletion: Date, $notes: String, $responsibleMembershipId: UUID!, $metadata: Any!, $changeLead: Boolean! = false, $leadFrom: LeadStatus, $leadTo: LeadStatus, $leadPipelineId: UUID, $leadStageId: UUID, $leadPreviousStageId: UUID, $leadMetadata: Any, $notify: Boolean! = false, $notifyMembershipId: UUID, $noticeTitle: String! = "", $noticeBody: String! = "") @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+    lead: lead(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $leadId}, archivedAt: {isNull: true}, status: {ne: LOST}}, {_or: [{assignedMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "LEAD_NOT_FOUND_OR_FORBIDDEN") {id}
+    responsible: membership(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $responsibleMembershipId}, status: {eq: ACTIVE}, userProfileUid: {isNull: false}}, {_or: [{userProfileUid: {eq: $actorUid}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_AGENT_INVALID") {id}
+    property: property(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $propertyId}, archivedAt: {isNull: true}, inventoryStatus: {in: [AVAILABLE, RESERVED]}}, {_or: [{assignedMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {eq: AGENT}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "!has(vars.propertyId) || vars.propertyId == null || this != null", message: "DEAL_PROPERTY_INVALID") {id}
+  }
+  deal_insert(data: {organizationId: $organizationId, id: $id, dealType: $dealType, leadId: $leadId, propertyId: $propertyId, propertyText: $propertyText, priceMinor: $priceMinor, depositMinor: $depositMinor, expectedCompletion: $expectedCompletion, notes: $notes, responsibleMembershipId: $responsibleMembershipId, createdByUid: $actorUid, updatedByUid: $actorUid})
+  dealEvent_insert(data: {organizationId: $organizationId, dealId: $id, kind: CREATED, actorUid: $actorUid, metadata: $metadata})
+  activity_insert(data: {organizationId: $organizationId, actorUid: $actorUid, kind: DEAL_CREATED, leadId: $leadId, targetId: $id, metadata: $metadata})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_CREATED, targetType: DEAL, targetId: $id, metadata: $metadata})
+  # For workflows and connected systems (D4.2): the lead's ID and the stage, never the price, notes or commission.
+  dealCreatedEvent: automationEvent_insert(data: {organizationId: $organizationId, triggerType: "deal.created", targetType: "DEAL", targetId: $id, actorUid: $actorUid, origin: "CRM", payload_expr: "{'leadId': vars.leadId, 'stage': 'OFFER', 'status': 'OPEN'}"})
+  # The lead, only when the deal changes its status: the same change, history, audit and workflow event as moving the lead by hand.
+  leadStage: query @redact @include(if: $changeLead) {
+    stage: pipelineStage(first: {where: {organizationId: {eq: $organizationId}, pipelineId: {eq: $leadPipelineId}, id: {eq: $leadStageId}, status: {eq: $leadTo}, pipeline: {isActive: {eq: true}}}}) @check(expr: "this != null", message: "INVALID_STAGE_TRANSITION") {id}
+  }
+  leadChange: lead_update(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $leadId}, archivedAt: {isNull: true}, status: {eq: $leadFrom}}, {_or: [{assignedMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}, data: {status: $leadTo, pipelineId: $leadPipelineId, pipelineStageId: $leadStageId, updatedByUid: $actorUid, updatedAt_expr: "request.time"}) @include(if: $changeLead) @check(expr: "this != null", message: "DEAL_LEAD_CHANGED")
+  leadFirstResponse: lead_updateMany(where: {organizationId: {eq: $organizationId}, id: {eq: $leadId}, firstResponseAt: {isNull: true}}, data: {firstResponseAt_expr: "request.time", firstResponseKind: "STATUS_CHANGED"}) @include(if: $changeLead)
+  leadActivity: activity_insert(data: {organizationId: $organizationId, actorUid: $actorUid, kind: LEAD_STATUS_CHANGED, leadId: $leadId, targetId: $leadId, metadata: $leadMetadata, pipelineId: $leadPipelineId, previousStageId: $leadPreviousStageId, newStageId: $leadStageId}) @include(if: $changeLead)
+  leadAudit: auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: LEAD_STATUS_CHANGED, targetId: $leadId, targetType: LEAD, metadata: $leadMetadata}) @include(if: $changeLead)
+  leadEvent: automationEvent_insert(data: {organizationId: $organizationId, triggerType: "lead.status_changed", targetType: "LEAD", targetId: $leadId, actorUid: $actorUid, origin: "CRM", payload: $leadMetadata}) @include(if: $changeLead)
+  notice: inAppNotification_insert(data: {organizationId: $organizationId, audience: MEMBER, recipientMembershipId: $notifyMembershipId, type: DEAL, dealId: $id, title: $noticeTitle, body: $noticeBody, actorUid: $actorUid}) @include(if: $notify)
+}
+
+# The kind of deal and the property can change only at Offer, before anything is reserved.
+mutation UpdateDealTerms($organizationId: UUID!, $id: UUID!, $actorUid: String!, $revision: Int!, $dealType: DealType!, $propertyId: UUID, $propertyText: String, $priceMinor: Int64!, $depositMinor: Int64, $expectedCompletion: Date, $notes: String, $metadata: Any!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+    deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_NOT_FOUND") {dealType stage propertyId propertyText}
+  }
+  rules: query @redact {
+    property: property(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $propertyId}, archivedAt: {isNull: true}, inventoryStatus: {in: [AVAILABLE, RESERVED]}}, {_or: [{assignedMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {eq: AGENT}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "!has(vars.propertyId) || vars.propertyId == null || this != null || vars.propertyId == response.before.deal.propertyId", message: "DEAL_PROPERTY_INVALID") {id}
+    offer: deal(key: {organizationId: $organizationId, id: $id}) @check(expr: "this.stage == 'OFFER' || (this.dealType == vars.dealType && this.propertyId == (has(vars.propertyId) ? vars.propertyId : null) && this.propertyText == (has(vars.propertyText) ? vars.propertyText : null))", message: "DEAL_PROPERTY_LOCKED") {stage dealType propertyId propertyText}
+  }
+  changed: deal_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: OPEN}, revision: {eq: $revision}}}, data: {dealType: $dealType, propertyId: $propertyId, propertyText: $propertyText, priceMinor: $priceMinor, depositMinor: $depositMinor, expectedCompletion: $expectedCompletion, notes: $notes, revision_update: {inc: 1}, updatedByUid: $actorUid, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "DEAL_CHANGED_RELOAD")
+  dealEvent_insert(data: {organizationId: $organizationId, dealId: $id, kind: TERMS_CHANGED, actorUid: $actorUid, metadata: $metadata})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_UPDATED, targetType: DEAL, targetId: $id, metadata: $metadata})
+}
+
+# Every move of a deal: to another stage, won, fallen through or reopened. The server works out the whole change
+# (planMove in src/modules/deals/model.ts) from the revision it read; each "from" is checked again as it is written, so
+# the deal, lead, property and listings change together or not at all. Two deals cannot reserve one unit: the second
+# finds it is no longer Available.
+mutation MoveDeal($organizationId: UUID!, $id: UUID!, $actorUid: String!, $revision: Int!, $status: DealStatus!, $stage: DealStage!, $propertyHeld: Boolean!, $heldListingIds: [UUID!]!, $leadClosed: Boolean!, $closedAt: Timestamp, $lostReason: String,
+  $kind: DealEventKind!, $action: ActivityKind!, $note: String, $metadata: Any!, $leadId: UUID!, $changeLead: Boolean! = false, $leadFrom: LeadStatus, $leadTo: LeadStatus, $leadPipelineId: UUID, $leadStageId: UUID, $leadPreviousStageId: UUID, $leadMetadata: Any,
+  $changeProperty: Boolean! = false, $propertyId: UUID, $propertyFrom: InventoryStatus, $propertyTo: InventoryStatus, $propertyMetadata: Any,
+  $changeListings: Boolean! = false, $listingIds: [UUID!]! = [], $listingFrom: ListingStatus, $listingTo: ListingStatus, $listing1: Boolean! = false, $listing2: Boolean! = false, $listing3: Boolean! = false, $listing4: Boolean! = false, $listingMetadata: Any, $listingPayload: Any,
+  $notify: Boolean! = false, $notifyMembershipId: UUID, $noticeTitle: String! = "", $noticeBody: String! = "") @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+    deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_NOT_FOUND") {status stage leadId propertyId}
+  }
+  # Winning and reopening are for owners and administrators.
+  rules: query @redact {
+    allowed: deal(key: {organizationId: $organizationId, id: $id}) @check(expr: "response.before.actor.role in ['OWNER', 'ADMIN'] || (this.status == 'OPEN' && vars.status != 'WON')", message: "DEAL_ADMIN_REQUIRED") {status}
+  }
+  changed: deal_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $revision}, leadId: {eq: $leadId}}}, data: {status: $status, stage: $stage, stageChangedAt_expr: "request.time", propertyHeld: $propertyHeld, heldListingIds: $heldListingIds, leadClosed: $leadClosed, closedAt: $closedAt, lostReason: $lostReason, winRequestedAt: null, winRequestedByUid: null, revision_update: {inc: 1}, updatedByUid: $actorUid, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "DEAL_CHANGED_RELOAD")
+  propertyChange: property_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $propertyId}, archivedAt: {isNull: true}, inventoryStatus: {eq: $propertyFrom}, deals_on_property: {exist: {id: {eq: $id}}}}}, data: {inventoryStatus: $propertyTo, updatedByUid: $actorUid, updatedAt_expr: "request.time"}) @include(if: $changeProperty) @check(expr: "this != null", message: "DEAL_PROPERTY_TAKEN")
+  propertyActivity: activity_insert(data: {organizationId: $organizationId, actorUid: $actorUid, kind: PROPERTY_UPDATED, targetId: $propertyId, metadata: $propertyMetadata}) @include(if: $changeProperty)
+  propertyAudit: auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: PROPERTY_UPDATED, targetType: PROPERTY, targetId_expr: "vars.propertyId != null ? vars.propertyId : vars.id", metadata: $propertyMetadata}) @include(if: $changeProperty)
+  listingChange: propertyListing_updateMany(where: {organizationId: {eq: $organizationId}, id: {in: $listingIds}, propertyId: {eq: $propertyId}, archivedAt: {isNull: true}, listingStatus: {eq: $listingFrom}}, data: {listingStatus: $listingTo, updatedByUid: $actorUid, updatedAt_expr: "request.time"}) @include(if: $changeListings) @check(expr: "this == vars.listingIds.size()", message: "DEAL_LISTING_CHANGED")
+  # History and workflow events, one per listing (MAX_HELD_LISTINGS in the model). The SDK cannot pass a list of rows, so each has its own line.
+  listingAudit1: auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: PROPERTY_LISTING_UPDATED, targetType: PROPERTY_LISTING, targetId_expr: "vars.listingIds.size() > 0 ? vars.listingIds[0] : vars.id", metadata: $listingMetadata}) @include(if: $listing1)
+  listingEvent1: automationEvent_insert(data: {organizationId: $organizationId, triggerType: "listing.status_changed", targetType: "LISTING", targetId_expr: "vars.listingIds.size() > 0 ? vars.listingIds[0] : vars.id", actorUid: $actorUid, origin: "CRM", payload: $listingPayload}) @include(if: $listing1)
+  listingAudit2: auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: PROPERTY_LISTING_UPDATED, targetType: PROPERTY_LISTING, targetId_expr: "vars.listingIds.size() > 1 ? vars.listingIds[1] : vars.id", metadata: $listingMetadata}) @include(if: $listing2)
+  listingEvent2: automationEvent_insert(data: {organizationId: $organizationId, triggerType: "listing.status_changed", targetType: "LISTING", targetId_expr: "vars.listingIds.size() > 1 ? vars.listingIds[1] : vars.id", actorUid: $actorUid, origin: "CRM", payload: $listingPayload}) @include(if: $listing2)
+  listingAudit3: auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: PROPERTY_LISTING_UPDATED, targetType: PROPERTY_LISTING, targetId_expr: "vars.listingIds.size() > 2 ? vars.listingIds[2] : vars.id", metadata: $listingMetadata}) @include(if: $listing3)
+  listingEvent3: automationEvent_insert(data: {organizationId: $organizationId, triggerType: "listing.status_changed", targetType: "LISTING", targetId_expr: "vars.listingIds.size() > 2 ? vars.listingIds[2] : vars.id", actorUid: $actorUid, origin: "CRM", payload: $listingPayload}) @include(if: $listing3)
+  listingAudit4: auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: PROPERTY_LISTING_UPDATED, targetType: PROPERTY_LISTING, targetId_expr: "vars.listingIds.size() > 3 ? vars.listingIds[3] : vars.id", metadata: $listingMetadata}) @include(if: $listing4)
+  listingEvent4: automationEvent_insert(data: {organizationId: $organizationId, triggerType: "listing.status_changed", targetType: "LISTING", targetId_expr: "vars.listingIds.size() > 3 ? vars.listingIds[3] : vars.id", actorUid: $actorUid, origin: "CRM", payload: $listingPayload}) @include(if: $listing4)
+  # The lead, only when the deal changes its status: the same change, history, audit and workflow event as moving the lead by hand.
+  leadStage: query @redact @include(if: $changeLead) {
+    stage: pipelineStage(first: {where: {organizationId: {eq: $organizationId}, pipelineId: {eq: $leadPipelineId}, id: {eq: $leadStageId}, status: {eq: $leadTo}, pipeline: {isActive: {eq: true}}}}) @check(expr: "this != null", message: "INVALID_STAGE_TRANSITION") {id}
+  }
+  leadChange: lead_update(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $leadId}, archivedAt: {isNull: true}, status: {eq: $leadFrom}}, {_or: [{assignedMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}, data: {status: $leadTo, pipelineId: $leadPipelineId, pipelineStageId: $leadStageId, updatedByUid: $actorUid, updatedAt_expr: "request.time"}) @include(if: $changeLead) @check(expr: "this != null", message: "DEAL_LEAD_CHANGED")
+  leadFirstResponse: lead_updateMany(where: {organizationId: {eq: $organizationId}, id: {eq: $leadId}, firstResponseAt: {isNull: true}}, data: {firstResponseAt_expr: "request.time", firstResponseKind: "STATUS_CHANGED"}) @include(if: $changeLead)
+  leadActivity: activity_insert(data: {organizationId: $organizationId, actorUid: $actorUid, kind: LEAD_STATUS_CHANGED, leadId: $leadId, targetId: $leadId, metadata: $leadMetadata, pipelineId: $leadPipelineId, previousStageId: $leadPreviousStageId, newStageId: $leadStageId}) @include(if: $changeLead)
+  leadAudit: auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: LEAD_STATUS_CHANGED, targetId: $leadId, targetType: LEAD, metadata: $leadMetadata}) @include(if: $changeLead)
+  leadEvent: automationEvent_insert(data: {organizationId: $organizationId, triggerType: "lead.status_changed", targetType: "LEAD", targetId: $leadId, actorUid: $actorUid, origin: "CRM", payload: $leadMetadata}) @include(if: $changeLead)
+  dealEvent_insert(data: {organizationId: $organizationId, dealId: $id, kind: $kind, actorUid: $actorUid, metadata: $metadata, note: $note})
+  activity_insert(data: {organizationId: $organizationId, actorUid: $actorUid, kind: $action, leadId: $leadId, targetId: $id, metadata: $metadata})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: $action, targetType: DEAL, targetId: $id, metadata: $metadata})
+  # One event per change, for workflows and connected systems (D4.2): winning does not also count as a stage change. The
+  # stage it came from is read in this transaction, not taken from the caller.
+  dealMovedEvent: automationEvent_insert(data: {organizationId: $organizationId, triggerType_expr: "vars.kind == 'WON' ? 'deal.won' : vars.kind == 'LOST' ? 'deal.lost' : vars.kind == 'REOPENED' ? 'deal.reopened' : 'deal.stage_changed'", targetType: "DEAL", targetId: $id, actorUid: $actorUid, origin: "CRM", payload_expr: "{'leadId': vars.leadId, 'previousStage': response.before.deal.stage, 'stage': vars.stage, 'previousStatus': response.before.deal.status, 'status': vars.status}"})
+  notice: inAppNotification_insert(data: {organizationId: $organizationId, audience: MEMBER, recipientMembershipId: $notifyMembershipId, type: DEAL, dealId: $id, title: $noticeTitle, body: $noticeBody, actorUid: $actorUid}) @include(if: $notify)
+}
+
+# An agent asks an owner or administrator to mark the deal won. Any move clears the request.
+mutation RequestDealWin($organizationId: UUID!, $id: UUID!, $actorUid: String!, $revision: Int!, $noticeTitle: String!, $noticeBody: String!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+    deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_NOT_FOUND") {status}
+  }
+  changed: deal_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: OPEN}, stage: {ne: OFFER}, winRequestedAt: {isNull: true}, revision: {eq: $revision}}}, data: {winRequestedAt_expr: "request.time", winRequestedByUid: $actorUid, revision_update: {inc: 1}, updatedByUid: $actorUid, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "DEAL_CHANGED_RELOAD")
+  dealEvent_insert(data: {organizationId: $organizationId, dealId: $id, kind: WIN_REQUESTED, actorUid: $actorUid})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_UPDATED, targetType: DEAL, targetId: $id, metadata_expr: "{'change': 'WIN_REQUESTED'}"})
+  inAppNotification_insert(data: {organizationId: $organizationId, audience: ADMIN, type: DEAL, dealId: $id, title: $noticeTitle, body: $noticeBody, actorUid: $actorUid})
+}
+mutation DeclineDealWin($organizationId: UUID!, $id: UUID!, $actorUid: String!, $revision: Int!, $note: String, $notify: Boolean! = false, $notifyMembershipId: UUID, $noticeTitle: String! = "", $noticeBody: String! = "") @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+  }
+  changed: deal_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, status: {eq: OPEN}, winRequestedAt: {isNull: false}, revision: {eq: $revision}}}, data: {winRequestedAt: null, winRequestedByUid: null, revision_update: {inc: 1}, updatedByUid: $actorUid, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "DEAL_CHANGED_RELOAD")
+  dealEvent_insert(data: {organizationId: $organizationId, dealId: $id, kind: WIN_DECLINED, actorUid: $actorUid, note: $note})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_UPDATED, targetType: DEAL, targetId: $id, metadata_expr: "{'change': 'WIN_DECLINED'}"})
+  notice: inAppNotification_insert(data: {organizationId: $organizationId, audience: MEMBER, recipientMembershipId: $notifyMembershipId, type: DEAL, dealId: $id, title: $noticeTitle, body: $noticeBody, actorUid: $actorUid}) @include(if: $notify)
+}
+
+mutation ChangeDealAgent($organizationId: UUID!, $id: UUID!, $actorUid: String!, $revision: Int!, $responsibleMembershipId: UUID!, $metadata: Any!, $notify: Boolean! = false, $notifyMembershipId: UUID, $noticeTitle: String! = "", $noticeBody: String! = "") @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+    responsible: membership(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $responsibleMembershipId}, status: {eq: ACTIVE}, userProfileUid: {isNull: false}}, {_or: [{userProfileUid: {eq: $actorUid}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_AGENT_INVALID") {id}
+  }
+  changed: deal_update(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $id}, revision: {eq: $revision}}}, data: {responsibleMembershipId: $responsibleMembershipId, revision_update: {inc: 1}, updatedByUid: $actorUid, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "DEAL_CHANGED_RELOAD")
+  dealEvent_insert(data: {organizationId: $organizationId, dealId: $id, kind: AGENT_CHANGED, actorUid: $actorUid, metadata: $metadata})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_UPDATED, targetType: DEAL, targetId: $id, metadata: $metadata})
+  notice: inAppNotification_insert(data: {organizationId: $organizationId, audience: MEMBER, recipientMembershipId: $notifyMembershipId, type: DEAL, dealId: $id, title: $noticeTitle, body: $noticeBody, actorUid: $actorUid}) @include(if: $notify)
+}
+
+mutation AddDealParty($organizationId: UUID!, $id: UUID!, $actorUid: String!, $partyId: UUID!, $role: DealPartyRole!, $name: String!, $company: String, $phone: String, $email: String, $metadata: Any!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+    deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_NOT_FOUND") {status}
+    parties: dealParties(where: {organizationId: {eq: $organizationId}, dealId: {eq: $id}}, limit: 12) @check(expr: "this.size() < 12", message: "DEAL_PARTY_LIMIT") {id}
+  }
+  dealParty_insert(data: {organizationId: $organizationId, id: $partyId, dealId: $id, role: $role, name: $name, company: $company, phone: $phone, email: $email, createdByUid: $actorUid})
+  dealEvent_insert(data: {organizationId: $organizationId, dealId: $id, kind: PARTY_ADDED, actorUid: $actorUid, metadata: $metadata})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_UPDATED, targetType: DEAL, targetId: $id, metadata_expr: "{'change': 'PARTY_ADDED', 'role': vars.role}"})
+}
+mutation RemoveDealParty($organizationId: UUID!, $id: UUID!, $actorUid: String!, $partyId: UUID!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+    deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_NOT_FOUND") {status}
+    party: dealParty(first: {where: {organizationId: {eq: $organizationId}, dealId: {eq: $id}, id: {eq: $partyId}}}) @check(expr: "this != null", message: "DEAL_PARTY_NOT_FOUND") {role name}
+  }
+  dealParty_delete(key: {organizationId: $organizationId, id: $partyId})
+  dealEvent_insert(data: {organizationId: $organizationId, dealId: $id, kind: PARTY_REMOVED, actorUid: $actorUid, metadata_expr: "{'role': response.before.party.role, 'name': response.before.party.name}"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_UPDATED, targetType: DEAL, targetId: $id, metadata_expr: "{'change': 'PARTY_REMOVED', 'role': response.before.party.role}"})
+}
+
+mutation AddDealNote($organizationId: UUID!, $id: UUID!, $actorUid: String!, $note: String!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+    deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $id}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_NOT_FOUND") {status}
+  }
+  dealEvent_insert(data: {organizationId: $organizationId, dealId: $id, kind: NOTE, actorUid: $actorUid, note: $note})
+}

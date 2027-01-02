@@ -6,6 +6,21 @@
 # Phase 8 tables, in their own step: PostgreSQL accepts at most 50 tables in one reset mutation (100 arguments).
 # Runs before ResetEstateOSWebsites.
 mutation ResetEstateOSIntegrations @transaction {
+  viewingReminderAgreement_deleteMany(all: true)
+  viewingRequest_deleteMany(all: true)
+  calendarBlock_deleteMany(all: true)
+  workingHours_deleteMany(all: true)
+  dealDocument_deleteMany(all: true)
+  dealChecklistMark_deleteMany(all: true)
+  dealShare_deleteMany(all: true)
+  dealFee_deleteMany(all: true)
+  agentCommissionDefault_deleteMany(all: true)
+  commissionSettings_deleteMany(all: true)
+  dealEvent_deleteMany(all: true)
+  dealParty_deleteMany(all: true)
+  # Tasks may belong to a deal (9 D4.2), so they go first.
+  workTask_deleteMany(all: true)
+  deal_deleteMany(all: true)
   mailchimpMember_deleteMany(all: true)
   mailchimpConnection_deleteMany(all: true)
   apiIdempotencyKey_deleteMany(all: true)

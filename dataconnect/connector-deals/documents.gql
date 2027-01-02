@@ -1,0 +1,120 @@
+# Documents (docs/DEALS_PLAN.md#d3-plan-documents). Server only, like deals.gql. Files are for the responsible agent and for
+# owners and administrators. A colleague who only has a share in the deal has DealChecklist, which returns no file at all.
+
+query DealChecklist($organizationId: UUID!, $actorUid: String!, $dealId: UUID!) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+  deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $dealId}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {dealShares_on_deal: {exist: {membership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_NOT_FOUND") {status}
+  received: dealDocuments(where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, status: {eq: ACTIVE}}, limit: 60) {item}
+  marks: dealChecklistMarks(where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}}, orderBy: [{createdAt: ASC}, {id: ASC}], limit: 60) {item reason createdAt markedBy {displayName}}
+}
+query DealDocuments($organizationId: UUID!, $actorUid: String!, $dealId: UUID!) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+  deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $dealId}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_NOT_FOUND") {status}
+  documents: dealDocuments(where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, status: {ne: DELETED}}, orderBy: [{createdAt: ASC}, {id: ASC}], limit: 60) {id item label identity fileName contentType byteSize status createdAt uploadedByUid uploadedBy {displayName}}
+}
+query GetDealDocument($organizationId: UUID!, $actorUid: String!, $dealId: UUID!, $id: UUID!) @auth(level: NO_ACCESS) {
+  actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+  deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $dealId}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_NOT_FOUND") {status}
+  document: dealDocument(first: {where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, id: {eq: $id}, status: {ne: DELETED}}}) {id item identity fileName contentType storagePath status}
+}
+
+# Uploading: a pending row, then the file, then active. Whoever lost the deal in between cannot finish.
+mutation CreateDealDocument($organizationId: UUID!, $actorUid: String!, $dealId: UUID!, $id: UUID!, $item: String!, $label: String, $identity: Boolean!, $fileName: String!, $contentType: String!, $byteSize: Int!, $storagePath: String!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+    deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $dealId}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_NOT_FOUND") {status}
+    documents: dealDocuments(where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, status: {ne: DELETED}}, limit: 60) @check(expr: "this.size() < 60", message: "DEAL_DOCUMENT_LIMIT") {id}
+  }
+  dealDocument_insert(data: {organizationId: $organizationId, id: $id, dealId: $dealId, item: $item, label: $label, identity: $identity, fileName: $fileName, contentType: $contentType, byteSize: $byteSize, storagePath: $storagePath, uploadedByUid: $actorUid})
+}
+mutation ActivateDealDocument($organizationId: UUID!, $actorUid: String!, $dealId: UUID!, $id: UUID!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+    deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $dealId}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_NOT_FOUND") {status}
+    document: dealDocument(first: {where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, id: {eq: $id}, status: {eq: PENDING}, uploadedByUid: {eq: $actorUid}}}) @check(expr: "this != null", message: "DEAL_DOCUMENT_CHANGED") {item identity uploadedByUid}
+  }
+  changed: dealDocument_update(first: {where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, id: {eq: $id}, status: {eq: PENDING}}}, data: {status: ACTIVE, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "DEAL_DOCUMENT_CHANGED")
+  dealEvent_insert(data: {organizationId: $organizationId, dealId: $dealId, kind: DOCUMENT_ADDED, actorUid: $actorUid, metadata_expr: "{'item': response.before.document.item}"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_DOCUMENT_CHANGED, targetType: DEAL, targetId: $dealId, metadata_expr: "{'change': 'ADDED', 'documentId': vars.id, 'item': response.before.document.item}"})
+}
+# After a failed upload. It needs no access to the deal any more, only to be the person's own unfinished upload.
+mutation DiscardDealDocument($organizationId: UUID!, $actorUid: String!, $dealId: UUID!, $id: UUID!) @auth(level: NO_ACCESS) @transaction {
+  dealDocument_updateMany(where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, id: {eq: $id}, status: {eq: PENDING}, uploadedByUid: {eq: $actorUid}}, data: {status: DELETED, fileName: "", updatedAt_expr: "request.time"})
+}
+
+# Called before a passport or Emirates ID is sent; without this record the file is not sent.
+mutation RecordDealDocumentOpened($organizationId: UUID!, $actorUid: String!, $dealId: UUID!, $id: UUID!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+    deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $dealId}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_NOT_FOUND") {status}
+    document: dealDocument(first: {where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, id: {eq: $id}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "DEAL_DOCUMENT_CHANGED") {item identity uploadedByUid}
+  }
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_DOCUMENT_OPENED, targetType: DEAL, targetId: $dealId, metadata_expr: "{'documentId': vars.id, 'item': response.before.document.item}"})
+}
+
+# Removing only hides a file.
+mutation RemoveDealDocument($organizationId: UUID!, $actorUid: String!, $dealId: UUID!, $id: UUID!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+    deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $dealId}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_NOT_FOUND") {status}
+    document: dealDocument(first: {where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, id: {eq: $id}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "DEAL_DOCUMENT_CHANGED") {item identity uploadedByUid}
+  }
+  rules: query @redact {
+    allowed: deal(key: {organizationId: $organizationId, id: $dealId}) @check(expr: "response.before.actor.role in ['OWNER', 'ADMIN'] || (this.status == 'OPEN' && response.before.document.uploadedByUid == vars.actorUid)", message: "DEAL_DOCUMENT_FORBIDDEN") {status}
+  }
+  changed: dealDocument_update(first: {where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, id: {eq: $id}, status: {eq: ACTIVE}}}, data: {status: REMOVED, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "DEAL_DOCUMENT_CHANGED")
+  dealEvent_insert(data: {organizationId: $organizationId, dealId: $dealId, kind: DOCUMENT_REMOVED, actorUid: $actorUid, metadata_expr: "{'item': response.before.document.item}"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_DOCUMENT_CHANGED, targetType: DEAL, targetId: $dealId, metadata_expr: "{'change': 'REMOVED', 'documentId': vars.id, 'item': response.before.document.item}"})
+}
+mutation RestoreDealDocument($organizationId: UUID!, $actorUid: String!, $dealId: UUID!, $id: UUID!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+    deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $dealId}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_NOT_FOUND") {status}
+    document: dealDocument(first: {where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, id: {eq: $id}, status: {eq: REMOVED}}}) @check(expr: "this != null", message: "DEAL_DOCUMENT_CHANGED") {item identity uploadedByUid}
+  }
+  rules: query @redact {
+    allowed: deal(key: {organizationId: $organizationId, id: $dealId}) @check(expr: "response.before.actor.role in ['OWNER', 'ADMIN'] || (this.status == 'OPEN' && response.before.document.uploadedByUid == vars.actorUid)", message: "DEAL_DOCUMENT_FORBIDDEN") {status}
+  }
+  changed: dealDocument_update(first: {where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, id: {eq: $id}, status: {eq: REMOVED}}}, data: {status: ACTIVE, updatedAt_expr: "request.time"}) @check(expr: "this != null", message: "DEAL_DOCUMENT_CHANGED")
+  dealEvent_insert(data: {organizationId: $organizationId, dealId: $dealId, kind: DOCUMENT_RESTORED, actorUid: $actorUid, metadata_expr: "{'item': response.before.document.item}"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_DOCUMENT_CHANGED, targetType: DEAL, targetId: $dealId, metadata_expr: "{'change': 'RESTORED', 'documentId': vars.id, 'item': response.before.document.item}"})
+}
+# Deleting for good, for owners and administrators: a removed file, or one left behind by a failed upload or deletion. The
+# reason is recorded before the file goes, so a deletion that stops halfway can be finished by asking again.
+mutation StartDealDocumentDeletion($organizationId: UUID!, $actorUid: String!, $dealId: UUID!, $id: UUID!, $reason: String!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+    document: dealDocument(first: {where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, id: {eq: $id}, status: {in: [PENDING, REMOVED, DELETING]}}}) @check(expr: "this != null", message: "DEAL_DOCUMENT_CHANGED") {item identity uploadedByUid}
+  }
+  changed: dealDocument_update(first: {where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, id: {eq: $id}, status: {in: [PENDING, REMOVED, DELETING]}}}, data: {status: DELETING, updatedAt_expr: "request.time", deleteReason: $reason}) @check(expr: "this != null", message: "DEAL_DOCUMENT_CHANGED")
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_DOCUMENT_CHANGED, targetType: DEAL, targetId: $dealId, metadata_expr: "{'change': 'DELETION_STARTED', 'documentId': vars.id, 'item': response.before.document.item, 'reason': vars.reason}"})
+}
+mutation FinishDealDocumentDeletion($organizationId: UUID!, $actorUid: String!, $dealId: UUID!, $id: UUID!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null && this.role in ['OWNER', 'ADMIN']", message: "DEAL_ADMIN_REQUIRED") {id role}
+    document: dealDocument(first: {where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, id: {eq: $id}, status: {eq: DELETING}}}) @check(expr: "this != null", message: "DEAL_DOCUMENT_CHANGED") {item identity uploadedByUid}
+  }
+  changed: dealDocument_update(first: {where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, id: {eq: $id}, status: {eq: DELETING}}}, data: {status: DELETED, updatedAt_expr: "request.time", fileName: "", label: null}) @check(expr: "this != null", message: "DEAL_DOCUMENT_CHANGED")
+  dealEvent_insert(data: {organizationId: $organizationId, dealId: $dealId, kind: DOCUMENT_DELETED, actorUid: $actorUid, metadata_expr: "{'item': response.before.document.item}"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_DOCUMENT_CHANGED, targetType: DEAL, targetId: $dealId, metadata_expr: "{'change': 'DELETED', 'documentId': vars.id, 'item': response.before.document.item}"})
+}
+
+mutation MarkDealDocumentNotNeeded($organizationId: UUID!, $actorUid: String!, $dealId: UUID!, $item: String!, $reason: String!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+    deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $dealId}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_NOT_FOUND") {status}
+  }
+  gone: dealChecklistMark_deleteMany(where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, item: {eq: $item}})
+  dealChecklistMark_insert(data: {organizationId: $organizationId, dealId: $dealId, item: $item, reason: $reason, markedByUid: $actorUid})
+  dealEvent_insert(data: {organizationId: $organizationId, dealId: $dealId, kind: CHECKLIST_CHANGED, actorUid: $actorUid, metadata_expr: "{'item': vars.item, 'notNeeded': true}"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_DOCUMENT_CHANGED, targetType: DEAL, targetId: $dealId, metadata_expr: "{'change': 'NOT_NEEDED', 'item': vars.item}"})
+}
+mutation MarkDealDocumentNeeded($organizationId: UUID!, $actorUid: String!, $dealId: UUID!, $item: String!) @auth(level: NO_ACCESS) @transaction {
+  before: query @redact {
+    actor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}) @check(expr: "this != null", message: "ACTIVE_MEMBERSHIP_REQUIRED") {id role}
+    deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $dealId}}, {_or: [{responsibleMembership: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq: $actorUid}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}}) @check(expr: "this != null", message: "DEAL_NOT_FOUND") {status}
+  }
+  gone: dealChecklistMark_deleteMany(where: {organizationId: {eq: $organizationId}, dealId: {eq: $dealId}, item: {eq: $item}}) @check(expr: "this > 0", message: "DEAL_DOCUMENT_CHANGED")
+  dealEvent_insert(data: {organizationId: $organizationId, dealId: $dealId, kind: CHECKLIST_CHANGED, actorUid: $actorUid, metadata_expr: "{'item': vars.item, 'notNeeded': false}"})
+  auditLog_insert(data: {organizationId: $organizationId, actorUid: $actorUid, action: DEAL_DOCUMENT_CHANGED, targetType: DEAL, targetId: $dealId, metadata_expr: "{'change': 'NEEDED', 'item': vars.item}"})
+}

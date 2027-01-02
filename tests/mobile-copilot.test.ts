@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { z } from "zod";
-import { encodeEvent, type ChatStreamEvent } from "../src/modules/ai/protocol";
-import type { RecordCard } from "../src/modules/ai/tools/cards";
+import { encodeEvent, type PhoneStreamEvent } from "../src/modules/ai/protocol";
+import type { PhoneRecordCard } from "../src/modules/ai/tools/cards";
 import { cardRoute, chatStreamEventSchema, decodeCopilotLines, recordCardSchema } from "../src/modules/mobile/copilot";
 
-// Compile-time guard: the web's stream events and cards must fit the app's schemas.
-const eventFits = (event: ChatStreamEvent): z.input<typeof chatStreamEventSchema> => event;
-const cardFits = (card: RecordCard): z.input<typeof recordCardSchema> => card;
+// Compile-time guard: what the server sends to phones must fit the app's schemas. Deal cards stay on the web, because installed apps refuse them.
+const eventFits = (event: PhoneStreamEvent): z.input<typeof chatStreamEventSchema> => event;
+const cardFits = (card: PhoneRecordCard): z.input<typeof recordCardSchema> => card;
 void eventFits; void cardFits;
 
 const lead = "33333333-3333-4333-8333-333333333333";
-const card: RecordCard = { kind: "lead", id: lead, title: "Omar Haddad", subtitle: "Qualified · Buy", price: "AED 2,000,000", link: `/leads/${lead}`, fields: { status: "Qualified", type: "Buy" } };
+const card: PhoneRecordCard = { kind: "lead", id: lead, title: "Omar Haddad", subtitle: "Qualified · Buy", price: "AED 2,000,000", link: `/leads/${lead}`, fields: { status: "Qualified", type: "Buy" } };
 
 test("the phone reads the web's chat stream, across chunk boundaries, and skips what it does not understand", () => {
   const stream = [

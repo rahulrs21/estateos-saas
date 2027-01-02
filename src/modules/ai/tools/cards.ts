@@ -11,7 +11,7 @@ import type { AiToolName } from "./definitions";
  * as a table.
  */
 
-export type RecordCardKind = "property" | "listing" | "project" | "lead";
+export type RecordCardKind = "property" | "listing" | "project" | "lead" | "deal";
 
 export interface RecordCardFields {
   /** Property type (listings, properties) or what the lead wants (buy/rent). */
@@ -20,7 +20,7 @@ export interface RecordCardFields {
   location?: string | null;
   project?: string | null;
   developer?: string | null;
-  /** Availability (properties), construction (projects) or pipeline stage (leads). */
+  /** Availability (properties), construction (projects), pipeline stage (leads) or deal stage. A deal's `location` is its property. */
   status?: string | null;
 }
 
@@ -45,7 +45,7 @@ type Obj = Record<string, unknown>;
 const isObj = (value: unknown): value is Obj => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const str = (value: unknown, max = 140) => typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
 const num = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : null;
-const LINK = /^\/(properties|listings|projects|leads)\/[0-9a-f-]{36}$/;
+const LINK = /^\/(properties|listings|projects|leads|deals)\/[0-9a-f-]{36}$/;
 const link = (value: unknown) => typeof value === "string" && LINK.test(value) ? value : null;
 
 function place(location: unknown) {
@@ -61,7 +61,7 @@ function card(kind: RecordCardKind, id: unknown, title: string | null, fields: R
   const safeId = str(id, 36);
   if (!safeLink || !safeId || !title) return null;
   const subtitle = kind === "project" ? facts(fields.developer, fields.location, fields.status)
-    : kind === "lead" ? facts(fields.status, fields.type, fields.location)
+    : kind === "lead" || kind === "deal" ? facts(fields.status, fields.type, fields.location)
     : facts(fields.beds, fields.type, fields.location, fields.project, fields.status);
   return {kind, id: safeId, title, subtitle, price: priceText, link: safeLink, fields};
 }
@@ -97,6 +97,11 @@ function leadCard(row: Obj) {
     {status: str(row.stage, 60) ?? str(row.status, 40), type: str(row.wants, 20), location: str(row.preferredLocation, 60)}, budget, row.link);
 }
 
+function dealCard(row: Obj) {
+  return card("deal", row.id, facts(str(row.reference, 20), str(row.client, 110)) ?? "Deal",
+    {status: str(row.status, 20) === "Open" ? str(row.stage, 60) : str(row.status, 60), type: str(row.kind, 40), location: str(row.property, 110)}, price(row.price), row.link);
+}
+
 function matchCard(row: Obj) {
   const listing = isObj(row.listing) ? row.listing : {};
   const property = isObj(row.property) ? row.property : {};
@@ -120,6 +125,8 @@ export function recordCardsFor(tool: AiToolName, data: unknown): RecordCard[] {
     case "searchLeads": cards = list(data.results).map(leadCard); break;
     case "getLeadDetails": cards = [leadCard(data)]; break;
     case "getMatchingPropertiesForLead": cards = list(data.matches).map(matchCard); break;
+    case "searchDeals": cards = list(data.results).map(dealCard); break;
+    case "getDealDetails": cards = [dealCard(data)]; break;
     default: cards = [];
   }
   return cards.filter((item): item is RecordCard => item !== null).slice(0, MAX_RECORD_CARDS);
@@ -138,11 +145,15 @@ export function mergeRecordCards(current: RecordCard[], next: RecordCard[]) {
   return merged;
 }
 
+/** Installed phone apps refuse a conversation that holds a kind of card they do not know, so they get deals in the answer's text only. */
+export type PhoneRecordCard = RecordCard & {kind: Exclude<RecordCardKind, "deal">};
+export const phoneRecordCards = (cards: RecordCard[]) => cards.filter((item): item is PhoneRecordCard => item.kind !== "deal");
+
 // --- Saved with the answer ----------------------------------------------------
 
 const text = (max: number) => z.string().max(max).nullable().optional().transform(value => value ?? null);
 const storedCardSchema = z.object({
-  kind: z.enum(["property", "listing", "project", "lead"]),
+  kind: z.enum(["property", "listing", "project", "lead", "deal"]),
   id: z.string().min(1).max(36),
   title: z.string().min(1).max(140),
   subtitle: text(400),

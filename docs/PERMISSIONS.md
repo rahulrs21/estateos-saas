@@ -40,7 +40,7 @@ The dashboard is `/workspace/dashboard`. It requires a verified session and an A
 - Inventory figures and the property map are not shown to MANAGER (no verified inventory scope); AGENT sees assigned records. Map pins use `listInventoryMapPins`, which coarsens approximate locations on the server and never returns hidden ones.
 - "Your activity" is `ListRecentLeadActivity`: the latest activity on non-archived leads, with the same visibility predicate as `ListLeadActivities` (OWNER/ADMIN: every company lead; MANAGER/AGENT: leads assigned to them). Notes are not returned.
 - "vs previous period" figures run `GetLeadAnalytics` a second time for the equally long period before, in the same scope.
-- Each section loads independently; a failure shows an error in that section only. There is no deal model yet, so no deal value is shown.
+- Each section loads independently; a failure shows an error in that section only. Deal figures are described under [Phase 9](#phase-9-deals-access).
 
 The header search (`GET /api/search?q=`, `src/modules/search/server/service.ts`) calls the existing list operations: `listLeads`, `searchContacts` and `listInventory` for properties and listings. It inherits their session, company, role and record-scope checks and adds none of its own; a lookup the member may not make (for example inventory for a MANAGER) contributes no results instead of failing the search.
 
@@ -231,3 +231,86 @@ See [AI sales intelligence](AI_SALES_INTELLIGENCE.md).
 - **Audit:** creating and revoking keys and every webhook change are written to `AuditLog`. Keys and secrets never are.
 
 See [Public API and webhooks](PUBLIC_API.md).
+
+## Phase 9: deals access
+
+| Action | OWNER, ADMIN | MANAGER, AGENT |
+| --- | --- | --- |
+| See a deal | All deals | Deals they are responsible for or have a commission share in |
+| Edit and move a deal; people and notes | All deals | Deals they are responsible for |
+| Create a deal | From any lead, for any active member | From leads assigned to them, for themselves |
+| Put an inventory property on it | Any | AGENT: assigned to them. MANAGER: none, they type it in |
+| Mark won | Yes | Ask for approval |
+| Decline a request, reopen, change the agent | Yes | No |
+| Mark the lead Lost with the deal | Yes | Only while the lead is assigned to them |
+
+- **Enforcement:** checked by the server and again inside each database operation. All of them are NO_ACCESS.
+- **A deal follows its responsible agent, not the lead.** If the lead moves to a colleague, the agent keeps the deal but no longer sees the lead's phone number and email.
+- **Moving a deal changes its property and listings** even where the agent could not change them by hand, but only the ones the deal reserved.
+- **Audited:** every change except notes, which are in the deal's history.
+
+**Commission (D2)**
+
+| Action | OWNER, ADMIN | MANAGER, AGENT |
+| --- | --- | --- |
+| Set fees, shares, usual percentages and VAT | Yes | No |
+| Mark fees invoiced or received, and shares paid | Yes | No |
+| See commission, on a deal, in Finance and in the export | Everything | Amount, status and paid date of their own shares |
+
+- **Agents never receive a total, a percentage or a colleague's share,** not even hidden in the page's data. Their own shares come from separate database operations.
+- **Commission changes** are kept in the audit log, not in the deal's history that agents read.
+
+**Documents (D3)**
+
+| Action | OWNER, ADMIN | Responsible agent | Colleague with only a commission share |
+| --- | --- | --- | --- |
+| See the checklist | Yes | Yes | Yes, without files or their names |
+| Add a file, mark a paper not needed | Yes | Yes | No |
+| Open files, passports and Emirates IDs included | Yes | Yes | No |
+| Remove and restore a file | Any | Their own uploads, while the deal is open | No |
+| Delete a removed file for good | Yes, with a reason | No | No |
+
+Every opening of an identity document is written to the audit log before the file is sent. An agent who loses the deal loses its files at once.
+
+**Figures (D4.1)**
+
+| See | OWNER, ADMIN | MANAGER, AGENT |
+| --- | --- | --- |
+| Deals on the dashboard and in the Deals report | All deals | Deals they are responsible for (a commission share does not count) |
+| Deals waiting for approval, and deals won by agent | Yes | No |
+| Commission in the Deals report | Yes | No |
+| A campaign's deals, revenue and return on Marketing | Yes | No. Managers still see spend and leads |
+
+Commission figures come from separate operations that refuse other roles in the database, so they are not in anyone else's page data.
+
+**Connections (D4.2).** None of these can change a deal, and none reads commission, documents or notes.
+
+| Reader | Which deals |
+| --- | --- |
+| A workflow | Those of the person it runs for: all for an owner or administrator, their own for a manager |
+| An API key with "Read deals", and its webhooks | All of its company's, while the person who made the key is an owner or administrator |
+| The Copilot | The same as the signed-in person sees on the Deals page |
+
+See [Deals and commissions](DEALS_PLAN.md).
+
+## Phase 10A: calendar access
+
+| | Owner, administrator | Manager | Agent |
+| --- | --- | --- | --- |
+| Own calendar, working hours and busy time | Yes | Yes | Yes |
+| Colleagues' viewings, meetings and client video calls | Full details | Busy times only | Busy times only |
+| A team video call they are not in | Busy time only | Busy time only | Busy time only |
+| The title of a colleague's busy time | No | No | No |
+| Book and move viewings | All | No | Their own leads and properties |
+| Tasks and follow-ups on the calendar | Their own | Their own | Their own |
+
+A viewing's notes go only to someone who sees both its client and its property. The title of a colleague's blocked time is never read from the database, for owners either. Hidden details are removed on the server ([redact.ts](../src/modules/calendar/redact.ts)): the browser gets a start, an end and the word "Busy", never a record's ID. See [Calendar and viewing booking](CALENDAR_PLAN.md).
+
+## Phase 10B: booking links
+
+| Action | Owner, administrator | Manager | Agent |
+| --- | --- | --- | --- |
+| Make or replace a booking link | Any lead and property | No | Only when they hold both |
+| See requests, confirm, offer, decline | All | No | Their own, while they hold both |
+
+A client has no account. They hold a signed link, checked on every step ([booking.ts](../src/modules/calendar/server/booking.ts)), and can only ask for a free time, accept an offered one, take back a request or cancel their own viewing. A wrong, expired and replaced link look the same. The page and its requests are rate limited, and the page carries no record ID, client name, unit or address.

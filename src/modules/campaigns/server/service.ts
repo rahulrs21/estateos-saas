@@ -7,6 +7,8 @@ import { executeWorkspaceOperation } from "@/lib/firebase/dataconnect";
 import { campaignKey } from "@/modules/lead-capture/attribution";
 import { localDateStartUtc } from "@/modules/lead-capture/reporting-policy";
 import { crmMutationContext } from "@/modules/leads/server/crm-service";
+import { sumCampaignDeals } from "@/modules/deals/insights";
+import { loadCampaignDeals } from "@/modules/deals/server/insights";
 import { requireActiveOrganizationRequest } from "@/modules/organizations/server/context";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
@@ -68,6 +70,20 @@ async function performance(context: Context, period: ReturnType<typeof campaignP
   return campaignRows(data.campaigns, data.spend);
 }
 
+/**
+ * Phase 9 D4.1: the deals campaigns' leads turned into, and their commission. Owners and administrators only: null for
+ * managers. A failure is said on the page and never hides the campaigns themselves.
+ */
+async function deals(context: Context, period: ReturnType<typeof campaignPeriod>, key: string | null) {
+  try {
+    const byKey = await loadCampaignDeals(context, { from: period.fromInstant, to: period.toInstant }, key);
+    return { byKey, failed: false };
+  } catch (error) {
+    if (!(error instanceof WorkspaceError)) throw error;
+    return { byKey: null, failed: true };
+  }
+}
+
 async function owners(context: Context) {
   if (!canManage(context)) return [];
   const data = await executeWorkspaceOperation(() => sdk.campaignOwners(context.request.dc, { organizationId: context.organizationId }, context.request.options), "CampaignOwners");
@@ -81,12 +97,14 @@ export async function getCampaignsPage(params: Record<string, string | undefined
   const context = await requireActiveOrganizationRequest();
   assertView(context);
   const period = campaignPeriod(params);
-  const [all, members] = await Promise.all([performance(context, period, null), owners(context)]);
+  const [all, members, dealFigures] = await Promise.all([performance(context, period, null), owners(context), deals(context, period, null)]);
   // A campaign found only in leads has no status yet: it counts as active.
   const rows = all.filter(row => (!period.status || (row.status ?? "ACTIVE") === period.status) && (!period.platform || row.platform === period.platform));
   return {
     organization: { id: canonicalUuid(context.organizationId), name: context.organization.name },
     role: context.membership.role, canManage: canManage(context), period, rows, totals: campaignTotals(rows), owners: members,
+    // Kept apart from the rows, so a page or an app shows them only when it asks for them.
+    deals: dealFigures.byKey ? { total: sumCampaignDeals(rows.map(row => dealFigures.byKey?.get(row.key))), byKey: dealFigures.byKey } : null, dealsFailed: dealFigures.failed,
   };
 }
 export type CampaignsPageData = Awaited<ReturnType<typeof getCampaignsPage>>;
@@ -97,10 +115,11 @@ export async function getCampaignPage(rawKey: string, params: Record<string, str
   assertView(context);
   const key = validateInput(z.string().trim().min(1).max(200), rawKey);
   const period = campaignPeriod(params);
-  const [rows, detail, members] = await Promise.all([
+  const [rows, detail, members, dealFigures] = await Promise.all([
     performance(context, period, key),
     executeWorkspaceOperation(() => sdk.getCampaign(context.request.dc, { organizationId: context.organizationId, campaignKey: key }, context.request.options), "GetCampaign"),
     owners(context),
+    deals(context, period, key),
   ]);
   const row = rows[0];
   if (!row) throw new WorkspaceError("NOT_FOUND", 404, "This campaign was not found.");
@@ -112,6 +131,7 @@ export async function getCampaignPage(rawKey: string, params: Record<string, str
   return {
     organization: { id: canonicalUuid(context.organizationId), name: context.organization.name },
     canManage: canManage(context), period, row, channels, owners: members,
+    deals: dealFigures.byKey ? sumCampaignDeals([dealFigures.byKey.get(row.key)]) : null, dealsFailed: dealFigures.failed,
     record: record ? {
       id: canonicalUuid(record.id), revision: record.revision, name: record.name, platform: record.platform ?? null, status: record.status as CampaignStatus,
       startsOn: record.startsOn ?? null, endsOn: record.endsOn ?? null, budgetMinor: record.budgetMinor == null ? null : Number(record.budgetMinor), currency: record.currency,

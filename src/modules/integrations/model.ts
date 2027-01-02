@@ -3,13 +3,14 @@
  * (docs/INTEGRATIONS_PLAN.md, docs/PUBLIC_API.md). Pure, no I/O.
  */
 
-export const API_SCOPES = ["leads:read", "leads:write", "contacts:read", "inventory:read", "webhooks:manage"] as const;
+export const API_SCOPES = ["leads:read", "leads:write", "contacts:read", "inventory:read", "deals:read", "webhooks:manage"] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
 export const API_SCOPE_LABELS: Record<ApiScope, { label: string; description: string }> = {
   "leads:read": { label: "Read leads", description: "Leads and viewings, with contact details" },
   "leads:write": { label: "Create leads", description: "Add leads, and notes on leads" },
   "contacts:read": { label: "Read contacts", description: "Names, email addresses and phone numbers" },
   "inventory:read": { label: "Read listings", description: "Listings and their properties, without unit numbers or internal notes" },
+  "deals:read": { label: "Read deals", description: "Deals with their price, stage, client's name and property. Never commission, documents or notes" },
   "webhooks:manage": { label: "Subscribe to events", description: "Lets the app receive the events its other permissions allow. Zapier needs it" },
 };
 export const isApiScope = (value: string): value is ApiScope => (API_SCOPES as readonly string[]).includes(value);
@@ -18,16 +19,18 @@ export const isApiScope = (value: string): value is ApiScope => (API_SCOPES as r
 export const WEBHOOK_EVENTS = [
   "lead.created", "lead.status_changed", "lead.assigned", "lead.unassigned", "website_form.submitted", "contact.created",
   "viewing.scheduled", "viewing.completed", "listing.created", "listing.status_changed",
+  "deal.created", "deal.stage_changed", "deal.won", "deal.lost", "deal.reopened",
 ] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 export const WEBHOOK_EVENT_LABELS: Record<WebhookEvent, string> = {
   "lead.created": "New lead", "lead.status_changed": "Lead status changed", "lead.assigned": "Lead assigned", "lead.unassigned": "Lead unassigned",
   "website_form.submitted": "Website form submitted", "contact.created": "New contact", "viewing.scheduled": "Viewing scheduled",
   "viewing.completed": "Viewing completed", "listing.created": "New listing", "listing.status_changed": "Listing status changed",
+  "deal.created": "New deal", "deal.stage_changed": "Deal stage changed", "deal.won": "Deal won", "deal.lost": "Deal fell through", "deal.reopened": "Deal reopened",
 };
 export const isWebhookEvent = (value: string): value is WebhookEvent => (WEBHOOK_EVENTS as readonly string[]).includes(value);
 
-export type RecordKind = "lead" | "contact" | "viewing" | "listing";
+export type RecordKind = "lead" | "contact" | "viewing" | "listing" | "deal";
 export function eventRecordKind(event: WebhookEvent): RecordKind {
   if (event === "website_form.submitted") return "lead";
   return event.slice(0, event.indexOf(".")) as RecordKind;
@@ -35,7 +38,7 @@ export function eventRecordKind(event: WebhookEvent): RecordKind {
 /** Listening to an event gives away its record, so it needs the scope that reads that record. */
 export function eventScope(event: WebhookEvent): ApiScope {
   const kind = eventRecordKind(event);
-  return kind === "contact" ? "contacts:read" : kind === "listing" ? "inventory:read" : "leads:read";
+  return kind === "contact" ? "contacts:read" : kind === "listing" ? "inventory:read" : kind === "deal" ? "deals:read" : "leads:read";
 }
 /** What Zapier needs: every permission. */
 export const ZAPIER_SCOPES: readonly ApiScope[] = API_SCOPES;

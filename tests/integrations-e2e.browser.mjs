@@ -313,7 +313,7 @@ try {
   const narrow = (await post("/api/settings/integrations/keys", {name: "Website form", scopes: ["leads:write"], expiresInDays: 30})).body.data.key;
   const added = await call("/leads", {key: narrow, method: "POST", body: {fullName: "Form Person", email: "form@example.test"}});
   assert.equal(added.status, 201); assert.deepEqual(Object.keys(added.body.data).sort(), ["id", "url"], "a write-only key reads nothing back");
-  for (const path of ["/leads", "/contacts", "/listings"]) assert.equal((await call(path, {key: narrow})).status, 403, path);
+  for (const path of ["/leads", "/contacts", "/listings", "/deals"]) assert.equal((await call(path, {key: narrow})).status, 403, path);
   assert.equal((await call("/webhooks", {key: narrow, method: "POST", body: {url: "https://hooks.estateos-e2e.alt/", event: "lead.created"}})).status, 403);
   pass("A key that may only create leads cannot read or subscribe to anything");
 
@@ -340,6 +340,27 @@ try {
   for (const [trigger, subscribeData] of subscriptions.slice(1)) await run(trigger.operation.performUnsubscribe, {authData, subscribeData});
   assert.equal((await api("/api/settings/integrations")).body.data.webhooks.length, 1);
   pass("The Zapier app connects, creates and finds a lead, adds a note, and subscribes and unsubscribes every trigger");
+
+  // ------------------------------------------------------------ deals (9 D4.2)
+  const dealTrigger = App.triggers.new_deal, dealHook = await run(dealTrigger.operation.performSubscribe, {authData, targetUrl: "https://zapier.estateos-e2e.alt/deals"});
+  assert.equal((await call("/webhooks", {key: narrow, method: "POST", body: {url: "https://hooks.estateos-e2e.alt/", event: "deal.won"}})).status, 403);
+  const buyer = (await call("/leads", {key, method: "POST", body: {fullName: "Deal Person", email: "deal@example.test", phone: "+971500000654"}})).body.data.id;
+  const madeDeal = await post("/api/deals", {leadId: buyer, type: "RENTAL", propertyText: "JLT 1507", price: "120,000", notes: "PRIVATE-NOTE"});
+  assert.equal(madeDeal.status, 201, JSON.stringify(madeDeal.body));
+  const dealId = madeDeal.body.data.id, [listed] = (await call("/deals?status=OPEN&type=RENTAL", {key})).body.data, one = await call(`/deals/${dealId}`, {key});
+  assert.equal(one.status, 200, JSON.stringify(one.body)); assert.deepEqual(one.body.data, listed);
+  assert.deepEqual([listed.id, listed.price, listed.client.fullName, listed.property.description, listed.stage], [dealId, 120000, "Deal Person", "JLT 1507", "OFFER"]);
+  assert.doesNotMatch(JSON.stringify(listed), /PRIVATE-NOTE|commission|deposit|deal@example|500000654/i);
+  for (const [path, status] of [["/deals?stage=OFFER", 400], [`/deals/${f.leadB}`, 404], ["/deals/x", 404]]) assert.equal((await call(path, {key})).status, status, path);
+  assert.equal((await fetch(`${origin}/api/v1/deals`, {method: "POST", headers: {Authorization: `Bearer ${key}`, "Content-Type": "application/json"}, body: "{}"})).status, 405, "reading only");
+  await tick();
+  const dealMessage = received.find(item => item.path === "/deals");
+  assert.ok(dealMessage, "the new deal reaches its subscriber");
+  assert.doesNotMatch(dealMessage.body, /PRIVATE-NOTE|commission|deposit|deal@example|500000654/i);
+  const [zapDeal] = await run(dealTrigger.operation.perform, {authData, cleanedRequest: JSON.parse(dealMessage.body)});
+  assert.deepEqual([Object.keys(zapDeal), Object.keys(zapDeal.deal), zapDeal.deal.id], [Object.keys(dealTrigger.operation.sample), Object.keys(dealTrigger.operation.sample.deal), dealId]);
+  await run(dealTrigger.operation.performUnsubscribe, {authData, subscribeData: dealHook});
+  pass("A key with Read deals reads deals and hears of a new one, without commission, notes or the client's contact details");
 
   // ------------------------------------------------------------ webhooks and the worker
   for (const url of ["http://example.com/", "https://127.0.0.1/", "https://localhost/", "https://169.254.169.254/latest"]) assert.equal((await post("/api/settings/integrations/webhooks", {name: "Bad", url, events: ["lead.created"]})).status, 400, url);
@@ -576,7 +597,7 @@ try {
   pass("The screen fits a phone");
 
   // ------------------------------------------------------------ the Settings menu
-  const PAGES = ["company", "team", "team/invitations", "lead-distribution", "lead-forms", "meta-lead-ads", "integrations", "property-portals", "ai-content"];
+  const PAGES = ["company", "team", "team/invitations", "commission", "lead-distribution", "lead-forms", "meta-lead-ads", "integrations", "property-portals", "ai-content"];
   const links = () => evaluate("[...document.querySelectorAll('[data-testid=settings-nav] a')].map(link=>link.getAttribute('href'))");
   for (const page of PAGES) {
     const heading = "!!document.querySelector('main h1') && !document.querySelector('main [aria-label=\"Loading page\"]')";

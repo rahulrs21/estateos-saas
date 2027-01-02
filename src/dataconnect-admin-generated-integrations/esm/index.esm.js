@@ -282,6 +282,12 @@ export function apiViewings(dcOrVarsOrOptions, varsOrOptions, options) {
   return dcInstance.executeQuery('ApiViewings', inputVars, inputOpts);
 }
 
+export function apiDeals(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('ApiDeals', inputVars, inputOpts);
+}
+
 export function apiLeadSource(dcOrVarsOrOptions, varsOrOptions, options) {
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
   dcInstance.useGen(true);

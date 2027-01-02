@@ -293,9 +293,9 @@ try {
     pass("The Copilot page shows the configuration problem and disables input instead of faking answers");
 
     await signIn("agent-a");
-    const burst = await evaluate(`Promise.all(Array.from({length: 14}, async () => { const c = await (await fetch('/api/auth/csrf')).json();
+    const burst = await evaluate(`fetch('/api/auth/csrf').then(r => r.json()).then(c => Promise.all(Array.from({length: 14}, async () => {
       const r = await fetch('/api/ai/chat', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': c.csrfToken, 'X-EstateOS-Organization': ${JSON.stringify(f.orgA)}}, body: JSON.stringify({message: 'hello'})});
-      await r.text(); return {status: r.status, retry: r.headers.get('retry-after')}; }))`, 240000);
+      await r.text(); return {status: r.status, retry: r.headers.get('retry-after')}; })))`, 240000);
     const limited = burst.filter(item => item.status === 429);
     assert.ok(limited.length >= 2 && limited.every(item => Number(item.retry) >= 1), JSON.stringify(burst));
     pass(`Per-member rate limiting applies to Copilot requests (${limited.length} of 14 burst requests got 429)`);

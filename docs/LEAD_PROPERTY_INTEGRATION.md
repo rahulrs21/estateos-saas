@@ -7,7 +7,9 @@
 Two additive tables use `(organizationId, id)` UUID keys and composite foreign keys to Lead and Property:
 
 - `LeadPropertyInterest`: unique organization/lead/property, SAVED, INTERESTED, NOT_INTERESTED or REMOVED status, notes and creator/editor timestamps. Removal retains the row.
-- `LeadPropertyViewing`: property-specific appointment with a UTC timestamp, notes and attribution. SCHEDULED appointments can be updated or completed/cancelled. Terminal appointments are immutable. Reschedule by cancelling and scheduling another appointment.
+- `LeadPropertyViewing`: property-specific appointment with a UTC timestamp, notes and attribution. SCHEDULED appointments can be updated or completed/cancelled. Terminal appointments are immutable. A scheduled one can be moved to another time or length ([calendar](CALENDAR_PLAN.md#how-10a-works)).
+  - `durationMinutes` (nullable): 15 to 240. Empty means 60, as for viewings from the phone app.
+  - `agentRemindedAt`: when the agent was reminded; cleared by a new time.
   - `assignedMembershipId` (nullable, composite FK to Membership): the agent conducting the viewing. Required by every new schedule and update; rows created before this column existed show "no agent" until their next edit.
   - `customerConfirmation`: PENDING (default), CONFIRMED or DECLINED. Editable while SCHEDULED.
   - `outcome`: POSITIVE, NEUTRAL, NEGATIVE or NO_SHOW. Accepted only when the update sets COMPLETED.
@@ -67,4 +69,4 @@ Unit tests cover matching criteria, budget boundaries, annual rent, bedrooms, un
 
 Manual flow: create an AVAILABLE property with an ACTIVE listing in the lead's currency. Assign both to the agent handling the lead. Save matching lead requirements, open its details, save a suggestion, mark it Interested and schedule a future Dubai-time viewing with an assignee and customer confirmation. Refresh, complete the viewing with an outcome and a follow-up task, confirm the follow-up appears in the lead's history, and inspect dashboard counts. Check that another agent or second-company owner cannot read that lead or its relationships.
 
-Scheduling is an internal record: it does not reserve inventory, check calendar conflicts, send external invitations or change the lead pipeline automatically.
+Scheduling is an internal record: it does not reserve inventory, send external invitations or change the lead pipeline automatically. If the agent or the property already has something at that time, EstateOS warns once and the person may book anyway ([calendar](CALENDAR_PLAN.md#how-10a-works)).

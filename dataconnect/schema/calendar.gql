@@ -1,0 +1,85 @@
+# Phase 10 calendar (docs/CALENDAR_PLAN.md). Viewings, meetings and video calls keep their own tables; here is only what
+# the calendar adds: each person's working week and the time they keep free for themselves.
+
+# A person without a row works Monday to Saturday, 9 AM to 6 PM.
+type WorkingHours @table(key: ["organization", "membershipId"]) {
+  organizationId: UUID!
+  organization: Organization!
+  membershipId: UUID!
+  membership: Membership! @ref(fields: ["organizationId", "membershipId"], references: ["organizationId", "id"], constraintName: "working_hours_membership_fkey")
+  # Monday to Sunday: seven entries, each {"start": "09:00", "end": "18:00"} or null for a day off (src/modules/calendar/model.ts).
+  week: Any!
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# Time a person keeps for themselves. Only they may read its title.
+type CalendarBlock @table(key: ["organization", "id"])
+  @index(fields: ["organizationId", "membershipId", "startsAt"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  membershipId: UUID!
+  membership: Membership! @ref(fields: ["organizationId", "membershipId"], references: ["organizationId", "id"], constraintName: "calendar_block_membership_fkey")
+  title: String @col(dataType: "varchar(160)")
+  startsAt: Timestamp!
+  endsAt: Timestamp!
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# Phase 10B: one booking link for each lead and property (docs/CALENDAR_PLAN.md#10b-booking-link). The link itself is never stored:
+# it is signed from this ID and version, so raising the version ends every earlier link.
+# OPEN: no time asked for yet. REQUESTED: the client asked, the agent has not answered. OFFERED: the agent offered another time.
+enum ViewingRequestStatus { OPEN REQUESTED OFFERED DECLINED CONFIRMED CANCELLED }
+
+type ViewingRequest @table(key: ["organization", "id"])
+  @unique(fields: ["organizationId", "leadId", "propertyId"])
+  @index(fields: ["organizationId", "membershipId", "status"])
+  @index(fields: ["organizationId", "propertyId", "status"])
+  # The public link carries the ID alone.
+  @index(fields: ["id"])
+  # The worker's queue: requests of every company that nobody answered (remindWaitingRequests).
+  @index(fields: ["status", "remindAt"]) {
+  organizationId: UUID!
+  organization: Organization!
+  id: UUID! @default(expr: "uuidV4()")
+  leadId: UUID!
+  lead: Lead! @ref(fields: ["organizationId", "leadId"], references: ["organizationId", "id"], constraintName: "viewing_request_lead_fkey")
+  propertyId: UUID!
+  property: Property! @ref(fields: ["organizationId", "propertyId"], references: ["organizationId", "id"], constraintName: "viewing_request_property_fkey")
+  # Whose free times the client sees, and who takes the viewing.
+  membershipId: UUID!
+  membership: Membership! @ref(fields: ["organizationId", "membershipId"], references: ["organizationId", "id"], constraintName: "viewing_request_membership_fkey")
+  durationMinutes: Int! @default(value: 60)
+  version: Int! @default(value: 1)
+  expiresAt: Timestamp!
+  status: ViewingRequestStatus! @default(value: OPEN)
+  # The time asked for or offered.
+  startsAt: Timestamp
+  # Until then the time is offered to nobody else.
+  heldUntil: Timestamp
+  remindAt: Timestamp
+  remindedAt: Timestamp
+  clientNote: String @col(dataType: "varchar(500)")
+  agentNote: String @col(dataType: "varchar(500)")
+  # The viewing booked through the link. What the client sees follows it when the agent moves or cancels it.
+  viewingId: UUID
+  viewing: LeadPropertyViewing @ref(fields: ["organizationId", "viewingId"], references: ["organizationId", "id"], constraintName: "viewing_request_viewing_fkey")
+  createdBy: UserProfile!
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# A client's agreement to WhatsApp reminders about their viewings, with the exact words they agreed to. It is separate from
+# marketing consent and covers only the number it was given for. Nothing is sent yet: reminders are part 10C.
+type ViewingReminderAgreement @table(key: ["organization", "contactId"]) {
+  organizationId: UUID!
+  organization: Organization!
+  contactId: UUID!
+  contact: Contact! @ref(fields: ["organizationId", "contactId"], references: ["organizationId", "id"], constraintName: "viewing_reminder_agreement_contact_fkey")
+  normalizedPhone: String! @col(dataType: "varchar(16)")
+  wording: String! @col(dataType: "varchar(500)")
+  source: String! @col(dataType: "varchar(20)")
+  requestId: UUID
+  agreedAt: Timestamp! @default(expr: "request.time")
+  withdrawnAt: Timestamp
+}

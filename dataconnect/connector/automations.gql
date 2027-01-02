@@ -353,7 +353,7 @@ mutation SetAutomationWorkflowNextRun($organizationId: UUID!, $claimToken: UUID!
 # Facts for conditions, read fresh when a step runs. "Contacted" counts people's notes and status changes since the event, not automation notes.
 query AutomationFacts($organizationId: UUID!, $leadId: UUID, $hasLead: Boolean!, $listingId: UUID, $hasListing: Boolean!, $viewingId: UUID, $hasViewing: Boolean!, $followUpId: UUID, $hasFollowUp: Boolean!,
   $workTaskId: UUID, $hasWorkTask: Boolean!, $contactId: UUID, $hasContact: Boolean!, $since: Timestamp!, $callId: UUID, $hasCall: Boolean! = false, $meetingId: UUID, $hasMeeting: Boolean! = false,
-  $conversationId: UUID, $hasConversation: Boolean! = false)
+  $conversationId: UUID, $hasConversation: Boolean! = false, $dealId: UUID, $hasDeal: Boolean! = false)
   @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password'") {
   executor: membership(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN, MANAGER]}}}) @check(expr: "this != null", message: "EXECUTOR_NOT_AUTHORIZED") {id role}
   lead: lead(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $leadId}}}) @include(if: $hasLead) {
@@ -375,6 +375,9 @@ query AutomationFacts($organizationId: UUID!, $leadId: UUID, $hasLead: Boolean!,
   # Inbox conversations (7A.5): workflows run as an OWNER or ADMIN, who see every conversation of the company.
   conversation: inboxConversation(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $conversationId}, organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}})
     @include(if: $hasConversation) {id channel status priority assignedMembershipId leadId contactId customerName optedOut unreadCount lastInboundAt lastOutboundAt simulated}
+  # Deals (9 D4.2): as on the deal pages, an OWNER or ADMIN reads every deal and anyone else their own. Never commission, documents or notes.
+  deal: deal(first: {where: {_and: [{organizationId: {eq: $organizationId}, id: {eq: $dealId}}, {_or: [{responsibleMembership: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}}}, {organization: {memberships_on_organization: {exist: {userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN]}}}}}]}]}})
+    @include(if: $hasDeal) {id leadId dealType status stage priceMinor responsibleMembershipId lostReason}
 }
 
 # Members a notification can reach.
@@ -384,14 +387,15 @@ query AutomationRecipients($organizationId: UUID!)
   managers: memberships(where: {organizationId: {eq: $organizationId}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN, MANAGER]}, userProfileUid: {isNull: false}}, limit: 100) {id role}
 }
 
-mutation AutomationNotify($organizationId: UUID!, $id: UUID!, $audience: NotificationAudience!, $recipientMembershipId: UUID, $leadId: UUID, $title: String!, $body: String!)
+mutation AutomationNotify($organizationId: UUID!, $id: UUID!, $audience: NotificationAudience!, $recipientMembershipId: UUID, $leadId: UUID, $dealId: UUID, $title: String!, $body: String!)
   @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.title.size() >= 1 && vars.title.size() <= 160 && vars.body.size() <= 500 && (vars.audience == 'ADMIN') == (!has(vars.recipientMembershipId) || vars.recipientMembershipId == null)") @transaction {
   authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN, MANAGER]}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "EXECUTOR_NOT_AUTHORIZED")
   recipientCheck: query @redact {
     recipient: membership(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $recipientMembershipId}, status: {eq: ACTIVE}}}) @check(expr: "vars.audience == 'ADMIN' || this != null", message: "AUTOMATION_RECIPIENT_INVALID") {id}
+    deal: deal(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $dealId}}}) @check(expr: "!has(vars.dealId) || vars.dealId == null || this != null", message: "AUTOMATION_TARGET_INVALID") {id}
   }
   # The recipient comes from the checked lookup, so the check runs before the insert.
-  inAppNotification_insert(data: {organizationId: $organizationId, id: $id, audience: $audience, recipientMembershipId_expr: "vars.audience == 'ADMIN' ? dyn(null) : response.recipientCheck.recipient.id", leadId: $leadId, type: AUTOMATION, title: $title, body: $body, actorUid_expr: "auth.uid"})
+  inAppNotification_insert(data: {organizationId: $organizationId, id: $id, audience: $audience, recipientMembershipId_expr: "vars.audience == 'ADMIN' ? dyn(null) : response.recipientCheck.recipient.id", leadId: $leadId, dealId: $dealId, type: AUTOMATION, title: $title, body: $body, actorUid_expr: "auth.uid"})
 }
 
 # A follow-up on a lead, assigned to the lead's agent (or the executor when the lead is unassigned). Emits task.created one level deeper.
@@ -410,17 +414,19 @@ mutation AutomationCreateLeadFollowUp($organizationId: UUID!, $id: UUID!, $leadI
     originalEventId: $originalEventId, parentExecutionId: $parentExecutionId, originWorkflowId: $originWorkflowId, chainDepth: $chainDepth, payload_expr: "{'kind': 'FOLLOW_UP'}"})
 }
 
-# A task that does not belong to a lead (for example a listing review), for the record's agent or the team queue.
-mutation AutomationCreateWorkTask($organizationId: UUID!, $id: UUID!, $title: String!, $dueAt: Timestamp!, $assignedMembershipId: UUID, $listingId: UUID, $leadId: UUID, $eventId: UUID!, $originalEventId: UUID!, $parentExecutionId: UUID!, $originWorkflowId: UUID!, $chainDepth: Int!)
+# A task that does not belong to a lead (for example a listing review, or work on a deal), for the record's agent or the team queue.
+mutation AutomationCreateWorkTask($organizationId: UUID!, $id: UUID!, $title: String!, $dueAt: Timestamp!, $assignedMembershipId: UUID, $listingId: UUID, $dealId: UUID, $leadId: UUID, $eventId: UUID!, $originalEventId: UUID!, $parentExecutionId: UUID!, $originWorkflowId: UUID!, $chainDepth: Int!)
   @auth(expr: "auth != null && auth.token.email_verified == true && auth.token.firebase.sign_in_provider == 'password' && vars.title.size() >= 1 && vars.title.size() <= 500") @transaction {
   authorization: membership_update(first: {where: {organizationId: {eq: $organizationId}, userProfileUid: {eq_expr: "auth.uid"}, status: {eq: ACTIVE}, role: {in: [OWNER, ADMIN, MANAGER]}}}, data: {status: ACTIVE}) @redact @check(expr: "this != null", message: "EXECUTOR_NOT_AUTHORIZED")
   targetCheck: query @redact {
     assignee: membership(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $assignedMembershipId}, status: {eq: ACTIVE}}}) @check(expr: "!has(vars.assignedMembershipId) || vars.assignedMembershipId == null || this != null", message: "AUTOMATION_TARGET_INVALID") {id}
     listing: propertyListing(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $listingId}}}) @check(expr: "!has(vars.listingId) || vars.listingId == null || this != null", message: "AUTOMATION_TARGET_INVALID") {id}
+    deal: deal(first: {where: {organizationId: {eq: $organizationId}, id: {eq: $dealId}}}) @check(expr: "!has(vars.dealId) || vars.dealId == null || this != null", message: "AUTOMATION_TARGET_INVALID") {id}
   }
   task: workTask_insert(data: {organizationId: $organizationId, id: $id, title: $title, dueAt: $dueAt,
     assignedMembershipId_expr: "has(vars.assignedMembershipId) && vars.assignedMembershipId != null ? response.targetCheck.assignee.id : dyn(null)",
-    listingId_expr: "has(vars.listingId) && vars.listingId != null ? response.targetCheck.listing.id : dyn(null)", leadId: $leadId, sourceExecutionId: $parentExecutionId, createdByUid_expr: "auth.uid"})
+    listingId_expr: "has(vars.listingId) && vars.listingId != null ? response.targetCheck.listing.id : dyn(null)",
+    dealId_expr: "has(vars.dealId) && vars.dealId != null ? response.targetCheck.deal.id : dyn(null)", leadId: $leadId, sourceExecutionId: $parentExecutionId, createdByUid_expr: "auth.uid"})
   auditLog_insert(data: {organizationId: $organizationId, actorUid_expr: "auth.uid", action: WORK_TASK_CHANGED, targetType: WORK_TASK, targetId: $id, metadata_expr: "{'event': 'CREATED', 'automation': true, 'executionId': vars.parentExecutionId}"})
   automationEvent_insert(data: {organizationId: $organizationId, id: $eventId, deduplicationKey_expr: "'task.created:' + vars.id", triggerType: "task.created", targetType: "TASK", targetId: $id, actorUid_expr: "auth.uid", origin: "WORKFLOW",
     originalEventId: $originalEventId, parentExecutionId: $parentExecutionId, originWorkflowId: $originWorkflowId, chainDepth: $chainDepth, payload_expr: "{'kind': 'WORK_TASK'}"})

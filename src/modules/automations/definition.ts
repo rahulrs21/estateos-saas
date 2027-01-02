@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEAL_LOST_REASONS, DEAL_STAGES, DEAL_STATUSES, DEAL_TYPES } from "../deals/model";
 import { LEAD_CHANNELS, campaignKey } from "../lead-capture/attribution";
 
 /*
@@ -82,6 +83,17 @@ const VIEWING_FACTS = {
   "viewing.outcome": {kind: "string", label: "Viewing outcome", options: ["POSITIVE", "NEUTRAL", "NEGATIVE", "NO_SHOW"]},
   "viewing.scheduledAt": {kind: "date", label: "Viewing time"},
 } as const satisfies Record<string, FactDefinition>;
+/** A deal's own facts (docs/DEALS_PLAN.md, D4.2). Commission, documents and notes are never facts. */
+const DEAL_FACTS = {
+  "deal.type": {kind: "string", label: "Kind of deal", options: DEAL_TYPES},
+  "deal.stage": {kind: "string", label: "Deal stage", options: DEAL_STAGES},
+  "deal.previousStage": {kind: "string", label: "Previous deal stage", options: DEAL_STAGES},
+  "deal.status": {kind: "string", label: "Deal status", options: DEAL_STATUSES},
+  "deal.price": {kind: "number", label: "Price or yearly rent (AED)"},
+  "deal.assignedAgentId": {kind: "string", label: "Deal agent"},
+  "deal.lostReason": {kind: "string", label: "Reason it fell through", options: DEAL_LOST_REASONS},
+} as const satisfies Record<string, FactDefinition>;
+
 const LISTING_FACTS = {
   "listing.status": {kind: "string", label: "Listing status", options: LISTING_STATUSES},
   "listing.previousStatus": {kind: "string", label: "Previous listing status", options: LISTING_STATUSES},
@@ -126,7 +138,7 @@ const CONVERSATION_FACTS = {
 // --- Triggers --------------------------------------------------------------------------------
 
 /** What an execution acts on; it decides which actions make sense. */
-export type TargetType = "LEAD" | "CONTACT" | "VIEWING" | "LISTING" | "TASK" | "CALL" | "MEETING" | "CONVERSATION" | "NONE";
+export type TargetType = "LEAD" | "CONTACT" | "VIEWING" | "LISTING" | "TASK" | "CALL" | "MEETING" | "CONVERSATION" | "DEAL" | "NONE";
 
 export interface TriggerDefinition {
   label: string;
@@ -148,6 +160,12 @@ export const TRIGGERS = {
   "viewing.completed": {label: "Viewing completed", description: "A viewing is marked completed.", target: "VIEWING", facts: {...EVENT_FACTS, ...LEAD_FACTS, ...VIEWING_FACTS}, source: "UpdateLeadPropertyViewing"},
   "listing.created": {label: "Listing created", description: "A property listing is created.", target: "LISTING", facts: {...EVENT_FACTS, ...LISTING_FACTS}, source: "CreatePropertyListing"},
   "listing.status_changed": {label: "Listing status changed", description: "A listing moves to another status.", target: "LISTING", facts: {...EVENT_FACTS, ...LISTING_FACTS}, source: "SetPropertyListingStatus"},
+  // One of these per change: winning a deal does not also count as a stage change.
+  "deal.created": {label: "Deal created", description: "An agent creates a deal from a lead.", target: "DEAL", facts: {...EVENT_FACTS, ...LEAD_FACTS, ...DEAL_FACTS}, source: "CreateDeal"},
+  "deal.stage_changed": {label: "Deal stage changed", description: "An open deal moves to another stage, forward or back.", target: "DEAL", facts: {...EVENT_FACTS, ...LEAD_FACTS, ...DEAL_FACTS}, source: "MoveDeal"},
+  "deal.won": {label: "Deal won", description: "An owner or administrator marks a deal won.", target: "DEAL", facts: {...EVENT_FACTS, ...LEAD_FACTS, ...DEAL_FACTS}, source: "MoveDeal"},
+  "deal.lost": {label: "Deal fell through", description: "A deal is closed as fallen through.", target: "DEAL", facts: {...EVENT_FACTS, ...LEAD_FACTS, ...DEAL_FACTS}, source: "MoveDeal"},
+  "deal.reopened": {label: "Deal reopened", description: "An owner or administrator reopens a closed deal.", target: "DEAL", facts: {...EVENT_FACTS, ...LEAD_FACTS, ...DEAL_FACTS}, source: "MoveDeal"},
   "website_form.submitted": {label: "Website form submitted", description: "A visitor submits a website or landing-page lead form.", target: "LEAD", facts: {...EVENT_FACTS, ...LEAD_FACTS}, source: "Website lead capture"},
   "task.created": {label: "Task created", description: "A follow-up or work task is created.", target: "TASK", facts: {...EVENT_FACTS, ...TASK_FACTS}, source: "ScheduleLeadFollowUp, workflow tasks"},
   "task.overdue": {label: "Task overdue", description: "A pending follow-up or work task passes its due time.", target: "TASK", facts: {...EVENT_FACTS, ...TASK_FACTS}, source: "Worker scan of pending tasks"},
@@ -217,7 +235,7 @@ const message = (max: number) => z.string().trim().min(1).max(max)
   .refine(value => !/[<>]/.test(value), "Use plain text without < or >.")
   .refine(value => !/(https?:|www\.|javascript:|data:)/i.test(value), "Links are not allowed in workflow text.")
   .refine(value => [...value.matchAll(/\{\{\s*([^}]*)\s*\}\}/g)].every(match => PLACEHOLDERS.includes(match[1]!.trim() as Placeholder)), "Unknown placeholder.");
-export const PLACEHOLDERS = ["lead.fullName", "lead.status", "listing.title", "workflow.name", "task.title", "conversation.customerName"] as const;
+export const PLACEHOLDERS = ["lead.fullName", "lead.status", "listing.title", "workflow.name", "task.title", "conversation.customerName", "deal.reference"] as const;
 export type Placeholder = (typeof PLACEHOLDERS)[number];
 const minutes = z.number().int().min(1).max(LIMITS.delayMinutes);
 const common = {id: stepId, when: conditionSchema.nullable().default(null)};
@@ -264,21 +282,21 @@ export interface ActionDefinition {
   ai: boolean;
 }
 export const ACTIONS: Record<ActionType, ActionDefinition> = {
-  "task.create": {label: "Create a follow-up task", description: "A follow-up on the lead, or a work task for a listing or the team queue.", risk: "LOW", targets: ["LEAD", "VIEWING", "LISTING", "TASK", "CONTACT", "CALL", "MEETING", "CONVERSATION", "NONE"], ai: false},
-  "notification.create": {label: "Send an in-app notification", description: "To the assigned agent, the managers or the administrators. Never an email or message.", risk: "LOW", targets: ["LEAD", "VIEWING", "LISTING", "TASK", "CONTACT", "CALL", "MEETING", "CONVERSATION", "NONE"], ai: false},
+  "task.create": {label: "Create a follow-up task", description: "A follow-up on the lead, or a work task for a listing, a deal or the team queue.", risk: "LOW", targets: ["LEAD", "VIEWING", "LISTING", "TASK", "CONTACT", "CALL", "MEETING", "CONVERSATION", "DEAL", "NONE"], ai: false},
+  "notification.create": {label: "Send an in-app notification", description: "To the assigned agent, the managers or the administrators. Never an email or message.", risk: "LOW", targets: ["LEAD", "VIEWING", "LISTING", "TASK", "CONTACT", "CALL", "MEETING", "CONVERSATION", "DEAL", "NONE"], ai: false},
   "lead.distribute": {label: "Assign with the distribution rules", description: "Uses the company's approved lead distribution; only for unassigned leads.", risk: "LOW", targets: ["LEAD"], ai: false},
   "lead.reassign": {label: "Reassign the lead (needs approval)", description: "Waits for an authorized member to approve the exact change.", risk: "MEDIUM", targets: ["LEAD", "VIEWING"], ai: false},
-  "lead.activity": {label: "Add a note to the lead", description: "An internal activity on the lead's timeline.", risk: "LOW", targets: ["LEAD", "VIEWING", "CALL", "MEETING"], ai: false},
+  "lead.activity": {label: "Add a note to the lead", description: "An internal activity on the lead's timeline.", risk: "LOW", targets: ["LEAD", "VIEWING", "CALL", "MEETING", "DEAL"], ai: false},
   "viewing.followup": {label: "Create a viewing follow-up", description: "A follow-up task on the viewing's lead.", risk: "LOW", targets: ["VIEWING"], ai: false},
   "ai.draft": {label: "Prepare a message draft with Claude", description: "An internal WhatsApp or email draft in Content Studio for the agent to edit. Never sent.", risk: "LOW", targets: ["LEAD", "VIEWING", "CALL", "MEETING"], ai: true},
   "ai.sales_review": {label: "Run the AI sales review", description: "The existing lead qualification analysis, saved as an internal insight.", risk: "LOW", targets: ["LEAD", "VIEWING", "CALL", "MEETING"], ai: true},
   "call.summarize": {label: "Summarise the call with Claude", description: "A draft summary from the call's transcript or the agent's notes, for the agent to review. Needs Claude call analysis enabled.", risk: "LOW", targets: ["CALL"], ai: true},
   "inbox.draft_reply": {label: "Draft an inbox reply with Claude", description: "A Claude analysis and an editable reply draft on the conversation, for a person to check and approve. Never sent. Needs Claude enabled for the inbox.", risk: "LOW", targets: ["CONVERSATION"], ai: true},
   "inbox.reassign": {label: "Reassign the conversation (needs approval)", description: "Waits for an owner or administrator to approve the exact change. The lead's own assignment is not changed.", risk: "MEDIUM", targets: ["CONVERSATION"], ai: false},
-  delay: {label: "Wait", description: "Waits, then rechecks the conditions of the next steps.", risk: "LOW", targets: ["LEAD", "CONTACT", "VIEWING", "LISTING", "TASK", "CALL", "MEETING", "CONVERSATION", "NONE"], ai: false},
-  "approval.request": {label: "Ask for approval to continue", description: "Stops until an authorized member approves.", risk: "LOW", targets: ["LEAD", "CONTACT", "VIEWING", "LISTING", "TASK", "CALL", "MEETING", "CONVERSATION", "NONE"], ai: false},
-  end: {label: "End", description: "Ends the execution.", risk: "LOW", targets: ["LEAD", "CONTACT", "VIEWING", "LISTING", "TASK", "CALL", "MEETING", "CONVERSATION", "NONE"], ai: false},
-  pause: {label: "Pause the workflow", description: "Stops this execution and pauses the workflow for review.", risk: "LOW", targets: ["LEAD", "CONTACT", "VIEWING", "LISTING", "TASK", "CALL", "MEETING", "CONVERSATION", "NONE"], ai: false},
+  delay: {label: "Wait", description: "Waits, then rechecks the conditions of the next steps.", risk: "LOW", targets: ["LEAD", "CONTACT", "VIEWING", "LISTING", "TASK", "CALL", "MEETING", "CONVERSATION", "DEAL", "NONE"], ai: false},
+  "approval.request": {label: "Ask for approval to continue", description: "Stops until an authorized member approves.", risk: "LOW", targets: ["LEAD", "CONTACT", "VIEWING", "LISTING", "TASK", "CALL", "MEETING", "CONVERSATION", "DEAL", "NONE"], ai: false},
+  end: {label: "End", description: "Ends the execution.", risk: "LOW", targets: ["LEAD", "CONTACT", "VIEWING", "LISTING", "TASK", "CALL", "MEETING", "CONVERSATION", "DEAL", "NONE"], ai: false},
+  pause: {label: "Pause the workflow", description: "Stops this execution and pauses the workflow for review.", risk: "LOW", targets: ["LEAD", "CONTACT", "VIEWING", "LISTING", "TASK", "CALL", "MEETING", "CONVERSATION", "DEAL", "NONE"], ai: false},
 };
 /** Whether a step waits for a human decision before its side effect. */
 export const needsApproval = (action: Action) => ACTIONS[action.type].risk === "MEDIUM" || action.type === "approval.request";

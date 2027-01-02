@@ -19,6 +19,7 @@ An owner or administrator creates a key in **Settings → Integrations → New k
 | `leads:write` | Add leads, and notes on leads |
 | `contacts:read` | Read contacts. Receive contact events |
 | `inventory:read` | Read listings. Receive listing events |
+| `deals:read` | Read deals. Receive deal events |
 | `webhooks:manage` | Create and remove webhook subscriptions |
 
 ## Requests
@@ -38,6 +39,8 @@ curl https://YOUR-ESTATEOS-ADDRESS/api/v1/me -H "Authorization: Bearer eos_..."
 | `POST /api/v1/leads/{id}/notes` | `leads:write` | Body: `{"note": "..."}` |
 | `GET /api/v1/contacts` | `contacts:read` | Filters: `email`, `phone` |
 | `GET /api/v1/listings` | `inventory:read` | Filter: `status` |
+| `GET /api/v1/deals` | `deals:read` | Filters: `status` (`OPEN`, `WON`, `LOST`), `type` (`OFF_PLAN_SALE`, `READY_SALE`, `RENTAL`) |
+| `GET /api/v1/deals/{id}` | `deals:read` | |
 | `POST /api/v1/webhooks` | `webhooks:manage` and the event's own | Body: `{"url", "event", "name"}` |
 | `DELETE /api/v1/webhooks/{id}` | `webhooks:manage` | Only webhooks made with the same key |
 | `GET /api/v1/webhooks/samples/{event}` | `webhooks:manage` and the event's own | Up to 3 messages from the newest records |
@@ -87,11 +90,13 @@ curl https://YOUR-ESTATEOS-ADDRESS/api/v1/me -H "Authorization: Bearer eos_..."
 
 Unknown values are `null`. Times are in UTC. Never sent: internal notes, nationality, unit numbers, exact addresses, and owner or mandate details.
 
+**Deals** can be read but not created or changed. A deal holds its reference, type, status, stage, price (a yearly rent for `RENTAL`), expected completion, the client's name and lead ID, the property, the responsible agent and, if it fell through, why. Never sent: commission, documents, notes, the deposit, the other people on the deal, and the client's phone and email (read the lead for those). A key made before `deals:read` existed does not have it: create a new key.
+
 ## Webhooks
 
 EstateOS sends a `POST` to your address when one of these happens:
 
-`lead.created`, `lead.status_changed`, `lead.assigned`, `lead.unassigned`, `website_form.submitted`, `contact.created`, `viewing.scheduled`, `viewing.completed`, `listing.created`, `listing.status_changed`
+`lead.created`, `lead.status_changed`, `lead.assigned`, `lead.unassigned`, `website_form.submitted`, `contact.created`, `viewing.scheduled`, `viewing.completed`, `listing.created`, `listing.status_changed`, `deal.created`, `deal.stage_changed`, `deal.won`, `deal.lost`, `deal.reopened`
 
 Add an address in **Settings → Integrations → Add webhook**, or with `POST /api/v1/webhooks`. A company can have 50 addresses that are on.
 
@@ -105,7 +110,7 @@ Add an address in **Settings → Integrations → Add webhook**, or with `POST /
 }
 ```
 
-`data` holds the record as it is **when the message is sent**. `change` is `null` for events that are not a status change. The headers `EstateOS-Event` and `EstateOS-Delivery` repeat the event's name and give the delivery's ID.
+`data` holds the record as it is **when the message is sent**. `change` is `null` for events that are not a status change. For a deal it also has `previousStage` and `stage`. One change of a deal sends one event: a deal that is won sends `deal.won`, not also `deal.stage_changed`. The headers `EstateOS-Event` and `EstateOS-Delivery` repeat the event's name and give the delivery's ID.
 
 ### Checking the signature
 

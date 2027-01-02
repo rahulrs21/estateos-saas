@@ -1,5 +1,6 @@
 import "server-only";
 
+import { dealReference } from "@/modules/deals/model";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import type { Facts } from "../conditions";
 import { raw, sdk, type Context } from "./data";
@@ -26,6 +27,7 @@ export interface RunTarget {
   callId: string | null;
   meetingId: string | null;
   conversationId: string | null;
+  dealId: string | null;
 }
 
 export interface RunState {
@@ -37,6 +39,8 @@ export interface RunState {
   call: {id: string; agentMembershipId: string; leadId: string | null; contactId: string | null} | null;
   meeting: {id: string; title: string; organizerMembershipId: string; leadId: string | null; contactId: string | null} | null;
   conversation: {id: string; assignedMembershipId: string | null; leadId: string | null; customerName: string | null; status: string} | null;
+  /** Null for a deal event when the executor may not read the deal: then nothing runs. */
+  deal: {id: string; reference: string; assignedMembershipId: string} | null;
 }
 
 const id = (value: string | null | undefined) => value ? canonicalUuid(value) : null;
@@ -47,7 +51,7 @@ const text = (value: unknown) => typeof value === "string" ? value : null;
 export function targetOf(event: AutomationEventRow): RunTarget {
   const payload = payloadOf(event);
   const targetId = id(event.targetId);
-  const target: RunTarget = {leadId: null, listingId: null, viewingId: null, contactId: null, followUpId: null, workTaskId: null, callId: null, meetingId: null, conversationId: null};
+  const target: RunTarget = {leadId: null, listingId: null, viewingId: null, contactId: null, followUpId: null, workTaskId: null, callId: null, meetingId: null, conversationId: null, dealId: null};
   switch (event.targetType) {
     case "LEAD": target.leadId = targetId; break;
     case "VIEWING": target.viewingId = targetId; target.leadId = id(text(payload.leadId)); break;
@@ -56,6 +60,7 @@ export function targetOf(event: AutomationEventRow): RunTarget {
     case "CALL": target.callId = targetId; target.leadId = id(text(payload.leadId)); break;
     case "MEETING": target.meetingId = targetId; target.leadId = id(text(payload.leadId)); break;
     case "CONVERSATION": target.conversationId = targetId; target.leadId = id(text(payload.leadId)); break;
+    case "DEAL": target.dealId = targetId; target.leadId = id(text(payload.leadId)); break;
     case "TASK":
       if (payload.kind === "WORK_TASK") target.workTaskId = targetId; else target.followUpId = targetId;
       target.leadId = id(text(payload.leadId));
@@ -74,9 +79,10 @@ export async function loadRunState(context: Context, event: AutomationEventRow):
     workTaskId: target.workTaskId, hasWorkTask: Boolean(target.workTaskId), contactId: target.contactId, hasContact: Boolean(target.contactId),
     callId: target.callId, hasCall: Boolean(target.callId), meetingId: target.meetingId, hasMeeting: Boolean(target.meetingId),
     conversationId: target.conversationId, hasConversation: Boolean(target.conversationId),
+    dealId: target.dealId, hasDeal: Boolean(target.dealId),
   }, context.request.options));
   // A viewing or task names its lead; read the lead too when the event did not carry it.
-  const leadFromRecord = id(data.viewing?.leadId ?? data.followUp?.leadId ?? data.workTask?.leadId ?? data.call?.leadId ?? data.meeting?.leadId ?? data.conversation?.leadId ?? null);
+  const leadFromRecord = id(data.viewing?.leadId ?? data.followUp?.leadId ?? data.workTask?.leadId ?? data.call?.leadId ?? data.meeting?.leadId ?? data.conversation?.leadId ?? data.deal?.leadId ?? null);
   if (!target.leadId && leadFromRecord) return loadRunState(context, {...event, payload: {...payload, leadId: leadFromRecord}});
 
   const facts: Facts = {"event.origin": event.origin, "event.occurredAt": event.createdAt};
@@ -112,6 +118,11 @@ export async function loadRunState(context: Context, event: AutomationEventRow):
     "conversation.unanswered": Boolean(conversation.lastInboundAt) && (!conversation.lastOutboundAt || Date.parse(conversation.lastOutboundAt) < Date.parse(conversation.lastInboundAt!)),
     "conversation.lastCustomerMessageAt": conversation.lastInboundAt ?? null,
   });
+  const deal = data.deal ?? null;
+  if (deal) Object.assign(facts, {
+    "deal.type": deal.dealType, "deal.stage": deal.stage, "deal.previousStage": text(payload.previousStage), "deal.status": deal.status,
+    "deal.price": Number(deal.priceMinor) / 100, "deal.assignedAgentId": id(deal.responsibleMembershipId), "deal.lostReason": deal.lostReason ?? null,
+  });
   const contact = data.contact ?? null;
   if (contact) Object.assign(facts, {"contact.preferredLanguage": contact.preferredLanguage ?? null, "contact.hasEmail": Boolean(contact.email), "contact.hasPhone": Boolean(contact.phone)});
 
@@ -124,5 +135,6 @@ export async function loadRunState(context: Context, event: AutomationEventRow):
     call: call ? {id: canonicalUuid(call.id), agentMembershipId: canonicalUuid(call.agentMembershipId), leadId: id(call.leadId), contactId: id(call.contactId)} : null,
     meeting: meeting ? {id: canonicalUuid(meeting.id), title: meeting.title, organizerMembershipId: canonicalUuid(meeting.organizerMembershipId), leadId: id(meeting.leadId), contactId: id(meeting.contactId)} : null,
     conversation: conversation ? {id: canonicalUuid(conversation.id), assignedMembershipId: id(conversation.assignedMembershipId), leadId: id(conversation.leadId), customerName: conversation.customerName ?? null, status: conversation.status} : null,
+    deal: deal ? {id: canonicalUuid(deal.id), reference: dealReference(canonicalUuid(deal.id)), assignedMembershipId: canonicalUuid(deal.responsibleMembershipId)} : null,
   };
 }

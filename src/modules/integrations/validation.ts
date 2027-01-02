@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEAL_STATUSES, DEAL_TYPES } from "../deals/model";
 import { validBudget } from "../leads/crm-validation";
 import { normalizeEmail, normalizePhone } from "../leads/normalization";
 import { leadStatuses } from "../leads/types";
@@ -68,6 +69,8 @@ const phoneFilter = z.string().trim().min(6).max(32).transform((value, context) 
 export const listLeadsSchema = z.strictObject({ ...paging, email: emailFilter, phone: phoneFilter, status: z.enum(leadStatuses).optional() });
 export const listContactsSchema = z.strictObject({ ...paging, email: emailFilter, phone: phoneFilter });
 export const listListingsSchema = z.strictObject({ ...paging, status: z.string().trim().toUpperCase().regex(/^[A-Z_]{2,40}$/).optional() });
+
+export const listDealsSchema = z.strictObject({ ...paging, status: z.enum(DEAL_STATUSES).optional(), type: z.enum(DEAL_TYPES).optional() });
 
 /** The first problem as one sentence that names its field. */
 export function firstProblem(error: z.ZodError) {

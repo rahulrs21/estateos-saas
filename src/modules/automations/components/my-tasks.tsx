@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { AlertTriangle, ArrowUpRight, CalendarClock, CalendarDays, CalendarRange, Check, ClipboardList, Hourglass, ListChecks, Loader2, RefreshCw, Search, UsersRound, Workflow, X } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CalendarClock, CalendarDays, CalendarRange, Check, ClipboardList, Handshake, Hourglass, ListChecks, Loader2, RefreshCw, Search, UsersRound, Workflow, X } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { classifyDue, type AgendaDue } from "@/modules/dashboard/dashboard-model";
 import { toneClass, type Tone } from "@/modules/dashboard/components/kpi-card";
+import { dealReference } from "@/modules/deals/model";
 import { LeadAvatar, leadStatusLabels } from "@/modules/leads/components/lead-ui";
 import { automationsGet, automationsSend, errorMessage, type MyTasks } from "../client";
 
@@ -25,7 +26,7 @@ type Kind = "FOLLOW_UP" | "WORK_TASK";
 type LeadStatus = keyof typeof leadStatusLabels;
 interface Row {
   key: string; kind: Kind; id: string; title: string; dueAt: string; due: AgendaDue;
-  context: string; contextKind: "LEAD" | "LISTING" | "TEAM"; href: string | null; queue: boolean;
+  context: string; contextKind: "LEAD" | "LISTING" | "DEAL" | "TEAM"; href: string | null; queue: boolean;
   leadId?: string; leadStatus?: LeadStatus; fromWorkflow: boolean;
 }
 
@@ -57,8 +58,8 @@ function toRows(data: MyTasks, now: Date, timeZone: string): Row[] {
       leadId: row.leadId, leadStatus: (row.lead?.status ?? undefined) as LeadStatus | undefined, fromWorkflow: false})),
     ...data.workTasks.map((row): Row => ({key: `w-${row.id}`, kind: "WORK_TASK", id: row.id, title: row.title, dueAt: row.dueAt,
       due: classifyDue(row.dueAt, now, timeZone),
-      context: row.listing ? `${row.listing.listingReference} · ${row.listing.title}` : "Team task", contextKind: row.listing ? "LISTING" : "TEAM",
-      href: row.listingId ? `/listings/${row.listingId}` : row.leadId ? `/leads/${row.leadId}` : null, queue: !row.assignedMembershipId, fromWorkflow: !!row.sourceExecutionId})),
+      context: row.dealId ? `Deal ${dealReference(row.dealId)}` : row.listing ? `${row.listing.listingReference} · ${row.listing.title}` : "Team task", contextKind: row.dealId ? "DEAL" : row.listing ? "LISTING" : "TEAM",
+      href: row.dealId ? `/deals/${row.dealId}` : row.listingId ? `/listings/${row.listingId}` : row.leadId ? `/leads/${row.leadId}` : null, queue: !row.assignedMembershipId, fromWorkflow: !!row.sourceExecutionId})),
   ].sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt) || a.key.localeCompare(b.key));
 }
 
@@ -141,7 +142,7 @@ export function MyTasksView({organizationId}: {organizationId: string}) {
             <label className="relative w-full sm:w-64">
               <span className="sr-only">Search tasks</span>
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search tasks, leads or listings"
+              <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search tasks, leads, listings or deals"
                 className="h-8 w-full rounded-md border bg-background pr-2 pl-8 text-xs outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50" />
             </label>
             <FilterGroup label="Filter by type" value={typeFilter} onChange={setTypeFilter} options={[
@@ -252,7 +253,7 @@ function TaskRow({row, now, busy, onComplete}: {row: Row; now: number; busy: boo
 
       <div className="hidden min-w-0 items-center gap-2 md:flex">
         {row.contextKind === "LEAD" ? <LeadAvatar name={row.context} className="size-7 text-[10px]" />
-          : <span className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-muted text-muted-foreground" aria-hidden="true">{row.contextKind === "LISTING" ? <ClipboardList className="size-3.5" /> : <UsersRound className="size-3.5" />}</span>}
+          : <span className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-muted text-muted-foreground" aria-hidden="true">{row.contextKind === "DEAL" ? <Handshake className="size-3.5" /> : row.contextKind === "LISTING" ? <ClipboardList className="size-3.5" /> : <UsersRound className="size-3.5" />}</span>}
         <div className="min-w-0">
           <p className="truncate text-sm">{row.context}</p>
           {row.leadStatus && <p className="truncate text-[11px] text-muted-foreground">{leadStatusLabels[row.leadStatus] ?? row.leadStatus}</p>}

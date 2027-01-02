@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
-import { Bookmark, CalendarClock, Plus, Search, Trash2 } from "lucide-react";
+import { Bookmark, CalendarClock, Clock, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,10 +11,16 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/shared/empty-state";
+import { assigneeChoices } from "@/modules/calendar/assignees";
+import { BookingLinkDialog, BookingRequests } from "@/modules/calendar/components/booking-links";
+import { MoveViewingDialog } from "@/modules/calendar/components/move-viewing-dialog";
+import { ScheduleViewingForm } from "@/modules/calendar/components/schedule-viewing-form";
+import { lengthLabel, viewingMinutes } from "@/modules/calendar/model";
+import type { BookingView } from "@/modules/calendar/types";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { leadRequest } from "../client";
 import { MatchingProperties } from "./lead-matching-properties";
-import { leadPropertyInterestSchema, leadPrimaryInterestSchema, leadPropertyViewingSchema, updateLeadPropertyViewingSchema, viewingConfirmationValues, viewingOutcomeValues } from "../property-validation";
+import { leadPropertyInterestSchema, leadPrimaryInterestSchema, updateLeadPropertyViewingSchema, viewingConfirmationValues, viewingOutcomeValues } from "../property-validation";
 import type { LeadPropertyData } from "../server/property-service";
 import type { MatchingProperty } from "../property-matching";
 import { formatLeadDate, fromDubaiDateTimeInput, LeadField, LeadFormMessage, selectClassName, textareaClassName } from "./lead-ui";
@@ -129,61 +135,65 @@ function AddToShortlist({shortlist, save, pending}: {shortlist: ShortlistItem[];
   })}</ul><p className="text-xs text-muted-foreground">Showing up to 20 available properties. Narrow the search if needed.</p></> : <p className="text-sm text-muted-foreground">No available properties match this search.</p>)}</DialogContent></Dialog>;
 }
 
-function assigneeChoices(data: LeadPropertyData, propertyAssignee: string | null | undefined, current?: {id: string; name: string} | null) {
-  // Agents are offered only when they hold both the lead and the property; the
-  // database applies the same rule when saving.
-  const eligible = data.viewingAssignees.filter(row => row.role !== "AGENT" || (row.id === data.leadAssignedMembershipId && row.id === propertyAssignee));
-  return current && !eligible.some(row => row.id === current.id) ? [...eligible, {...current, role: "CURRENT"}] : eligible;
-}
-
-function ViewingEditor({leadId, data, propertyId, propertyAssignee, reference, viewing, save, pending}: {leadId: string; data: LeadPropertyData; propertyId: string; propertyAssignee?: string | null; reference: string; viewing?: Viewing; save: Save; pending: boolean}) {
+function ViewingEditor({leadId, data, propertyAssignee, reference, viewing, save, pending}: {leadId: string; data: LeadPropertyData; propertyAssignee?: string | null; reference: string; viewing: Viewing; save: Save; pending: boolean}) {
   const prefix = useId();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
-  const [status, setStatus] = useState(viewing?.status ?? "SCHEDULED");
+  const [status, setStatus] = useState(viewing.status);
   const [withFollowUp, setWithFollowUp] = useState(false);
-  const current = viewing?.assignedMembershipId ? {id: viewing.assignedMembershipId, name: viewing.assignedMembership?.userProfile?.displayName || viewing.assignedMembership?.email || "Current assignee"} : null;
+  const current = viewing.assignedMembershipId ? {id: viewing.assignedMembershipId, name: viewing.assignedMembership?.userProfile?.displayName || viewing.assignedMembership?.email || "Current assignee"} : null;
   const choices = assigneeChoices(data, propertyAssignee, current);
   const defaultAssignee = current?.id ?? choices.find(row => row.id === data.leadAssignedMembershipId)?.id ?? choices[0]?.id ?? "";
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = new FormData(event.currentTarget);
     const common = {leadId, notes: form.get("notes"), assignedMembershipId: form.get("assignedMembershipId"), customerConfirmation: form.get("customerConfirmation")};
-    const parsed = viewing
-      ? updateLeadPropertyViewingSchema.safeParse({...common, viewingId: viewing.id, status, expectedUpdatedAt: viewing.updatedAt,
+    const parsed = updateLeadPropertyViewingSchema.safeParse({...common, viewingId: viewing.id, status, expectedUpdatedAt: viewing.updatedAt,
         outcome: status === "COMPLETED" ? form.get("outcome") || null : null,
-        followUp: withFollowUp && status !== "SCHEDULED" ? {title: form.get("followUpTitle"), dueAt: fromDubaiDateTimeInput(String(form.get("followUpAt") ?? ""))} : null})
-      : leadPropertyViewingSchema.safeParse({...common, propertyId, scheduledAt: fromDubaiDateTimeInput(String(form.get("scheduledAt") ?? ""))});
+        followUp: withFollowUp && status !== "SCHEDULED" ? {title: form.get("followUpTitle"), dueAt: fromDubaiDateTimeInput(String(form.get("followUpAt") ?? ""))} : null});
     if (!parsed.success) {setError(parsed.error.issues[0].message); return;}
     const body = {...parsed.data} as Record<string, unknown>; delete body.leadId; delete body.viewingId;
-    if (await save(viewing ? `viewings/${viewing.id}` : "viewings", viewing ? "PATCH" : "POST", body, viewing ? "Viewing updated." : "Viewing scheduled.")) setOpen(false);
+    if (await save(`viewings/${viewing.id}`, "PATCH", body, "Viewing updated.")) setOpen(false);
   }
-  return <Dialog open={open} onOpenChange={value => {if (!pending) {setOpen(value); setError(""); setStatus(viewing?.status ?? "SCHEDULED"); setWithFollowUp(false);}}}><DialogTrigger render={<Button variant="outline" size="sm" disabled={pending} />}><CalendarClock aria-hidden="true" />{viewing ? "Update viewing" : "Schedule viewing"}</DialogTrigger><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>{viewing ? "Update viewing" : "Schedule a viewing"}</DialogTitle><DialogDescription>{reference} · All times are in Dubai (UTC+4).</DialogDescription></DialogHeader><form onSubmit={submit} className="space-y-4"><fieldset disabled={pending} className="space-y-4">
-    {!viewing && <LeadField id={`${prefix}-date`} label="Viewing date and time" hint="Choose a future date within one year."><Input id={`${prefix}-date`} name="scheduledAt" type="datetime-local" required /></LeadField>}
+  return <Dialog open={open} onOpenChange={value => {if (!pending) {setOpen(value); setError(""); setStatus(viewing.status); setWithFollowUp(false);}}}><DialogTrigger render={<Button variant="outline" size="sm" disabled={pending} />}><CalendarClock aria-hidden="true" />Update viewing</DialogTrigger><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>Update viewing</DialogTitle><DialogDescription>{reference} · All times are in Dubai (UTC+4).</DialogDescription></DialogHeader><form onSubmit={submit} className="space-y-4"><fieldset disabled={pending} className="space-y-4">
     <LeadField id={`${prefix}-assignee`} label="Assigned agent" hint={choices.length ? undefined : "No eligible team member. Assign this lead and property to the same agent, or ask an administrator."}><select id={`${prefix}-assignee`} name="assignedMembershipId" className={selectClassName} defaultValue={defaultAssignee} required>{choices.map(row => <option key={row.id} value={row.id}>{row.name}{row.role === "CURRENT" ? " (current)" : ""}</option>)}</select></LeadField>
-    <LeadField id={`${prefix}-confirmation`} label="Customer confirmation"><select id={`${prefix}-confirmation`} name="customerConfirmation" className={selectClassName} defaultValue={viewing?.customerConfirmation ?? "PENDING"}>{viewingConfirmationValues.map(value => <option key={value} value={value}>{confirmationLabels[value]}</option>)}</select></LeadField>
-    {viewing && <LeadField id={`${prefix}-status`} label="Viewing status"><select id={`${prefix}-status`} name="status" className={selectClassName} value={status} onChange={event => setStatus(event.target.value as typeof status)}><option value="SCHEDULED">Scheduled</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option></select></LeadField>}
-    {viewing && status === "COMPLETED" && <LeadField id={`${prefix}-outcome`} label="Viewing outcome"><select id={`${prefix}-outcome`} name="outcome" className={selectClassName} defaultValue=""><option value="">Not recorded</option>{viewingOutcomeValues.map(value => <option key={value} value={value}>{outcomeLabels[value]}</option>)}</select></LeadField>}
-    <LeadField id={`${prefix}-notes`} label={viewing && status !== "SCHEDULED" ? "Outcome notes" : "Viewing notes"}><textarea id={`${prefix}-notes`} name="notes" maxLength={4000} className={textareaClassName} defaultValue={viewing?.viewingNotes ?? ""} /></LeadField>
-    {viewing && status !== "SCHEDULED" && <div className="space-y-4 rounded-lg border p-3"><label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" name="createFollowUp" className="size-4 accent-primary" checked={withFollowUp} onChange={event => setWithFollowUp(event.target.checked)} />Create a follow-up task for the assigned agent</label>{withFollowUp && <><LeadField id={`${prefix}-follow-title`} label="Follow-up task"><Input id={`${prefix}-follow-title`} name="followUpTitle" maxLength={500} required defaultValue={`Follow up after viewing ${reference}`} /></LeadField><LeadField id={`${prefix}-follow-date`} label="Due date and time"><Input id={`${prefix}-follow-date`} name="followUpAt" type="datetime-local" required /></LeadField></>}</div>}
-    <Button type="submit" disabled={!choices.length}>{pending ? "Saving…" : viewing ? "Save viewing" : "Schedule viewing"}</Button></fieldset><LeadFormMessage message={error} /></form></DialogContent></Dialog>;
+    <LeadField id={`${prefix}-confirmation`} label="Customer confirmation"><select id={`${prefix}-confirmation`} name="customerConfirmation" className={selectClassName} defaultValue={viewing.customerConfirmation}>{viewingConfirmationValues.map(value => <option key={value} value={value}>{confirmationLabels[value]}</option>)}</select></LeadField>
+    <LeadField id={`${prefix}-status`} label="Viewing status"><select id={`${prefix}-status`} name="status" className={selectClassName} value={status} onChange={event => setStatus(event.target.value as typeof status)}><option value="SCHEDULED">Scheduled</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option></select></LeadField>
+    {status === "COMPLETED" && <LeadField id={`${prefix}-outcome`} label="Viewing outcome"><select id={`${prefix}-outcome`} name="outcome" className={selectClassName} defaultValue=""><option value="">Not recorded</option>{viewingOutcomeValues.map(value => <option key={value} value={value}>{outcomeLabels[value]}</option>)}</select></LeadField>}
+    <LeadField id={`${prefix}-notes`} label={status !== "SCHEDULED" ? "Outcome notes" : "Viewing notes"}><textarea id={`${prefix}-notes`} name="notes" maxLength={4000} className={textareaClassName} defaultValue={viewing.viewingNotes ?? ""} /></LeadField>
+    {status !== "SCHEDULED" && <div className="space-y-4 rounded-lg border p-3"><label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" name="createFollowUp" className="size-4 accent-primary" checked={withFollowUp} onChange={event => setWithFollowUp(event.target.checked)} />Create a follow-up task for the assigned agent</label>{withFollowUp && <><LeadField id={`${prefix}-follow-title`} label="Follow-up task"><Input id={`${prefix}-follow-title`} name="followUpTitle" maxLength={500} required defaultValue={`Follow up after viewing ${reference}`} /></LeadField><LeadField id={`${prefix}-follow-date`} label="Due date and time"><Input id={`${prefix}-follow-date`} name="followUpAt" type="datetime-local" required /></LeadField></>}</div>}
+    <Button type="submit" disabled={!choices.length}>{pending ? "Saving…" : "Save viewing"}</Button></fieldset><LeadFormMessage message={error} /></form></DialogContent></Dialog>;
 }
 
-export function LeadPropertyPanel({leadId, initialData}: {leadId: string; initialData: LeadPropertyData}) {
+/** Booking, with the length and the clash warning the calendar uses too. */
+function ScheduleViewing({leadId, data, propertyId, reference, onSaved, pending}: {leadId: string; data: LeadPropertyData; propertyId: string; reference: string; onSaved: () => void; pending: boolean}) {
+  const [open, setOpen] = useState(false);
+  return <Dialog open={open} onOpenChange={setOpen}><DialogTrigger render={<Button variant="outline" size="sm" disabled={pending} />}><CalendarClock aria-hidden="true" />Schedule viewing</DialogTrigger><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>Schedule a viewing</DialogTitle><DialogDescription>{reference} · All times are in Dubai (UTC+4).</DialogDescription></DialogHeader><ScheduleViewingForm leadId={leadId} data={data} propertyId={propertyId} onSaved={() => {setOpen(false); onSaved();}} /></DialogContent></Dialog>;
+}
+
+function MoveViewing({leadId, viewing, organizationId, onSaved, pending}: {leadId: string; viewing: Viewing; organizationId: string; onSaved: () => void; pending: boolean}) {
+  const [open, setOpen] = useState(false);
+  return <><Button variant="outline" size="sm" disabled={pending} onClick={() => setOpen(true)}><Clock aria-hidden="true" />Change time</Button>{open && <MoveViewingDialog organizationId={organizationId} viewing={{id: viewing.id, leadId, updatedAt: viewing.updatedAt, start: viewing.scheduledAt, minutes: viewingMinutes(viewing.durationMinutes), about: viewing.property.propertyReference}} onClose={() => setOpen(false)} onSaved={onSaved} />}</>;
+}
+
+export function LeadPropertyPanel({leadId, initialData, bookings}: {leadId: string; initialData: LeadPropertyData; bookings: BookingView[]}) {
   const router = useRouter();
   const [data, setData] = useState(initialData);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const endpoint = `/api/leads/${leadId}/properties`;
+  async function reload() {
+    try { setData(await read<LeadPropertyData>(`${endpoint}?page=${data.page}`)); }
+    catch { setError("The change was saved, but the updated view could not be loaded. Reload this page before making another change."); }
+    router.refresh();
+  }
   async function save(suffix: string, method: "POST" | "PATCH", body: unknown, message: string) {
     if (pending) return false;
     setPending(true); setError(""); setSuccess("");
     try {
       await leadRequest(`/api/leads/${leadId}/${suffix}`, method, body, data.organizationId);
       setSuccess(message); toast.success(message);
-      try { setData(await read<LeadPropertyData>(`${endpoint}?page=${data.page}`)); }
-      catch { setError("The change was saved, but the updated view could not be loaded. Reload this page before making another change."); }
-      router.refresh(); return true;
+      await reload(); return true;
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "Could not save this change.";
       setError(message); toast.error(message); return false;
@@ -201,7 +211,7 @@ export function LeadPropertyPanel({leadId, initialData}: {leadId: string; initia
     <LeadFormMessage message={error} /><LeadFormMessage message={success} success />
     <PrimaryInterest key={`${data.primaryProject?.id}-${data.primaryProperty?.id}`} leadId={leadId} data={data} save={save} pending={pending} />
     <MatchingProperties data={data} save={save} pending={pending} changePage={changePage} />
-    <Card className="shadow-xs ring-border"><CardHeader className="flex flex-wrap items-start justify-between gap-3"><div className="space-y-1"><CardTitle>Saved property shortlist</CardTitle><CardDescription>Customer interest and feedback remain attached to this lead.</CardDescription></div><AddToShortlist shortlist={data.shortlist} save={save} pending={pending} /></CardHeader><CardContent className="space-y-3">{shortlist.length ? <ul className="space-y-3">{shortlist.map(item => <li key={item.id} className="space-y-3 rounded-xl border p-4"><div className="flex flex-wrap items-start justify-between gap-3"><PropertySummary property={item.property} /><div className="flex gap-2"><Badge variant="outline" className="capitalize">{label(item.status)}</Badge><Badge variant="outline" className="capitalize">{label(item.property.inventoryStatus)}</Badge></div></div>{item.notes && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{item.notes}</p>}<div className="flex flex-wrap gap-2"><ShortlistEditor leadId={leadId} item={item} save={save} pending={pending} />{["SAVED", "INTERESTED"].includes(item.status) && item.property.inventoryStatus === "AVAILABLE" && !item.property.archivedAt && <ViewingEditor leadId={leadId} data={data} propertyId={item.propertyId} propertyAssignee={item.property.assignedMembershipId} reference={item.property.propertyReference} save={save} pending={pending} />}<RemoveFromShortlist item={item} save={save} pending={pending} /></div></li>)}</ul> : <EmptyState icon={Bookmark} title="No saved properties yet" description="Save a matching property or add one from your inventory to discuss it with your customer and schedule a viewing." className="py-6" />}{data.shortlistTotal > data.shortlist.length && <p className="text-xs text-muted-foreground">Showing the 100 most recently updated property interests, including removed entries.</p>}</CardContent></Card>
-    <Card id="lead-viewings" className="scroll-mt-24 shadow-xs ring-border"><CardHeader><CardTitle>Viewing appointments</CardTitle><CardDescription>Times are in Dubai (UTC+4). Scheduling does not reserve a property or send a calendar invitation. Completing a viewing can create a follow-up task.</CardDescription></CardHeader><CardContent className="space-y-3">{data.viewings.length ? <ol className="space-y-3">{data.viewings.map(viewing => <li key={viewing.id} className="space-y-3 rounded-xl border p-4"><div className="flex flex-wrap items-start justify-between gap-3"><PropertySummary property={viewing.property} /><div className="flex flex-wrap gap-2"><Badge variant="outline" className="capitalize">{label(viewing.status)}</Badge><Badge variant="outline">{confirmationLabels[viewing.customerConfirmation]}</Badge>{viewing.outcome && <Badge variant="outline">Outcome: {outcomeLabels[viewing.outcome]}</Badge>}</div></div><time dateTime={viewing.scheduledAt} className="block text-sm font-medium">{formatLeadDate(viewing.scheduledAt, true)}</time><p className="text-xs text-muted-foreground">Assigned to {viewing.assignedMembership?.userProfile?.displayName || viewing.assignedMembership?.email || "no agent (scheduled before assignment was recorded)"}</p>{viewing.followUp && <p className="text-xs text-muted-foreground">Follow-up: {viewing.followUp.title} · due <time dateTime={viewing.followUp.dueAt}>{formatLeadDate(viewing.followUp.dueAt, true)}</time> · {label(viewing.followUp.status)}</p>}{viewing.viewingNotes && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{viewing.viewingNotes}</p>}{viewing.status === "SCHEDULED" && <ViewingEditor leadId={leadId} data={data} propertyId={viewing.propertyId} propertyAssignee={data.shortlist.find(row => row.propertyId === viewing.propertyId)?.property.assignedMembershipId} reference={viewing.property.propertyReference} viewing={viewing} save={save} pending={pending} />}</li>)}</ol> : <EmptyState icon={CalendarClock} title="No viewings scheduled" description="Schedule a viewing from a saved property in the shortlist." className="py-6" />}{data.viewingTotal > data.viewings.length && <p className="text-xs text-muted-foreground">Showing the latest 100 appointments by viewing date.</p>}</CardContent></Card>
+    <Card id="lead-shortlist" className="scroll-mt-8 shadow-xs ring-border md:scroll-mt-0"><CardHeader className="flex flex-wrap items-start justify-between gap-3"><div className="space-y-1"><CardTitle>Saved property shortlist</CardTitle><CardDescription>Customer interest and feedback remain attached to this lead.</CardDescription></div><AddToShortlist shortlist={data.shortlist} save={save} pending={pending} /></CardHeader><CardContent className="space-y-3">{shortlist.length ? <ul className="space-y-3">{shortlist.map(item => <li key={item.id} className="space-y-3 rounded-xl border p-4"><div className="flex flex-wrap items-start justify-between gap-3"><PropertySummary property={item.property} /><div className="flex gap-2"><Badge variant="outline" className="capitalize">{label(item.status)}</Badge><Badge variant="outline" className="capitalize">{label(item.property.inventoryStatus)}</Badge></div></div>{item.notes && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{item.notes}</p>}<div className="flex flex-wrap gap-2"><ShortlistEditor leadId={leadId} item={item} save={save} pending={pending} />{["SAVED", "INTERESTED"].includes(item.status) && item.property.inventoryStatus === "AVAILABLE" && !item.property.archivedAt && <ScheduleViewing leadId={leadId} data={data} propertyId={item.propertyId} reference={item.property.propertyReference} onSaved={reload} pending={pending} />}{["SAVED", "INTERESTED"].includes(item.status) && item.property.inventoryStatus === "AVAILABLE" && !item.property.archivedAt && <BookingLinkDialog leadId={leadId} data={data} propertyId={item.propertyId} reference={item.property.propertyReference} booking={bookings.find(row => row.propertyId === item.propertyId)} disabled={pending} />}<RemoveFromShortlist item={item} save={save} pending={pending} /></div></li>)}</ul> : <EmptyState icon={Bookmark} title="No saved properties yet" description="Save a matching property or add one from your inventory to discuss it with your customer and schedule a viewing." className="py-6" />}{data.shortlistTotal > data.shortlist.length && <p className="text-xs text-muted-foreground">Showing the 100 most recently updated property interests, including removed entries.</p>}</CardContent></Card>
+    <Card id="lead-viewings" className="scroll-mt-24 shadow-xs ring-border"><CardHeader><CardTitle>Viewing appointments</CardTitle><CardDescription>Times are in Dubai (UTC+4). They also show on the Calendar page. Scheduling does not reserve the property or tell the client. Completing a viewing can create a follow-up task.</CardDescription></CardHeader><CardContent className="space-y-3">{bookings.length > 0 && <section aria-label="Booking links" className="space-y-3 border-b pb-4"><h3 className="text-sm font-medium">Booking links</h3><BookingRequests bookings={bookings} organizationId={data.organizationId} onSaved={reload} /></section>}{data.viewings.length ? <ol className="space-y-3">{data.viewings.map(viewing => <li key={viewing.id} className="space-y-3 rounded-xl border p-4"><div className="flex flex-wrap items-start justify-between gap-3"><PropertySummary property={viewing.property} /><div className="flex flex-wrap gap-2"><Badge variant="outline" className="capitalize">{label(viewing.status)}</Badge><Badge variant="outline">{confirmationLabels[viewing.customerConfirmation]}</Badge>{viewing.outcome && <Badge variant="outline">Outcome: {outcomeLabels[viewing.outcome]}</Badge>}</div></div><time dateTime={viewing.scheduledAt} className="block text-sm font-medium">{formatLeadDate(viewing.scheduledAt, true)} · {lengthLabel(viewingMinutes(viewing.durationMinutes))}</time><p className="text-xs text-muted-foreground">Assigned to {viewing.assignedMembership?.userProfile?.displayName || viewing.assignedMembership?.email || "no agent (scheduled before assignment was recorded)"}</p>{viewing.followUp && <p className="text-xs text-muted-foreground">Follow-up: {viewing.followUp.title} · due <time dateTime={viewing.followUp.dueAt}>{formatLeadDate(viewing.followUp.dueAt, true)}</time> · {label(viewing.followUp.status)}</p>}{viewing.viewingNotes && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{viewing.viewingNotes}</p>}{viewing.status === "SCHEDULED" && <div className="flex flex-wrap gap-2"><MoveViewing leadId={leadId} viewing={viewing} organizationId={data.organizationId} onSaved={reload} pending={pending} /><ViewingEditor leadId={leadId} data={data} propertyAssignee={data.shortlist.find(row => row.propertyId === viewing.propertyId)?.property.assignedMembershipId} reference={viewing.property.propertyReference} viewing={viewing} save={save} pending={pending} /></div>}</li>)}</ol> : <EmptyState icon={CalendarClock} title="No viewings scheduled" description="Schedule a viewing from a saved property in the shortlist." className="py-6" />}{data.viewingTotal > data.viewings.length && <p className="text-xs text-muted-foreground">Showing the latest 100 appointments by viewing date.</p>}</CardContent></Card>
   </section>;
 }

@@ -1,4 +1,4 @@
-import type { RecordCard } from "./tools/cards";
+import { phoneRecordCards, type PhoneRecordCard, type RecordCard } from "./tools/cards";
 
 /**
  * Newline-delimited JSON events streamed by POST /api/ai/chat. The browser
@@ -14,6 +14,10 @@ export type ChatStreamEvent =
   | {type: "cards"; cards: RecordCard[]}
   | {type: "done"; conversationId: string; title: string | null; saved: true; usage: {inputTokens: number; outputTokens: number}}
   | {type: "error"; code: string; message: string; retryable: boolean; partialTextShown: boolean};
+
+/** The stream as an installed phone app understands it: without cards of a kind it does not know. */
+export type PhoneStreamEvent = Exclude<ChatStreamEvent, {type: "cards"}> | {type: "cards"; cards: PhoneRecordCard[]};
+export const phoneEvent = (event: ChatStreamEvent): PhoneStreamEvent => event.type === "cards" ? {type: "cards", cards: phoneRecordCards(event.cards)} : event;
 
 export function encodeEvent(event: ChatStreamEvent) {
   return `${JSON.stringify(event)}\n`;

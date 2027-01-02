@@ -2,7 +2,7 @@
 
 Connecting outside apps to EstateOS: Zapier, then Mailchimp and Gupshup WhatsApp. AI assistants through MCP are described here but parked.
 
-**Status:** 8A, 8B and 8C are built, tested locally and live on staging (`d1faebb`, 2026-12-26). The main Zapier steps passed with a live Zapier account on staging the same day; [8C](#8c-zapier) lists what is and is not tested live. 8D (marketing consent, also on website forms, and Mailchimp) is live on staging (`7fe71d7`, 2026-12-28). Mailchimp cannot be connected until the EstateOS app is registered there, and it is **not tested with a live Mailchimp account**. 8E (Gupshup WhatsApp) is built and **not on staging yet, nor tested with a live Gupshup account**. How it works: [PUBLIC_API.md](PUBLIC_API.md) and the [Zapier app](../integrations/zapier/README.md).
+**Status:** 8A, 8B and 8C are built, tested locally and live on staging (`d1faebb`, 2026-12-26). The main Zapier steps passed with a live Zapier account on staging the same day; [8C](#8c-zapier) lists what is and is not tested live. 8D (marketing consent, also on website forms, and Mailchimp) is live on staging (`7fe71d7`, 2026-12-28). Mailchimp cannot be connected until the EstateOS app is registered there, and it is **not tested with a live Mailchimp account**. 8E (Gupshup WhatsApp) is on staging (`9edbdf9`, 2026-12-28) and **not tested with a live Gupshup account**. How it works: [PUBLIC_API.md](PUBLIC_API.md) and the [Zapier app](../integrations/zapier/README.md).
 
 Plan written 2026-12-26. Provider facts were read from official documentation on that date ([sources](#sources)). Anything the documentation did not state is marked **to confirm**.
 
@@ -57,6 +57,7 @@ Plan written 2026-12-26. Provider facts were read from official documentation on
 | `leads:write` | Create leads, add notes |
 | `contacts:read` | Read contacts |
 | `inventory:read` | Read properties and listings |
+| `deals:read` | Read deals, without commission (added in [9 D4.2](DEALS_PLAN.md#d42-as-built)) |
 | `webhooks:manage` | Create and remove webhook subscriptions (Zapier needs it) |
 
 **Audit.** Creating and revoking keys, connecting and disconnecting apps, and webhook changes are written to `AuditLog`. Secrets never are.
@@ -78,6 +79,8 @@ Plan written 2026-12-26. Provider facts were read from official documentation on
 - `POST /leads` accepts an `Idempotency-Key`, so a retry never creates a second lead.
 - New leads follow the same rules as website leads: contact matching, round-robin assignment and workflows.
 - Keys work only on `/api/v1`, never on the app's own endpoints. Browser sessions do not work on `/api/v1`.
+
+**Added in 9 D4.2 (on staging since 2026-12-31):** `GET /deals`, `GET /deals/{id}` and five deal events, with Zapier app 1.1.0.
 
 **Events offered first:** `lead.created`, `lead.status_changed`, `lead.assigned`, `lead.unassigned`, `contact.created`, `viewing.scheduled`, `viewing.completed`, `listing.created`, `listing.status_changed`, `website_form.submitted`. Events produced only while a workflow is scanning (`lead.followup_due`, `task.overdue`) are not offered, because they would be missing for companies without such a workflow. Inbox and call events wait until we decide what content may leave EstateOS.
 

@@ -73,6 +73,22 @@ Avoid unnecessary animations.
 12. Never access or expose production secrets.
 
 ## Current Priority
+Phase 10: calendar and viewing booking. Plan, decisions and
+rules: docs/CALENDAR_PLAN.md. 10A (calendar page, moving
+viewings, working hours, agent reminders) is on staging
+since 2026-12-31. 10B (client booking link) is built, not on
+staging yet. 10C (client reminders) and 10D (Google and
+Outlook) are not approved for building yet.
+
+Phase 9: deals and commissions.
+Plan, decisions and rules: docs/DEALS_PLAN.md. D1 (deals,
+stages, property reservation), D2 (commission, Finance) and
+D3 (private documents) are on staging since 2026-12-30.
+D4.1 (deal figures on the dashboard, Reports and Marketing)
+is on staging since 2026-12-30. D4.2 (deals in workflows, the
+public API, Zapier and the Copilot) is on staging since
+2026-12-31; the owner still has to upload Zapier app 1.1.0. Deals record money owed and paid; they never move money.
+
 Phase 8: integrations with outside apps.
 Plan, order and rules: docs/INTEGRATIONS_PLAN.md.
 Staging is live (estateos-staging on App Hosting).
@@ -83,8 +99,8 @@ integrations/zapier/README.md).
 8D (marketing consent on contacts and website forms, Mailchimp)
 is on staging since 2026-12-28; the Mailchimp live test waits
 for the owner's Mailchimp account to be fixed.
-8E (Gupshup WhatsApp, self-serve account) is built, not on
-staging yet and not tested with a live account. MCP is
+8E (Gupshup WhatsApp, self-serve account) is on staging since
+2026-12-28, not tested with a live account. MCP is
 parked: do not build it until the owner asks.
 Phase 7 (lead ads, attribution, campaigns, WhatsApp media) is
 live on staging; 7H lead results to Meta is on branch

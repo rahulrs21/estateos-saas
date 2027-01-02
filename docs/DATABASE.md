@@ -272,3 +272,42 @@ See [dev-data/README.md](../dev-data/README.md).
 - **8D enum values:** `ActivityKind` gains `CONTACT_MARKETING_CONSENT_CHANGED` and `MAILCHIMP_CHANGED`; `AuditTargetType` gains `MAILCHIMP_CONNECTION`.
 - **Local reset:** `ResetEstateOSIntegrations` runs before `ResetEstateOSWebsites`, because one mutation can hold at most 50 deletes.
 - **Hosted databases:** no hosted migration was performed.
+
+## Phase 9: deals (additive)
+
+- **Tables:** `Deal`, `DealParty` and `DealEvent`, in [deals.gql](../dataconnect/schema/deals.gql), with their own enums.
+- **Enum values:** `ActivityKind` gains `DEAL_CREATED`, `DEAL_UPDATED`, `DEAL_STAGE_CHANGED`, `DEAL_WON`, `DEAL_LOST` and `DEAL_REOPENED`; `AuditTargetType` and `InAppNotificationType` gain `DEAL`.
+- **Column:** `InAppNotification.dealId`, nullable: the deal a notification opens.
+- **Operations:** in the fourth connector, [connector-deals](../dataconnect/connector-deals), all NO_ACCESS.
+
+### Commission (D2, additive)
+
+- **Tables:** `DealFee`, `DealShare` (one per agent and fee), `AgentCommissionDefault` and `CommissionSettings`, with three enums of their own.
+- **Enum values:** `ActivityKind` gains `DEAL_FEE_CHANGED` and `COMMISSION_SETTINGS_CHANGED`. Both are used in the audit log only.
+- **Amounts** are whole fils (`Int64`), percentages are basis points.
+- **Local reset:** the three tables are cleared first in `ResetEstateOSIntegrations`.
+- **Hosted databases:** applied to staging on 2026-12-30.
+
+### Deal documents (D3, additive)
+
+- **Tables:** `DealDocument` (one per file, with the checklist item it answers) and `DealChecklistMark` (papers marked "Not needed"), with one enum of their own. New values in `DealEventKind` and `ActivityKind`.
+- **Files** are in the private bucket under `organizations/{company}/deals/{deal}/`. The database holds only where; no query for a screen returns the path.
+- **Status:** `PENDING` → `ACTIVE` → `REMOVED` (can be restored) → `DELETING` → `DELETED`. A deleted row stays as a record without the file's name.
+- **Hosted databases:** applied to staging on 2026-12-30.
+
+## Phase 10A: calendar (additive)
+
+- **Tables:** `WorkingHours` (one row per member; no row means Monday to Saturday, 9 AM to 6 PM) and `CalendarBlock` (a member's own busy time), in [calendar.gql](../dataconnect/schema/calendar.gql).
+- **New columns:** `LeadPropertyViewing.durationMinutes` and `agentRemindedAt`, both optional, with an index on status and time for the reminder worker.
+- **New value:** `VIEWING` in `InAppNotificationType`.
+- **Operations:** in the fifth connector, [connector-calendar](../dataconnect/connector-calendar), all NO_ACCESS. Booking stays in the main connector (`ScheduleLeadPropertyViewing`), which gained an optional length and clash check.
+- **Private titles:** the query for the page reads a busy time's title only for the person it belongs to.
+- **Hosted databases:** applied to staging on 2026-12-31.
+
+See [Calendar and viewing booking](CALENDAR_PLAN.md).
+
+## Phase 10B: booking links (additive)
+
+- **Tables:** `ViewingRequest` (one row per lead and property; the link itself is never stored) and `ViewingReminderAgreement` (one row per contact), in [calendar.gql](../dataconnect/schema/calendar.gql).
+- **Activity kind:** `LEAD_VIEWING_REQUEST_CHANGED`. Its `metadata.step` says what happened, and which steps were the client's.
+- **Operations:** [booking.gql](../dataconnect/connector-calendar/booking.gql), all NO_ACCESS. Every client operation names the link version it was signed for.

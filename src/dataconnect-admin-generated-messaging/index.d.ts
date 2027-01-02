@@ -97,6 +97,7 @@ export enum AuditTargetType {
   API_KEY = "API_KEY",
   WEBHOOK_ENDPOINT = "WEBHOOK_ENDPOINT",
   MAILCHIMP_CONNECTION = "MAILCHIMP_CONNECTION",
+  DEAL = "DEAL",
 }
 export enum CallConsentStatus {
   NOTICE_GIVEN = "NOTICE_GIVEN",
@@ -203,6 +204,8 @@ export enum InAppNotificationType {
   INBOX_ASSIGNED = "INBOX_ASSIGNED",
   AI_CALL = "AI_CALL",
   VIDEO_CALL = "VIDEO_CALL",
+  DEAL = "DEAL",
+  VIEWING = "VIEWING",
 }
 export enum InboxAttachmentScan {
   PENDING = "PENDING",
@@ -450,6 +453,12 @@ export interface AgentAvailability_Key {
   organizationId: UUIDString;
   membershipId: UUIDString;
   __typename?: 'AgentAvailability_Key';
+}
+
+export interface AgentCommissionDefault_Key {
+  organizationId: UUIDString;
+  membershipId: UUIDString;
+  __typename?: 'AgentCommissionDefault_Key';
 }
 
 export interface AiBrandProfile_Key {
@@ -969,6 +978,12 @@ export interface Building_Key {
   __typename?: 'Building_Key';
 }
 
+export interface CalendarBlock_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'CalendarBlock_Key';
+}
+
 export interface CallAiSuggestion_Key {
   organizationId: UUIDString;
   id: UUIDString;
@@ -1224,6 +1239,11 @@ export interface ClaimMailboxSyncVariables {
   leaseId: UUIDString;
   now: TimestampString;
   leaseUntil: TimestampString;
+}
+
+export interface CommissionSettings_Key {
+  organizationId: UUIDString;
+  __typename?: 'CommissionSettings_Key';
 }
 
 export interface CommunicationDashboardData {
@@ -2019,6 +2039,48 @@ export interface CreateVoiceAssistantConfigVariables {
   maxTurns: number;
   maxSessionMinutes: number;
   maxReplyTokens: number;
+}
+
+export interface DealChecklistMark_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealChecklistMark_Key';
+}
+
+export interface DealDocument_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealDocument_Key';
+}
+
+export interface DealEvent_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealEvent_Key';
+}
+
+export interface DealFee_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealFee_Key';
+}
+
+export interface DealParty_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealParty_Key';
+}
+
+export interface DealShare_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'DealShare_Key';
+}
+
+export interface Deal_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'Deal_Key';
 }
 
 export interface DecideCallAiSuggestionData {
@@ -6485,6 +6547,18 @@ export interface VideoCall_Key {
   __typename?: 'VideoCall_Key';
 }
 
+export interface ViewingReminderAgreement_Key {
+  organizationId: UUIDString;
+  contactId: UUIDString;
+  __typename?: 'ViewingReminderAgreement_Key';
+}
+
+export interface ViewingRequest_Key {
+  organizationId: UUIDString;
+  id: UUIDString;
+  __typename?: 'ViewingRequest_Key';
+}
+
 export interface VoiceAssistantConfig_Key {
   organizationId: UUIDString;
   __typename?: 'VoiceAssistantConfig_Key';
@@ -6605,6 +6679,12 @@ export interface WorkTask_Key {
   organizationId: UUIDString;
   id: UUIDString;
   __typename?: 'WorkTask_Key';
+}
+
+export interface WorkingHours_Key {
+  organizationId: UUIDString;
+  membershipId: UUIDString;
+  __typename?: 'WorkingHours_Key';
 }
 
 /** Generated Node Admin SDK operation action function for the 'GetAiCallSettings' Query. Allow users to execute without passing in DataConnect. */

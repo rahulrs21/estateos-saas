@@ -13,7 +13,7 @@ import {
  * here saves or runs anything.
  */
 
-export const WORKFLOW_PROMPT_VERSION = "automation-draft-1";
+export const WORKFLOW_PROMPT_VERSION = "automation-draft-2";
 
 const catalog = () => {
   const triggers = TRIGGER_TYPES.map(type => {

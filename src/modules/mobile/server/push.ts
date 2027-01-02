@@ -5,7 +5,7 @@ import { getFirebaseAdminApp } from "@/lib/firebase/admin";
 import { asServer, sdk } from "@/modules/communications/server/data";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import { deliverPush, ringPhones as ring, UNREGISTERED_CODES, type PendingNotification, type RungPhone } from "../push-delivery";
-import { callPushMessage, type NotificationType } from "../notifications";
+import { callPushMessage, type AnyNotificationType } from "../notifications";
 
 /** Only notifications from the last 15 minutes are pushed; an older one is no longer news (it stays in the app's list). */
 const FRESH_MS = 15 * 60_000;
@@ -29,7 +29,7 @@ export async function deliverPushNotifications() {
     organizationId: canonicalUuid(row.organizationId),
     audience: row.audience === "ADMIN" ? "ADMIN" : "MEMBER",
     recipientMembershipId: row.recipientMembershipId ? canonicalUuid(row.recipientMembershipId) : null,
-    type: row.type as NotificationType,
+    type: row.type as AnyNotificationType,
     leadId: row.leadId ? canonicalUuid(row.leadId) : null,
   }));
   return deliverPush(pending, {

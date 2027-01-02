@@ -10,9 +10,9 @@ import { generateApiKey, generateSigningSecret, keyRefusal, missingScopes, prese
 import {
   API_SCOPES, classifyResponse, deliveryErrorLabel, eventRecordKind, eventScope, integrationApps, isZapierUrl, MAX_ATTEMPTS, nextAttemptAt, shareOut, switchOffReason, WEBHOOK_EVENT_LABELS, WEBHOOK_EVENTS, type OverviewRows,
 } from "../src/modules/integrations/model";
-import { contactRecord, decodeCursor, encodeCursor, leadRecord, listingRecord, pageOf, viewingRecord, webhookMessage } from "../src/modules/integrations/present";
+import { contactRecord, dealRecord, decodeCursor, encodeCursor, leadRecord, listingRecord, pageOf, viewingRecord, webhookMessage } from "../src/modules/integrations/present";
 import { resolvePublic, sendWebhook, type Requester } from "../src/modules/integrations/send";
-import { apiWebhookSchema, createApiLeadSchema, createKeySchema, createWebhookSchema, firstProblem, idempotencyKeySchema, listLeadsSchema } from "../src/modules/integrations/validation";
+import { apiWebhookSchema, createApiLeadSchema, createKeySchema, createWebhookSchema, firstProblem, idempotencyKeySchema, listDealsSchema, listLeadsSchema } from "../src/modules/integrations/validation";
 import { openSecret, sealSecret } from "../src/modules/inbox/vault";
 import { LEAD_CHANNEL_LABELS, LEAD_CHANNELS } from "../src/modules/lead-capture/attribution";
 import { leadActivityActor, leadActivityDescription, leadActivityLabel } from "../src/modules/leads/activity";
@@ -168,6 +168,19 @@ describe("Events", () => {
     assert.deepEqual([eventScope("viewing.completed"), eventScope("contact.created"), eventScope("listing.created"), eventScope("lead.assigned")], ["leads:read", "contacts:read", "inventory:read", "leads:read"]);
     assert.equal(createWebhookSchema.safeParse({ name: "Our system", url: "https://example.com", events: ["task.overdue"] }).success, false, "an event that is not offered");
   });
+  it("a deal's message names the stage before and after, and never its commission, documents, notes or the client's contact details", () => {
+    const row = { id: "4f2a91c0-0000-4000-8000-000000000001", type: "READY_SALE", status: "WON", stage: "TRANSFERRED", price: 2_000_000, currency: "AED", lead_id: "l1", client_name: "Test Buyer", property_text: "Unit 5" };
+    const message = webhookMessage({ id: "e1", type: "deal.won", createdAt: "x", payload: { leadId: "l1", previousStage: "NOC_RECEIVED", stage: "TRANSFERRED", previousStatus: "OPEN", status: "WON", commission: 1 } }, row, ORIGIN);
+    assert.deepEqual(message.change, { previousStatus: "OPEN", status: "WON", previousStage: "NOC_RECEIVED", stage: "TRANSFERRED" });
+    const deal = (message.data as { deal: Record<string, unknown> }).deal;
+    assert.equal(deal.reference, "D-4F2A91C0"); assert.equal(deal.price, 2_000_000); assert.equal(deal.url, `${ORIGIN}/deals/${row.id}`);
+    assert.deepEqual(deal.client, { leadId: "l1", fullName: "Test Buyer" });
+    assert.doesNotMatch(JSON.stringify(message), /commission|document|note|email":"|phone/i);
+    assert.equal(webhookMessage({ id: "e2", type: "deal.created", createdAt: "x", payload: { leadId: "l1", stage: "OFFER", status: "OPEN" } }, row, ORIGIN).change, null);
+    for (const event of ["deal.created", "deal.stage_changed", "deal.won", "deal.lost", "deal.reopened"] as const) assert.equal(eventScope(event), "deals:read");
+    assert.deepEqual(missingScopes({ scopes: ["leads:read", "webhooks:manage"] }, ["deals:read"]), ["deals:read"], "an older key does not gain it");
+    assert.equal(listDealsSchema.safeParse({ stage: "OFFER" }).success, false); assert.equal(listDealsSchema.safeParse({ status: "WON", type: "RENTAL" }).success, true);
+  });
   it("a message keeps the event's ID, says what changed, and sends no other fact of the event", () => {
     const message = webhookMessage({ id: "e1", type: "lead.status_changed", createdAt: "2026-12-26T08:00:00Z", payload: { previousStatus: "NEW", status: "WON", internal: "secret" } }, { id: "l1", full_name: "Test Buyer", status: "WON" }, ORIGIN);
     assert.equal(message.id, "e1"); assert.deepEqual(message.change, { previousStatus: "NEW", status: "WON" });
@@ -179,8 +192,8 @@ describe("Events", () => {
 
 describe("Records", () => {
   it("only listed fields leave, even when the row has more", () => {
-    const extra = { id: "1", internal_notes: "SECRET", unit_number: "SECRET", nationality: "SECRET", address: "SECRET", ownership_reference: "SECRET", notes: "SECRET" };
-    for (const present of [leadRecord, contactRecord, listingRecord]) assert.ok(!JSON.stringify(present(extra, ORIGIN)).includes("SECRET"));
+    const extra = { id: "1", internal_notes: "SECRET", unit_number: "SECRET", nationality: "SECRET", address: "SECRET", ownership_reference: "SECRET", notes: "SECRET", deposit_minor: "SECRET", commission: "SECRET", lead_email: "SECRET", lead_phone: "SECRET" };
+    for (const present of [leadRecord, contactRecord, listingRecord, dealRecord]) assert.ok(!JSON.stringify(present(extra, ORIGIN)).includes("SECRET"));
   });
   it("numbers may arrive as text; empty values become null; links open the record", () => {
     const lead = leadRecord({ id: "l1", budget_min: "1500000.00", budget_max: null, email: "", agent_email: "agent@example.test", agent_name: null }, ORIGIN);
@@ -321,7 +334,7 @@ describe("The Zapier app follows this API", () => {
 
   it("its sample records have exactly the API's fields", () => {
     const samples = load("./lib/samples") as Record<string, Shape>, row = { agent_name: "x" };
-    const presenters = { lead: leadRecord, contact: contactRecord, listing: listingRecord, viewing: viewingRecord };
+    const presenters = { lead: leadRecord, contact: contactRecord, listing: listingRecord, viewing: viewingRecord, deal: dealRecord };
     assert.deepEqual(Object.keys(samples).sort(), Object.keys(presenters).sort());
     for (const [kind, present] of Object.entries(presenters)) assert.deepEqual(shape(samples[kind]), shape(present(row, ORIGIN)), kind);
   });

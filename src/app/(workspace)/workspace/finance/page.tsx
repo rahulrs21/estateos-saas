@@ -1,8 +1,4 @@
-import type { Metadata } from "next";
-import { ModulePreview } from "@/modules/workspace/components/module-preview";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Finance" };
-
-export default function FinancePage() {
-  return <ModulePreview slug="finance" />;
-}
+/** Finance moved to /finance when commission was built (docs/DEALS_PLAN.md). */
+export default function LegacyFinancePage() { redirect("/finance"); }
