@@ -3,6 +3,8 @@ import { File } from "expo-file-system";
 import type * as ImageManipulatorModule from "expo-image-manipulator";
 import type * as ImagePickerModule from "expo-image-picker";
 
+import { forgetCacheCopy } from "./private-files";
+
 /*
  * Photos taken in the app or chosen from the phone, for WhatsApp chats and properties. Every photo
  * is written again as a JPEG of a sensible size before it leaves the phone: phones take pictures
@@ -75,7 +77,11 @@ async function prepareAll(assets: readonly Asset[]): Promise<PhotosOutcome> {
   const now = new Date();
   const photos: Photo[] = [];
   // One at a time: several full-size photos in memory at once can close the app on a small phone.
-  for (const [index, asset] of assets.entries()) photos.push(await prepare(loaded.manipulator, asset, photoName(now, index)));
+  for (const [index, asset] of assets.entries()) {
+    photos.push(await prepare(loaded.manipulator, asset, photoName(now, index)));
+    // The full-size copy the camera or the picker made, which still says where it was taken.
+    forgetCacheCopy(asset.uri);
+  }
   return { status: "ok", photos };
 }
 

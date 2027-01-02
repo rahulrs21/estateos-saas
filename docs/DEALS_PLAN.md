@@ -223,7 +223,7 @@ The Ministry of Economy said in 2022 that brokers must keep records and transact
 
 ### Not in D3
 
-Expiry reminders, e-signature, producing forms, reading documents with AI, sending files to clients, and phone app screens.
+Expiry reminders, e-signature, producing forms, reading documents with AI, and sending files to clients. (The phone app has had its own document screens since 2027-01-02: [MOBILE_APP.md](MOBILE_APP.md#deals).)
 
 ## D4 plan: connections
 

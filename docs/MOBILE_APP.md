@@ -255,8 +255,10 @@ Account → Shortcuts → Deals, and a Deals card on every lead and on a propert
 - **Reading:** four addresses for the app over the web's own readers (`src/modules/mobile/server/deals.ts`): `/api/mobile/deals`, `/api/mobile/deals/[dealId]`, `/api/mobile/leads/[leadId]/deals` and `/api/mobile/inventory/properties/[propertyId]/deals`. Owners and administrators see every deal; others see the deals they are responsible for or have a share in.
 - **Changing:** the web's endpoints (`/api/deals...`) only, with the version the member saw. The app offers the moves the rules allow (`tests/mobile-deals.test.ts` compares them with `planMove`), and the server decides again.
 - **Missing papers** never stop a deal: the server names them (`DOCUMENTS_MISSING`), the app asks, and "Move Anyway" sends `acceptMissing`.
-- **In words:** history, papers and the lost reason are sent as text, so a new kind on the web never breaks an installed app. File names are never sent.
-- **Commission:** owners and administrators see the fees and every share, anyone else only their own share. View only; fees, shares and document files are changed on the website.
+- **In words:** history, papers and the lost reason are sent as text, so a new kind on the web never breaks an installed app. The history never names a file.
+- **Commission:** owners and administrators see the fees and every share, anyone else only their own share. View only; fees and shares are changed on the website.
+- **Documents** (`deal-documents.tsx`): the checklist by stage, then other papers. Owners, administrators and the responsible agent can take a photo, pick one or pick a PDF, open a file, mark a paper as not needed and remove a file; only an administrator deletes one for good, with a reason. A colleague with a share sees the checklist without files. Uploads, checks and downloads go through the web's own private addresses (`/api/deals/[dealId]/documents...`).
+- **Documents on the phone:** one file at a time is kept in a private cache folder (`lib/private-files.ts`). It is emptied before the next file, when the page closes and on sign-out, and the full-size copies the camera and the pickers leave are deleted. A photo opens in the app; a PDF opens in the app the member chooses, which may keep its own copy.
 
 ### Inventory (reading)
 

@@ -1,7 +1,7 @@
 import { DEAL_PARTY_LABELS, DEAL_STAGE_LABELS, DEAL_TYPE_LABELS, FEE_STATUS_LABELS, formatPrice, SHARE_STATUS_LABELS, STAGES_BY_TYPE, type DealStage } from "@estateos/shared/deals";
 import { formatLeadDate } from "@estateos/shared/leads";
 import {
-  canAddDealPerson, DEAL_DECISION_TEXT, dealAmount, dealDecisionEffect, dealDecisionRequest, dealDecisions, dealPriceLabel, dealStageChoices, feePayerLabel, nextDealStage,
+  canAddDealPerson, DEAL_DECISION_TEXT, dealAmount, dealDecisionEffect, dealDecisionRequest, dealDecisions, dealPapersProgress, dealPriceLabel, dealStageChoices, feePayerLabel, nextDealStage,
   type DealDecision, type MobileDealDetail,
 } from "@estateos/shared/mobile";
 import { router, useLocalSearchParams } from "expo-router";
@@ -77,6 +77,7 @@ function Deal({ data, companyId, dealId }: { data: MobileDealDetail; companyId: 
   const [allEvents, setAllEvents] = useState(false);
   const { deal, administers, commission, documents, events } = data;
   const state = dealState(deal);
+  const papers = dealPapersProgress(documents, deal);
   const decisions = dealDecisions(deal, administers);
   const next = nextDealStage(deal);
   const others = dealStageChoices(deal).filter(stage => stage !== next);
@@ -201,9 +202,9 @@ function Deal({ data, companyId, dealId }: { data: MobileDealDetail; companyId: 
         />
       </RichCard>
 
-      <RichCard title="Documents" symbol="shield">
-        {documents.map(row => <CardRow key={row.name} title={row.name} value={row.state} />)}
-        <Text variant="footnote" color="secondaryLabel">Files are added and opened on the EstateOS website.</Text>
+      <RichCard title="Documents" symbol="shield" accessory={<Text variant="footnote" color="secondaryLabel">{`${papers.received} of ${papers.needed} received`}</Text>}>
+        <Text variant="subhead" color={papers.missing.length ? "warningText" : "secondaryLabel"}>{papers.missing.length ? `Missing for this stage: ${papers.missing.join(", ")}.` : "Nothing is missing for this stage."}</Text>
+        <CardRow title={documents.canOpen ? "Add and open documents" : "See the checklist"} tone="tint" onPress={() => router.push({ pathname: "/deal-documents", params: { dealId } })} />
       </RichCard>
 
       {commission.view === "ALL" ? (

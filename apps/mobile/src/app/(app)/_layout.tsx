@@ -203,6 +203,22 @@ function Workspace() {
                 contentStyle: { backgroundColor: "#000000" },
               }}
             />
+            {/* One photo of a deal's papers, as private as the papers themselves. */}
+            <Stack.Screen
+              name="deal-photo"
+              options={{
+                presentation: "fullScreenModal",
+                title: "Photo",
+                headerShadowVisible: false,
+                headerTintColor: "#ffffff",
+                headerStyle: { backgroundColor: "#000000" },
+                headerTitleStyle: { color: "#ffffff" },
+                contentStyle: { backgroundColor: "#000000" },
+              }}
+            />
+            <Stack.Screen name="deal-documents" options={{ ...pushOptions(colors), title: "Documents", headerShown: false }} />
+            <Stack.Screen name="deal-paper-reason" options={richSheetOptions(colors, "Document")} />
+            <Stack.Screen name="deal-paper-other" options={richSheetOptions(colors, "Add Document")} />
             <Stack.Screen name="conversation-link" options={richSheetOptions(colors, "Link to a Lead")} />
             <Stack.Screen name="lead-note" options={richSheetOptions(colors, "Add Note")} />
             <Stack.Screen name="log-call" options={richSheetOptions(colors, "Log Call")} />

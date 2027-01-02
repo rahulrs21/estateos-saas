@@ -1,14 +1,14 @@
 import { z } from "zod";
 
 import { FEE_PAYER_LABELS, FEE_PAYERS, FEE_STATUSES, SHARE_STATUSES } from "../deals/commission";
-import { CHECKLIST_STATE_LABELS, DOCUMENT_LABELS, type ChecklistState } from "../deals/documents";
+import { CHECKLIST_STATE_LABELS, DOCUMENT_LABELS } from "../deals/documents";
 import { DEAL_DUES, type DealDue } from "../deals/insights";
 import {
-  DEAL_LOST_LABELS, DEAL_LOST_REASONS, DEAL_PARTY_ROLES, DEAL_STAGE_LABELS, DEAL_STAGES, DEAL_STATUSES, DEAL_TYPES, describeEvent, formatPrice, lastStage, MAX_PARTIES, openStages, priceInput,
+  DEAL_LOST_LABELS, DEAL_LOST_REASONS, DEAL_PARTY_ROLES, DEAL_STAGE_LABELS, DEAL_STAGES, DEAL_STATUSES, DEAL_TYPES, describeEvent, formatPrice, lastStage, MAX_PARTIES, openStages, priceInput, STAGES_BY_TYPE,
   type DealLostReason, type DealPartyRole, type DealStage, type DealStatus, type DealType,
 } from "../deals/model";
-import type { DealCard, DealPageData, DealsPageData, LeadDealsData } from "../deals/types";
-import { createDealSchema, dealPartySchema, updateDealSchema } from "../deals/validation";
+import type { DealCard, DealFile, DealPageData, DealsPageData, LeadDealsData } from "../deals/types";
+import { checklistMarkSchema, createDealSchema, dealPartySchema, deleteDocumentSchema, documentDetailsSchema, updateDealSchema } from "../deals/validation";
 
 /**
  * Deals on the phone (docs/DEALS_PLAN.md). Reading goes through /api/mobile/deals..., which use the
@@ -74,6 +74,18 @@ const fee = z.object({
 });
 export type MobileFee = z.infer<typeof fee>;
 
+const dealFile = z.object({
+  id: z.string(), title: z.string(), name: z.string(), contentType: z.string(), size: minor,
+  /** A passport or Emirates ID: every opening of it is recorded. */
+  identity: z.boolean(),
+  uploadedBy: z.string(), uploadedAt: z.string(), canRemove: z.boolean(),
+});
+export type MobileDealFile = z.infer<typeof dealFile>;
+const dealPaper = z.object({
+  item: z.string(), name: z.string(), stage: z.enum(DEAL_STAGES).nullable(), state: z.enum(["RECEIVED", "NOT_NEEDED", "MISSING", "OPTIONAL"]), reason: text, markedBy: text, files: z.array(dealFile),
+});
+export type MobileDealPaper = z.infer<typeof dealPaper>;
+
 /** GET /api/mobile/deals/[dealId]. History and papers arrive in words, so a new kind never breaks an installed app. */
 export const mobileDealDetailSchema = z.object({
   companyId: z.string(),
@@ -89,9 +101,11 @@ export const mobileDealDetailSchema = z.object({
   events: z.array(z.object({ id: z.string(), title: z.string(), detail: text, note: text, createdAt: z.string(), actor: z.string() })),
   /** Owners and administrators get the fees; anyone else only their own share. */
   commission: z.discriminatedUnion("view", [z.object({ view: z.literal("ALL"), fees: z.array(fee) }), z.object({ view: z.literal("OWN"), shares: z.array(share) })]),
-  documents: z.array(z.object({ name: z.string(), state: z.string(), missing: z.boolean() })),
+  /** Files only for who may open them (`canOpen`); a colleague with a share sees the checklist. `unfinished`: for administrators. */
+  documents: z.object({ canOpen: z.boolean(), items: z.array(dealPaper), others: z.array(dealFile), removed: z.array(dealFile), unfinished: z.array(dealFile) }),
 });
 export type MobileDealDetail = z.infer<typeof mobileDealDetailSchema>;
+export type MobileDealDocuments = MobileDealDetail["documents"];
 
 /* ---- What the server sends ------------------------------------------------------------------------------------- */
 
@@ -110,6 +124,8 @@ export function propertyNote(deal: { propertyId: string | null; propertyHeld: bo
   return deal.status !== "OPEN" ? `${status}.` : deal.propertyHeld ? `${status}, held by this deal.` : `${status}. It is reserved when the deal leaves Offer.`;
 }
 
+const toMobileFile = ({ item, label, ...file }: DealFile): MobileDealFile => ({ ...file, title: label ?? DOCUMENT_LABELS[item] });
+
 /** `statusLabel` names the property's status. Files and contact details beyond the web's own answer are never added. */
 export function toMobileDealDetail({ organizationId, administers, members, deal, commission, documents }: DealPageData, statusLabel: (status: string) => string): MobileDealDetail {
   return mobileDealDetailSchema.parse({
@@ -117,7 +133,10 @@ export function toMobileDealDetail({ organizationId, administers, members, deal,
     deal: { ...deal, propertyNote: propertyNote(deal, statusLabel(deal.propertyStatus ?? "")), lostReason: deal.lostReason ? DEAL_LOST_LABELS[deal.lostReason] : null },
     events: deal.events.map(event => ({ id: event.id, ...describeEvent(event), note: event.note, createdAt: event.createdAt, actor: event.actor })),
     commission,
-    documents: documents.items.map(row => ({ name: DOCUMENT_LABELS[row.item], state: CHECKLIST_STATE_LABELS[row.state as ChecklistState], missing: row.state === "MISSING" })),
+    documents: {
+      canOpen: documents.canOpen, items: documents.items.map(row => ({ ...row, name: DOCUMENT_LABELS[row.item], files: row.files.map(toMobileFile) })),
+      others: documents.others.map(toMobileFile), removed: documents.removed.map(toMobileFile), unfinished: documents.unfinished.map(toMobileFile),
+    },
   });
 }
 
@@ -232,3 +251,29 @@ export const newDealPerson = (type: DealType): DealPersonValues => ({ role: type
 export const dealPersonBody = (values: DealPersonValues) => checked<keyof DealPersonValues>(dealPartySchema, { ...values, email: values.email.trim() });
 export const canAddDealPerson = (deal: MobileDealDetail["deal"]) => deal.canEdit && deal.parties.length < MAX_PARTIES;
 export const DEAL_NOTE_MAX = 1000;
+
+/* ---- Documents ------------------------------------------------------------------------------------------------- */
+
+/** How many papers are in, and which are missing for the deal to stand where it is now. */
+export function dealPapersProgress({ items }: MobileDealDocuments, deal: Pick<MobileDeal, "type" | "stage">) {
+  const counted = items.filter(row => row.stage !== null && row.state !== "NOT_NEEDED");
+  const stages = STAGES_BY_TYPE[deal.type], reach = stages.indexOf(deal.stage);
+  return {
+    received: counted.filter(row => row.state === "RECEIVED").length, needed: counted.length,
+    missing: counted.filter(row => row.state === "MISSING" && stages.indexOf(row.stage!) <= reach).map(row => row.name),
+  };
+}
+/** The checklist by the stage each paper is needed at, then those only a company client needs. */
+export const dealPaperGroups = ({ items }: MobileDealDocuments) => [...new Set(items.map(row => row.stage))].map(stage => ({
+  key: stage ?? "COMPANY", title: stage ? DEAL_STAGE_LABELS[stage] : "When a Client Is a Company", items: items.filter(row => row.stage === stage),
+}));
+export const dealPaperState = (row: Pick<MobileDealPaper, "state" | "reason" | "markedBy">) =>
+  `${CHECKLIST_STATE_LABELS[row.state]}${row.reason ? `: ${row.reason}${row.markedBy ? ` (${row.markedBy})` : ""}` : ""}`;
+export const isDealPhoto = (file: Pick<MobileDealFile, "contentType">) => file.contentType.startsWith("image/");
+
+export const PAPER_NAME_MAX = 120;
+/** "Not needed" and deleting for good both ask why. */
+export const paperNotNeededBody = (item: string, reason: string) => checked<"reason">(checklistMarkSchema, { needed: false, item, reason: reason.trim() });
+export const deletePaperBody = (reason: string) => checked<"reason">(deleteDocumentSchema, { reason: reason.trim() });
+/** What a file is, sent in the upload's headers. A paper of the checklist needs no name; any other does. */
+export const paperDetails = (item: string, label = "", identity = false) => checked<"label">(documentDetailsSchema, { item, label: label.trim(), identity });

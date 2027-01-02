@@ -1,12 +1,15 @@
-import { mobileDealSchema, type MobileDeal, type MobileDealDetail, type MobileLeadDeals } from "@estateos/shared/mobile";
+import { mobileDealSchema, type MobileDeal, type MobileDealDetail, type MobileDealDocuments, type MobileDealFile, type MobileLeadDeals } from "@estateos/shared/mobile";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
 import DealDecisionScreen from "@/app/(app)/deal-decision";
+import DealDocumentsScreen from "@/app/(app)/deal-documents";
 import DealFormScreen from "@/app/(app)/deal-form";
 import DealNoteScreen from "@/app/(app)/deal-note";
+import DealPaperOtherScreen from "@/app/(app)/deal-paper-other";
+import DealPaperReasonScreen from "@/app/(app)/deal-paper-reason";
 import DealPersonScreen from "@/app/(app)/deal-person";
 import DealScreen from "@/app/(app)/deal/[dealId]";
 import DealsScreen from "@/app/(app)/deals";
@@ -18,7 +21,13 @@ const dealId = "22222222-2222-4222-8222-222222222222";
 const leadId = "33333333-3333-4333-8333-333333333333";
 const propertyId = "44444444-4444-4444-8444-444444444444";
 const agentId = "55555555-5555-4555-8555-555555555555";
+const fileId = "66666666-6666-4666-8666-666666666666";
 const mockPush = jest.fn();
+const mockAdd = jest.fn();
+const mockOpen = jest.fn();
+const mockForget = jest.fn();
+const mockPreview = jest.fn();
+const mockPick = jest.fn();
 const mockBack = jest.fn();
 const mockChange = jest.fn();
 const mockCreate = jest.fn();
@@ -37,6 +46,8 @@ jest.mock("expo-router", () => ({ router: { push: (...args: unknown[]) => mockPu
 jest.mock("expo-blur", () => ({ BlurView: () => null }));
 jest.mock("react-native-maps", () => ({ __esModule: true, default: () => null, Marker: () => null, Circle: () => null }));
 jest.mock("@/lib/use-discard-guard", () => ({ useDiscardGuard: () => ({ guarding: false, leave: jest.fn() }) }));
+jest.mock("@/lib/private-files", () => ({ clearPrivateFiles: jest.fn(), openWithPhone: (...args: unknown[]) => mockPreview(...args) }));
+jest.mock("@/features/deals/pick-papers", () => ({ paperSources: () => [{ source: "CAMERA", label: "Take Photo" }, { source: "PDF", label: "Choose PDF" }], usePickPapers: () => mockPick }));
 jest.mock("@/lib/ask", () => ({ ask: (...args: unknown[]) => mockAsk(...args) }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "OWNER" } }) }));
 jest.mock("@/components/ui/toast", () => ({ useToast: () => mockToast }));
@@ -50,6 +61,9 @@ jest.mock("@/api/deals", () => ({
   useLeadDeals: () => mockLead,
   useDealPropertyChoices: (_company: string, term: string) => ({ data: term.length >= 2 ? mockChoices : undefined }),
   useChangeDeal: () => ({ mutate: mockChange, isPending: false }),
+  useAddDealPapers: () => ({ mutateAsync: mockAdd, isPending: false }),
+  useOpenDealFile: () => mockOpen,
+  forgetPapers: (...args: unknown[]) => mockForget(...args),
   useCreateDeal: () => ({ mutate: mockCreate, isPending: false }),
 }));
 
@@ -59,6 +73,14 @@ const row = (extra: Partial<MobileDeal> = {}): MobileDeal => mobileDealSchema.pa
   id: dealId, reference: "D-22222222", type: "READY_SALE", status: "OPEN", stage: "OFFER", revision: 3, leadId, client: "Huda Al Kaabi", property: "P-1 · Unit 4, Marisol", propertyId, price: 200_000_000, currency: "AED",
   expectedCompletion: null, agentId, agent: "Sara", winRequested: false, closedAt: null, ...extra,
 });
+const paperFile = (extra: Partial<MobileDealFile> = {}): MobileDealFile => ({ id: fileId, title: "Form F", name: "form-f.pdf", contentType: "application/pdf", size: 2_000_000, identity: false, uploadedBy: "Sara", uploadedAt: "2027-01-01T08:00:00Z", canRemove: true, ...extra });
+const papers = (extra: Partial<MobileDealDocuments> = {}): MobileDealDocuments => ({
+  canOpen: true, others: [], removed: [], unfinished: [],
+  items: [
+    { item: "BUYER_ID", name: "Buyer's ID", stage: "OFFER", state: "MISSING", reason: null, markedBy: null, files: [] },
+    { item: "FORM_F", name: "Form F", stage: "FORM_F_SIGNED", state: "RECEIVED", reason: null, markedBy: null, files: [paperFile()] },
+  ], ...extra,
+});
 const detail = (deal: Partial<MobileDealDetail["deal"]> = {}, extra: Partial<MobileDealDetail> = {}): MobileDealDetail => ({
   companyId: "c1", administers: true, members: [{ id: agentId, name: "Sara" }, { id: leadId, name: "Omar" }],
   deal: {
@@ -66,7 +88,7 @@ const detail = (deal: Partial<MobileDealDetail["deal"]> = {}, extra: Partial<Mob
     lead: { phone: null, email: null, canOpen: true, canLose: true }, parties: [], ...deal,
   },
   events: [{ id: "e1", title: "Deal created", detail: "AED 2,000,000", note: null, createdAt: "2027-01-01T08:00:00Z", actor: "Sara" }],
-  commission: { view: "ALL", fees: [] }, documents: [{ name: "Form F", state: "Missing", missing: true }], ...extra,
+  commission: { view: "ALL", fees: [] }, documents: papers(), ...extra,
 });
 const ready = (data: unknown) => ({ data, isError: false, error: null, isPending: false, isFetching: false, fetchStatus: "idle", refetch: jest.fn() });
 const leadDeals = (extra: Partial<MobileLeadDeals> = {}): MobileLeadDeals => ({
@@ -153,6 +175,102 @@ describe("Deal page", () => {
     await press("Responsible, Sara");
     await act(async () => mockMenu!.actions.find(action => action.label === "Omar")!.onPress());
     expect(mockChange.mock.lastCall![0]).toEqual({ path: "agent", method: "PATCH", body: { revision: 3, membershipId: leadId } });
+  });
+});
+
+describe("Deal documents", () => {
+  const paper = { file: { uri: "file:///cache/a.jpg" }, name: "a.jpg", mimeType: "image/jpeg", size: 1000 };
+  const choose = (label: string) => act(async () => { mockMenu!.actions.find(action => action.label === label)!.onPress(); });
+  beforeEach(() => { mockPreview.mockResolvedValue(undefined); });
+
+  it("opens from the deal, which says what is missing now", async () => {
+    await show(<DealScreen />);
+    expect(screen.getByText("Missing for this stage: Buyer's ID.")).toBeTruthy();
+    await press("Add and open documents");
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/deal-documents", params: { dealId } });
+  });
+
+  it("adds a photo to its paper, and leaves no copy of it on the phone", async () => {
+    mockPick.mockResolvedValue([paper]);
+    mockAdd.mockResolvedValue({ added: 1, failed: 0, reason: null });
+    await show(<DealDocumentsScreen />);
+    await fireEvent.press(screen.getByText("Buyer's ID"));
+    await choose("Take Photo");
+    expect(mockPick).toHaveBeenCalledWith("CAMERA");
+    expect(mockAdd).toHaveBeenCalledWith({ papers: [paper], item: "BUYER_ID" });
+    expect(mockForget).toHaveBeenCalledWith([paper]);
+    expect(mockToast).toHaveBeenCalledWith("Buyer's ID added");
+  });
+
+  it("gives the server's reason when a file is refused", async () => {
+    mockPick.mockResolvedValue([paper]);
+    mockAdd.mockResolvedValue({ added: 0, failed: 1, reason: "The file's contents do not match its type. Choose a real PDF or photo." });
+    await show(<DealDocumentsScreen />);
+    await fireEvent.press(screen.getByText("Buyer's ID"));
+    await choose("Choose PDF");
+    expect(mockAsk).toHaveBeenCalledWith("The document was not added", "The file's contents do not match its type. Choose a real PDF or photo.");
+    expect(mockForget).toHaveBeenCalledWith([paper]);
+  });
+
+  it("opens a PDF with the phone, a photo inside the app, and removes a file", async () => {
+    mockOpen.mockResolvedValue("file:///cache/private/x.pdf");
+    mockDeal = ready(detail({}, { documents: papers({ others: [paperFile({ id: agentId, title: "Power of attorney", name: "poa.jpg", contentType: "image/jpeg", canRemove: false })] }) }));
+    await show(<DealDocumentsScreen />);
+    await fireEvent.press(screen.getByText("form-f.pdf"));
+    await choose("Open");
+    expect(mockOpen).toHaveBeenCalledWith(fileId, "form-f.pdf");
+    expect(mockPreview).toHaveBeenCalledWith("file:///cache/private/x.pdf", "form-f.pdf", "application/pdf");
+    await choose("Remove");
+    expect(mockChange.mock.lastCall![0]).toEqual({ path: `documents/${fileId}/remove`, body: {} });
+    await fireEvent.press(screen.getByText("Power of attorney"));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: "/deal-photo", params: { dealId, fileId: agentId, name: "poa.jpg", title: "Power of attorney" } });
+  });
+
+  it("shows a colleague with a share the checklist and nothing to press", async () => {
+    mockDeal = ready(detail({ canEdit: false }, { administers: false, documents: papers({ canOpen: false, items: papers().items.map(item => ({ ...item, files: [] })) }) }));
+    await show(<DealDocumentsScreen />);
+    expect(screen.queryByRole("button", { name: /Form F/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add Another Document" })).toBeNull();
+    expect(screen.getByText("Only the responsible agent, owners and administrators can open the files.")).toBeTruthy();
+  });
+
+  it("lets only an administrator delete a removed file, with a reason", async () => {
+    const removed = papers({ removed: [paperFile()] });
+    mockDeal = ready(detail({}, { administers: false, documents: removed }));
+    const view = await show(<DealDocumentsScreen />);
+    await fireEvent.press(screen.getAllByText("Form F").at(-1)!);
+    expect(mockMenu!.actions.map(action => action.label)).toEqual(["Restore"]);
+    await view.unmount();
+    mockDeal = ready(detail({}, { documents: removed }));
+    mockParams = { dealId, fileId };
+    await show(<DealPaperReasonScreen />);
+    await fireEvent.changeText(screen.getByLabelText("Why is it deleted?"), "Wrong client");
+    await press("Delete for Good");
+    expect(mockChange.mock.lastCall![0]).toEqual({ path: `documents/${fileId}/delete`, body: { reason: "Wrong client" } });
+  });
+
+  it("marks a paper as not needed", async () => {
+    mockParams = { dealId, item: "BUYER_ID" };
+    await show(<DealPaperReasonScreen />);
+    await fireEvent.changeText(screen.getByLabelText("Why is it not needed?"), "Held by the developer");
+    await press("Mark as Not Needed");
+    expect(mockChange.mock.lastCall![0]).toEqual({ path: "checklist", body: { needed: false, item: "BUYER_ID", reason: "Held by the developer" } });
+  });
+
+  it("adds another document with its name, and does not send twice what arrived", async () => {
+    const second = { ...paper, name: "b.jpg" };
+    mockPick.mockResolvedValue([paper, second]);
+    mockAdd.mockResolvedValueOnce({ added: 1, failed: 1, reason: "You are offline." }).mockResolvedValueOnce({ added: 1, failed: 0, reason: null });
+    await show(<DealPaperOtherScreen />);
+    await fireEvent.changeText(screen.getByLabelText("What is it?"), "Power of attorney");
+    await fireEvent.press(screen.getByText("Choose a file"));
+    await choose("Take Photo");
+    await press("Add Document");
+    expect(mockAdd.mock.lastCall![0]).toMatchObject({ papers: [paper, second], item: "OTHER", label: "Power of attorney", identity: false });
+    expect(screen.getByText("1 added, 1 not added. You are offline.")).toBeTruthy();
+    await press("Add Document");
+    expect(mockAdd.mock.lastCall![0]).toMatchObject({ papers: [second] });
+    expect(mockBack).toHaveBeenCalled();
   });
 });
 

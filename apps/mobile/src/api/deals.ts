@@ -6,7 +6,8 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClie
 import { z } from "zod";
 
 import { useIdentity, useSession } from "@/auth/session";
-import { SAVES } from "@/lib/haptics";
+import { SAVES, savesWhen } from "@/lib/haptics";
+import { downloadPrivateFile, forgetCacheCopy, type Paper } from "@/lib/private-files";
 
 import { ApiError } from "./client";
 import { inventoryKeys, isPropertyId } from "./inventory";
@@ -119,5 +120,74 @@ export function useChangeDeal(companyId: string, dealId: string) {
     },
     // Also after a refusal: a colleague may have changed the deal meanwhile.
     onSettled: () => { void refresh(queryClient, companyId); },
+  });
+}
+
+/* ---- Documents. Private files: the server checks who asks for each one, every time. ------------------------------ */
+
+export const dealFilePath = (dealId: string, fileId: string) => `/api/deals/${dealId}/documents/${fileId}/content`;
+
+export interface PapersAdded { added: number; failed: number; reason: string | null }
+
+/** Adds files to one paper of the checklist (or "OTHER", with its name), one after the other. */
+export function useAddDealPapers(companyId: string, dealId: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: savesWhen<PapersAdded>(result => result.added > 0),
+    mutationFn: async ({ papers, item, label = "", identity = false }: { papers: readonly Paper[]; item: string; label?: string; identity?: boolean }): Promise<PapersAdded> => {
+      if (!isDealId(dealId)) throw new ApiError(0, "INVALID_PATH", "This deal is unavailable.");
+      let added = 0, reason: string | null = null;
+      for (const paper of papers) {
+        try {
+          await api.request(`/api/deals/${dealId}/documents`, {
+            method: "POST",
+            schema: z.object({ id: z.string() }),
+            organizationId: companyId,
+            raw: {
+              bytes: new Uint8Array(await paper.file.arrayBuffer()),
+              contentType: paper.mimeType,
+              // Encoded, because a header cannot carry Arabic.
+              headers: { "x-file-name": encodeURIComponent(paper.name), "x-document-item": item, "x-document-label": encodeURIComponent(label.trim()), "x-document-identity": identity ? "1" : "" },
+            },
+          });
+          added += 1;
+        } catch (error) {
+          reason ??= error instanceof ApiError ? error.message : "The file could not be read.";
+          if (error instanceof ApiError && [0, 401, 403, 404, 409].includes(error.status)) break;
+        }
+      }
+      return { added, failed: papers.length - added, reason };
+    },
+    onSettled: () => { void queryClient.invalidateQueries({ queryKey: dealKeys.all(companyId) }); },
+  });
+}
+
+/** Deletes the copies the camera and the pickers made, once they are sent or given up. */
+export const forgetPapers = (papers: readonly Paper[]) => papers.forEach(paper => forgetCacheCopy(paper.file.uri));
+
+/**
+ * Downloads one file for the member to look at. Opening an ID is recorded on the server each time,
+ * so this never repeats by itself.
+ */
+export function useOpenDealFile(dealId: string) {
+  const { api } = useSession();
+  return async (fileId: string, name: string) => {
+    if (!isDealId(dealId) || !isDealId(fileId)) throw new ApiError(0, "INVALID_PATH", "This file is unavailable.");
+    const source = await api.authorized(dealFilePath(dealId, fileId));
+    try {
+      return await downloadPrivateFile(source, fileId, name);
+    } catch {
+      throw new ApiError(0, "DOWNLOAD_FAILED", "The file did not open. Check your connection, and that it is still on this deal.");
+    }
+  };
+}
+
+export function useDealPhoto(companyId: string, dealId: string, fileId: string, name: string) {
+  const open = useOpenDealFile(dealId);
+  return useQuery({
+    queryKey: [companyId, "deal-photo", dealId, fileId],
+    queryFn: () => open(fileId, name),
+    staleTime: Infinity, gcTime: 0, retry: false, refetchOnMount: false, refetchOnReconnect: false, refetchOnWindowFocus: false,
   });
 }

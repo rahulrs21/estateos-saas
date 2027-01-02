@@ -4,7 +4,7 @@ import { DEAL_STATUSES, DEAL_TYPES, formatPrice, openStages, planMove, isRefusal
 import type { DealCard, DealPageData, LeadDealsData } from "../src/modules/deals/types";
 import { approvalSchema, createDealSchema, dealPartySchema, moveDealSchema, updateDealSchema } from "../src/modules/deals/validation";
 import {
-  DEAL_DECISIONS, dealAmount, dealDecisionEffect, dealDecisionRequest, dealDecisions, dealPersonBody, dealStageChoices, dealTermsBody, dealTermsLocked, dealValues, mobileDealDetailSchema, newDealBody, newDealPerson, newDealValues,
+  DEAL_DECISIONS, dealAmount, dealPaperGroups, dealPapersProgress, dealPaperState, deletePaperBody, paperDetails, paperNotNeededBody, dealDecisionEffect, dealDecisionRequest, dealDecisions, dealPersonBody, dealStageChoices, dealTermsBody, dealTermsLocked, dealValues, mobileDealDetailSchema, newDealBody, newDealPerson, newDealValues,
   nextDealStage, toMobileDealDetail, toMobileDealList, toMobileLeadDeals, type DealFormValues,
 } from "../src/modules/mobile/deals";
 
@@ -27,14 +27,34 @@ const page = (extra: Partial<DealPageData> = {}): DealPageData => ({
   ...extra,
 });
 
-test("a deal reaches the phone in words, without files, emails of colleagues or raw history", () => {
+test("a deal reaches the phone in words, without emails of colleagues or raw history", () => {
   const sent = toMobileDealDetail(page(), propertyStatusLabel);
   assert.deepEqual(sent.events[0], { id: otherId, title: "Moved to Form F signed", detail: "From Offer. The property is now Reserved.", note: null, createdAt: "2027-01-01T08:00:00Z", actor: "Sara" });
-  assert.deepEqual(sent.documents, [{ name: "Form F", state: "Received", missing: false }, { name: "Developer NOC", state: "Missing", missing: true }]);
+  assert.deepEqual(sent.documents.items.map(row => [row.name, row.state, row.files.map(each => each.title)]), [["Form F", "RECEIVED", ["Form F"]], ["Developer NOC", "MISSING", []]]);
   assert.equal(sent.deal.propertyNote, "Available. It is reserved when the deal leaves Offer.");
   const text = JSON.stringify(sent);
-  for (const hidden of ["passport", "sara@example.test", "metadata"]) assert.ok(!text.includes(hidden), hidden);
+  for (const hidden of ["sara@example.test", "metadata", "storagePath"]) assert.ok(!text.includes(hidden), hidden);
   assert.deepEqual(mobileDealDetailSchema.parse(JSON.parse(text)), sent, "the phone reads exactly what is sent");
+});
+
+test("papers are counted for the stage the deal is at, and a colleague with a share gets no files", () => {
+  const { documents } = toMobileDealDetail(page(), propertyStatusLabel);
+  const at = (stage: DealStage) => dealPapersProgress(documents, { type: "READY_SALE", stage });
+  assert.deepEqual(at("OFFER"), { received: 1, needed: 2, missing: [] });
+  assert.deepEqual(at("NOC_RECEIVED").missing, ["Developer NOC"]);
+  assert.deepEqual(dealPaperGroups(documents).map(group => [group.title, group.items.length]), [["Form F signed", 1], ["NOC received", 1]]);
+  assert.equal(dealPaperState({ state: "NOT_NEEDED", reason: "Cash buyer", markedBy: "Sara" }), "Not needed: Cash buyer (Sara)");
+  const shared = toMobileDealDetail(page({ documents: { canOpen: false, items: [{ item: "FORM_F", stage: "FORM_F_SIGNED", state: "RECEIVED", reason: null, markedBy: null, files: [] }], others: [], removed: [], unfinished: [] } }), propertyStatusLabel);
+  assert.equal(JSON.stringify(shared).includes("passport"), false);
+});
+
+test("papers ask for what the server asks for", () => {
+  assert.deepEqual(paperNotNeededBody("NOC", " Not in a community "), { ok: true, body: { needed: false, item: "NOC", reason: "Not in a community" } });
+  assert.equal(paperNotNeededBody("NOC", "no").ok, false);
+  assert.equal(deletePaperBody("").ok, false);
+  assert.equal(paperDetails("OTHER", "  ").ok, false);
+  assert.equal(paperDetails("OTHER", "Power of attorney", true).ok, true);
+  assert.equal(paperDetails("FORM_F").ok, true);
 });
 
 test("an agent's answer holds only their own share, never the company's fee", () => {
