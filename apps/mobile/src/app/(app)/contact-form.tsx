@@ -9,9 +9,9 @@ import { useActionSheet } from "@/components/ui/action-sheet";
 import { ChoiceBox, FieldBox, FormCard } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { DetailSkeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { LANGUAGES, languageName } from "@/features/leads/lead-detail-model";
+import { useFinish } from "@/lib/action-done";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
 const close = () => router.back();
@@ -32,7 +32,7 @@ export default function ContactFormScreen() {
 }
 
 function Form({ companyId, contact, title }: { companyId: string; contact: MobileContact | null; title: string }) {
-  const toast = useToast();
+  const finish = useFinish();
   const { show, sheet } = useActionSheet();
   const save = useSaveContact(companyId);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -64,9 +64,11 @@ function Form({ companyId, contact, title }: { companyId: string; contact: Mobil
       onSuccess: saved => {
         guard.leave();
         const done = contact ? "Contact updated" : "Contact added";
-        toast(saved.notice ? `${done}. ${saved.notice}` : done);
-        router.back();
-        if (!contact && saved.contactId) router.push({ pathname: "/contact/[contactId]", params: { contactId: saved.contactId } });
+        const { contactId } = saved;
+        finish(saved.notice ? `${done}. ${saved.notice}` : done, () => {
+          router.back();
+          if (!contact && contactId) router.push({ pathname: "/contact/[contactId]", params: { contactId } });
+        });
       },
       onError: error => fail(error instanceof ApiError ? error.message : "The contact could not be saved. Try again."),
     });

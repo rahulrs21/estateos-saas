@@ -5,9 +5,11 @@ import { useRef, useState, type ComponentRef, type ReactNode, type RefObject } f
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ActionButton } from "@/components/ui/action-button";
 import { PrimaryButton, TintedButton } from "@/components/ui/buttons";
 import { Glyph, type SymbolName } from "@/components/ui/glyph";
 import { HeroActions, HeroButton } from "@/components/ui/hero-header";
+import { HeroSurface } from "@/components/ui/hero-surface";
 import { useLightStatusBar } from "@/lib/status-bar";
 import { usePopover } from "@/components/ui/popover";
 import { PressScale } from "@/components/ui/press-scale";
@@ -60,7 +62,7 @@ export function LeadHero({ name, stage, urgent, score, onEdit, onAsk, avatarRef,
   useLightStatusBar();
   const initials = leadRowInitials(name);
   return (
-    <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 8 }]}>
+    <HeroSurface style={[styles.hero, { paddingTop: insets.top + 8 }]}>
       <View style={styles.heroBar}>
         <HeroButton symbol="back" label="Back" onPress={() => router.back()} />
         {onAsk || onEdit ? (
@@ -81,7 +83,7 @@ export function LeadHero({ name, stage, urgent, score, onEdit, onAsk, avatarRef,
           {score != null ? <ScoreChip score={score} onAsk={onAsk} /> : null}
         </View>
       </View>
-    </LinearGradient>
+    </HeroSurface>
   );
 }
 
@@ -213,7 +215,7 @@ export function PipelineCard({ stage, pipeline, onOpenStages, onAdvance, moving 
           </View>
         ) : null}
       </Pressable>
-      {pipeline.next ? <TintedButton title={`Move to ${pipeline.next.name}`} size="inline" onPress={onAdvance} disabled={moving} /> : null}
+      {pipeline.next ? <ActionButton title={`Move to ${pipeline.next.name}`} busyLabel="Moving" size="inline" tone="quiet" onPress={onAdvance} busy={moving} /> : null}
     </RichCard>
   );
 }
@@ -260,7 +262,7 @@ export function SuggestionCard({ insights, onDraft }: { insights: MobileLeadInsi
       <Text variant="body">{step.detail || step.title}</Text>
       <View style={styles.buttons}>
         {draftable ? <PrimaryButton title="Draft Message" size="inline" grow onPress={onDraft} /> : null}
-        <TintedButton title="Not Now" size="inline" grow={!draftable} onPress={() => setDismissed(true)} style={{ backgroundColor: colors.surface }} />
+        <TintedButton title="Not Now" size="inline" onPress={() => setDismissed(true)} style={{ backgroundColor: colors.surface }} />
       </View>
     </LinearGradient>
   );
@@ -359,22 +361,12 @@ export function ActivityCard({ lead, timeline, onAddNote, saving, canNote }: {
 export function LeadBottomBar({ onFollowUp, onMore }: { onFollowUp: () => void; onMore: (() => void) | null }) {
   const colors = useColors();
   const glass = useGlass();
-  const large = useLargeText();
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.bar, { paddingBottom: insets.bottom + 12 }, glass ? null : { backgroundColor: colors.groupedBackground }]}>
       {/* Over coloured light a flat bar would show as a strip, so the page fades out under the buttons. */}
       {glass ? <LinearGradient pointerEvents="none" colors={[`${colors.groupedBackground}00`, colors.groupedBackground]} locations={[0, 0.5]} style={styles.barFade} /> : null}
-      <PressScale scaleTo={0.98} swellTo={1.02} accessibilityRole="button" accessibilityLabel="Schedule Follow-up" onPress={onFollowUp} style={styles.flex}>
-        <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.cta, glass ? controlRim : null]}>
-          <View style={styles.flex}>
-            <Text variant="headline" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={{ color: colors.onHero }}>Schedule Follow-up</Text>
-            {/* The bar floats over the page, so with large text it keeps to one line. */}
-            {large ? null : <Text variant="footnote" style={{ color: colors.onHeroMuted }}>A call, a viewing or a reminder</Text>}
-          </View>
-          <View style={styles.ctaArrow}><Glyph name="arrowRight" size={16} color={colors.heroEnd} weight="semibold" /></View>
-        </LinearGradient>
-      </PressScale>
+      <ActionButton title="Schedule Follow-up" symbol="calendar" onPress={onFollowUp} style={styles.flex} />
       {onMore ? (
         <PressScale accessibilityRole="button" accessibilityLabel="More actions" onPress={onMore} swellTo={1.08} style={[styles.more, { backgroundColor: colors.surface }, cardEdge(colors, null)]}>
           <Glyph name="more" size={20} color={colors.label} />
@@ -387,7 +379,7 @@ export function LeadBottomBar({ onFollowUp, onMore }: { onFollowUp: () => void; 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   center: { textAlign: "center" },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   card: { borderRadius: radius.photoCard, borderCurve: "continuous", padding: 16, gap: 14 },
   cardHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   hero: { paddingHorizontal: 16, paddingBottom: 48 },

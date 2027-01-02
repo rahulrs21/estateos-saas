@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   center: { textAlign: "center" },
   more: { padding: 16 },
   card: { flexDirection: "row", alignItems: "center", borderRadius: radius.richCard, borderCurve: "continuous", paddingStart: 14 },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   body: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14 },
   icon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   text: { flex: 1, minWidth: 0, gap: 3 },

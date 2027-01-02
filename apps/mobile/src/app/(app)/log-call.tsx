@@ -13,8 +13,8 @@ import { ApiError } from "@/api/client";
 import { FilterPill } from "@/components/ui/pill";
 import { ChoicePills, FieldBox, FormCard } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
+import { useFinish } from "@/lib/action-done";
 import { ask } from "@/lib/ask";
 import { followUpPresets } from "@/lib/follow-up-presets";
 import { requestId as newRequestId } from "@/lib/request-id";
@@ -34,7 +34,7 @@ const DIRECTIONS = CALL_DIRECTIONS.map(value => ({ value, label: CALL_DIRECTION_
 export default function LogCallScreen() {
   const { kind, id = "", name = "", phone, startedAt } = useLocalSearchParams<{ kind?: string; id: string; name?: string; phone?: string; startedAt?: string }>();
   const { company } = useActiveCompany();
-  const toast = useToast();
+  const finish = useFinish();
   const subject = useMemo<CallSubject>(() => ({ kind: kind === "CONTACT" ? "CONTACT" : "LEAD", id }), [id, kind]);
   const history = useCallHistory(company.id, subject).data;
   const log = useLogCall(company.id, subject);
@@ -72,13 +72,14 @@ export default function LogCallScreen() {
     }), {
       onSuccess: result => {
         guard.leave();
-        router.back();
-        toast(result.duplicate ? "This call was already logged" : "Call logged");
         const concerns = [
           ...result.issues.map(issue => issue.message),
           ...(result.followUp.error ? [`The follow-up was not scheduled: ${result.followUp.error}`] : []),
         ];
-        if (concerns.length) ask("Call logged, but check this", concerns.join("\n\n"));
+        finish(result.duplicate ? "This call was already logged" : "Call logged", () => {
+          router.back();
+          if (concerns.length) ask("Call logged, but check this", concerns.join("\n\n"));
+        });
       },
       onError: failure => setError(failure instanceof ApiError ? failure.message : "The call could not be logged. Try again."),
     });

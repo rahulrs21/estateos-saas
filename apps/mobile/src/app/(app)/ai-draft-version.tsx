@@ -10,9 +10,9 @@ import { NoInternet, waitsForInternet } from "@/components/ui/offline";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
-import { useToast } from "@/components/ui/toast";
 import { DraftParts } from "@/features/ai-content/draft-parts";
 import { useActiveCompany } from "@/features/company/active-company";
+import { useFinish } from "@/lib/action-done";
 
 const close = () => router.back();
 
@@ -20,7 +20,7 @@ const close = () => router.back();
 export default function DraftVersionScreen() {
   const { draftId = "", version = "" } = useLocalSearchParams<{ draftId: string; version: string }>();
   const { company } = useActiveCompany();
-  const toast = useToast();
+  const finish = useFinish();
   const number = Number(version);
   const draft = useDraft(company.id, draftId).data?.draft;
   const detail = useDraftVersion(company.id, draftId, number);
@@ -33,7 +33,7 @@ export default function DraftVersionScreen() {
     if (!draft) return;
     setMessage(null);
     change.mutate({ action: "restore", expectedRevision: draft.revision, versionNumber: number }, {
-      onSuccess: () => { toast(`Version ${number} is now the draft`); close(); },
+      onSuccess: () => finish(`Version ${number} is now the draft`, close),
       onError: error => setMessage(error instanceof ApiError ? error.message : "This version could not be used. Try again."),
     });
   };

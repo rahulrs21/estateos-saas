@@ -23,7 +23,7 @@ export const bubbleShape = StyleSheet.create({
   base: { borderRadius: radius.richBubble, borderCurve: "continuous", paddingVertical: 9, paddingHorizontal: 14 },
   incoming: { borderBottomLeftRadius: 6 },
   outgoing: { borderBottomRightRadius: 6 },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
 });
 
 /** The incoming bubble's fill and shadow: a white card in light mode (on the grey thread), a grey one in dark. */

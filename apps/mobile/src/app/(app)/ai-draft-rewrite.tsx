@@ -8,9 +8,9 @@ import { ChoicePills, FieldBox, FormCard, SelectRow } from "@/components/ui/rich
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
-import { useToast } from "@/components/ui/toast";
 import { WritingCard } from "@/features/ai-content/writing-card";
 import { useActiveCompany } from "@/features/company/active-company";
+import { useFinish } from "@/lib/action-done";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
 const close = () => router.back();
@@ -20,7 +20,7 @@ const LENGTHS = CONTENT_LENGTHS.map(value => ({ value, label: LENGTH_LABELS[valu
 export default function RewriteDraftScreen() {
   const { draftId = "" } = useLocalSearchParams<{ draftId: string }>();
   const { company } = useActiveCompany();
-  const toast = useToast();
+  const finish = useFinish();
   const detail = useDraft(company.id, draftId);
   const status = useContentStatus(company.id);
   const draft = detail.data?.draft;
@@ -43,8 +43,7 @@ export default function RewriteDraftScreen() {
       });
       if (!saved) { setMessage("You stopped this version. Nothing was saved."); return; }
       guard.leave();
-      toast(mode === "ALTERNATIVE" ? "Alternative added to the versions" : "New version saved");
-      close();
+      finish(mode === "ALTERNATIVE" ? "Alternative added to the versions" : "New version saved", close);
     } catch (error) {
       setMessage(error instanceof ApiError ? error.message : "The version could not be written. Try again.");
     }

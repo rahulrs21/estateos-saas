@@ -2,6 +2,7 @@ import { FOLLOW_UP_SUGGESTIONS, type MeetingSummary, type MobileMeetingDetail } 
 import { StyleSheet, View } from "react-native";
 
 import type { SuggestionDecision } from "@/api/meetings";
+import { ActionButton } from "@/components/ui/action-button";
 import { AiList } from "@/components/ui/ai-text";
 import { TintedButton } from "@/components/ui/buttons";
 import { SheetMessage } from "@/components/ui/rich-sheet";
@@ -61,7 +62,7 @@ export function MeetingSummaryCard({ meeting, request, deciding, onFollowUp, onD
         </>
       ) : <Text variant="subhead" color="secondaryLabel">What the customer needs, what was agreed and what comes next, from your notes.</Text>}
       {request.error ? <SheetMessage text={request.error} /> : null}
-      {!summary ? <TintedButton title="Summarize Notes" size="inline" loading={request.busy} onPress={request.run} accessibilityHint="Uses your company's AI allowance" /> : null}
+      {!summary ? <ActionButton title="Summarize Notes" busyLabel="Claude is reading" size="inline" tone="quiet" symbol="sparkles" busy={request.busy} onPress={request.run} accessibilityHint="Uses your company's AI allowance" /> : null}
       <Text variant="footnote" color="secondaryLabel">
         {request.busy ? "Reading the notes. This can take up to a minute."
           : summary ? `Asked for by ${meeting.summarizedBy?.displayName ?? "a colleague"}. Check it before you act on it.` : "Uses your company's AI allowance."}

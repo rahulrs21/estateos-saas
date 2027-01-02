@@ -9,7 +9,7 @@ import { usePropertyDeals } from "@/api/deals";
 import { isPropertyId, useProperty, usePropertyLeads } from "@/api/inventory";
 import { useActionSheet } from "@/components/ui/action-sheet";
 import { Glyph } from "@/components/ui/glyph";
-import { GradientButton } from "@/components/ui/gradient-button";
+import { ActionButton } from "@/components/ui/action-button";
 import { LoadProblem } from "@/components/ui/load-problem";
 import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offline";
 import { PressScale } from "@/components/ui/press-scale";
@@ -176,7 +176,7 @@ export default function PropertyDetailScreen() {
         <PressScale accessibilityRole="button" accessibilityLabel="Share" onPress={share} style={[styles.shareButton, { backgroundColor: colors.circleFill }]}>
           <Glyph name="share" size={20} color={colors.tint} weight="semibold" />
         </PressScale>
-        <GradientButton title="Book Viewing" onPress={book} style={styles.book} />
+        <ActionButton title="Book Viewing" onPress={book} style={styles.book} />
       </View>
       {buttons}
       {sheet}
@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   line: { marginTop: 2 },
   placeRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
   bar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 14, paddingHorizontal: 16, borderTopLeftRadius: radius.richCard, borderTopRightRadius: radius.richCard, borderCurve: "continuous" },
-  barShadow: { shadowColor: "#102A34", shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 8 },
+  barShadow: { shadowColor: "#0A2C25", shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 8 },
   shareButton: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
   book: { flex: 1 },
 });

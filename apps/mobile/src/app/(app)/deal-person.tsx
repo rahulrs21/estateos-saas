@@ -9,9 +9,9 @@ import { useChangeDeal, useDeal } from "@/api/deals";
 import { FilterPill } from "@/components/ui/pill";
 import { FieldBox, FormCard } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { DealSheetLoading } from "@/features/deals/deal-sheet-loading";
+import { useFinish } from "@/lib/action-done";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
 /** Adds someone else to a deal: the seller, the landlord, the developer, a partner broker. */
@@ -26,7 +26,7 @@ export default function DealPersonScreen() {
 }
 
 function Form({ companyId, deal }: { companyId: string; deal: MobileDealDetail["deal"] }) {
-  const toast = useToast();
+  const finish = useFinish();
   const change = useChangeDeal(companyId, deal.id);
   const [initial] = useState(() => newDealPerson(deal.type));
   const [values, setValues] = useState(initial);
@@ -45,7 +45,7 @@ function Form({ companyId, deal }: { companyId: string; deal: MobileDealDetail["
     if (!form.ok) { setErrors(form.fieldErrors); setMessage(form.message); return; }
     setMessage(null);
     change.mutate({ path: "parties", body: form.body }, {
-      onSuccess: () => { guard.leave(); router.back(); toast("Person added"); },
+      onSuccess: () => { guard.leave(); finish("Person added", () => router.back()); },
       onError: failure => setMessage(failure instanceof ApiError ? failure.message : "The person could not be added. Try again."),
     });
   }

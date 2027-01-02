@@ -25,6 +25,7 @@ import { defaultStart, meetingTime, minutesLabel, passed, startChoices } from "@
 import { ColleagueList } from "@/features/video/colleague-list";
 import { canJoinVideo } from "@/features/video/native";
 import { explainUpdate, useVideoCall } from "@/features/video/video-call-provider";
+import { useFinish } from "@/lib/action-done";
 import { dubaiDateTime } from "@/lib/follow-up-presets";
 import { requestId as newRequestId } from "@/lib/request-id";
 import { uniqueById } from "@/lib/unique";
@@ -55,6 +56,7 @@ export default function VideoCallFormScreen() {
 
 function CreateForm({ companyId, params, now }: { companyId: string; params: { type?: string; kind?: string; id?: string; name?: string; when?: string }; now: Date }) {
   const toast = useToast();
+  const finish = useFinish();
   const { join } = useVideoCall();
   const create = useCreateVideoCall(companyId);
   // One ID for the whole visit: tapping again after a lost answer cannot make a second call.
@@ -83,9 +85,10 @@ function CreateForm({ companyId, params, now }: { companyId: string; params: { t
       onSubmit={async (draft, leave) => {
         const { id, notInvited } = await create.mutateAsync(videoCallCreateRequest(requestId, draft));
         leave();
-        router.replace({ pathname: "/video-call/[callId]", params: { callId: id } });
+        const open = () => router.replace({ pathname: "/video-call/[callId]", params: { callId: id } });
+        if (draft.startsAt && !notInvited) { finish("Video call planned", open); return; }
+        open();
         if (notInvited) toast(notInvited === 1 ? "One colleague could not be invited" : `${notInvited} colleagues could not be invited`, "error");
-        else if (draft.startsAt) toast("Video call planned");
         if (!draft.startsAt) void join(id, { video: true });
       }}
     />
@@ -93,7 +96,7 @@ function CreateForm({ companyId, params, now }: { companyId: string; params: { t
 }
 
 function EditForm({ companyId, call, now }: { companyId: string; call: MobileVideoCallDetail; now: Date }) {
-  const toast = useToast();
+  const finish = useFinish();
   const update = useUpdateVideoCall(companyId, call.id);
   const [initial] = useState<VideoCallDraft>(() => {
     const client = call.client ? videoClient(call.client.href) : null;
@@ -112,8 +115,7 @@ function EditForm({ companyId, call, now }: { companyId: string; call: MobileVid
       onSubmit={async (draft, leave) => {
         await update.mutateAsync(videoCallUpdateRequest(call.revision, { ...draft, startsAt: draft.startsAt ?? call.startsAt }));
         leave();
-        router.back();
-        toast("Video call updated");
+        finish("Video call updated", () => router.back());
       }}
     />
   );

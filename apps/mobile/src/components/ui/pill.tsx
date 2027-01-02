@@ -67,6 +67,6 @@ const styles = StyleSheet.create({
   pill: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, paddingHorizontal: 14, borderRadius: radius.pill },
   menu: { gap: 6 },
   count: { minWidth: 24, minHeight: 22, borderRadius: 11, paddingHorizontal: 7, paddingVertical: 2, alignItems: "center", justifyContent: "center" },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
   disabled: { opacity: 0.4 },
 });

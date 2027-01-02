@@ -14,11 +14,11 @@ import { FilterPill } from "@/components/ui/pill";
 import { ChipButton, ChoiceBox, FieldBox, FormCard, SelectRow } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { Text } from "@/components/ui/text";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { DealSheetLoading } from "@/features/deals/deal-sheet-loading";
 import { openDeal } from "@/features/deals/deal-row";
 import { PriceField } from "@/features/inventory/form-parts";
+import { useFinish } from "@/lib/action-done";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
 const close = () => router.back();
@@ -44,7 +44,7 @@ export default function DealFormScreen() {
 
 function Form({ companyId, opened }: { companyId: string; opened: Opened }) {
   const { lead, deal } = opened;
-  const toast = useToast();
+  const finish = useFinish();
   const { show, sheet } = useActionSheet();
   const create = useCreateDeal(companyId);
   const change = useChangeDeal(companyId, deal?.id ?? "");
@@ -76,10 +76,10 @@ function Form({ companyId, opened }: { companyId: string; opened: Opened }) {
     setErrors({});
     setMessage(null);
     if (deal) {
-      change.mutate({ path: "", method: "PATCH", body: form.body }, { onSuccess: () => { guard.leave(); router.back(); toast("Deal updated"); }, onError: failed });
+      change.mutate({ path: "", method: "PATCH", body: form.body }, { onSuccess: () => { guard.leave(); finish("Deal updated", () => router.back()); }, onError: failed });
       return;
     }
-    create.mutate(form.body, { onSuccess: saved => { guard.leave(); router.back(); toast("Deal created"); openDeal(saved.id); }, onError: failed });
+    create.mutate(form.body, { onSuccess: saved => { guard.leave(); finish("Deal created", () => { router.back(); openDeal(saved.id); }); }, onError: failed });
   }
 
   const stays = lead?.leadStatus === "WON" || lead?.leadStatus === "CONVERTED" || lead?.leadStatus === "NEGOTIATION";

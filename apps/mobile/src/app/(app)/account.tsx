@@ -1,6 +1,5 @@
 import { companyRoleLabels, managesTeam, seesApprovals, seesCampaigns } from "@estateos/shared/mobile";
 import Constants from "expo-constants";
-import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Linking, Platform, ScrollView, StyleSheet, View } from "react-native";
@@ -10,6 +9,8 @@ import { usePendingApprovalCount } from "@/api/approvals";
 import { useTaskCount } from "@/api/queries";
 import { useSession } from "@/auth/session";
 import { HeroButton } from "@/components/ui/hero-header";
+import { HeroSurface } from "@/components/ui/hero-surface";
+import { StatusStrip, useStripScroll } from "@/components/ui/status-strip";
 import { useLightStatusBar } from "@/lib/status-bar";
 import { PressScale } from "@/components/ui/press-scale";
 import { CardRow, ChoicePills, FormCard, SwitchRow } from "@/components/ui/rich-form";
@@ -39,6 +40,7 @@ export default function AccountScreen() {
   const dark = useScheme() === "dark";
   const insets = useSafeAreaInsets();
   useLightStatusBar();
+  const { scrolled, onScroll } = useStripScroll();
   const { signOut } = useSession();
   const { company, me } = useActiveCompany();
   const lock = useAppLock();
@@ -84,8 +86,8 @@ export default function AccountScreen() {
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.groupedBackground }]}>
-      <ScrollView contentContainerStyle={styles.page}>
-        <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: IOS ? 20 : insets.top + 12 }]}>
+      <ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={styles.page}>
+        <HeroSurface style={[styles.hero, { paddingTop: IOS ? 20 : insets.top + 12 }]}>
           <View style={styles.heroBar}>
             <Text variant="largeTitle" accessibilityRole="header" style={{ color: colors.onHero }}>Account</Text>
             <HeroButton symbol="close" label="Done" onPress={() => router.back()} />
@@ -100,7 +102,7 @@ export default function AccountScreen() {
               <View style={styles.roleChip}><Text variant="footnote" weight="600" style={{ color: colors.onHero }}>{`${companyRoleLabels[company.role]} · ${company.name}`}</Text></View>
             </View>
           </View>
-        </LinearGradient>
+        </HeroSurface>
 
         <View style={[styles.sheet, groundStyle(colors), { paddingBottom: insets.bottom + 32 }]}>
           <FormCard symbol="building" title="Company" footer={canSwitch ? undefined : "You belong to one company."}>
@@ -191,6 +193,7 @@ export default function AccountScreen() {
           </Text>
         </View>
       </ScrollView>
+      {IOS ? null : <StatusStrip scrolled={scrolled} />}
     </View>
   );
 }
@@ -209,6 +212,6 @@ const styles = StyleSheet.create({
   sheet: { flexGrow: 1, marginTop: -28, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, borderCurve: "continuous", paddingHorizontal: space.screen, paddingTop: 22, gap: 14 },
   setting: { gap: 4 },
   signOut: { minHeight: 52, borderRadius: radius.photoCard, borderCurve: "continuous", borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   footer: { marginHorizontal: 8, textAlign: "center" },
 });

@@ -8,6 +8,7 @@ import { FieldBox, FormCard } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
+import { useFinish } from "@/lib/action-done";
 
 /** Adds a note to a lead's timeline, visible to members who can access the lead (as on the web). */
 export default function LeadNoteScreen() {
@@ -15,12 +16,13 @@ export default function LeadNoteScreen() {
   const { company } = useActiveCompany();
   const lead = useLead(company.id, leadId).data?.lead;
   const addNote = useAddLeadNote(company.id, leadId);
+  const finish = useFinish();
   const [note, setNote] = useState("");
   const trimmed = note.trim();
 
   function save() {
     if (!trimmed || addNote.isPending) return;
-    addNote.mutate(trimmed, { onSuccess: () => router.back() });
+    addNote.mutate(trimmed, { onSuccess: () => finish("Note added", () => router.back(), { quiet: true }) });
   }
 
   const error = addNote.error ? (addNote.error instanceof ApiError ? addNote.error.message : "The note could not be saved. Try again.") : null;

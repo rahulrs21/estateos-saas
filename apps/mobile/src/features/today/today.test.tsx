@@ -1,12 +1,12 @@
 import type { MobileDashboard, MobileTask, QuietLead } from "@estateos/shared/mobile";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { ActionSheetIOS } from "react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import TodayScreen from "@/app/(app)/(tabs)/(today)/index";
 import { demoInventoryItems, demoToday } from "@/mocks";
 
-import { newLeadsWidget, outcomeCaptions, percentText, shortDay, todayEyebrow, upNextRows } from "./today-model";
+import { barAt } from "./leads-chart";
+import { changeLine, dueFigures, newLeadsWidget, outcomeCaptions, percentText, periodDays, shortDay, stageRows, todayEyebrow, upNextRows } from "./today-model";
 
 const mockPush = jest.fn();
 const mockNavigate = jest.fn();
@@ -71,6 +71,36 @@ describe("Today model", () => {
     expect(newLeadsWidget({ total: 1, volume: [{ date: "2026-12-15", count: 1 }] }).labels[1]).toBe("Best day: 15 Dec, 1 lead");
   });
 
+  it("counts the average over the whole period when the bars are weeks or months", () => {
+    const weeks = [{ date: "2026-10-05", count: 20 }, { date: "2026-10-12", count: 70 }];
+    expect(newLeadsWidget({ total: 90, volume: weeks }, "week", periodDays("2026-10-01", "2026-12-29"))).toMatchObject({ perDay: "1 per day", labels: ["5 Oct", "Best week: 12 Oct, 70 leads", "12 Oct"] });
+    expect(newLeadsWidget({ total: 12, volume: [{ date: "2026-11-01", count: 12 }] }, "month", 365).labels[1]).toBe("Best month: Nov 2026, 12 leads");
+    expect(periodDays("2026-12-15", "2026-12-15")).toBe(1);
+  });
+
+  it("compares with the period before, in words as well as by an arrow", () => {
+    expect(changeLine({ direction: "up", percent: 12.34 }, "previous 30 days")).toEqual({ text: "12.3% vs previous 30 days", direction: "up" });
+    expect(changeLine({ direction: "down", percent: -8 }, "yesterday")).toEqual({ text: "8% vs yesterday", direction: "down" });
+    expect(changeLine({ direction: "flat", percent: 0 }, "yesterday")).toEqual({ text: "No change vs yesterday", direction: "flat" });
+    expect(changeLine({ direction: "new" }, "yesterday")).toEqual({ text: "New vs yesterday", direction: "up" });
+    expect(changeLine(null, "yesterday")).toBeNull();
+  });
+
+  it("says what is due, and what waits from before", () => {
+    expect(dueFigures({ overdue: 4, dueToday: 1, dueNext7Days: 9, truncated: false })).toEqual({ value: "1", caption: "4 overdue", overdue: true });
+    expect(dueFigures({ overdue: 0, dueToday: 0, dueNext7Days: 9, truncated: true })).toEqual({ value: "0+", caption: "9+ in 7 days", overdue: false });
+    expect(dueFigures({ overdue: 0, dueToday: 0, dueNext7Days: 0, truncated: false }).caption).toBe("nothing waiting");
+  });
+
+  it("shows only stages that hold leads, measured against the fullest", () => {
+    expect(stageRows([{ label: "New", count: 10 }, { label: "Contacted", count: 0 }, { label: "Won", count: 5 }])).toEqual([{ label: "New", count: 10, share: 1 }, { label: "Won", count: 5, share: 0.5 }]);
+    expect(stageRows([])).toEqual([]);
+  });
+
+  it("finds the bar under a finger, also past the chart's ends", () => {
+    expect([barAt(0, 300, 30), barAt(155, 300, 30), barAt(299, 300, 30), barAt(-20, 300, 30), barAt(400, 300, 30), barAt(10, 0, 30)]).toEqual([0, 15, 29, 0, 29, -1]);
+  });
+
   it("words the outcomes like the design", () => {
     expect(outcomeCaptions({ total: 67, wonPercent: 2.98 }, 3)).toEqual({ won: "3% win rate", negotiating: "4.5% of leads" });
     expect(outcomeCaptions({ total: 0, wonPercent: 0 }, 0)).toEqual({ won: "0% win rate", negotiating: "0% of leads" });
@@ -124,7 +154,9 @@ describe("Today screen", () => {
     expect(screen.getByRole("button", { name: "New leads, Last 30 days, 67, 2.2 per day" })).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Won, 2, 3% win rate" })).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Negotiating, 3, 4.5% of leads" })).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "Open, 40, in pipeline" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "All leads, 40, all time" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Due today, 0, 1 overdue" })).toBeOnTheScreen();
+    expect(screen.getByLabelText("Best day: 17 Nov, 50 leads")).toBeOnTheScreen();
     expect(screen.getByText("Lukas Brandt · 15 days overdue")).toBeOnTheScreen();
     expect(screen.queryByText("Component gallery")).toBeNull();
   });
@@ -166,14 +198,25 @@ describe("Today screen", () => {
     expect(mockPush).toHaveBeenLastCalledWith("/leads");
   });
 
-  it("changes the period from the overview's chip", async () => {
-    const sheet = jest.spyOn(ActionSheetIOS, "showActionSheetWithOptions").mockImplementation(() => undefined);
+  it("changes the period of every figure with one tap", async () => {
     await renderToday();
     expect(mockRanges.at(-1)).toBe("30d");
-    await fireEvent.press(screen.getByRole("button", { name: "Period, Last 30 days" }));
-    expect(sheet.mock.calls[0]?.[0].options).toEqual(["Today", "Last 7 days", "Last 30 days", "Last 90 days", "Last 12 months", "Cancel"]);
-    await act(async () => { sheet.mock.calls[0]?.[1](3); });
+    expect(screen.getAllByRole("radio").map(radio => radio.props.accessibilityLabel)).toEqual(["Today", "Last 7 days", "Last 30 days", "Last 90 days", "Last 12 months"]);
+    expect(screen.getByRole("radio", { name: "Last 30 days" })).toBeChecked();
+    await fireEvent.press(screen.getByRole("radio", { name: "Last 90 days" }));
     expect(mockRanges.at(-1)).toBe("90d");
+    expect(screen.getByRole("radio", { name: "Last 90 days" })).toBeChecked();
+  });
+
+  it("shows where the leads stand, and how they compare with the period before", async () => {
+    if (dashboard.leads.status !== "ok") throw new Error("no figures");
+    mockDashboard = { ...mockDashboard, data: { ...dashboard, leads: { status: "ok", data: { ...dashboard.leads.data, change: { leads: { direction: "down", percent: -12 }, won: null }, stages: [{ label: "New", count: 40 }, { label: "Qualified", count: 1 }] } } } };
+    await renderToday();
+    expect(screen.getByRole("button", { name: "New leads, Last 30 days, 67, 2.2 per day, down 12% vs previous 30 days" })).toBeOnTheScreen();
+    expect(screen.getByLabelText("New, 40 leads")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Qualified, 1 lead")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "See all leads by stage in Pipeline" }));
+    expect(mockPush).toHaveBeenLastCalledWith("/pipeline");
   });
 
   it("does not call the figures live without internet, and says they are the last ones", async () => {

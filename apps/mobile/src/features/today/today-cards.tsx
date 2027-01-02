@@ -1,8 +1,7 @@
-import type { MobileDashboard, MobileInventoryItem } from "@estateos/shared/mobile";
+import type { MobileDashboard, MobileDashboardRange, MobileInventoryItem } from "@estateos/shared/mobile";
 import { LinearGradient } from "expo-linear-gradient";
-import { router } from "expo-router";
-import { FlatList, StyleSheet, View } from "react-native";
-import Animated, { useReducedMotion } from "react-native-reanimated";
+import { router, type Href } from "expo-router";
+import { FlatList, ScrollView, StyleSheet, View } from "react-native";
 
 import { Monogram } from "@/components/ui/avatar";
 import { Glyph, type SymbolName } from "@/components/ui/glyph";
@@ -10,13 +9,14 @@ import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { InventoryPhoto } from "@/features/inventory/inventory-parts";
 import { priceOf } from "@/features/inventory/inventory-model";
-import { barHeights } from "@/components/ui/stat-widget";
+import { countOf } from "@/lib/count";
 import { useLargeText } from "@/lib/text-scale";
 import { cardEdge, useColors, useScheme } from "@/theme";
-import { colors as palettes, radius, size, type ColorToken } from "@/theme/tokens";
+import { onBand, radius, size, type ColorToken } from "@/theme/tokens";
 
 import { CountUp } from "./count-up";
-import { newLeadsWidget, outcomeCaptions } from "./today-model";
+import { LeadsChart } from "./leads-chart";
+import { bucketLabel, changeLine, dueFigures, newLeadsWidget, outcomeCaptions, periodDays, RANGE_CHOICES, stageRows } from "./today-model";
 
 const DASH = "–";
 const EMPTY_DAYS = Array.from({ length: 30 }, () => 0);
@@ -25,27 +25,26 @@ const EMPTY_DAYS = Array.from({ length: 30 }, () => 0);
 function useCardShadow() {
   const dark = useScheme() === "dark";
   return cardEdge(useColors(), dark ? null : {
-    shadowColor: "#102A34", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2,
+    shadowColor: "#0A2C25", shadowOpacity: 0.07, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 2,
   });
 }
 
-/** Avatar, "Good morning," and the name, then the bell and "+" as round buttons; white on the aurora band. */
+/** Avatar, "Good morning," and the name, then the bell and "+" as round buttons; white on the band. */
 export function TodayHeader({ greeting, name, initials, onAccount }: { greeting: string; name: string; initials: string | null; onAccount: () => void }) {
-  const colors = useColors();
   return (
     <View style={styles.header}>
-      <PressScale accessibilityRole="button" accessibilityLabel={`Account, ${name}`} onPress={onAccount}>
-        <Monogram initials={initials} size={48} tone="brand" />
+      <PressScale accessibilityRole="button" accessibilityLabel={`Account, ${name}`} onPress={onAccount} style={styles.avatar}>
+        <Monogram initials={initials} size={46} tone="brand" />
       </PressScale>
       <View style={styles.headerText}>
-        <Text variant="subhead" style={styles.onAuroraMuted}>{`${greeting},`}</Text>
-        <Text variant="title2" numberOfLines={1} accessibilityRole="header" style={styles.onAurora}>{name}</Text>
+        <Text variant="footnote" style={styles.onBandMuted}>{`${greeting},`}</Text>
+        <Text variant="title3" numberOfLines={1} accessibilityRole="header" style={styles.onBand}>{name}</Text>
       </View>
-      <PressScale accessibilityRole="button" accessibilityLabel="Notifications" onPress={() => router.push("/notifications")} style={[styles.roundButton, styles.glassButton]}>
-        <Glyph name="bellOutline" size={20} color="#FFFFFF" />
+      <PressScale accessibilityRole="button" accessibilityLabel="Notifications" onPress={() => router.push("/notifications")} style={[styles.roundButton, styles.bandButton]}>
+        <Glyph name="bellOutline" size={20} color={onBand.text} />
       </PressScale>
-      <PressScale accessibilityRole="button" accessibilityLabel="New lead" onPress={() => router.push("/new-lead")} style={[styles.roundButton, { backgroundColor: colors.tint }]}>
-        <Glyph name="plus" size={20} color={colors.onTint} weight="semibold" />
+      <PressScale accessibilityRole="button" accessibilityLabel="New lead" onPress={() => router.push("/new-lead")} style={[styles.roundButton, styles.bandButton]}>
+        <Glyph name="plus" size={20} color={onBand.text} weight="semibold" />
       </PressScale>
     </View>
   );
@@ -59,121 +58,158 @@ export function TodaySearch() {
       accessibilityRole="button"
       accessibilityLabel="Search leads, contacts and properties"
       onPress={() => router.push("/search")}
-      style={[styles.search, styles.glassButton]}
+      style={[styles.search, styles.bandButton]}
     >
-      <Glyph name="search" size={17} color="#FFFFFF" weight="medium" />
-      <Text variant="body" numberOfLines={1} style={[styles.shrink, styles.onAuroraMuted]}>Search leads, contacts, properties</Text>
+      <Glyph name="search" size={17} color={onBand.text} weight="medium" />
+      <Text variant="subhead" numberOfLines={1} style={[styles.shrink, styles.onBandMuted]}>Search leads, contacts, properties</Text>
     </PressScale>
   );
 }
 
-/**
- * New leads in the period on a glass panel over the aurora: the total counts up, the daily average,
- * and a bar per day that grows in from left to right when the figures arrive.
- */
-export function HeroCard({ dashboard, live = true }: { dashboard: MobileDashboard | undefined; /** False without internet: the figures are then only the last ones. */ live?: boolean }) {
-  const large = useLargeText();
-  const reduceMotion = useReducedMotion();
-  const leads = dashboard?.leads.status === "ok" ? dashboard.leads.data : null;
-  const widget = leads ? newLeadsWidget(leads) : null;
-  const values = widget?.daily ?? EMPTY_DAYS;
-  const max = Math.max(0, ...values);
-  const heights = barHeights(values, 56);
-  const label = dashboard?.label ?? "Last 30 days";
+/** One row of periods above every figure it changes: the chart, the cards and the stages below. */
+export function PeriodPicker({ range, onChange }: { range: MobileDashboardRange; onChange: (range: MobileDashboardRange) => void }) {
+  const colors = useColors();
   return (
-    <PressScale
-      scaleTo={0.98}
-      accessibilityRole="button"
-      accessibilityLabel={["New leads", label, widget ? String(widget.total) : "loading", widget?.perDay].filter(Boolean).join(", ")}
-      onPress={() => router.navigate("/leads")}
-    >
-      {/* Smoked glass: a dark base under the white sheen, so the figures stay crisp over the aurora. */}
-      <LinearGradient colors={["rgba(255,255,255,0.10)", "rgba(255,255,255,0.03)"]} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={[styles.hero, styles.glassCard]}>
-        <View style={styles.heroHead}>
-          <Text variant="footnote" weight="600" style={[styles.shrink, styles.onAuroraMuted]}>{`New leads · ${label}`}</Text>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.periods} accessibilityRole="radiogroup" accessibilityLabel="Period">
+      {RANGE_CHOICES.map(choice => {
+        const chosen = choice.range === range;
+        return (
+          <PressScale
+            key={choice.range}
+            accessibilityRole="radio"
+            accessibilityLabel={choice.label}
+            accessibilityState={{ checked: chosen }}
+            hitSlop={{ top: 6, bottom: 6 }}
+            onPress={() => onChange(choice.range)}
+            style={[styles.period, chosen ? styles.periodChosen : null]}
+          >
+            <Text variant="footnote" weight="600" style={{ color: chosen ? colors.heroEnd : onBand.text }}>{choice.short}</Text>
+          </PressScale>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+/** New leads in the period, straight on the band: the count, how it compares with the period before, and the chart. */
+export function LeadsHero({ dashboard, live = true }: { dashboard: MobileDashboard | undefined; /** False without internet: the figures are then only the last ones. */ live?: boolean }) {
+  const leads = dashboard?.leads.status === "ok" ? dashboard.leads.data : null;
+  const widget = dashboard && leads ? newLeadsWidget(leads, dashboard.bucket, periodDays(dashboard.from, dashboard.to)) : null;
+  const change = dashboard && leads?.change ? changeLine(leads.change.leads, dashboard.versus) : null;
+  const label = dashboard?.label ?? "Last 30 days";
+  const values = widget?.daily ?? EMPTY_DAYS;
+  return (
+    <View style={styles.leads}>
+      <PressScale
+        scaleTo={0.99}
+        accessibilityRole="button"
+        accessibilityLabel={["New leads", label, widget ? String(widget.total) : "loading", widget?.perDay, change && change.direction === "down" ? `down ${change.text}` : change && change.direction === "up" ? `up ${change.text}` : change?.text].filter(Boolean).join(", ")}
+        onPress={() => router.navigate("/leads")}
+        style={styles.figures}
+      >
+        <View style={styles.leadsHead}>
+          <Text variant="subhead" weight="600" style={[styles.shrink, styles.onBandMuted]}>New leads</Text>
           {live ? (
             <View style={styles.livePill}>
               <View style={styles.liveDot} />
-              <Text variant="caption2" weight="700" style={styles.onAurora}>LIVE</Text>
+              <Text variant="caption2" weight="700" style={styles.onBand}>LIVE</Text>
             </View>
           ) : null}
         </View>
-        <View style={styles.heroValue}>
-          {widget ? <CountUp value={widget.total} variant="statLarge" style={[styles.heroNumber, styles.onAurora]} /> : <Text variant="statLarge" style={[styles.heroNumber, styles.onAurora]}>{DASH}</Text>}
-          {widget ? <Text variant="subhead" style={styles.onAuroraMuted}>{widget.perDay}</Text> : null}
-        </View>
-        <View style={styles.bars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {values.map((value, index) => (
-            <Animated.View
-              key={index}
-              style={[
-                styles.bar,
-                // Each bar starts a little after the one before, so the chart draws in from the left.
-                reduceMotion ? null : { ...BAR_TRANSITION, transitionDelay: index * 14 },
-                { height: heights[index], backgroundColor: value <= 0 ? "rgba(255,255,255,0.16)" : value === max ? MINT : "rgba(185,247,223,0.55)" },
-              ]}
-            />
-          ))}
-        </View>
-        {widget ? (
-          <View style={styles.heroLabels} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {/* The dates sit under the ends of the chart; with large text only the middle one, the best day, fits. */}
-            {widget.labels.map((text, index) => large && index !== 1 ? null : <Text key={index} variant="caption" style={styles.onAuroraMuted}>{text}</Text>)}
+        <View style={styles.leadsValue}>
+          {widget ? <CountUp value={widget.total} variant="statLarge" style={[styles.leadsNumber, styles.onBand]} /> : <Text variant="statLarge" style={[styles.leadsNumber, styles.onBand]}>{DASH}</Text>}
+          <View style={styles.leadsSide}>
+            {change ? (
+              <View style={styles.change}>
+                {change.direction === "flat" ? null : <View style={change.direction === "down" ? styles.down : null}><Glyph name="arrowUp" size={12} color={onBand.text} weight="bold" /></View>}
+                <Text variant="caption" weight="600" style={styles.onBand}>{change.text}</Text>
+              </View>
+            ) : null}
+            {widget ? <Text variant="footnote" style={styles.onBandMuted}>{widget.perDay}</Text> : null}
           </View>
-        ) : null}
-      </LinearGradient>
-    </PressScale>
+        </View>
+      </PressScale>
+      {/* One bar says nothing the count does not. */}
+      {values.length > 1 ? (
+        <LeadsChart
+          values={values}
+          labels={widget?.labels ?? ["", "", ""]}
+          detail={index => (dashboard && leads?.volume[index] ? `${bucketLabel(leads.volume[index].date, dashboard.bucket)}: ${countOf(leads.volume[index].count, "lead")}` : "")}
+        />
+      ) : null}
+    </View>
   );
 }
 
-/** Bars grow into their figures (childless, out of anyone else's layout). */
-const BAR_TRANSITION = { transitionProperty: "height", transitionDuration: 520, transitionTimingFunction: "ease-out" } as const;
-const MINT = "#B9F7DF";
+interface Metric { label: string; value: string; caption: string | null; captionColor?: ColorToken; symbol: SymbolName; color: ColorToken; href: Href }
 
-interface Metric { label: string; value: string; caption: string | null; symbol: SymbolName; color: ColorToken }
-
-/** "Pipeline overview": Won, Negotiating and Open on a soft mint card, with the period chip. */
-export function OverviewCard({ dashboard, onPickRange }: { dashboard: MobileDashboard | undefined; onPickRange: () => void }) {
+/**
+ * Won, Negotiating, All leads and Due today: one card each, two by two, each with its own sign and colour.
+ * The server calls the third figure `openLeads`, but it counts lost and won leads too.
+ */
+export function MetricCards({ dashboard }: { dashboard: MobileDashboard | undefined }) {
   const colors = useColors();
+  const shadow = useCardShadow();
+  const large = useLargeText();
   const leads = dashboard?.leads.status === "ok" ? dashboard.leads.data : null;
   const pipeline = dashboard?.pipeline.status === "ok" ? dashboard.pipeline.data : null;
-  const large = useLargeText();
+  const due = dashboard?.tasks.status === "ok" ? dueFigures(dashboard.tasks.data) : null;
   const captions = leads && pipeline ? outcomeCaptions(leads, pipeline.negotiation) : null;
   const metrics: Metric[] = [
-    { label: "Won", value: leads ? String(leads.won) : DASH, caption: captions?.won ?? null, symbol: "checkCircle", color: "successText" },
-    { label: "Negotiating", value: pipeline ? String(pipeline.negotiation) : DASH, caption: captions?.negotiating ?? null, symbol: "trendUp", color: "warningText" },
-    { label: "Open", value: pipeline ? String(pipeline.openLeads) : DASH, caption: pipeline ? "in pipeline" : null, symbol: "target", color: "tint" },
+    { label: "Won", value: leads ? String(leads.won) : DASH, caption: captions?.won ?? null, symbol: "checkCircle", color: "successText", href: "/pipeline" },
+    { label: "Negotiating", value: pipeline ? String(pipeline.negotiation) : DASH, caption: captions?.negotiating ?? null, symbol: "trendUp", color: "goldText", href: "/pipeline" },
+    { label: "All leads", value: pipeline ? String(pipeline.openLeads) : DASH, caption: pipeline ? "all time" : null, symbol: "target", color: "tint", href: "/pipeline" },
+    { label: "Due today", value: due?.value ?? DASH, caption: due?.caption ?? null, captionColor: due?.overdue ? "overdueText" : undefined, symbol: "calendar", color: due?.overdue ? "overdueText" : "infoText", href: "/agenda" },
   ];
   return (
-    <LinearGradient colors={[colors.softStart, colors.softEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.overview, cardEdge(colors, null)]}>
-      <View style={styles.overviewHead}>
-        <Text variant="subhead" weight="600" accessibilityRole="header">Pipeline overview</Text>
-        <PressScale accessibilityRole="button" accessibilityLabel={`Period, ${dashboard?.label ?? "Last 30 days"}`} accessibilityHint="Changes the period" onPress={onPickRange} style={[styles.chip, { backgroundColor: colors.surface }]}>
-          <Text variant="caption" weight="600">{dashboard?.label ?? "Last 30 days"}</Text>
-          <Glyph name="chevronDown" size={9} color={colors.secondaryLabel} weight="bold" />
+    <View style={styles.metrics}>
+      {metrics.map(metric => (
+        <PressScale
+          key={metric.label}
+          scaleTo={0.98}
+          accessibilityRole="button"
+          accessibilityLabel={[metric.label, metric.value, metric.caption].filter(Boolean).join(", ")}
+          onPress={() => router.push(metric.href)}
+          style={[styles.metric, large ? styles.metricWide : null, { backgroundColor: colors.surface }, shadow]}
+        >
+          <View style={styles.metricHead}>
+            <View style={[styles.metricSign, { backgroundColor: `${colors[metric.color]}1F` }]}><Glyph name={metric.symbol} size={17} color={colors[metric.color]} /></View>
+            <Text variant="footnote" weight="500" color="secondaryLabel" numberOfLines={1} style={styles.shrink}>{metric.label}</Text>
+          </View>
+          {/^\d+$/.test(metric.value)
+            ? <CountUp value={Number(metric.value)} variant="statSmall" durationMs={800} style={[styles.metricValue, { color: colors.label }]} />
+            : <Text variant="statSmall" style={styles.metricValue}>{metric.value}</Text>}
+          <Text variant="caption" weight={metric.captionColor ? "600" : "400"} color={metric.captionColor ?? "secondaryLabel"} numberOfLines={1}>{metric.caption ?? " "}</Text>
         </PressScale>
-      </View>
-      <View style={large ? styles.metricsStacked : styles.metrics}>
-        {metrics.map((metric, index) => (
-          <PressScale
-            key={metric.label}
-            accessibilityRole="button"
-            accessibilityLabel={[metric.label, metric.value, metric.caption].filter(Boolean).join(", ")}
-            onPress={() => router.push("/pipeline")}
-            style={large ? styles.metricRow : [styles.metric, index > 0 ? [styles.metricDivider, { borderLeftColor: colors.separator }] : null]}
-          >
-            <Text variant="footnote" color="secondaryLabel" numberOfLines={1}>{metric.label}</Text>
-            {/^\d+$/.test(metric.value)
-              ? <CountUp value={Number(metric.value)} variant="statSmall" durationMs={800} style={[styles.metricValue, styles.metricBold, { color: colors.label }]} />
-              : <Text variant="statSmall" style={styles.metricValue}>{metric.value}</Text>}
-            <View style={styles.metricFoot}>
-              <Text variant="caption" color="secondaryLabel" numberOfLines={1} style={styles.shrink}>{metric.caption ?? " "}</Text>
-              <Glyph name={metric.symbol} size={14} color={colors[metric.color]} />
+      ))}
+    </View>
+  );
+}
+
+/** Where the period's leads stand: one bar for each stage that holds any, in the pipeline's order. */
+export function StagesCard({ dashboard }: { dashboard: MobileDashboard | undefined }) {
+  const colors = useColors();
+  const shadow = useCardShadow();
+  const rows = dashboard?.leads.status === "ok" ? stageRows(dashboard.leads.data.stages) : [];
+  if (!dashboard || !rows.length) return null;
+  return (
+    <View style={styles.section}>
+      <SectionTitle title="Leads by stage" onSeeAll={() => router.push("/pipeline")} seeAllLabel="See all leads by stage in Pipeline" />
+      <View style={[styles.card, { backgroundColor: colors.surface }, shadow]}>
+        {rows.map(row => (
+          <View key={row.label} accessible accessibilityLabel={`${row.label}, ${countOf(row.count, "lead")}`} style={styles.stage}>
+            <View style={styles.stageText}>
+              <Text variant="subhead" numberOfLines={1} style={styles.shrink}>{row.label}</Text>
+              <Text variant="subhead" weight="600" style={styles.figure}>{row.count.toLocaleString("en-GB")}</Text>
             </View>
-          </PressScale>
+            <View style={[styles.stageTrack, { backgroundColor: colors.fill }]}>
+              <View style={[styles.stageBar, { width: `${Math.max(3, row.share * 100)}%`, backgroundColor: colors.chartPeak }]} />
+            </View>
+          </View>
         ))}
+        <Text variant="caption" color="secondaryLabel">{`Leads added in this period: ${dashboard.label.toLowerCase()}`}</Text>
       </View>
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -184,24 +220,21 @@ const QUICK: { label: string; symbol: SymbolName; href: "/new-lead" | "/agenda" 
   { label: "Ask AI", symbol: "sparkles", href: "/ask-ai" },
 ];
 
-/** Quick access: four round shortcuts on a white card, the first one filled. */
+/** Quick access: four shortcuts on one card, the first one filled. */
 export function QuickAccess() {
   const colors = useColors();
   const shadow = useCardShadow();
   const large = useLargeText();
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface }, shadow]}>
-      <Text variant="subhead" weight="600" accessibilityRole="header">Quick access</Text>
-      <View style={[styles.quickRow, large ? styles.quickWrap : null]}>
-        {QUICK.map((item, index) => (
-          <PressScale key={item.label} accessibilityRole="button" accessibilityLabel={item.label} onPress={() => router.push(item.href)} style={[styles.quickItem, large ? styles.quickHalf : null]}>
-            <View style={[styles.quickCircle, { backgroundColor: index === 0 ? colors.tint : colors.circleFill }]}>
-              <Glyph name={item.symbol} size={22} color={index === 0 ? colors.onTint : colors.tint} />
-            </View>
-            <Text variant="caption" weight="500" numberOfLines={1}>{item.label}</Text>
-          </PressScale>
-        ))}
-      </View>
+    <View accessibilityLabel="Quick access" style={[styles.card, styles.quickRow, large ? styles.quickWrap : null, { backgroundColor: colors.surface }, shadow]}>
+      {QUICK.map((item, index) => (
+        <PressScale key={item.label} accessibilityRole="button" accessibilityLabel={item.label} onPress={() => router.push(item.href)} style={[styles.quickItem, large ? styles.quickHalf : null]}>
+          {index === 0 ? (
+            <LinearGradient colors={[colors.actionStart, colors.actionEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.quickSign}><Glyph name={item.symbol} size={22} color={colors.onAction} /></LinearGradient>
+          ) : <View style={[styles.quickSign, { backgroundColor: colors.circleFill }]}><Glyph name={item.symbol} size={22} color={colors.tint} /></View>}
+          <Text variant="caption" weight="500" numberOfLines={1}>{item.label}</Text>
+        </PressScale>
+      ))}
     </View>
   );
 }
@@ -243,11 +276,11 @@ export function ListingsCarousel({ items }: { items: readonly MobileInventoryIte
           style={styles.photoCard}
         >
           <InventoryPhoto mediaId={item.coverMediaId} width={CARD_WIDTH} height={190} radius={radius.photoCard} placeholder="Photo" />
-          <LinearGradient colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.62)"]} style={styles.photoShade} pointerEvents="none" />
+          <LinearGradient colors={["rgba(3,18,15,0)", "rgba(3,18,15,0.78)"]} style={styles.photoShade} pointerEvents="none" />
           <View style={styles.photoText} pointerEvents="none">
             <View style={styles.shrink}>
-              <Text variant="headline" numberOfLines={1} style={styles.onPhoto}>{item.name}</Text>
-              <Text variant="footnote" numberOfLines={1} style={styles.onPhotoMuted}>{[priceOf(item), item.place].filter(Boolean).join(" · ")}</Text>
+              <Text variant="headline" numberOfLines={1} style={styles.onPhoto}>{priceOf(item)}</Text>
+              <Text variant="footnote" numberOfLines={1} style={styles.onPhotoMuted}>{[item.name, item.place].filter(Boolean).join(" · ")}</Text>
             </View>
             <View style={[styles.photoArrow, { backgroundColor: "#FFFFFF" }]}>
               <Glyph name="arrowRight" size={15} color={colors.heroEnd} weight="semibold" />
@@ -259,72 +292,76 @@ export function ListingsCarousel({ items }: { items: readonly MobileInventoryIte
   );
 }
 
-/** Ask EstateOS AI: a soft banner that opens the Ask AI tab. */
+/** Ask EstateOS AI: a deep emerald banner that opens the Ask AI tab. */
 export function AskAiBanner() {
   const colors = useColors();
   return (
-    <PressScale accessibilityRole="button" accessibilityLabel="Ask EstateOS AI, answers from your CRM" onPress={() => router.navigate("/ask-ai")}>
-      <LinearGradient colors={[colors.softStart, colors.softEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.banner, cardEdge(colors, null)]}>
-        <View style={[styles.bannerIcon, { backgroundColor: colors.tint }]}><Glyph name="sparkles" size={20} color={colors.onTint} /></View>
+    <PressScale scaleTo={0.98} accessibilityRole="button" accessibilityLabel="Ask EstateOS AI, answers from your CRM" onPress={() => router.navigate("/ask-ai")}>
+      <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.banner, cardEdge(colors, null)]}>
+        <View style={[styles.bannerIcon, styles.bandButton]}><Glyph name="sparkles" size={20} color={onBand.peak} /></View>
         <View style={styles.shrink}>
-          <Text variant="subhead" weight="600">Ask EstateOS AI</Text>
-          <Text variant="footnote" color="secondaryLabel">Answers from your CRM, in seconds</Text>
+          <Text variant="headline" style={{ color: colors.onHero }}>Ask EstateOS AI</Text>
+          <Text variant="footnote" style={{ color: colors.onHeroMuted }}>Answers from your CRM, in seconds</Text>
         </View>
-        <View style={[styles.bannerArrow, { backgroundColor: colors.surface }]}><Glyph name="arrowRight" size={15} color={colors.tint} weight="semibold" /></View>
+        <Glyph name="arrowRight" size={17} color={colors.onHero} weight="semibold" />
       </LinearGradient>
     </PressScale>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4 },
+  header: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 4 },
   headerText: { flex: 1, minWidth: 0 },
+  avatar: { borderRadius: 25, borderWidth: 2, borderColor: onBand.edge },
   roundButton: { width: size.touch, height: size.touch, borderRadius: size.touch / 2, alignItems: "center", justifyContent: "center" },
-  hero: { borderRadius: radius.richCard, borderCurve: "continuous", padding: 20, gap: 10, overflow: "hidden" },
-  // A glass panel on the aurora: a faint white sheet and a bright hairline rim.
-  glassCard: { borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.22)", backgroundColor: "rgba(3,18,15,0.55)" },
-  glassButton: { backgroundColor: "rgba(255,255,255,0.12)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.22)" },
-  search: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 46, borderRadius: 23, paddingHorizontal: 16, paddingVertical: 6 },
-  onAurora: { color: "#FFFFFF" },
-  onAuroraMuted: { color: "rgba(255,255,255,0.86)" },
-  heroHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  livePill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.10)" },
-  // The panel is dark in both modes, so the dot is always dark mode's green.
-  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: palettes.dark.successText },
-  heroValue: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: 10 },
-  heroNumber: { fontSize: 48, lineHeight: 54, fontWeight: "700", letterSpacing: -1.4 },
-  bars: { flexDirection: "row", alignItems: "flex-end", gap: 4, height: 56 },
-  bar: { flex: 1, borderRadius: 3 },
-  heroLabels: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", columnGap: 12 },
-  overview: { borderRadius: radius.richCard, borderCurve: "continuous", padding: 18, gap: 14 },
-  overviewHead: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  chip: { flexDirection: "row", alignItems: "center", gap: 5, borderRadius: radius.pill, paddingHorizontal: 12, minHeight: 32 },
-  metrics: { flexDirection: "row" },
-  metricsStacked: { gap: 14 },
-  metricRow: { gap: 2 },
-  metric: { flex: 1, minWidth: 0, paddingHorizontal: 10, gap: 2 },
-  metricDivider: { borderLeftWidth: StyleSheet.hairlineWidth },
-  metricValue: { fontSize: 28, lineHeight: 34 },
-  metricBold: { fontWeight: "700" },
-  metricFoot: { flexDirection: "row", alignItems: "center", gap: 6 },
+  // Glass on the band: a faint white sheet and a bright hairline rim.
+  bandButton: { backgroundColor: onBand.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: onBand.edge },
+  search: { flexDirection: "row", alignItems: "center", gap: 9, minHeight: 46, borderRadius: 23, paddingHorizontal: 16, paddingVertical: 6 },
+  onBand: { color: onBand.text },
+  onBandMuted: { color: onBand.muted },
+  periods: { gap: 6, flexGrow: 1 },
+  period: { flexGrow: 1, minWidth: 54, minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: onBand.pill },
+  periodChosen: { backgroundColor: "#FFFFFF" },
+  leads: { gap: 16, paddingHorizontal: 4 },
+  figures: { gap: 2 },
+  leadsHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  livePill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 9, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: onBand.pill },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#56D68C" },
+  leadsValue: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 14, rowGap: 6 },
+  leadsNumber: { fontSize: 60, lineHeight: 66, fontWeight: "700", letterSpacing: -2.2 },
+  leadsSide: { gap: 4, alignItems: "flex-start", flexShrink: 1 },
+  change: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: onBand.pill },
+  down: { transform: [{ rotate: "180deg" }] },
+  metrics: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  // Two in a row: a little under half, and growing to share what is left of the gap.
+  metric: { flexGrow: 1, flexBasis: "44%", minWidth: 0, borderRadius: 22, borderCurve: "continuous", padding: 14, gap: 4 },
+  metricWide: { flexBasis: "100%" },
+  metricHead: { flexDirection: "row", alignItems: "center", gap: 9 },
+  metricSign: { width: 34, height: 34, borderRadius: 12, borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
+  metricValue: { fontSize: 32, lineHeight: 38, fontWeight: "700", letterSpacing: -0.8, marginTop: 4 },
   card: { borderRadius: radius.richCard, borderCurve: "continuous", padding: 18, gap: 16 },
-  quickRow: { flexDirection: "row", justifyContent: "space-between" },
+  section: { gap: 10 },
+  stage: { gap: 7 },
+  stageText: { flexDirection: "row", alignItems: "baseline", gap: 12 },
+  stageTrack: { height: 8, borderRadius: 4, overflow: "hidden" },
+  stageBar: { height: 8, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
+  figure: { fontVariant: ["tabular-nums"] },
+  quickRow: { flexDirection: "row", justifyContent: "space-between", gap: 4, paddingHorizontal: 12, paddingVertical: 16 },
   // Two by two with large text: four names do not fit beside each other.
-  quickWrap: { flexWrap: "wrap", rowGap: 18 },
+  quickWrap: { flexWrap: "wrap", rowGap: 18, columnGap: 0 },
   quickHalf: { width: "50%" },
-  quickItem: { alignItems: "center", gap: 8, minWidth: 64 },
-  quickCircle: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
+  quickItem: { alignItems: "center", gap: 8, minWidth: 66 },
+  quickSign: { width: 54, height: 54, borderRadius: 18, borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
   sectionTitle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingHorizontal: 4 },
   seeAll: { minHeight: size.touch, justifyContent: "center" },
   carousel: { gap: CARD_GAP, paddingHorizontal: 16 },
   photoCard: { width: CARD_WIDTH, height: 190, borderRadius: radius.photoCard, overflow: "hidden" },
-  photoShade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 110 },
+  photoShade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 120 },
   photoText: { position: "absolute", left: 14, right: 14, bottom: 14, flexDirection: "row", alignItems: "flex-end", gap: 10 },
   onPhoto: { color: "#FFFFFF" },
-  onPhotoMuted: { color: "rgba(255,255,255,0.85)" },
+  onPhotoMuted: { color: "rgba(255,255,255,0.88)" },
   photoArrow: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
-  banner: { borderRadius: radius.photoCard, borderCurve: "continuous", padding: 14, flexDirection: "row", alignItems: "center", gap: 12 },
-  bannerIcon: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
-  bannerArrow: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", marginLeft: "auto" },
+  banner: { borderRadius: radius.richCard, borderCurve: "continuous", padding: 16, flexDirection: "row", alignItems: "center", gap: 14 },
+  bannerIcon: { width: 44, height: 44, borderRadius: 15, borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
   shrink: { flex: 1, minWidth: 0 },
 });

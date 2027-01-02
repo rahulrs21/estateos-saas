@@ -12,6 +12,7 @@ import { RichSheet } from "@/components/ui/rich-sheet";
 import { Text } from "@/components/ui/text";
 import { useActiveCompany } from "@/features/company/active-company";
 import { leadRowInitials } from "@/features/leads/leads-model";
+import { useFinish } from "@/lib/action-done";
 import { useColors } from "@/theme";
 
 const close = () => router.back();
@@ -50,6 +51,7 @@ function AssignForm({ data }: { data: NonNullable<ReturnType<typeof useLead>["da
   const colors = useColors();
   const { lead } = data;
   const assign = useAssignLead(data.companyId, lead.id);
+  const finish = useFinish();
   const current = lead.assignee?.id ?? null;
   const [choice, setChoice] = useState<string | null>(current);
   const [reason, setReason] = useState(DEFAULT_ASSIGNMENT_REASON);
@@ -70,7 +72,7 @@ function AssignForm({ data }: { data: NonNullable<ReturnType<typeof useLead>["da
     assign.mutate(
       { assignedMembershipId: parsed.data.assignedMembershipId, reason: parsed.data.reason, overrideClosed: parsed.data.overrideClosed },
       {
-        onSuccess: close,
+        onSuccess: () => finish(parsed.data.assignedMembershipId ? "Lead assigned" : "Lead unassigned", close, { quiet: true }),
         onError: failure => setError(failure instanceof ApiError ? failure.message : "The assignment could not be saved. Try again."),
       },
     );

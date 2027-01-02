@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { ActionButton } from "@/components/ui/action-button";
 import { AiList } from "@/components/ui/ai-text";
 import { TintedButton } from "@/components/ui/buttons";
 import { Glyph } from "@/components/ui/glyph";
@@ -40,7 +41,7 @@ export function AiSummaryCard({ insights, request, target }: { insights: MobileL
       )}
       {request.error ? <SheetMessage text={request.error} /> : null}
       {canAnalyze ? (
-        <TintedButton title={analysis ? "Update Summary" : "Summarize Lead"} size="inline" loading={request.busy} onPress={request.run} accessibilityHint="Uses your company's AI allowance" />
+        <ActionButton title={analysis ? "Update Summary" : "Summarize Lead"} busyLabel="Claude is reading" size="inline" tone="quiet" symbol="sparkles" busy={request.busy} onPress={request.run} accessibilityHint="Uses your company's AI allowance" />
       ) : null}
       <Text variant="footnote" color="secondaryLabel">
         {request.busy ? "Reading the lead. This can take up to a minute." : analysis ? `Asked for by ${analysis.createdBy}. Check it before you act on it.` : "Uses your company's AI allowance."}
@@ -139,7 +140,7 @@ export function ViewingBriefCard({ insights, request, now, onCalendar }: { insig
       ) : null}
       {request.error ? <SheetMessage text={request.error} /> : null}
       {canAnalyze ? (
-        <TintedButton title={brief ? "Update Brief" : "Prepare with AI"} size="inline" loading={request.busy} onPress={request.run} accessibilityHint="Uses your company's AI allowance" />
+        <ActionButton title={brief ? "Update Brief" : "Prepare with AI"} busyLabel="Claude is reading" size="inline" tone="quiet" symbol="sparkles" busy={request.busy} onPress={request.run} accessibilityHint="Uses your company's AI allowance" />
       ) : null}
       {brief || canAnalyze ? (
         <Text variant="footnote" color="secondaryLabel">

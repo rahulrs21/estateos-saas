@@ -7,8 +7,8 @@ import { ApiError } from "@/api/client";
 import { FieldBox, FormCard } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { DetailSkeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
+import { useFinish } from "@/lib/action-done";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
 /** Rejecting needs a reason, which the audit log keeps. The workflow run ends and nothing changes. */
@@ -29,7 +29,7 @@ export default function ApprovalRejectScreen() {
 }
 
 function Form({ companyId, approval }: { companyId: string; approval: MobileApproval }) {
-  const toast = useToast();
+  const finish = useFinish();
   const decide = useDecideApproval(companyId);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +40,7 @@ function Form({ companyId, approval }: { companyId: string; approval: MobileAppr
     if (!canReject(reason)) { setError("Give a short reason for rejecting."); return; }
     setError(null);
     decide.mutate({ approvalId: approval.id, ...approvalDecision("REJECTED", approval.snapshotHash, reason) }, {
-      onSuccess: () => { guard.leave(); router.back(); toast("Request rejected"); },
+      onSuccess: () => { guard.leave(); finish("Request rejected", () => router.back()); },
       onError: failure => setError(failure instanceof ApiError ? failure.message : "The decision could not be saved. Try again."),
     });
   }
@@ -51,7 +51,7 @@ function Form({ companyId, approval }: { companyId: string; approval: MobileAppr
       subtitle={[approval.lead?.fullName, approvalAction(approval)].filter(Boolean).join(" · ")}
       onClose={() => router.back()}
       message={error}
-      action={{ title: "Reject", busyLabel: "Saving", busy: decide.isPending, onPress: save }}
+      action={{ danger: true, title: "Reject", busyLabel: "Saving", busy: decide.isPending, onPress: save }}
     >
       <Stack.Screen options={{ gestureEnabled: !guard.guarding }} />
       <FormCard symbol="doc" title="Reason" footer="Nothing changes, and this workflow run ends. The reason is kept with the request.">

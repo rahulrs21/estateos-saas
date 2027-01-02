@@ -6,15 +6,15 @@ import { useVideoCallAction, useVideoCallDetail } from "@/api/video-calls";
 import { FormCard } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { DetailSkeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { ColleagueList } from "@/features/video/colleague-list";
+import { useFinish } from "@/lib/action-done";
 
 /** Invites colleagues to a planned call, or rings them for one that is live. */
 export default function VideoCallInviteScreen() {
   const { callId = "" } = useLocalSearchParams<{ callId: string }>();
   const { company } = useActiveCompany();
-  const toast = useToast();
+  const finish = useFinish();
   const detail = useVideoCallDetail(company.id, callId);
   const action = useVideoCallAction(company.id, callId);
   const [chosen, setChosen] = useState<string[]>([]);
@@ -24,7 +24,7 @@ export default function VideoCallInviteScreen() {
 
   function invite() {
     if (action.isPending || !chosen.length) return;
-    action.mutate({ type: "invite", membershipIds: chosen }, { onSuccess: () => { router.back(); toast(live ? "Calling your colleagues" : "Colleagues invited"); } });
+    action.mutate({ type: "invite", membershipIds: chosen }, { onSuccess: () => { finish(live ? "Calling your colleagues" : "Colleagues invited", () => router.back()); } });
   }
 
   return (

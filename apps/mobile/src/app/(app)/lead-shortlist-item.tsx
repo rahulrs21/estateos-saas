@@ -9,8 +9,8 @@ import { FilterPill } from "@/components/ui/pill";
 import { FieldBox, FormCard } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { DetailSkeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
+import { useFinish } from "@/lib/action-done";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
 const CHOICES = ["SAVED", "INTERESTED", "NOT_INTERESTED"] as const satisfies readonly InterestStatus[];
@@ -34,7 +34,7 @@ export default function LeadShortlistItemScreen() {
 }
 
 function Form({ companyId, leadId, data, item }: { companyId: string; leadId: string; data: LeadProperties; item: ShortlistItem }) {
-  const toast = useToast();
+  const finish = useFinish();
   const save = useSaveInterest(companyId, leadId);
   const offered = isOffered(item.property);
   const [status, setStatus] = useState<InterestStatus>(offered ? item.status : "NOT_INTERESTED");
@@ -46,7 +46,7 @@ function Form({ companyId, leadId, data, item }: { companyId: string; leadId: st
     if (save.isPending) return;
     setError(null);
     save.mutate({ propertyId: item.propertyId, status, notes, from: data }, {
-      onSuccess: () => { guard.leave(); router.back(); toast("Shortlist updated"); },
+      onSuccess: () => { guard.leave(); finish("Shortlist updated", () => router.back()); },
       onError: failure => setError(failure instanceof ApiError ? failure.message : "The shortlist could not be saved. Try again."),
     });
   }

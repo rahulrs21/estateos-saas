@@ -22,6 +22,7 @@ import { barHeights, BarSparkline, StatWidget } from "./stat-widget";
 let mockVariant = "development";
 jest.mock("@/lib/app-config", () => ({ appConfig: () => ({ variant: mockVariant, apiUrl: "http://localhost:3000", androidMaps: false }) }));
 const mockRedirect = jest.fn((_props: { href: string }) => null);
+jest.mock("@/components/ui/toast", () => ({ ...jest.requireActual("@/components/ui/toast"), useToast: () => jest.fn() }));
 jest.mock("expo-router", () => ({ Redirect: (props: { href: string }) => mockRedirect(props) }));
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };

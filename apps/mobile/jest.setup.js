@@ -22,3 +22,7 @@ jest.mock("react-native-gesture-handler", () => {
     Directions: {},
   };
 });
+
+// The Action Button shows its success for a moment before the screen moves on; tests check what the
+// screen does, so here it moves at once (components/ui/action-button.test.tsx turns the moment on).
+require("./src/lib/action-hold").setSuccessHold(0);

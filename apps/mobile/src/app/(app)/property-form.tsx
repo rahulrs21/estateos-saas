@@ -13,10 +13,10 @@ import { NoInternet, waitsForInternet } from "@/components/ui/offline";
 import { ChoiceBox, ChoicePills, FieldBox, FormCard } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { DetailSkeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { AgentChoice, PriceField } from "@/features/inventory/form-parts";
 import { ProjectCard } from "@/features/inventory/project-card";
+import { useFinish } from "@/lib/action-done";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
 const close = () => router.back();
@@ -42,7 +42,7 @@ export default function PropertyFormScreen() {
 }
 
 function Form({ companyId, role, record, title }: { companyId: string; role: string; record: PropertyRecord | null; title: string }) {
-  const toast = useToast();
+  const finish = useFinish();
   const { show, sheet } = useActionSheet();
   const save = useSaveProperty(companyId);
   const options = useInventoryOptions(companyId);
@@ -83,10 +83,11 @@ function Form({ companyId, role, record, title }: { companyId: string; role: str
     save.mutate({ opened: record, body: form.body }, {
       onSuccess: saved => {
         guard.leave();
-        toast(!record ? "Property added" : saved.changed ? "Property updated" : "Nothing to change");
-        router.back();
-        // The new property's page is where photos and listings are added.
-        if (!record) router.push({ pathname: "/property/[propertyId]", params: { propertyId: saved.id } });
+        finish(!record ? "Property added" : saved.changed ? "Property updated" : "Nothing to change", () => {
+          router.back();
+          // The new property's page is where photos and listings are added.
+          if (!record) router.push({ pathname: "/property/[propertyId]", params: { propertyId: saved.id } });
+        });
       },
       onError: error => fail(error instanceof ApiError ? error.message : "The property could not be saved. Try again."),
     });

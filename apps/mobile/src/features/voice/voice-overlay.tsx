@@ -17,6 +17,7 @@ import { LinearGradient } from "expo-linear-gradient";
 
 import { AuroraBackground } from "@/components/ui/backgrounds/aurora-background";
 import { Glyph } from "@/components/ui/glyph";
+import { HeroSurface } from "@/components/ui/hero-surface";
 import { Text } from "@/components/ui/text";
 import { useLightStatusBarWhileShown } from "@/lib/status-bar";
 import { useColors } from "@/theme";
@@ -69,7 +70,7 @@ export function VoiceOverlay({ state, caption, notice, cards, muted, getLevel, o
 
   return (
     <Modal visible animationType="fade" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={onEnd}>
-      <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.fill}>
+      <HeroSurface style={styles.fill}>
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.aurora]}><AuroraBackground stars={false} /></View>
         <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
           <Text variant="headline" style={{ color: colors.onHero }}>Copilot Voice</Text>
@@ -126,7 +127,7 @@ export function VoiceOverlay({ state, caption, notice, cards, muted, getLevel, o
             <Glyph name="close" size={24} color="#FFFFFF" weight="bold" />
           </Pressable>
         </View>
-      </LinearGradient>
+      </HeroSurface>
     </Modal>
   );
 }

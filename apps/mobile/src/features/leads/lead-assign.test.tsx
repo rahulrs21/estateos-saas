@@ -11,6 +11,7 @@ let mockDetail: Omit<Partial<MobileLeadDetail>, "lead"> & { lead: Partial<Mobile
 jest.mock("expo-router", () => ({
   useFocusEffect: () => undefined,
   useIsFocused: () => true, router: { back: jest.fn() }, useLocalSearchParams: () => ({ leadId: "33333333-3333-4333-8333-333333333333" }) }));
+jest.mock("@/components/ui/toast", () => ({ useToast: () => jest.fn() }));
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "ProPixel", role: "OWNER" } }) }));
 jest.mock("@/api/leads", () => ({
   useLead: () => ({ data: mockDetail }),

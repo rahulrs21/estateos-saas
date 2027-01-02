@@ -1,9 +1,9 @@
-import { LinearGradient } from "expo-linear-gradient";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Glyph } from "@/components/ui/glyph";
 import { HeroButton } from "@/components/ui/hero-header";
+import { HeroSurface } from "@/components/ui/hero-surface";
 import { useLightStatusBar } from "@/lib/status-bar";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
@@ -30,7 +30,7 @@ export function ChatHeader({ title, subtitle, initials, unread, onBack, onOpenPe
   const insets = useSafeAreaInsets();
   useLightStatusBar();
   return (
-    <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 6 }]}>
+    <HeroSurface style={[styles.hero, { paddingTop: insets.top + 6 }]}>
       <View>
         <HeroButton symbol="back" label={unread > 0 ? `Inbox, ${unread} unread` : "Inbox"} onPress={onBack} />
         {unread > 0 ? (
@@ -54,7 +54,7 @@ export function ChatHeader({ title, subtitle, initials, unread, onBack, onOpenPe
         </View>
       </PressScale>
       {onCall ? <HeroButton symbol="phone" label={`Call ${title}`} onPress={onCall} /> : <View style={styles.spacer} />}
-    </LinearGradient>
+    </HeroSurface>
   );
 }
 

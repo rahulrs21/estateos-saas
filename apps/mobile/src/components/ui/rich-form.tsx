@@ -1,13 +1,14 @@
-import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
 
 import { Glyph, type SymbolName } from "./glyph";
 import { HeroButton } from "./hero-header";
+import { HeroSurface } from "./hero-surface";
 import { PressScale } from "./press-scale";
 import { Text } from "./text";
 import { Toggle } from "./toggle";
+import { finishNow } from "@/lib/action-done";
 import { useLightStatusBar } from "@/lib/status-bar";
 import { MAX_TEXT_SCALE, useLargeText } from "@/lib/text-scale";
 import { cardEdge, useColors, useGlass, useScheme } from "@/theme";
@@ -25,13 +26,14 @@ export function SheetHero({ title, subtitle, onClose, topInset = 0 }: { title: s
   const colors = useColors();
   useLightStatusBar();
   return (
-    <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, topInset ? { paddingTop: styles.hero.paddingTop + topInset } : null]}>
+    <HeroSurface style={[styles.hero, topInset ? { paddingTop: styles.hero.paddingTop + topInset } : null]}>
       <View style={styles.heroText}>
         <Text variant="title1" weight="700" accessibilityRole="header" style={{ color: colors.onHero }}>{title}</Text>
         <Text variant="subhead" numberOfLines={2} style={{ color: colors.onHeroMuted }}>{subtitle}</Text>
       </View>
-      <HeroButton symbol="close" label="Cancel" onPress={onClose} />
-    </LinearGradient>
+      {/* While the button says its action worked, closing does at once what was about to happen. */}
+      <HeroButton symbol="close" label="Cancel" onPress={() => { if (!finishNow()) onClose(); }} />
+    </HeroSurface>
   );
 }
 
@@ -313,7 +315,7 @@ const styles = StyleSheet.create({
   hero: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 44 },
   heroText: { flex: 1, minWidth: 0, gap: 4 },
   card: { borderRadius: radius.richCard, borderCurve: "continuous", padding: 16, gap: 14 },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   cardTitle: { flexDirection: "row", alignItems: "center", gap: 10 },
   icon: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   field: { gap: 6 },

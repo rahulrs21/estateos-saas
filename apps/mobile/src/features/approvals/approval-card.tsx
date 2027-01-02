@@ -49,8 +49,8 @@ export function ApprovalCard({ approval, now, saving, onApprove, onReject }: Pro
         <>
           {approval.selfApproval ? <Text variant="footnote" weight="600">This workflow runs as you. As an owner you may decide it, and the audit log records that you approved your own request.</Text> : null}
           <View style={styles.buttons}>
-            <TintedButton title="Reject" size="inline" grow disabled={saving !== null} onPress={() => onReject(approval)} accessibilityHint="Asks for a reason" />
-            <PrimaryButton title="Approve" size="inline" grow loading={saving === "this"} disabled={saving !== null} onPress={() => onApprove(approval)} />
+            <TintedButton title="Reject" size="inline" disabled={saving !== null} onPress={() => onReject(approval)} accessibilityHint="Asks for a reason" />
+            <PrimaryButton title="Approve" size="inline" grow busyLabel="Approving" loading={saving === "this"} disabled={saving !== null} onPress={() => onApprove(approval)} />
           </View>
         </>
       ) : blocked ? <Text variant="subhead" color="secondaryLabel">{blocked}</Text> : null}

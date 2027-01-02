@@ -7,8 +7,8 @@ import { useVideoCallAction, useVideoCallDetail } from "@/api/video-calls";
 import { FieldBox, FormCard } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { DetailSkeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
+import { useFinish } from "@/lib/action-done";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
 /** What was said in a call, for the colleagues who may see it. */
@@ -28,13 +28,13 @@ export default function VideoCallNotesScreen() {
 }
 
 function Form({ companyId, call }: { companyId: string; call: MobileVideoCallDetail }) {
-  const toast = useToast();
+  const finish = useFinish();
   const action = useVideoCallAction(companyId, call.id);
   const [notes, setNotes] = useState(call.notes ?? "");
   const guard = useDiscardGuard(notes.trim() !== (call.notes ?? "").trim(), { title: "Discard your changes?", message: "The notes stay as they were." });
   function save() {
     if (action.isPending) return;
-    action.mutate({ type: "notes", notes: notes.trim() || null }, { onSuccess: () => { guard.leave(); router.back(); toast("Notes saved"); } });
+    action.mutate({ type: "notes", notes: notes.trim() || null }, { onSuccess: () => { guard.leave(); finish("Notes saved", () => router.back()); } });
   }
   return (
     <RichSheet

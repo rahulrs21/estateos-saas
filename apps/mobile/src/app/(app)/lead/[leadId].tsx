@@ -35,6 +35,7 @@ import { useAvatarFlight } from "@/features/leads/lead-transition";
 import { LeadDealsCard } from "@/features/deals/deal-cards";
 import { MeetingsCard } from "@/features/meetings/meetings-card";
 import { VideoCallsCard } from "@/features/video/video-calls-card";
+import { useFinish } from "@/lib/action-done";
 import { ask } from "@/lib/ask";
 import { callUrl, emailUrl, whatsAppUrl } from "@/lib/contact";
 import { addToCalendar, saveToContacts } from "@/lib/phone-cards";
@@ -61,6 +62,7 @@ export default function LeadDetailScreen() {
   const toast = useToast();
   const conversationId = useLeadConversation(company.id, leadId).data ?? null;
   const move = useMoveLeadStage(company.id, leadId);
+  const finish = useFinish();
   const saveInterest = useSaveInterest(company.id, leadId);
   const addNote = useAddLeadNote(company.id, leadId);
   const analyze = useAnalyzeLead(company.id, leadId);
@@ -198,7 +200,7 @@ export default function LeadDetailScreen() {
             stage={lead.stage}
             pipeline={pipeline}
             moving={move.isPending}
-            onAdvance={() => { if (pipeline.next) move.mutate({ choice, option: pipeline.next }); }}
+            onAdvance={() => { const to = pipeline.next; if (to) move.mutate({ choice, option: to }, { onSuccess: () => finish(`Moved to ${to.name}`) }); }}
             onOpenStages={canChangeLeadStage(choice) ? () => router.push({ pathname: "/lead-stage", params: { leadId } }) : null}
           />
         ) : null}

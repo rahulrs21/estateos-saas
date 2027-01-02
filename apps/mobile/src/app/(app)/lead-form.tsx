@@ -19,8 +19,8 @@ import { FilterPill } from "@/components/ui/pill";
 import { ChipButton, ChoiceBox, FieldBox, FormCard } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { Text } from "@/components/ui/text";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
+import { useFinish } from "@/lib/action-done";
 import { followUpPresets } from "@/lib/follow-up-presets";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 import { useColors } from "@/theme";
@@ -73,7 +73,7 @@ export default function LeadFormScreen() {
 
 function LeadEditor({ form, title }: { form: MobileLeadForm; title: string }) {
   const colors = useColors();
-  const toast = useToast();
+  const finish = useFinish();
   const { show, sheet } = useActionSheet();
   const save = useSaveLead(form.companyId);
   const initial = useMemo(() => initialLeadFormValues(form), [form]);
@@ -133,10 +133,12 @@ function LeadEditor({ form, title }: { form: MobileLeadForm; title: string }) {
       onSuccess: saved => {
         guard.leave();
         const done = saved.linkedConversation ? "Lead created and linked to the conversation" : creating ? "Lead created" : "Lead updated";
-        toast(saved.notice ? `${done}. ${saved.notice}` : done);
-        router.back();
-        // From a conversation, the member stays in the inbox; otherwise the new lead opens.
-        if (saved.leadId && !form.fromConversation) router.push({ pathname: "/lead/[leadId]", params: { leadId: saved.leadId } });
+        const { leadId } = saved;
+        finish(saved.notice ? `${done}. ${saved.notice}` : done, () => {
+          router.back();
+          // From a conversation, the member stays in the inbox; otherwise the new lead opens.
+          if (leadId && !form.fromConversation) router.push({ pathname: "/lead/[leadId]", params: { leadId } });
+        });
       },
       onError: error => {
         setMessage(error instanceof ApiError ? error.message : "The lead could not be saved. Try again.");

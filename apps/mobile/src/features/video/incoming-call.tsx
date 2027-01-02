@@ -78,8 +78,8 @@ function Ringing({ call, companyId, inCall, busy, onAnswer, onDone }: { call: Ri
         {inCall ? <Text variant="footnote" color="secondaryLabel">Answering leaves the call you are in.</Text> : null}
         {able ? (
           <View style={styles.buttons}>
-            <PrimaryButton title="Answer" size="inline" grow loading={busy} accessibilityHint="Joins with your camera on" onPress={() => onAnswer(true)} />
-            <TintedButton title="Audio Only" size="inline" grow disabled={busy} onPress={() => onAnswer(false)} />
+            <PrimaryButton title="Answer" size="inline" grow busyLabel="Joining" loading={busy} accessibilityHint="Joins with your camera on" onPress={() => onAnswer(true)} />
+            <TintedButton title="Audio Only" size="inline" disabled={busy} onPress={() => onAnswer(false)} />
           </View>
         ) : <Text variant="footnote" color="secondaryLabel">Install the newest EstateOS to answer on this phone, or answer on the website.</Text>}
       </View>
@@ -89,7 +89,7 @@ function Ringing({ call, companyId, inCall, busy, onAnswer, onDone }: { call: Ri
 
 const styles = StyleSheet.create({
   host: { position: "absolute", left: 12, right: 12, zIndex: 900, elevation: 900, alignItems: "center" },
-  card: { width: "100%", maxWidth: 480, gap: 12, padding: 14, borderRadius: radius.richCard, borderCurve: "continuous", borderWidth: StyleSheet.hairlineWidth, shadowColor: "#102A34", shadowOpacity: 0.22, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 12 },
+  card: { width: "100%", maxWidth: 480, gap: 12, padding: 14, borderRadius: radius.richCard, borderCurve: "continuous", borderWidth: StyleSheet.hairlineWidth, shadowColor: "#0A2C25", shadowOpacity: 0.22, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 12 },
   who: { flexDirection: "row", alignItems: "center", gap: 12 },
   text: { flex: 1, minWidth: 0, gap: 1 },
   decline: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },

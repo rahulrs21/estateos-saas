@@ -9,17 +9,17 @@ import { useLeadForm, useSaveLead } from "@/api/leads";
 import { useActionSheet, type SheetAction } from "@/components/ui/action-sheet";
 import { Glyph } from "@/components/ui/glyph";
 import { PressScale } from "@/components/ui/press-scale";
-import { GradientButton } from "@/components/ui/gradient-button";
+import { ActionButton } from "@/components/ui/action-button";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
 import { Text } from "@/components/ui/text";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import {
   budgetRanges, COUNTRY_CODES, defaultReminder, newLeadValues, PROPERTY_TYPES, splitName, type NewLeadState,
 } from "@/features/leads/new-lead-model";
 import { WhenPicker } from "@/features/leads/when-picker";
 import { ChoiceBox, ChoicePills, FieldBox, FormCard, SheetHero, SwitchRow } from "@/components/ui/rich-form";
+import { useFinish } from "@/lib/action-done";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
@@ -67,7 +67,7 @@ function NewLeadForm({ form }: { form: MobileLeadForm }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const heroInset = useHeroInset();
-  const toast = useToast();
+  const finish = useFinish();
   const save = useSaveLead(form.companyId);
   const { show, sheet } = useActionSheet();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -103,10 +103,12 @@ function NewLeadForm({ form }: { form: MobileLeadForm }) {
     save.mutate(request, {
       onSuccess: saved => {
         guard.leave();
-        toast(saved.notice ? `Lead added. ${saved.notice}` : saved.linkedConversation ? "Lead added and linked to the conversation" : "Lead added");
-        router.back();
-        // From a conversation the member stays in the inbox; otherwise the new lead opens.
-        if (saved.leadId && !form.fromConversation) router.push({ pathname: "/lead/[leadId]", params: { leadId: saved.leadId } });
+        const { leadId } = saved;
+        finish(saved.notice ? `Lead added. ${saved.notice}` : saved.linkedConversation ? "Lead added and linked to the conversation" : "Lead added", () => {
+          router.back();
+          // From a conversation the member stays in the inbox; otherwise the new lead opens.
+          if (leadId && !form.fromConversation) router.push({ pathname: "/lead/[leadId]", params: { leadId } });
+        });
       },
       onError: error => {
         setMessage(error instanceof ApiError ? error.message : "The lead could not be added. Try again.");
@@ -229,7 +231,7 @@ function NewLeadForm({ form }: { form: MobileLeadForm }) {
         </ScrollView>
 
         <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-          <GradientButton title="Add Lead" busyLabel="Adding" disabled={!state.first.trim()} busy={save.isPending} onPress={add} />
+          <ActionButton title="Add Lead" busyLabel="Adding" disabled={!state.first.trim()} busy={save.isPending} failed={Boolean(message)} onPress={add} />
         </View>
       </View>
       {sheet}

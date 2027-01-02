@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 
 import { ActionTile } from "@/components/ui/action-tile";
 import { IconTile, Monogram } from "@/components/ui/avatar";
+import { ActionButton } from "@/components/ui/action-button";
 import { HeaderButton, PrimaryButton, TintedButton } from "@/components/ui/buttons";
 import { Bubble, Composer, PropertyCardBubble, SuggestedRepliesLabel, SuggestedReplyChip, SuggestionChip } from "@/components/ui/chat";
 import { Glyph } from "@/components/ui/glyph";
@@ -21,6 +22,7 @@ import { appConfig } from "@/lib/app-config";
 import {
   demoAccount, demoAskAi, demoChat, demoInventoryItems, demoLeadDetail, demoLeadSections, demoLeadSegments, demoNewLead, demoPipeline, demoToday,
 } from "@/mocks";
+import { useFinish } from "@/lib/action-done";
 import { useColors } from "@/theme";
 import { separatorInset } from "@/theme/tokens";
 
@@ -193,13 +195,20 @@ function Gallery() {
         </GroupedSection>
       </Block>
 
+      <Block name="ActionButton (press it: the first works, the second does not)">
+        <ActionDemo />
+        <ActionDemo fails />
+        <ActionDemo danger />
+        <ActionDemo quiet />
+      </Block>
+
       <Block name="PrimaryButton + TintedButton">
         <View style={styles.row}>
           <PrimaryButton title="Draft Message" size="inline" grow onPress={() => undefined} />
           <TintedButton title="Not Now" size="inline" onPress={() => undefined} />
         </View>
         <View style={styles.row}>
-          <TintedButton title="Share" grow onPress={() => undefined} />
+          <TintedButton title="Share" onPress={() => undefined} />
           <PrimaryButton title="Book Viewing" grow onPress={() => undefined} />
         </View>
       </Block>
@@ -316,3 +325,20 @@ const styles = StyleSheet.create({
   chat: { borderRadius: 12, padding: 12, gap: 4 },
   replies: { gap: 6, marginTop: 6 },
 });
+
+/** The Action Button's whole way without a server: it works for a moment, then it has worked, or not. */
+function ActionDemo({ fails = false, quiet = false, danger = false }: { fails?: boolean; quiet?: boolean; danger?: boolean }) {
+  const finish = useFinish();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const run = () => {
+    setBusy(true);
+    setFailed(false);
+    setTimeout(() => {
+      setBusy(false);
+      if (fails) setFailed(true);
+      else finish(quiet ? "Moved" : "Saved");
+    }, 1600);
+  };
+  return <ActionButton title={danger ? "Try the Red One" : quiet ? "Try the Quiet One" : fails ? "Try a Failure" : "Try a Success"} busyLabel={quiet ? "Moving" : "Saving"} size={quiet ? "inline" : "large"} tone={danger ? "danger" : quiet ? "quiet" : "filled"} busy={busy} failed={failed} onPress={run} />;
+}

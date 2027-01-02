@@ -12,6 +12,7 @@ import { RichSheet } from "@/components/ui/rich-sheet";
 import { Text } from "@/components/ui/text";
 import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
+import { useFinish } from "@/lib/action-done";
 import { dubaiDateTime, FOLLOW_UP_TIMES, followUpDays, followUpPresets } from "@/lib/follow-up-presets";
 import { addToCalendar } from "@/lib/phone-cards";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
@@ -26,6 +27,7 @@ export default function LeadFollowUpScreen() {
   const { company } = useActiveCompany();
   const colors = useColors();
   const toast = useToast();
+  const finish = useFinish();
   const lead = useLead(company.id, leadId).data?.lead;
   const schedule = useScheduleFollowUp(company.id, leadId);
   // One clock for the whole visit, so the choices do not shift while someone picks.
@@ -55,11 +57,12 @@ export default function LeadFollowUpScreen() {
     schedule.mutate({ title: what, dueAt: at }, {
       onSuccess: () => {
         guard.leave();
-        router.back();
-        if (calendar) {
+        finish("Follow-up scheduled", () => {
+          router.back();
+          if (!calendar) return;
           addToCalendar({ id: `${leadId}-${Date.parse(at)}`, title: lead ? `${what} (${lead.name})` : what, startsAt: at, minutes: 30, reminder: 15 })
             .catch(() => toast("Scheduled, but this phone could not open its calendar", "error"));
-        }
+        }, { quiet: true });
       },
       onError: failure => setError(failure instanceof ApiError ? failure.message : "The follow-up could not be scheduled. Try again."),
     });

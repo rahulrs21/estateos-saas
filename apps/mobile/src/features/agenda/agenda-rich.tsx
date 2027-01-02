@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   heading: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4, marginTop: 4 },
   badge: { minWidth: 24, minHeight: 22, paddingVertical: 2, borderRadius: 11, paddingHorizontal: 7, alignItems: "center", justifyContent: "center" },
   card: { flexDirection: "row", alignItems: "flex-start", gap: 12, borderRadius: radius.photoCard, borderCurve: "continuous", padding: 14 },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   doneCard: { opacity: 0.85 },
   check: { width: 28, height: 28, alignItems: "center", justifyContent: "center", marginTop: 1 },
   flex: { flex: 1, minWidth: 0 },

@@ -87,7 +87,7 @@ export const LeadCard = memo(function LeadCard({ lead, now, onPress, onLongPress
 
 const styles = StyleSheet.create({
   card: { borderRadius: radius.photoCard, borderCurve: "continuous", padding: 14, gap: 12 },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   top: { flexDirection: "row", alignItems: "center", gap: 12 },
   text: { flex: 1, minWidth: 0, gap: 1 },
   nameLine: { flexDirection: "row", alignItems: "center", gap: 6 },

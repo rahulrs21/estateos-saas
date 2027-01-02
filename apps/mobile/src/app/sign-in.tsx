@@ -1,5 +1,4 @@
 import { router } from "expo-router";
-import { LinearGradient } from "expo-linear-gradient";
 import { useRef, useState, type ComponentRef } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View, type TextInput } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,7 +7,8 @@ import { validateSignIn, type FieldErrors } from "@/auth/policy";
 import { useSession } from "@/auth/session";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { Glyph } from "@/components/ui/glyph";
-import { GradientButton } from "@/components/ui/gradient-button";
+import { ActionButton } from "@/components/ui/action-button";
+import { HeroSurface } from "@/components/ui/hero-surface";
 import { FieldBox, FormCard } from "@/components/ui/rich-form";
 import { Text } from "@/components/ui/text";
 import { useLightStatusBar } from "@/lib/status-bar";
@@ -50,7 +50,7 @@ export default function SignInScreen() {
   return (
     <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.groupedBackground }]} behavior="padding">
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.grow} bounces={false}>
-        <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 28 }]}>
+        <HeroSurface style={[styles.hero, { paddingTop: insets.top + 28 }]}>
           {/* The logo leads to the welcome screen, as it leads to the landing page on the website. */}
           <Pressable
             accessibilityRole="link"
@@ -64,7 +64,7 @@ export default function SignInScreen() {
           </Pressable>
           <Text variant="largeTitle" accessibilityRole="header" style={{ color: colors.onHero }}>Welcome back</Text>
           <Text variant="body" style={{ color: colors.onHeroMuted }}>Use the email and password you use for EstateOS on the web.</Text>
-        </LinearGradient>
+        </HeroSurface>
 
         <View style={[styles.sheet, groundStyle(colors), { paddingBottom: insets.bottom + 24 }]}>
           {notice ? (
@@ -106,7 +106,7 @@ export default function SignInScreen() {
             {formError ? <Text variant="footnote" color="destructive" accessibilityLiveRegion="assertive">{formError}</Text> : null}
           </FormCard>
 
-          <GradientButton title="Sign In" busyLabel="Signing in" busy={submitting} onPress={() => { void submit(); }} />
+          <ActionButton title="Sign In" busyLabel="Signing in" busy={submitting} failed={Boolean(formError)} onPress={() => { void submit(); }} />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Forgot password?"

@@ -14,9 +14,9 @@ import { NoInternet, OfflineNote, waitsForInternet } from "@/components/ui/offli
 import { FilterPill } from "@/components/ui/pill";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
-import { useToast } from "@/components/ui/toast";
 import { ApprovalCard } from "@/features/approvals/approval-card";
 import { useActiveCompany } from "@/features/company/active-company";
+import { useFinish } from "@/lib/action-done";
 import { ask } from "@/lib/ask";
 import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
@@ -31,7 +31,7 @@ const EMPTY: Record<ApprovalView, { title: string; text: string }> = {
 export default function ApprovalsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const toast = useToast();
+  const finish = useFinish();
   const { company } = useActiveCompany();
   const allowed = seesApprovals(company.role);
   const [view, setView] = useState<ApprovalView>("pending");
@@ -58,7 +58,7 @@ export default function ApprovalsScreen() {
         { text: "Not Now", style: "cancel" },
         {
           text: "Approve", main: true, onPress: () => decide.mutate({ approvalId: approval.id, ...approvalDecision("APPROVED", approval.snapshotHash) }, {
-            onSuccess: () => toast(change ? "Approved. The change follows shortly" : "Approved. The workflow continues"),
+            onSuccess: () => finish(change ? "Approved. The change follows shortly" : "Approved. The workflow continues"),
             onError: error => ask("The decision was not saved", error instanceof ApiError ? error.message : "Try again in a moment."),
           }),
         },

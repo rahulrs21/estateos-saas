@@ -9,9 +9,9 @@ import { useChangeDeal, useDeal } from "@/api/deals";
 import { FilterPill } from "@/components/ui/pill";
 import { FieldBox, FormCard, SwitchRow } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { DealSheetLoading } from "@/features/deals/deal-sheet-loading";
+import { useFinish } from "@/lib/action-done";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
 /** Closing a deal that fell through, declining a request, or reopening: each with a note for the history. */
@@ -28,7 +28,7 @@ export default function DealDecisionScreen() {
 }
 
 function Form({ companyId, dealId, deal, decision }: { companyId: string; dealId: string; deal: MobileDealDetail["deal"]; decision: DealDecision }) {
-  const toast = useToast();
+  const finish = useFinish();
   const change = useChangeDeal(companyId, dealId);
   const [reason, setReason] = useState<DealLostReason | null>(null);
   const [note, setNote] = useState("");
@@ -43,13 +43,13 @@ function Form({ companyId, dealId, deal, decision }: { companyId: string; dealId
     if (!request.ok) { setError(request.message); return; }
     setError(null);
     change.mutate({ path: request.path, body: request.body }, {
-      onSuccess: () => { guard.leave(); router.back(); toast(text.done); },
+      onSuccess: () => { guard.leave(); finish(text.done, () => router.back()); },
       onError: failure => setError(failure instanceof ApiError ? failure.message : "The deal could not be saved. Try again."),
     });
   }
 
   return (
-    <RichSheet title={text.title} subtitle={`${deal.client} · ${deal.reference}`} onClose={() => router.back()} message={error} action={{ title: text.button, busyLabel: "Saving", busy: change.isPending, onPress: save }}>
+    <RichSheet title={text.title} subtitle={`${deal.client} · ${deal.reference}`} onClose={() => router.back()} message={error} action={{ danger: decision === "LOSE", title: text.button, busyLabel: "Saving", busy: change.isPending, onPress: save }}>
       <Stack.Screen options={{ gestureEnabled: !guard.guarding }} />
       {decision === "LOSE" ? (
         <FormCard symbol="flag" title="Why?" footer={dealDecisionEffect(deal, decision)}>

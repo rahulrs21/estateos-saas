@@ -9,8 +9,8 @@ import { FieldBox, FormCard } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { DetailSkeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
+import { useFinish } from "@/lib/action-done";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
 const close = () => router.back();
@@ -36,7 +36,7 @@ export default function EditDraftScreen() {
 const limitText = ({ limit, kind }: DraftField) => (limit ? `${limit.kind === "hard" ? "Limit" : "Recommended"}: ${limit.max} characters${kind === "list" ? " a line" : ""}` : null);
 
 function Form({ companyId, draft, locale, platform }: { companyId: string; draft: DraftDetail; locale: ContentLocale; platform: AdLengths | null }) {
-  const toast = useToast();
+  const finish = useFinish();
   const save = useChangeDraft(companyId, draft.id);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const content = draft.contentData.content[locale] ?? {};
@@ -59,7 +59,7 @@ function Form({ companyId, draft, locale, platform }: { companyId: string; draft
     setMessage(null);
     const next = applyFields(content, edited.map(field => ({ field, value: changes[field.key]! })));
     save.mutate({ action: "save", expectedRevision: draft.revision, title: title.trim(), content: { ...draft.contentData.content, [locale]: next } }, {
-      onSuccess: () => { guard.leave(); toast("Draft saved"); close(); },
+      onSuccess: () => { guard.leave(); finish("Draft saved", close); },
       onError: error => fail(error instanceof ApiError ? error.message : "The draft could not be saved. Try again."),
     });
   };

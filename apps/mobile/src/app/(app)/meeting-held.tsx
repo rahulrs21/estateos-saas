@@ -7,8 +7,8 @@ import { useMeeting, useMeetingStatus } from "@/api/meetings";
 import { FieldBox, FormCard } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { DetailSkeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
+import { useFinish } from "@/lib/action-done";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
 /** The meeting took place: what was discussed, and it is done. */
@@ -27,7 +27,7 @@ export default function MeetingHeldScreen() {
 }
 
 function Form({ companyId, meetingId, meeting }: { companyId: string; meetingId: string; meeting: MobileMeetingDetail }) {
-  const toast = useToast();
+  const finish = useFinish();
   const status = useMeetingStatus(companyId, meetingId);
   const [notes, setNotes] = useState(meeting.notes ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +37,7 @@ function Form({ companyId, meetingId, meeting }: { companyId: string; meetingId:
     if (status.isPending) return;
     setError(null);
     status.mutate({ expectedRevision: meeting.revision, status: "COMPLETED", notes: notes.trim() || null }, {
-      onSuccess: () => { guard.leave(); router.back(); toast("Meeting marked as held"); },
+      onSuccess: () => { guard.leave(); finish("Meeting marked as held", () => router.back()); },
       onError: failure => setError(failure instanceof ApiError ? failure.message : "The meeting could not be saved. Try again."),
     });
   }

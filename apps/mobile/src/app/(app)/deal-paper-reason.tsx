@@ -6,9 +6,9 @@ import { ApiError } from "@/api/client";
 import { useChangeDeal, useDeal } from "@/api/deals";
 import { FieldBox, FormCard } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { DealSheetLoading } from "@/features/deals/deal-sheet-loading";
+import { useFinish } from "@/lib/action-done";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
 type Subject = { kind: "NOT_NEEDED"; paper: MobileDealPaper } | { kind: "DELETE"; file: MobileDealFile };
@@ -31,7 +31,7 @@ export default function DealPaperReasonScreen() {
 }
 
 function Form({ companyId, dealId, subject }: { companyId: string; dealId: string; subject: Subject }) {
-  const toast = useToast();
+  const finish = useFinish();
   const change = useChangeDeal(companyId, dealId);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +44,7 @@ function Form({ companyId, dealId, subject }: { companyId: string; dealId: strin
     if (!request.ok) { setError(request.message); return; }
     setError(null);
     change.mutate({ path: subject.kind === "DELETE" ? `documents/${subject.file.id}/delete` : "checklist", body: request.body }, {
-      onSuccess: () => { guard.leave(); router.back(); toast(deleting ? "Document deleted for good" : "Marked as not needed"); },
+      onSuccess: () => { guard.leave(); finish(deleting ? "Document deleted for good" : "Marked as not needed", () => router.back()); },
       onError: failure => setError(failure instanceof ApiError ? failure.message : "This could not be saved. Try again."),
     });
   }
@@ -55,7 +55,7 @@ function Form({ companyId, dealId, subject }: { companyId: string; dealId: strin
       subtitle={subject.kind === "DELETE" ? `${subject.file.title} · ${subject.file.name}` : subject.paper.name}
       onClose={() => router.back()}
       message={error}
-      action={{ title: deleting ? "Delete for Good" : "Mark as Not Needed", busyLabel: deleting ? "Deleting" : "Saving", busy: change.isPending, disabled: !reason.trim(), onPress: save }}
+      action={{ danger: deleting, title: deleting ? "Delete for Good" : "Mark as Not Needed", busyLabel: deleting ? "Deleting" : "Saving", busy: change.isPending, disabled: !reason.trim(), onPress: save }}
     >
       <Stack.Screen options={{ gestureEnabled: !guard.guarding }} />
       <FormCard

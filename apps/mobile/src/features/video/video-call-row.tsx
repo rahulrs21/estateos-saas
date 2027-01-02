@@ -43,7 +43,7 @@ export const VideoCallRow = memo(function VideoCallRow({ call, now, plain = fals
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
   card: { padding: 14, borderRadius: radius.richCard, borderCurve: "continuous" },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   icon: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
   text: { flex: 1, minWidth: 0, gap: 1 },
 });

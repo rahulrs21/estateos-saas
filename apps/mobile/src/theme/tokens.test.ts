@@ -1,6 +1,6 @@
 import type { ViewStyle } from "react-native";
 
-import { colors, controlRim, glassBar, glassColors, glassPane, groundLights, type ColorToken, type Colors } from "./tokens";
+import { bandBackground, colors, controlRim, dangerFace, glassBar, glassColors, glassPane, groundLights, onBand, stageColors, tileColors, tileGlyph, todayBand, type ColorToken, type Colors, type GroundLight } from "./tokens";
 
 // React Native's own parsers: a gradient or shadow they cannot read is silently not drawn.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -19,7 +19,7 @@ function contrast(a: string, b: string) {
 }
 
 /** Every text colour, on every background it sits on. Placeholder text follows the spec's value as given. */
-const TEXT: ColorToken[] = ["label", "secondaryLabel", "tint", "destructive", "overdueText", "successText", "warningText", "infoText", "purpleText"];
+const TEXT: ColorToken[] = ["label", "secondaryLabel", "tint", "destructive", "overdueText", "successText", "warningText", "infoText", "purpleText", "goldText"];
 const BACKGROUNDS: ColorToken[] = ["surface", "groupedBackground"];
 
 describe.each(["light", "dark"] as const)("%s tokens", scheme => {
@@ -43,14 +43,20 @@ describe.each(["light", "dark"] as const)("%s tokens", scheme => {
   });
 });
 
-it("light tokens are the spec's values, with the website's green", () => {
-  expect(colors.light).toMatchObject({
-    tint: "#087563", tintPressed: "#065C4E", tintFill: "rgba(8,117,99,0.12)", groupedBackground: "#F2F2F7", surface: "#FFFFFF",
-    label: "#000000", secondaryLabel: "#6C6C70", placeholder: "#8A8A8E", separator: "rgba(60,60,67,0.29)", fill: "rgba(118,118,128,0.12)",
-    chevron: "#C4C4C6", monogramBg: "#E5E5EA", monogramText: "#3A3A3C", avatarLargeBg: "#D1D1D6", destructive: "#D70015",
-    overdueText: "#C4001A", successText: "#1E7D32", warningText: "#B25000", badge: "#FF3B30", switchOn: "#34C759",
-    chatIncoming: "#E9E9EB", tabBarBg: "rgba(249,249,249,0.94)",
-  });
+it("uses the website's own greens for actions", () => {
+  expect(colors.light).toMatchObject({ tint: "#087563", onTint: "#FFFFFF" });
+  expect(colors.dark).toMatchObject({ tint: "#6ED4BA", onTint: "#0D3029" });
+});
+
+it("keeps the signs on coloured tiles, stage dots and placeholder text visible", () => {
+  for (const tile of Object.values(tileColors)) expect(contrast(tileGlyph, tile)).toBeGreaterThanOrEqual(3);
+  for (const scheme of ["light", "dark"] as const) {
+    const palette = colors[scheme];
+    expect(contrast(palette.placeholder, palette.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.placeholder, palette.inset)).toBeGreaterThanOrEqual(4);
+    // The stage's name always stands beside its dot, so a lost lead's may be quiet.
+    for (const [stage, color] of Object.entries(stageColors)) expect([stage, contrast(color, palette.surface) >= (stage === "LOST" ? 1.9 : 2.7)]).toEqual([stage, true]);
+  }
 });
 
 /* Liquid Glass: colours are see-through, so each is checked over everything that can lie behind it. */
@@ -65,17 +71,21 @@ const over = (top: string, behind: string, alpha = parse(top).alpha): string => 
   return `#${a.map((value, index) => Math.round(value * alpha + b[index]! * (1 - alpha)).toString(16).padStart(2, "0")).join("")}`;
 };
 
+/** Soft lights as they are drawn over something, sampled over the whole area, back light first. */
+const litBy = (lights: readonly GroundLight[], behindAt: (y: number) => string) => {
+  const steps = Array.from({ length: 21 }, (_, index) => index * 5);
+  return [...new Set(steps.flatMap(x => steps.map(y => [...lights].reverse().reduce((behind, { color, alpha, at, reach }) => {
+    const distance = Math.hypot((x - at[0]) / reach[0], (y - at[1]) / reach[1]);
+    return over(color, behind, alpha * Math.max(0, 1 - distance));
+  }, behindAt(y)))))];
+};
+
 const sheenOf = (rim: ViewStyle) => /rgba\([^)]+\)/.exec(rim.experimental_backgroundImage as string)![0];
 
 describe.each(["light", "dark"] as const)("Liquid Glass in %s mode", scheme => {
   const palette = glassColors[scheme];
   const lights = groundLights[scheme];
-  // The ground as it is drawn, sampled over the whole screen, back light first.
-  const steps = Array.from({ length: 21 }, (_, index) => index * 5);
-  const grounds = [...new Set(steps.flatMap(x => steps.map(y => [...lights].reverse().reduce((behind, { color, alpha, at, reach }) => {
-    const distance = Math.hypot((x - at[0]) / reach[0], (y - at[1]) / reach[1]);
-    return over(color, behind, alpha * Math.max(0, 1 - distance));
-  }, palette.groupedBackground))))];
+  const grounds = litBy(lights, () => palette.groupedBackground);
   // Cards, plain and under the light at their top.
   const plain = grounds.map(ground => over(palette.surface, ground));
   const cards = [...plain, ...plain.map(card => over(sheenOf(palette.glassEdge!), card))];
@@ -104,6 +114,30 @@ describe.each(["light", "dark"] as const)("Liquid Glass in %s mode", scheme => {
     // A blurred shadow on every card made lists choppy on a real phone (77 ms a frame).
     for (const rim of [palette.glassEdge!, controlRim]) expect(rim).not.toHaveProperty("boxShadow");
   });
+});
+
+it.each(["light", "dark"] as const)("keeps the figures at the top of Today readable under every light in %s mode", scheme => {
+  const { from, to, lights } = todayBand[scheme];
+  const band = litBy(lights, y => over(to, from, y / 100));
+  for (const behind of band) {
+    const pill = over(onBand.pill, behind);
+    for (const ground of [behind, pill]) {
+      expect(contrast(onBand.text, ground)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(over(onBand.muted, ground), ground)).toBeGreaterThanOrEqual(4.5);
+    }
+    // Bars are marks, not words.
+    expect(contrast(onBand.peak, behind)).toBeGreaterThanOrEqual(3);
+    expect(contrast(over(onBand.bar, behind), behind)).toBeGreaterThanOrEqual(2);
+  }
+  expect(processBackgroundImage(bandBackground(scheme))).toHaveLength(lights.length + 1);
+});
+
+it.each(["light", "dark"] as const)("keeps the Action Button's words readable in %s mode, also in its light once it has worked", scheme => {
+  const { actionStart, actionEnd, actionGlow, onAction } = colors[scheme];
+  for (const face of [actionStart, actionEnd]) expect(contrast(onAction, face)).toBeGreaterThanOrEqual(4.5);
+  // The light rests at this strength in the middle of the button (GLOW_REST in action-button.tsx).
+  expect(contrast(onAction, over(actionGlow, over(actionEnd, actionStart, 0.5), 0.12))).toBeGreaterThanOrEqual(4.5);
+  for (const face of [dangerFace.start, dangerFace.end, over(dangerFace.glow, over(dangerFace.end, dangerFace.start, 0.5), 0.12)]) expect(contrast(onAction, face)).toBeGreaterThanOrEqual(4.5);
 });
 
 it.each(["light", "dark"] as const)("keeps menus, dialogs and toasts readable over anything in %s mode", scheme => {

@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   loading: { paddingHorizontal: space.screen, paddingTop: 18 },
   // Unread shows as a bold title, a tinted time and a dot; an outline on every card was too loud.
   card: { flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 14, borderRadius: radius.richCard, borderCurve: "continuous" },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   icon: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   body: { flex: 1, gap: 2, minWidth: 0 },
   line: { flexDirection: "row", alignItems: "flex-start", gap: 8 },

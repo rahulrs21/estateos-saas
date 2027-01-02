@@ -14,6 +14,7 @@ import { Text } from "@/components/ui/text";
 import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { templateTitle } from "@/features/inbox/reply-rules";
+import { useFinish } from "@/lib/action-done";
 import { useColors } from "@/theme";
 
 const close = () => router.back();
@@ -123,6 +124,7 @@ function Templates({ data }: { data: MobileConversation }) {
 function Fill({ data, template, onBack }: { data: MobileConversation; template: WhatsAppTemplate; onBack: () => void }) {
   const colors = useColors();
   const toast = useToast();
+  const finish = useFinish();
   const { company, me } = useActiveCompany();
   const send = useSendReply(data.companyId, data.conversation.id);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -142,8 +144,8 @@ function Fill({ data, template, onBack }: { data: MobileConversation; template: 
     send.mutate({ template: { name: template.name, language: template.language, values } }, {
       onSuccess: outcome => {
         const result = sendNowMessage(outcome, data.composer.sendMode);
-        toast(result.message, result.tone);
-        router.back();
+        if (result.tone === "error") { toast(result.message, "error"); router.back(); }
+        else finish(result.message, () => router.back());
       },
       onError: error => toast(error instanceof ApiError ? error.message : "The template could not be sent. Try again.", "error"),
     });

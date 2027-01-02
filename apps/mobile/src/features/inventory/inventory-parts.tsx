@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   onPhotoMuted: { color: "rgba(255,255,255,0.86)" },
   shrink: { flex: 1, minWidth: 0 },
   card: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, paddingRight: 14, borderRadius: radius.photoCard, borderCurve: "continuous" },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   rowText: { flex: 1, minWidth: 0, gap: 3, alignItems: "flex-start" },
   status: { borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3 },
   arrow: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },

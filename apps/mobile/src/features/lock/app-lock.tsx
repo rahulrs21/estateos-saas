@@ -6,10 +6,10 @@ import { ActivityIndicator, AppState, Modal, Platform, StyleSheet, View } from "
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSession } from "@/auth/session";
-import { LinearGradient } from "expo-linear-gradient";
 
 import { AuroraBackground } from "@/components/ui/backgrounds/aurora-background";
 import { Glyph } from "@/components/ui/glyph";
+import { HeroSurface } from "@/components/ui/hero-surface";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
 import { useLightStatusBarWhileShown } from "@/lib/status-bar";
@@ -189,7 +189,7 @@ function LockScreen({ locked, method, onUnlocked }: { locked: boolean; method: s
 
   return (
     <Modal visible animationType="none" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={() => undefined}>
-      <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.fill, { paddingTop: insets.top, paddingBottom: insets.bottom + 24 }]}>
+      <HeroSurface style={[styles.fill, { paddingTop: insets.top, paddingBottom: insets.bottom + 24 }]}>
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.aurora]}><AuroraBackground stars={false} /></View>
         <View style={styles.body}>
           <View style={styles.mark}><Glyph name="lock" size={32} color={colors.heroEnd} /></View>
@@ -225,7 +225,7 @@ function LockScreen({ locked, method, onUnlocked }: { locked: boolean; method: s
             <Text variant="caption" style={[styles.center, { color: colors.onHeroMuted }]}>You can sign in again with your password.</Text>
           </View>
         ) : null}
-      </LinearGradient>
+      </HeroSurface>
     </Modal>
   );
 }

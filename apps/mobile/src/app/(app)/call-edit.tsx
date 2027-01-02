@@ -11,9 +11,9 @@ import { FilterPill } from "@/components/ui/pill";
 import { FieldBox, FormCard, SwitchRow } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { DetailSkeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/toast";
 import { callCustomer } from "@/features/calls/call-model";
 import { useActiveCompany } from "@/features/company/active-company";
+import { useFinish } from "@/lib/action-done";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
 /** What the agent recorded about a call: the outcome (answered calls only), the notes and whether a follow-up is needed. */
@@ -33,7 +33,7 @@ export default function CallEditScreen() {
 }
 
 function Form({ call, callId, companyId }: { call: MobileCallDetail; callId: string; companyId: string }) {
-  const toast = useToast();
+  const finish = useFinish();
   const update = useUpdateCall(companyId, callId);
   const [outcome, setOutcome] = useState<CallOutcome | null>(call.outcome);
   const [notes, setNotes] = useState(call.notes ?? "");
@@ -46,7 +46,7 @@ function Form({ call, callId, companyId }: { call: MobileCallDetail; callId: str
     if (update.isPending) return;
     setError(null);
     update.mutate(callUpdateRequest(call, { outcome, notes, followUpRequired: followUp }), {
-      onSuccess: () => { guard.leave(); router.back(); toast("Call updated"); },
+      onSuccess: () => { guard.leave(); finish("Call updated", () => router.back()); },
       onError: failure => setError(failure instanceof ApiError ? failure.message : "The call could not be saved. Try again."),
     });
   }

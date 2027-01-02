@@ -9,17 +9,17 @@ import { NO_LEAD_FILTERS, useLeadList } from "@/api/leads";
 import { useActionSheet } from "@/components/ui/action-sheet";
 import { Monogram } from "@/components/ui/avatar";
 import { Glyph } from "@/components/ui/glyph";
-import { GradientButton } from "@/components/ui/gradient-button";
+import { ActionButton } from "@/components/ui/action-button";
 import { GroupedSection } from "@/components/ui/grouped-section";
 import { ListRow } from "@/components/ui/list-row";
 import { PressScale } from "@/components/ui/press-scale";
 import { Text } from "@/components/ui/text";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { leadRowInitials, leadSubtitle } from "@/features/leads/leads-model";
 import { defaultReminder, reminderIso } from "@/features/leads/new-lead-model";
 import { WhenPicker } from "@/features/leads/when-picker";
 import { FieldBox, FormCard, SheetHero } from "@/components/ui/rich-form";
+import { useFinish } from "@/lib/action-done";
 import { useDebounced } from "@/lib/use-debounced";
 import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
@@ -32,7 +32,7 @@ import { radius, space } from "@/theme/tokens";
 export default function BookViewingSheet() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const toast = useToast();
+  const finish = useFinish();
   const { company } = useActiveCompany();
   const { propertyId = "", title = "", leadId: forLead, leadName } = useLocalSearchParams<{ propertyId: string; title?: string; leadId?: string; leadName?: string }>();
   const { show, sheet } = useActionSheet();
@@ -56,8 +56,7 @@ export default function BookViewingSheet() {
       { leadId, propertyId, scheduledAt: reminderIso(when.day, when.hour), assignedMembershipId: page.membershipId, notes: null },
       {
         onSuccess: () => {
-          toast(`Viewing booked${chosen ? ` with ${chosen}` : ""}`);
-          router.back();
+          finish(`Viewing booked${chosen ? ` with ${chosen}` : ""}`, () => router.back());
         },
         onError: error => setMessage(error instanceof ApiError ? error.message : "The viewing could not be booked. Try again."),
       },
@@ -143,7 +142,7 @@ export default function BookViewingSheet() {
         </ScrollView>
 
         <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-          <GradientButton title="Book Viewing" busyLabel="Booking" disabled={!leadId || !page} busy={book.isPending} onPress={submit} />
+          <ActionButton title="Book Viewing" busyLabel="Booking" disabled={!leadId || !page} busy={book.isPending} failed={Boolean(message)} onPress={submit} />
         </View>
       </View>
       {sheet}

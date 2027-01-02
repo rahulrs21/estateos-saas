@@ -1,4 +1,3 @@
-import { LinearGradient } from "expo-linear-gradient";
 import { createContext, useContext, type ReactNode } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,6 +9,7 @@ import { controlRim, inputText, size } from "@/theme/tokens";
 
 import { AppleGlass, useAppleGlass } from "./apple-glass";
 import { Glyph, type SymbolName } from "./glyph";
+import { HeroSurface } from "./hero-surface";
 import { PressScale } from "./press-scale";
 import { Text } from "./text";
 
@@ -30,7 +30,7 @@ export function HeroHeader({ title, titleLines = 1, subtitle, actions, onBack, c
   const insets = useSafeAreaInsets();
   useLightStatusBar();
   return (
-    <LinearGradient colors={[colors.heroStart, colors.heroEnd]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 8 }]}>
+    <HeroSurface style={[styles.hero, { paddingTop: insets.top + 8 }]}>
       {onBack ? <View style={styles.backRow}><HeroButton symbol="back" label="Back" onPress={onBack} /></View> : null}
       <View style={styles.titleRow}>
         <View style={styles.titleText}>
@@ -40,7 +40,7 @@ export function HeroHeader({ title, titleLines = 1, subtitle, actions, onBack, c
         {actions ? <HeroActions>{actions}</HeroActions> : null}
       </View>
       {children}
-    </LinearGradient>
+    </HeroSurface>
   );
 }
 
@@ -96,7 +96,7 @@ export function HeroSearch({ value, onChangeText, placeholder, accessibilityLabe
   const colors = useColors();
   const dark = useScheme() === "dark";
   const glass = useGlass();
-  const ink = dark ? "#FFFFFF" : "#000000";
+  const ink = dark ? "#FFFFFF" : colors.label;
   return (
     <View style={[styles.search, { backgroundColor: dark ? "rgba(255,255,255,0.14)" : glass ? "rgba(255,255,255,0.82)" : "#FFFFFF" }, glass ? controlRim : null]}>
       <Glyph name="search" size={17} color={dark ? colors.onHeroMuted : colors.secondaryLabel} weight="medium" />

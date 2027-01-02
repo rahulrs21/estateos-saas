@@ -5,6 +5,7 @@ import { openingFrom } from "@/lib/opener";
 import { useColors } from "@/theme";
 import { PRESSED_OPACITY, radius, size } from "@/theme/tokens";
 
+import { ActionButton } from "./action-button";
 import { Glyph, type SymbolName } from "./glyph";
 import { Text } from "./text";
 
@@ -14,6 +15,8 @@ export interface ButtonProps {
   /** large: 50 tall (sheets, bottom bars). inline: 44 tall (inside cards). */
   size?: "large" | "inline";
   loading?: boolean;
+  /** What a main action says while it runs ("Approving"); its title otherwise. */
+  busyLabel?: string;
   disabled?: boolean;
   /** Fills the row's free space ("Draft Message" next to "Not Now"). */
   grow?: boolean;
@@ -46,10 +49,9 @@ function BaseButton({ title, onPress, size: height = "large", loading = false, d
   );
 }
 
-/** Filled with the tint: the one main action ("Book Viewing", "Draft Message"). */
-export function PrimaryButton(props: ButtonProps) {
-  const colors = useColors();
-  return <BaseButton {...props} background={colors.tint} foreground={colors.onTint} />;
+/** The one main action of a card or a page ("Approve", "Join with Video"): the Action Button, by its older name. */
+export function PrimaryButton({ loading, ...props }: ButtonProps) {
+  return <ActionButton {...props} busy={loading} />;
 }
 
 /** Tinted: a quieter action beside a primary one ("Share", "Not Now"). */

@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
   cell: { flex: 1, alignItems: "center", gap: 4, paddingVertical: 12, paddingHorizontal: 4, borderRadius: 16, borderCurve: "continuous" },
   cellLabel: { letterSpacing: 0.44 },
   card: { borderRadius: radius.richCard, borderCurve: "continuous", padding: 16, gap: 10 },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   cardTitle: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 2 },
   icon: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   infoRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16, paddingVertical: 10 },

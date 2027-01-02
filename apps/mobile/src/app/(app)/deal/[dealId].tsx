@@ -11,8 +11,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
 import { isDealId, papersMissing, useChangeDeal, useDeal, type DealChange } from "@/api/deals";
+import { ActionButton } from "@/components/ui/action-button";
 import { useActionSheet } from "@/components/ui/action-sheet";
-import { PrimaryButton, TintedButton } from "@/components/ui/buttons";
+import { TintedButton } from "@/components/ui/buttons";
 import { Glyph } from "@/components/ui/glyph";
 import { HeroButton, HeroHeader } from "@/components/ui/hero-header";
 import { ListRow } from "@/components/ui/list-row";
@@ -25,6 +26,7 @@ import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { dealState } from "@/features/deals/deal-row";
 import { RichCard } from "@/features/leads/lead-detail-rich";
+import { useFinish } from "@/lib/action-done";
 import { ask } from "@/lib/ask";
 import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
@@ -72,6 +74,9 @@ export default function DealScreen() {
 
 function Deal({ data, companyId, dealId }: { data: MobileDealDetail; companyId: string; dealId: string }) {
   const toast = useToast();
+  const finish = useFinish();
+  /** Which button the running change belongs to, so that one says it works. */
+  const [running, setRunning] = useState<"stage" | "decision" | null>(null);
   const { show, sheet } = useActionSheet();
   const change = useChangeDeal(companyId, dealId);
   const [allEvents, setAllEvents] = useState(false);
@@ -85,8 +90,9 @@ function Deal({ data, companyId, dealId }: { data: MobileDealDetail; companyId: 
   /** Saves one change. When only papers are missing, the member decides whether to go on without them. */
   function save(request: DealChange, done: string, anyway: string | null = null) {
     if (change.isPending) return;
+    setRunning(request.path === "parties" || request.path.startsWith("parties/") ? null : request.body.action === "STAGE" ? "stage" : "decision");
     change.mutate(request, {
-      onSuccess: () => toast(done),
+      onSuccess: () => finish(done),
       onError: error => {
         if (anyway && papersMissing(error)) {
           ask("Documents are missing", `${error.message} You can go on and add them later.`, [
@@ -139,10 +145,8 @@ function Deal({ data, companyId, dealId }: { data: MobileDealDetail; companyId: 
         {deal.status === "LOST" ? (
           <Text variant="subhead" color="secondaryLabel">{`Fell through at ${DEAL_STAGE_LABELS[deal.stage]}${deal.lostReason ? `: ${deal.lostReason.toLowerCase()}` : ""}.`}</Text>
         ) : <Stages deal={deal} />}
-        {next ? <PrimaryButton title={`Move to ${DEAL_STAGE_LABELS[next]}`} size="inline" disabled={change.isPending} onPress={() => moveTo(next)} /> : null}
-        {main ? (next
-          ? <TintedButton title={DEAL_DECISION_TEXT[main].button} size="inline" disabled={change.isPending} onPress={() => decide(main)} />
-          : <PrimaryButton title={DEAL_DECISION_TEXT[main].button} size="inline" disabled={change.isPending} onPress={() => decide(main)} />) : null}
+        {next ? <ActionButton title={`Move to ${DEAL_STAGE_LABELS[next]}`} busyLabel="Moving" size="inline" busy={change.isPending && running === "stage"} disabled={change.isPending} onPress={() => moveTo(next)} /> : null}
+        {main ? <ActionButton title={DEAL_DECISION_TEXT[main].button} busyLabel="Saving" size="inline" tone={next ? "quiet" : "filled"} symbol={next ? "checkmark" : "arrowRight"} busy={change.isPending && running === "decision"} disabled={change.isPending} onPress={() => decide(main)} /> : null}
         {others.length ? (
           <CardRow title="Move to another stage" tone="tint" onPress={() => show({ title: "Move to", actions: others.map(stage => ({ label: DEAL_STAGE_LABELS[stage], onPress: () => moveTo(stage) })) })} />
         ) : null}

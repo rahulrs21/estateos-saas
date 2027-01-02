@@ -56,7 +56,7 @@ export function CompanyPicker({ companies, activeId, onSwitched }: { companies: 
 const styles = StyleSheet.create({
   list: { gap: 10 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: radius.richCard, borderCurve: "continuous", borderWidth: 1.5 },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   icon: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
   text: { flex: 1, minWidth: 0, gap: 2 },
   check: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },

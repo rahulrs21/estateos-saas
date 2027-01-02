@@ -440,6 +440,7 @@ All times are shown as Dubai 12-hour time ("10:41 AM"). Use the shared `format-d
   4. Marketing consent on contacts.
   5. Lead qualification with AI, and the full AI analysis in a chat.
   6. Workflows on and off, campaign spend, and deal figures on Today and in Reports.
+  - **New look and Action Button (2027-01-02), at the owner's request:** "Ink and Emerald" colours for the whole app, a new Today (period, new leads and chart on the emerald top; four figures; leads by stage), one shared top for every screen, and Liquid Glass UI's Action Button on every main action. Rules: [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). No new native package, no server change. Also fixed: the average per day was wrong for 90 days and 12 months, whose bars are weeks and months; and the "Open" figure counted lost and won leads too, so it is now "All leads". **Checked on the Galaxy A73 (2027-01-02):** Today, Leads, a lead, a deal, sheets and Account, in light and dark, with and without Liquid Glass; Today and a sheet at double text size; the button saving, failing and trying again, frame by frame. Found and fixed there: the button crashed while moving, the clock vanished on light pages after scrolling, and words flickered as they changed. **Still to check:** Sign In, App Lock and voice with the new top, Reduce Motion, a release build, an iPhone.
   - **Stays on the website unless the owner asks:** integrations and API keys, the website builder, lead forms, property portals and company settings.
 
 ## Owner actions pending

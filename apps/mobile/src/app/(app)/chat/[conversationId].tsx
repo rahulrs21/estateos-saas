@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
   spinner: { margin: 16 },
   opening: { position: "absolute", top: 16, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999 },
   composer: { paddingTop: 12, paddingHorizontal: 14, gap: 10, borderTopLeftRadius: radius.richCard, borderTopRightRadius: radius.richCard, borderCurve: "continuous" },
-  composerShadow: { shadowColor: "#102A34", shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 8 },
+  composerShadow: { shadowColor: "#0A2C25", shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 8 },
   suggestions: { gap: 6 },
   row: { flexDirection: "row", gap: 6 },
   drafting: { flex: 1, height: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },

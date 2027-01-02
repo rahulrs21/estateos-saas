@@ -43,7 +43,7 @@ export const ContactRowCard = memo(function ContactRowCard({ contact, onPress }:
 
 const styles = StyleSheet.create({
   card: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: radius.richCard, borderCurve: "continuous" },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   text: { flex: 1, minWidth: 0, gap: 1 },
   arrow: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
 });

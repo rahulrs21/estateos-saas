@@ -13,9 +13,9 @@ import { NoInternet, waitsForInternet } from "@/components/ui/offline";
 import { ChoiceBox, ChoicePills, FieldBox, FormCard } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { DetailSkeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { AgentChoice, PriceField } from "@/features/inventory/form-parts";
+import { useFinish } from "@/lib/action-done";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
 const close = () => router.back();
@@ -67,7 +67,7 @@ export default function ListingFormScreen() {
 }
 
 function Form({ companyId, role, opened, title, options }: { companyId: string; role: string; opened: Opened; title: string; options: ReturnType<typeof useInventoryOptions> }) {
-  const toast = useToast();
+  const finish = useFinish();
   const { show, sheet } = useActionSheet();
   const save = useSaveListing(companyId);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -100,8 +100,7 @@ function Form({ companyId, role, opened, title, options }: { companyId: string; 
     save.mutate({ opened: record, propertyId: opened.propertyId, body: form.body }, {
       onSuccess: saved => {
         guard.leave();
-        toast(!record ? "Listing added as a draft" : saved.changed ? "Listing updated" : "Nothing to change");
-        router.back();
+        finish(!record ? "Listing added as a draft" : saved.changed ? "Listing updated" : "Nothing to change", () => router.back());
       },
       onError: error => fail(error instanceof ApiError ? error.message : "The listing could not be saved. Try again."),
     });

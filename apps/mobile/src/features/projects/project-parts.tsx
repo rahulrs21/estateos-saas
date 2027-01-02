@@ -101,7 +101,7 @@ export const DeveloperCard = memo(function DeveloperCard({ developer, onPress }:
 const styles = StyleSheet.create({
   card: { padding: 14, gap: 10, borderRadius: radius.richCard, borderCurve: "continuous" },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   top: { flexDirection: "row", alignItems: "center", gap: 12 },
   icon: { width: 46, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   text: { flex: 1, minWidth: 0, gap: 1 },

@@ -295,5 +295,5 @@ const styles = StyleSheet.create({
   starter: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: radius.photoCard, borderCurve: "continuous", paddingVertical: 14, paddingLeft: 16, paddingRight: 12 },
   starterText: { flex: 1, minWidth: 0 },
   starterArrow: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
 });

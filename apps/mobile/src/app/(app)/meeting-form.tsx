@@ -19,6 +19,7 @@ import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { ChoiceStrip } from "@/features/meetings/choice-strip";
 import { defaultStart, meetingTime, minutesLabel, passed, startChoices } from "@/features/meetings/meeting-model";
+import { useFinish } from "@/lib/action-done";
 import { dubaiDateTime } from "@/lib/follow-up-presets";
 import { addToCalendar } from "@/lib/phone-cards";
 import { requestId as newRequestId } from "@/lib/request-id";
@@ -108,6 +109,7 @@ function MeetingForm({ heading, subtitle, submitLabel, discard, initial, attende
 }) {
   const colors = useColors();
   const toast = useToast();
+  const finish = useFinish();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [draft, setDraft] = useState(initial);
   const [calendar, setCalendar] = useState(false);
@@ -135,12 +137,12 @@ function MeetingForm({ heading, subtitle, submitLabel, discard, initial, attende
     setProblem(null);
     save(draft).then(meetingId => {
       guard.leave();
-      router.back();
-      toast(saved);
-      if (calendar) {
+      finish(saved, () => {
+        router.back();
+        if (!calendar) return;
         addToCalendar({ id: meetingId, title: customer ? `${draft.title.trim()} (${customer})` : draft.title.trim(), startsAt: draft.startsAt, minutes: draft.minutes, location: (online ? draft.link : draft.location).trim() || null, notes: draft.agenda.trim() || null, reminder: 15 })
           .catch(() => toast("Saved, but this phone could not open its calendar", "error"));
-      }
+      });
     }, failure => {
       setProblem({ field: null, message: reason(failure, "The meeting could not be saved. Try again.") });
       scroll.current?.scrollTo({ y: 0, animated: true });

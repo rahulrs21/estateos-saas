@@ -60,7 +60,7 @@ export const ConversationCard = memo(function ConversationCard({ row, onPress, o
 
 const styles = StyleSheet.create({
   card: { flexDirection: "row", gap: 12, borderRadius: radius.photoCard, borderCurve: "continuous", padding: 14 },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   dot: { position: "absolute", top: 0, right: 0, width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
   body: { flex: 1, minWidth: 0, gap: 4 },
   top: { flexDirection: "row", alignItems: "baseline", gap: 8 },

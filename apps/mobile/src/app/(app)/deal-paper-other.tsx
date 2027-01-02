@@ -7,10 +7,10 @@ import { forgetPapers, useAddDealPapers, useDeal } from "@/api/deals";
 import { useActionSheet } from "@/components/ui/action-sheet";
 import { ChoiceBox, FieldBox, FormCard, SwitchRow } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { DealSheetLoading } from "@/features/deals/deal-sheet-loading";
 import { paperSources, usePickPapers, type PaperSource } from "@/features/deals/pick-papers";
+import { useFinish } from "@/lib/action-done";
 import type { Paper } from "@/lib/private-files";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
@@ -26,7 +26,7 @@ export default function DealPaperOtherScreen() {
 }
 
 function Form({ companyId, dealId }: { companyId: string; dealId: string }) {
-  const toast = useToast();
+  const finish = useFinish();
   const { show, sheet } = useActionSheet();
   const pick = usePickPapers();
   const add = useAddDealPapers(companyId, dealId);
@@ -54,7 +54,7 @@ function Form({ companyId, dealId }: { companyId: string; dealId: string }) {
     if (!papers.length) { setError("Choose a file."); return; }
     setError(null);
     const { added, failed, reason } = await add.mutateAsync({ papers, item: "OTHER", label, identity });
-    if (!failed) { guard.leave(); router.back(); toast(added === 1 ? "Document added" : `${added} files added`); return; }
+    if (!failed) { guard.leave(); finish(added === 1 ? "Document added" : `${added} files added`, () => router.back()); return; }
     // Those that arrived are not sent twice.
     setPapers(papers.slice(added));
     setError(added ? `${added} added, ${failed} not added. ${reason ?? "Try again."}` : reason ?? "The document was not added. Try again.");

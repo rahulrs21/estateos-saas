@@ -11,12 +11,14 @@ import { Text } from "@/components/ui/text";
 import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { showInvitationSent } from "@/features/team/invitation-sent";
+import { useFinish } from "@/lib/action-done";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
 /** Invites one person by email with a role below the member's own. They join on the web, signed in with that address. */
 export default function TeamInviteScreen() {
   const { company } = useActiveCompany();
   const toast = useToast();
+  const finish = useFinish();
   const invite = useInvite(company.id);
   const roles = grantableRoles(company.role);
   const [address, setAddress] = useState("");
@@ -33,7 +35,7 @@ export default function TeamInviteScreen() {
     setMessage(null);
     if (!email) { setEmailError("Enter a full email address."); return; }
     invite.mutate({ email, role }, {
-      onSuccess: sent => { guard.leave(); router.back(); showInvitationSent(sent, email, toast); },
+      onSuccess: sent => { guard.leave(); finish("Invitation saved", () => { router.back(); showInvitationSent(sent, email, toast); }, { quiet: true }); },
       onError: failure => setMessage(failure instanceof ApiError ? failure.message : "The invitation could not be created. Try again."),
     });
   }

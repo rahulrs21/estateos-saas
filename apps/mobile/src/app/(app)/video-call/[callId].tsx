@@ -88,7 +88,7 @@ function Call({ call, companyId }: { call: MobileVideoCallDetail; companyId: str
         {open && call.configured ? (
           inIt ? <PrimaryButton title="Return to the Call" size="inline" onPress={() => { void join(call.id, { video: true }); }} /> : (
             <>
-              <PrimaryButton title={live ? "Join with Video" : "Start with Video"} size="inline" loading={joiningId === call.id} disabled={joiningId !== null} onPress={() => { void join(call.id, { video: true }); }} />
+              <PrimaryButton title={live ? "Join with Video" : "Start with Video"} size="inline" busyLabel="Joining" loading={joiningId === call.id} disabled={joiningId !== null} onPress={() => { void join(call.id, { video: true }); }} />
               <TintedButton title={live ? "Join with Audio Only" : "Start with Audio Only"} size="inline" disabled={joiningId !== null} onPress={() => { void join(call.id, { video: false }); }} />
               {activeId ? <Text variant="footnote" color="secondaryLabel">Joining leaves the call you are in.</Text> : null}
             </>

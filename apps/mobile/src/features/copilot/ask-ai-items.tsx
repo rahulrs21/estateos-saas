@@ -115,7 +115,7 @@ function RecordRow({ card }: { card: CopilotCard }) {
 const styles = StyleSheet.create({
   question: { alignSelf: "flex-end", maxWidth: "78%", marginTop: 4 },
   answer: { borderRadius: radius.richCard, borderCurve: "continuous", paddingVertical: 16, paddingHorizontal: 16, gap: 12 },
-  shadow: { shadowColor: "#102A34", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  shadow: { shadowColor: "#0A2C25", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
   label: { flexDirection: "row", alignItems: "center", gap: 8 },
   badge: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   tools: { flexDirection: "row", flexWrap: "wrap", gap: 6 },

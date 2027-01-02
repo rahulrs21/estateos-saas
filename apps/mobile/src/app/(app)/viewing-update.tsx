@@ -13,10 +13,10 @@ import { FilterPill } from "@/components/ui/pill";
 import { ChoiceBox, FieldBox, FormCard, SwitchRow } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
 import { DetailSkeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
 import { defaultReminder, reminderIso } from "@/features/leads/new-lead-model";
 import { WhenPicker } from "@/features/leads/when-picker";
+import { useFinish } from "@/lib/action-done";
 import { dueLabel } from "@/lib/dates";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
@@ -44,7 +44,7 @@ export default function ViewingUpdateScreen() {
 }
 
 function Form({ companyId, leadId, data, viewing }: { companyId: string; leadId: string; data: LeadProperties; viewing: LeadViewing }) {
-  const toast = useToast();
+  const finish = useFinish();
   const { show, sheet } = useActionSheet();
   const update = useUpdateViewing(companyId, leadId, viewing.id);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -79,7 +79,7 @@ function Form({ companyId, leadId, data, viewing }: { companyId: string; leadId:
     if (!request.ok) { fail(request.message); return; }
     setError(null);
     update.mutate(request.body, {
-      onSuccess: () => { guard.leave(); router.back(); toast(closing ? "Viewing result saved" : "Viewing updated"); },
+      onSuccess: () => { guard.leave(); finish(closing ? "Viewing result saved" : "Viewing updated", () => router.back()); },
       onError: failure => fail(failure instanceof ApiError ? failure.message : "The viewing could not be saved. Try again."),
     });
   }

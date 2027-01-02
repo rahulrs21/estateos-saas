@@ -2,19 +2,21 @@ import type { ComponentRef, ReactNode, RefObject } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ActionButton } from "./action-button";
 import { Glyph } from "./glyph";
-import { GradientButton } from "./gradient-button";
 import { SheetHero } from "./rich-form";
 import { Text } from "./text";
 import { groundStyle, useColors } from "@/theme";
 import { radius, space } from "@/theme/tokens";
 
-export type SheetAction = { title: string; onPress: () => void; disabled?: boolean; busy?: boolean; busyLabel?: string };
+/** `danger`: it ends or deletes something, so the button is red. */
+export type SheetAction = { title: string; onPress: () => void; disabled?: boolean; busy?: boolean; busyLabel?: string; danger?: boolean };
 
 /**
  * A task sheet in the rich look (Add Note, Assign, Follow-up, Edit Lead…): the green top with its
  * title and close button, a rounded sheet of cards, the server's message when it refused, and the
- * main action pinned at the bottom on the green gradient.
+ * main action pinned at the bottom. When it has worked the button says so for a moment, and only
+ * then does the sheet close (`useFinish`); closing it sooner does the same at once.
  *
  * `fullScreen`: the screen is presented as a modal, which on Android covers the status bar, so the
  * top makes room for it. Sheets (iPhone, and Android form sheets) start below it already.
@@ -43,7 +45,7 @@ export function RichSheet({ title, subtitle, onClose, message, action, fullScree
         </ScrollView>
         {action ? (
           <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-            <GradientButton title={action.title} busyLabel={action.busyLabel} disabled={action.disabled} busy={action.busy} onPress={action.onPress} />
+            <ActionButton tone={action.danger ? "danger" : "filled"} title={action.title} busyLabel={action.busyLabel} disabled={action.disabled} busy={action.busy} failed={Boolean(message)} onPress={action.onPress} />
           </View>
         ) : null}
       </View>

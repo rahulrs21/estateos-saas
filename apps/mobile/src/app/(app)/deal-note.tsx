@@ -6,15 +6,15 @@ import { ApiError } from "@/api/client";
 import { useChangeDeal } from "@/api/deals";
 import { FieldBox, FormCard } from "@/components/ui/rich-form";
 import { RichSheet } from "@/components/ui/rich-sheet";
-import { useToast } from "@/components/ui/toast";
 import { useActiveCompany } from "@/features/company/active-company";
+import { useFinish } from "@/lib/action-done";
 import { useDiscardGuard } from "@/lib/use-discard-guard";
 
 /** A note in the deal's history, seen by everyone who can open the deal. */
 export default function DealNoteScreen() {
   const { dealId = "" } = useLocalSearchParams<{ dealId: string }>();
   const { company } = useActiveCompany();
-  const toast = useToast();
+  const finish = useFinish();
   const change = useChangeDeal(company.id, dealId);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +23,7 @@ export default function DealNoteScreen() {
     if (change.isPending || !note.trim()) return;
     setError(null);
     change.mutate({ path: "notes", body: { note: note.trim() } }, {
-      onSuccess: () => { guard.leave(); router.back(); toast("Note added"); },
+      onSuccess: () => { guard.leave(); finish("Note added", () => router.back()); },
       onError: failure => setError(failure instanceof ApiError ? failure.message : "The note could not be saved. Try again."),
     });
   }
