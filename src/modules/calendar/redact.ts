@@ -36,6 +36,8 @@ export function visibleEntries(viewer: Viewer, people: readonly string[], data: 
       id: `viewing-${canonicalUuid(row.id)}`, kind: "VIEWING", start, end: start + minutes * MINUTE, title: lead ? row.lead.fullName : "Viewing", detail: label || "This property is with a colleague now",
       ...(leadId ? { href: `/leads/${leadId}#lead-viewings` } : {}), ...(row.status === "COMPLETED" ? { done: true } : {}),
       viewing: { id: canonicalUuid(row.id), leadId, updatedAt: row.updatedAt, minutes, confirmation: row.customerConfirmation, property: label, propertyId: property ? canonicalUuid(row.propertyId) : null,
+        // Only for someone who sees both the client and the property.
+        notes: lead && property ? row.viewingNotes?.trim() || null : null,
         movable: row.status === "SCHEDULED" && lead && property && viewer.role !== "MANAGER" },
     });
   }

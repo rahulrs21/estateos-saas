@@ -151,6 +151,19 @@ export function registerCalendarCases({sdk, run, forbidden, dc}) {
       await cancel(id);
     });
 
+    it("reads notes with a viewing, and answers a time check only to those who may book it", async () => {
+      const id = (await book(agent, 105, {notes: "Ask for the key"})).viewing.id, none = "00000000-0000-4000-8000-000000000000";
+      assert.equal((await period(owner, [members[agent]])).viewings.find(row => key(row.id) === key(id)).viewingNotes, "Ask for the key");
+      const access = async (actorUid, organizationId = org) => { const found = await server(sdk.viewingTimeAccess, {organizationId, actorUid, leadId: lead, propertyId: property, viewingId: id}); return [found.lead, found.property, found.viewing].map(Boolean); };
+      for (const person of [owner, admin, agent]) assert.deepEqual(await access(person), [true, true, true]);
+      for (const person of [manager, agent2, former, foreign]) assert.deepEqual(await access(person), [false, false, false], person.split("-")[1]);
+      assert.deepEqual(await access(foreign, orgB), [false, false, false]);
+      const nothing = await server(sdk.viewingTimeAccess, {organizationId: org, actorUid: owner, leadId: lead, propertyId: none, viewingId: none});
+      assert.deepEqual([nothing.property, nothing.viewing], [null, null]);
+      await forbidden(sdk.viewingTimeAccess, owner, {organizationId: org, actorUid: owner, leadId: lead, propertyId: property, viewingId: id});
+      await cancel(id);
+    });
+
     it("lists only the person's own follow-ups and tasks", async () => {
       await run(sdk.scheduleLeadFollowUp, agent, {organizationId: org, leadId: lead, followUpAt: at(110), followUpNote: "Call about parking"});
       assert.equal((await period(agent, [members[agent]])).followUps.length, 1);

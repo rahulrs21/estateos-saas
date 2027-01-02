@@ -192,13 +192,18 @@ try {
   await clickText("Book viewing", "button"); await waitFor("!!document.querySelector('[role=dialog] input[type=search]')", "the client search");
   const choose = async () => { await field("Client", "Sara"); await dialogButton("Search"); await waitFor("[...document.querySelectorAll('[role=dialog] li button')].some(b=>b.textContent==='Sara Example')", "the client"); await clickText("Sara Example", "[role=dialog] li button"); };
   await choose(); await waitFor(seen("has no available property on their shortlist"), "the way to add a property");
+  /** The section stands right under the sticky bar of the lead's sections, not behind it. */
+  const under = id => `(()=>{const e=document.getElementById(${JSON.stringify(id)}),n=document.querySelector('nav[aria-label="Lead sections"]');if(!e||!n)return false;const gap=e.getBoundingClientRect().top-n.getBoundingClientRect().bottom;return gap>=0&&gap<90;})()`;
+  await clickText("Open the lead", "[role=dialog] a"); await waitFor(`location.hash === "#lead-shortlist" && ${under("lead-shortlist")}`, "the shortlist in view"); await pause(1500); assert.ok(await evaluate(under("lead-shortlist")), "it stays there while the rest loads"); await screenshot("calendar-open-lead");
+  await load(`/leads/${lead}#lead-shortlist`, under("lead-shortlist"), phone); await pause(1000); assert.ok(await evaluate(under("lead-shortlist")), "on a phone too");
   assert.equal((await send(`/api/leads/${lead}/properties`, {propertyId: unitId, status: "SAVED"})).status, 200);
   await load(at, grid); await clickText("Book viewing", "button"); await waitFor("!!document.querySelector('[role=dialog] input[type=search]')", "the client search");
   await choose(); await waitFor(open + " && document.querySelectorAll('[role=dialog] select').length === 4", "the viewing form");
-  await field("Date and time", `${monday}T10:00`); await field("Length", "90"); await screenshot("calendar-book");
+  await field("Date and time", `${monday}T10:00`); await field("Length", "90"); await field("Viewing notes", "Ask the guard for the key"); await screenshot("calendar-book");
   await dialogButton("Schedule viewing"); await waitFor(closed + " && " + card("Viewing: Sara Example"), "the new viewing on the calendar");
   assert.deepEqual(await cards("Sara Example"), ["Viewing: Sara Example, 10:00 AM to 11:30 AM, MARINA-1204, Dubai Marina"]);
-  pass("An agent books a viewing from the calendar, for a client's shortlisted property");
+  await evaluate(`[...document.querySelectorAll('${GRID} button')].find(b=>b.getAttribute('aria-label').includes('Sara Example')).click()`); await waitFor(seen("Ask the guard for the key"), "the notes in the popup"); await screenshot("calendar-notes"); await command("Input.dispatchKeyEvent", {type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27}); await waitFor(closed, "the closed popup");
+  pass("An agent books a viewing from the calendar, for a client's shortlisted property, and sees its notes there");
 
   // ------------------------------------------------------------ an empty place, and a clash
   const point = (date, hour) => evaluate(`(()=>{const c=document.querySelector('${GRID} [data-day="${date}"]').getBoundingClientRect();return {x:c.left+c.width/2,y:c.top+${hour}*48+4};})()`);
@@ -240,6 +245,23 @@ try {
   assert.equal(stale.status, 409); assert.notEqual(stale.body.error.code, "VIEWING_CLASH", "someone else's change is not a clash");
   pass("Dragging asks first, then moves the viewing, and the lead keeps the old and new time");
 
+  // ------------------------------------------------------------ outside working hours
+  const hours = "outside the agent's working hours (9:00 AM to 6:00 PM)", before = (await viewings()).length;
+  await load(at, grid); await clickText("Book viewing", "button"); await waitFor("!!document.querySelector('[role=dialog] input[type=search]')", "the client search"); await choose(); await waitFor("[...document.querySelectorAll('[role=dialog] label')].some(l=>l.textContent.startsWith('Date and time'))", "the viewing form");
+  await field("Date and time", `${tuesday}T18:20`); await dialogButton("Schedule viewing"); await waitFor(seen(`This time is ${hours}.`), "the working hours warning"); await screenshot("calendar-hours-warning");
+  assert.equal((await viewings()).length, before, "nothing is saved before the person decides");
+  await dialogButton("Book anyway"); await waitFor(closed + " && " + card("6:20 PM to 7:20 PM"), "the evening viewing");
+  const evening = (await viewings()).at(-1), moveTo = (date, time) => ({scheduledAt: dubai(date, time), durationMinutes: 60, expectedUpdatedAt: evening.updatedAt}), evenPath = `/api/leads/${lead}/viewings/${evening.id}/move`;
+  const both = await send(`/api/leads/${lead}/viewings`, {propertyId: unitId, assignedMembershipId: agent, scheduledAt: dubai(tuesday, "18:30"), durationMinutes: 60, refuseClash: true});
+  assert.deepEqual([both.status, both.body.error.code, both.body.error.message], [409, "VIEWING_CLASH", `The agent is busy at this time, and the property already has a viewing then. It is also ${hours}.`]);
+  for (const [date, time, words] of [[tuesday, "17:01", hours], [tuesday, "08:59", hours], [day(6), "10:00", "on the agent's day off"]]) { const refusal = await send(evenPath, moveTo(date, time)); assert.deepEqual([refusal.status, refusal.body.error.message], [409, `This time is ${words}.`], time); }
+  await load(at, card("6:20 PM")); const late = await point(wednesday, 20);
+  await evaluate(`(()=>{const b=[...document.querySelectorAll('${GRID} button')].find(b=>b.getAttribute('aria-label').includes('6:20 PM')),r=b.getBoundingClientRect(),t=document.querySelector('${GRID} [data-day="${wednesday}"]'),d=new DataTransfer(),e=(n,x,y)=>new DragEvent(n,{bubbles:true,cancelable:true,dataTransfer:d,clientX:x,clientY:y});b.dispatchEvent(e('dragstart',r.left+5,r.top+4));t.dispatchEvent(e('dragover',${late.x},${late.y}));t.dispatchEvent(e('drop',${late.x},${late.y}));b.dispatchEvent(e('dragend',0,0));})()`);
+  await waitFor(open, "the move form"); await dialogButton("Save new time"); await waitFor(`${seen(`This time is ${hours}.`)} && ${seen("Move anyway")}`, "the warning after a drag"); await dialogButton("Cancel"); await waitFor(closed, "the closed form");
+  assert.equal((await send(evenPath, moveTo(tuesday, "17:00"))).status, 200, "a viewing may end exactly as the day ends");
+  await dc.executeGraphql("mutation ($o: UUID!, $id: UUID!) { leadPropertyViewing_delete(key: {organizationId: $o, id: $id}) }", {variables: {o: org, id: evening.id}});
+  pass("A time outside the agent's working hours is a warning too, with a clash in the same message, when booking, moving and dragging");
+
   // ------------------------------------------------------------ own time
   await load(at, grid); await clickText("Block time", "button"); await waitFor(open, "the busy time form");
   await field("Title", "Dentist secret"); await field("From", `${tuesday}T09:00`);
@@ -260,12 +282,22 @@ try {
   // ------------------------------------------------------------ whose details
   const page = path => evaluate(`fetch(${JSON.stringify(path)}).then(r=>r.text())`), ids = (await viewings()).flatMap(row => [row.id, row.id.replaceAll("-", "").replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, "$1-$2-$3-$4-$5")]);
   await signIn("owner-a");
-  await load(`${at}&people=${agent}`, card("Sara Example")); assert.equal((await cards("Busy")).length, 1); assert.doesNotMatch(await page(`${at}&people=${agent}`), /Dentist/, "a private title is not even sent to the owner"); assert.ok(!await evaluate(seen("Send the floor plan")));
+  await load(`${at}&people=${agent}`, card("Sara Example")); assert.equal((await cards("Busy")).length, 1); assert.doesNotMatch(await page(`${at}&people=${agent}`), /Dentist/, "a private title is not even sent to the owner"); assert.doesNotMatch(await evaluate(`fetch(${JSON.stringify(`${at}&people=${agent}`)},{headers:{RSC:"1"}}).then(r=>r.text())`), /Dentist/, "nor when the page changes without reloading"); assert.ok(!await evaluate(seen("Send the floor plan")));
   await load(`/calendar?view=day&date=${wednesday}&people=${f.memberOwnerA},${agent}`, card("Sara Example")); assert.equal(await evaluate(`document.querySelectorAll('${GRID} [data-member]').length`), 2); await screenshot("calendar-day-team");
+  const otherUnit = randomUUID();
+  await dc.executeGraphql("mutation ($p: Property_Data!, $i: LeadPropertyInterest_Data!) @transaction { property_insert(data: $p) leadPropertyInterest_insert(data: $i) }", {variables: {p: {organizationId: org, id: otherUnit, propertyReference: "AAA-0008", community: "Dubai Marina", propertyType: "APARTMENT", inventoryStatus: "AVAILABLE", ...people}, i: {organizationId: org, leadId: lead, propertyId: otherUnit, status: "SAVED", ...people}}});
+  await load(at, grid); await clickText("Book viewing", "button"); await waitFor("!!document.querySelector('[role=dialog] input[type=search]')", "the client search"); await choose(); await waitFor("[...document.querySelectorAll('[role=dialog] label')].some(l=>l.textContent.startsWith('Date and time'))", "the viewing form");
+  const assigned = async () => evaluate(`(()=>{const s=document.getElementById(${JSON.stringify(await inputOf("Assigned agent"))});return {value:s.value,agent:[...s.options].filter(o=>o.disabled&&o.value).map(o=>o.textContent)};})()`);
+  await field("Property", otherUnit); await pause(200); const without = await assigned(); await screenshot("calendar-agent-unavailable");
+  assert.equal(without.value, ""); assert.equal(without.agent.length, 1); assert.match(without.agent[0], / \(no access to this property\)$/);
+  await field("Date and time", `${tuesday}T12:00`); const total = (await viewings()).length; await dialogButton("Schedule viewing"); await pause(700); assert.equal((await viewings()).length, total, "nobody is chosen for the person"); assert.ok(await evaluate(open));
+  await field("Property", unitId); await pause(200); const having = await assigned(); assert.deepEqual([having.value.replaceAll("-", ""), having.agent], [agent.replaceAll("-", ""), []], "the property decides again");
+  pass("The lead's agent stays in the list with the reason when they can't take the property, and nobody else is chosen silently");
+
   await signIn("manager-a");
   await load(`${at}&people=${agent}`, card("Busy")); assert.equal((await cards("Busy")).length, 3); await screenshot("calendar-week-manager");
   const html = await page(`${at}&people=${agent}`); assert.match(html, /busy-1/);
-  assert.doesNotMatch(html, /Sara|MARINA|Dentist|floor plan/); for (const id of [lead, unitId, ...ids]) assert.ok(!html.includes(id), "no hidden record's ID is sent");
+  assert.doesNotMatch(html, /Sara|MARINA|Dentist|floor plan|guard/); for (const id of [lead, unitId, ...ids]) assert.ok(!html.includes(id), "no hidden record's ID is sent");
   assert.ok(!await evaluate("[...document.querySelectorAll('button')].some(b=>b.textContent==='Book viewing')"));
   const move = (date, extra = {}) => ({scheduledAt: dubai(date, "16:00"), durationMinutes: 60, expectedUpdatedAt: moved.updatedAt, ...extra}), path = `/api/leads/${lead}/viewings/${first.id}/move`;
   assert.equal((await send(path, move(tuesday))).status, 403);

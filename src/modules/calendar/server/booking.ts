@@ -11,12 +11,13 @@ import { vaultKey } from "@/modules/inbox/vault";
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { canonicalUuid } from "@/modules/organizations/server/identifiers";
 import {
-  BOOKING_DAYS, bookingAnswerSchema, bookingLinkSchema, bookingState, clientActionSchema, confirmedMessage, freeTimes, holdFor, inviteMessage, publicProperty, reminderWording, remindFor, spokenTime, type Span,
+  BOOKING_DAYS, bookingAnswerSchema, bookingLinkSchema, bookingState, clientActionSchema, confirmedMessage, freeTimes, holdFor, inviteMessage, publicProperty, reminderWording, remindFor, spokenTime,
 } from "../booking";
 import { bookingLinkKey, bookingLinkValid, readBookingLinkKey } from "../booking-link";
-import { DAY, HOUR, MINUTE, overlaps, viewingMinutes, workingWeek } from "../model";
+import { DAY, MINUTE, overlaps } from "../model";
 import { propertyLabel } from "../redact";
 import type { BookingView, PublicBooking } from "../types";
+import { busyTimes, NONE } from "./busy";
 import { asServer, sdk, type Context } from "./data";
 
 /*
@@ -26,8 +27,6 @@ import { asServer, sdk, type Context } from "./data";
 
 const iso = (time: number) => new Date(time).toISOString();
 const BATCH = 50;
-/** Stands for "no viewing" and "no contact" where an operation needs an ID; it matches nothing. */
-const NONE = "00000000-0000-4000-8000-000000000000";
 
 function serverKey() {
   const key = vaultKey();
@@ -143,18 +142,6 @@ export async function draftBookingMessage(context: Context, rawLeadId: string, r
   if (!conversation) throw new WorkspaceError("NO_CONVERSATION", 409, "This lead has no conversation in the inbox yet. Copy the message instead.");
   await createReply(context, conversation.id, { content });
   return { conversationId: conversation.id };
-}
-
-// ---------------------------------------------------------------- free times
-
-async function busyTimes(who: { organizationId: string; id: string; membershipId: string; propertyId: string; viewingId: string }, from: number, to: number) {
-  const data = await asServer("BookingBusyTimes", dc => sdk.bookingBusyTimes(dc, { ...who, from: iso(from), to: iso(to), viewingsFrom: iso(from - 4 * HOUR), callsFrom: iso(from - 8 * HOUR) }));
-  const lasting = (start: string, minutes: number): Span => ({ start: Date.parse(start), end: Date.parse(start) + minutes * MINUTE });
-  const busy = [
-    ...data.viewings.map(row => lasting(row.scheduledAt, viewingMinutes(row.durationMinutes))), ...data.videoCalls.map(row => lasting(row.startsAt, row.durationMinutes)), ...data.held.map(row => lasting(row.startsAt!, row.durationMinutes)),
-    ...[...data.meetings, ...data.blocks].map(row => ({ start: Date.parse(row.startsAt), end: Date.parse(row.endsAt) })),
-  ];
-  return { busy, week: workingWeek(data.hours?.week) };
 }
 
 // ---------------------------------------------------------------- clients

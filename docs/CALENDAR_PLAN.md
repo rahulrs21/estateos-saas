@@ -59,6 +59,13 @@ One calendar for the team, a link where clients ask for a viewing time, WhatsApp
 - **Reminders:** sent by the every-minute worker and marked in the same transaction as the notification, so each is sent once. A new time brings a new reminder. A viewing booked less than an hour ahead is announced within about a minute.
 - **Limits:** up to 1,000 appointments of each kind on one page; the page says when some are missing. Holidays and public days off are not known to EstateOS.
 
+### Changes after the owner's test (2026-12-31)
+
+- **Assigned agent:** if the lead's agent can't take the chosen property, they stay in the list, disabled, as "(no access to this property)", and nobody is chosen for the person. The rule itself is unchanged: an agent needs both the lead and the property ([assignees.ts](../src/modules/calendar/assignees.ts)).
+- **Working hours:** booking, **Change time** and dragging warn when the viewing doesn't fit the assigned agent's hours, in the same message as a clash. The server checks in Dubai time ([time-check.ts](../src/modules/calendar/server/time-check.ts)). A viewing may start exactly as the day opens and end exactly as it closes. An agent who saved no hours has the default week. The phone app asks for no warnings, as before.
+- **Notes:** the calendar's details show a viewing's notes, only to someone who sees both the client and the property.
+- **Links to a lead's section** (`#lead-shortlist`, `#lead-viewings`) scroll once the section has loaded.
+
 ## 10B: booking link
 
 1. On a lead's shortlisted property, the agent selects **Send booking link**. EstateOS makes the link; the agent copies it or puts it in a reply, which is approved and sent like any other.

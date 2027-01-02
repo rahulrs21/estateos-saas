@@ -5,13 +5,15 @@ import { idSchema, parseInput } from "@/modules/communications/server/validation
 import { WorkspaceError } from "@/modules/organizations/server/errors";
 import { busyBlockSchema, moveViewingSchema, workingHoursSchema } from "../model";
 import { asServer, sdk, type Context } from "./data";
+import { warnOutsideHours } from "./time-check";
 
 const iso = (value: string) => new Date(value).toISOString();
 
-/** A viewing's new time or length. The database checks who may, and refuses a clash once unless it was accepted. */
+/** A viewing's new time or length. The database checks who may, and refuses a clash once unless it was accepted; working hours are checked first. */
 export async function moveViewing(context: Context, leadId: string, viewingId: string, body: unknown) {
   if (context.membership.role === "MANAGER") throw new WorkspaceError("PERMISSION_DENIED", 403, "Managers can't book or move viewings. Ask the agent, an owner or an administrator.");
   const input = parseInput(moveViewingSchema, body), ids = { leadId: parseInput(idSchema, leadId), viewingId: parseInput(idSchema, viewingId) };
+  if (!input.acceptClash) await warnOutsideHours(context, { ...ids, startsAt: input.scheduledAt, minutes: input.durationMinutes });
   await asServer("MoveLeadPropertyViewing", dc => sdk.moveLeadPropertyViewing(dc, {
     organizationId: context.organizationId, actorUid: context.request.user.uid, ...ids, expectedUpdatedAt: input.expectedUpdatedAt,
     scheduledAt: iso(input.scheduledAt), durationMinutes: input.durationMinutes, refuseClash: !input.acceptClash,

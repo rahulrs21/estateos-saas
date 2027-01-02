@@ -304,7 +304,7 @@ See [Deals and commissions](DEALS_PLAN.md).
 | Book and move viewings | All | No | Their own leads and properties |
 | Tasks and follow-ups on the calendar | Their own | Their own | Their own |
 
-Hidden details are removed on the server ([redact.ts](../src/modules/calendar/redact.ts)): the browser gets a start, an end and the word "Busy", never a record's ID. See [Calendar and viewing booking](CALENDAR_PLAN.md).
+A viewing's notes go only to someone who sees both its client and its property. The title of a colleague's blocked time is never read from the database, for owners either. Hidden details are removed on the server ([redact.ts](../src/modules/calendar/redact.ts)): the browser gets a start, an end and the word "Busy", never a record's ID. See [Calendar and viewing booking](CALENDAR_PLAN.md).
 
 ## Phase 10B: booking links
 

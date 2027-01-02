@@ -313,6 +313,7 @@ export interface CalendarPeriodData {
     durationMinutes?: number | null;
     status: LeadPropertyViewingStatus;
     customerConfirmation: LeadPropertyViewingConfirmation;
+    viewingNotes?: string | null;
     assignedMembershipId?: UUIDString | null;
     updatedAt: TimestampString;
   })[];
@@ -1372,6 +1373,27 @@ export interface ViewingRequestsToRemindVariables {
   limit: number;
 }
 
+export interface ViewingTimeAccessData {
+  lead?: {
+    id: UUIDString;
+  };
+  property?: {
+    id: UUIDString;
+  };
+  viewing?: {
+    propertyId: UUIDString;
+    assignedMembershipId?: UUIDString | null;
+  };
+}
+
+export interface ViewingTimeAccessVariables {
+  organizationId: UUIDString;
+  actorUid: string;
+  leadId: UUIDString;
+  propertyId: UUIDString;
+  viewingId: UUIDString;
+}
+
 export interface ViewingsToRemindData {
   viewings: ({
     organizationId: UUIDString;
@@ -1611,6 +1633,11 @@ export function addCalendarBlock(vars: AddCalendarBlockVariables, options?: Oper
 export function removeCalendarBlock(dc: DataConnect, vars: RemoveCalendarBlockVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveCalendarBlockData>>;
 /** Generated Node Admin SDK operation action function for the 'RemoveCalendarBlock' Mutation. Allow users to pass in custom DataConnect instances. */
 export function removeCalendarBlock(vars: RemoveCalendarBlockVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<RemoveCalendarBlockData>>;
+
+/** Generated Node Admin SDK operation action function for the 'ViewingTimeAccess' Query. Allow users to execute without passing in DataConnect. */
+export function viewingTimeAccess(dc: DataConnect, vars: ViewingTimeAccessVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ViewingTimeAccessData>>;
+/** Generated Node Admin SDK operation action function for the 'ViewingTimeAccess' Query. Allow users to pass in custom DataConnect instances. */
+export function viewingTimeAccess(vars: ViewingTimeAccessVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<ViewingTimeAccessData>>;
 
 /** Generated Node Admin SDK operation action function for the 'MoveLeadPropertyViewing' Mutation. Allow users to execute without passing in DataConnect. */
 export function moveLeadPropertyViewing(dc: DataConnect, vars: MoveLeadPropertyViewingVariables, options?: OperationOptions): Promise<ExecuteOperationResponse<MoveLeadPropertyViewingData>>;

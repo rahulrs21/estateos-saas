@@ -161,6 +161,12 @@ export function removeCalendarBlock(dcOrVarsOrOptions, varsOrOptions, options) {
   return dcInstance.executeMutation('RemoveCalendarBlock', inputVars, inputOpts);
 }
 
+export function viewingTimeAccess(dcOrVarsOrOptions, varsOrOptions, options) {
+  const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
+  dcInstance.useGen(true);
+  return dcInstance.executeQuery('ViewingTimeAccess', inputVars, inputOpts);
+}
+
 export function moveLeadPropertyViewing(dcOrVarsOrOptions, varsOrOptions, options) {
   const { dc: dcInstance, vars: inputVars, options: inputOpts} = validateAdminArgs(connectorConfig, dcOrVarsOrOptions, varsOrOptions, options, true, true);
   dcInstance.useGen(true);

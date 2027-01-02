@@ -4,6 +4,8 @@ import {
   addDays, addMonths, asBusy, busyBlockSchema, clockMinutes, closedHours, dayKey, dayStart, DAY, DEFAULT_WEEK, HOUR, isDayKey, lanes, lengthLabel, minuteOfDay, moveViewingSchema, onDay, overlaps, periodLabel,
   readCalendarQuery, snapToQuarter, step, viewDays, viewingMinutes, weekday, weekStart, workingHoursSchema, workingWeek, type CalendarEntry,
 } from "../src/modules/calendar/model";
+import { assigneeField } from "../src/modules/calendar/assignees";
+import { CLASH_WORDS, outsideHours, timeWarning } from "../src/modules/calendar/model";
 import { visibleEntries } from "../src/modules/calendar/redact";
 
 test("a day is a Dubai day, whatever the computer's own time zone", () => {
@@ -63,7 +65,7 @@ test("an older viewing without a length counts as an hour", () => {
 
 test("a busy time carries the person and the times, and nothing else", () => {
   const entry: CalendarEntry = { id: "viewing-secret", kind: "VIEWING", memberId: "m1", start: 1, end: 2, title: "Aisha Khan", detail: "DXB-101", href: "/leads/secret",
-    viewing: { id: "secret", leadId: "secret", updatedAt: "x", minutes: 60, confirmation: "PENDING", movable: true, property: "DXB-101", propertyId: "secret" } };
+    viewing: { id: "secret", leadId: "secret", updatedAt: "x", minutes: 60, confirmation: "PENDING", movable: true, property: "DXB-101", propertyId: "secret", notes: "secret" } };
   assert.deepEqual(asBusy(entry, 4), { id: "busy-4", kind: "BUSY", memberId: "m1", start: 1, end: 2, title: "Busy" });
   assert.doesNotMatch(JSON.stringify(asBusy(entry, 4)), /secret|Aisha|DXB/);
 });
@@ -157,4 +159,41 @@ test("an agent keeps an appointment whose lead or property went to a colleague, 
   const property = only("me", null);
   assert.equal(property.viewing!.movable, false); assert.doesNotMatch(JSON.stringify(property), /DXB/);
   assert.equal(only("me", "me", { status: "COMPLETED" }).viewing!.movable, false, "a finished viewing does not move");
+});
+
+test("the lead's agent stays in the list with nobody chosen when they can't take the property", () => {
+  const owner = { id: "owner", role: "OWNER", name: "Rahul" }, agent = { id: "agent", role: "AGENT", name: "Bany Cart" };
+  const data = { viewingAssignees: [owner, agent], leadAssignedMembershipId: "agent" } as Parameters<typeof assigneeField>[0];
+  assert.deepEqual(assigneeField(data, "agent"), { choices: [owner, agent], unavailable: null, initial: "agent" });
+  for (const propertyAssignee of [null, undefined, "colleague"]) assert.deepEqual(assigneeField(data, propertyAssignee), { choices: [owner], unavailable: agent, initial: "" }, "another property, another answer");
+  assert.equal(assigneeField(data, null, "owner").initial, "", "a calendar column chooses nobody for them either");
+  assert.equal(assigneeField(data, "agent", "owner").initial, "owner");
+  assert.equal(assigneeField({ ...data, leadAssignedMembershipId: null }, null).initial, "owner", "a lead without an agent keeps the first choice");
+  assert.deepEqual(assigneeField({ ...data, leadAssignedMembershipId: "manager" }, null), { choices: [owner], unavailable: null, initial: "" }, "a lead held by someone who can't take viewings");
+  assert.deepEqual(assigneeField({ viewingAssignees: [agent], leadAssignedMembershipId: "agent" } as typeof data, null), { choices: [], unavailable: agent, initial: "" });
+});
+
+test("a viewing may start as the day opens and end as it closes, in Dubai time", () => {
+  const at = (day: string, time: string) => Date.parse(`${day}T${time}:00+04:00`), monday = "2027-01-04", why = "outside the agent's working hours (9:00 AM to 6:00 PM)";
+  for (const [time, minutes, expected] of [["09:00", 60, null], ["08:59", 60, why], ["17:00", 60, null], ["17:01", 60, why], ["17:30", 60, why], ["18:00", 15, why], ["18:20", 60, why], ["14:00", 240, null], ["14:15", 240, why], ["23:30", 60, why], ["00:00", 60, why]] as const)
+    assert.equal(outsideHours(DEFAULT_WEEK, at(monday, time), minutes), expected, `${time} for ${minutes} minutes`);
+  assert.equal(outsideHours(DEFAULT_WEEK, at("2027-01-03", "10:00"), 60), "on the agent's day off");
+  assert.equal(outsideHours(DEFAULT_WEEK, Date.parse("2027-01-03T20:30:00Z"), 60), why, "it is already Monday in Dubai");
+  const own = DEFAULT_WEEK.map((day, index) => index === 0 ? { start: "12:00", end: "20:30" } : day);
+  assert.equal(outsideHours(own, at(monday, "19:30"), 60), null); assert.match(outsideHours(own, at(monday, "11:45"), 60)!, /12:00 PM to 8:30 PM/);
+});
+
+test("a clash and the working hours are one warning", () => {
+  assert.equal(timeWarning(false, false, null), null);
+  assert.equal(timeWarning(true, false, null), CLASH_WORDS.AGENT); assert.equal(timeWarning(false, true, null), CLASH_WORDS.PROPERTY);
+  assert.equal(timeWarning(false, false, "on the agent's day off"), "This time is on the agent's day off.");
+  assert.equal(timeWarning(true, true, "on the agent's day off"), "The agent is busy at this time, and the property already has a viewing then. It is also on the agent's day off.");
+});
+
+test("notes are for people who see the whole viewing", () => {
+  const notes = (role: "OWNER" | "ADMIN" | "MANAGER" | "AGENT", memberId: string, leadUid: string, propertyUid: string, viewingNotes: string | null = " Ask for the key \n") =>
+    visibleEntries(viewer(role), [memberId], period({ viewings: [viewing(memberId, leadUid, propertyUid, { viewingNotes })] }))[0]!;
+  for (const entry of [notes("OWNER", COLLEAGUE, "colleague", "colleague"), notes("ADMIN", COLLEAGUE, "colleague", "colleague"), notes("AGENT", ME, "me", "me")]) assert.equal(entry.viewing?.notes, "Ask for the key");
+  for (const entry of [notes("AGENT", ME, "colleague", "me"), notes("AGENT", ME, "me", "colleague"), notes("AGENT", COLLEAGUE, "colleague", "colleague"), notes("MANAGER", COLLEAGUE, "colleague", "colleague")]) assert.doesNotMatch(JSON.stringify(entry), /Ask for the key/);
+  assert.equal(notes("OWNER", COLLEAGUE, "colleague", "colleague", "  ").viewing?.notes, null);
 });

@@ -97,7 +97,7 @@ export interface CalendarEntry {
   detail?: string;
   href?: string;
   done?: boolean;
-  viewing?: { id: string; leadId: string | null; updatedAt: string; minutes: number; confirmation: "PENDING" | "CONFIRMED" | "DECLINED"; movable: boolean; property: string; propertyId: string | null };
+  viewing?: { id: string; leadId: string | null; updatedAt: string; minutes: number; confirmation: "PENDING" | "CONFIRMED" | "DECLINED"; movable: boolean; property: string; propertyId: string | null; notes: string | null };
   blockId?: string;
 }
 
@@ -149,6 +149,26 @@ export function closedHours(week: WorkingWeek, key: string): Array<{ from: numbe
   const day = week[weekday(key)];
   if (!day) return [{ from: 0, to: 24 * 60 }];
   return [{ from: 0, to: clockMinutes(day.start) }, { from: clockMinutes(day.end), to: 24 * 60 }].filter(part => part.from < part.to);
+}
+
+const clockLabel = (minutes: number) => `${Math.floor(minutes / 60) % 12 || 12}:${String(minutes % 60).padStart(2, "0")} ${minutes % 1440 < 720 ? "AM" : "PM"}`;
+/** Why a viewing doesn't fit the person's week, in the words of the warning; null when it does. It may start as they open and end as they close. */
+export function outsideHours(week: WorkingWeek, start: number, minutes: number): string | null {
+  const day = week[weekday(dayKey(start))], from = minuteOfDay(start);
+  if (!day) return "on the agent's day off";
+  const opens = clockMinutes(day.start), closes = clockMinutes(day.end);
+  return from >= opens && from + minutes <= closes ? null : `outside the agent's working hours (${clockLabel(opens)} to ${clockLabel(closes)})`;
+}
+/** What is in the way of a time. The words never say what is booked. */
+export const CLASH_WORDS = {
+  BOTH: "The agent is busy at this time, and the property already has a viewing then.",
+  AGENT: "The agent is busy at this time.",
+  PROPERTY: "The property already has a viewing at this time.",
+};
+/** One warning for everything the person may accept with "Book anyway"; null when nothing is in the way. */
+export function timeWarning(agentBusy: boolean, propertyBusy: boolean, outside: string | null) {
+  const clash = agentBusy && propertyBusy ? CLASH_WORDS.BOTH : agentBusy ? CLASH_WORDS.AGENT : propertyBusy ? CLASH_WORDS.PROPERTY : null;
+  return clash && outside ? `${clash} It is also ${outside}.` : clash ?? (outside ? `This time is ${outside}.` : null);
 }
 
 // ---------------------------------------------------------------- input

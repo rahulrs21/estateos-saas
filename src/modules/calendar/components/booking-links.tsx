@@ -13,11 +13,12 @@ import { leadRequest } from "@/modules/leads/client";
 import { formatLeadDate, fromDubaiDateTimeInput, LeadField, LeadFormMessage, selectClassName, textareaClassName, toDubaiDateTimeInput } from "@/modules/leads/components/lead-ui";
 import type { LeadPropertyData } from "@/modules/leads/server/property-service";
 import { copyText } from "@/modules/video-calls/components/client-link";
+import { assigneeField } from "../assignees";
 import { bookingAnswerSchema, bookingLinkSchema } from "../booking";
 import { DEFAULT_VIEWING_MINUTES, lengthLabel, VIEWING_LENGTHS } from "../model";
 import type { BookingView } from "../types";
+import { AssigneeSelect } from "./assignee-select";
 import { FormEnd } from "./calendar-form";
-import { assigneeChoices } from "./schedule-viewing-form";
 import { useCalendarAction } from "./use-calendar-action";
 
 const when = (time: number) => formatLeadDate(new Date(time).toISOString(), true);
@@ -49,8 +50,7 @@ function ClientMessage({ booking, kind, organizationId }: { booking: BookingView
 /** Makes the link for one shortlisted property, or shows the one there is. */
 export function BookingLinkDialog({ leadId, data, propertyId, reference, booking, disabled }: { leadId: string; data: LeadPropertyData; propertyId: string; reference: string; booking?: BookingView; disabled: boolean }) {
   const id = useId(), [open, setOpen] = useState(false), [renewing, setRenewing] = useState(false), { run, pending, error, setError, reset } = useCalendarAction(data.organizationId);
-  const choices = assigneeChoices(data, data.shortlist.find(item => item.propertyId === propertyId)?.property.assignedMembershipId);
-  const assignee = [booking?.agentId, data.leadAssignedMembershipId].find(wanted => choices.some(row => row.id === wanted)) ?? choices[0]?.id ?? "";
+  const assignee = assigneeField(data, data.shortlist.find(item => item.propertyId === propertyId)?.property.assignedMembershipId, booking?.agentId);
   // After a viewing took place, its link has nothing left to offer.
   const current = booking?.link && booking.step !== "DONE" ? booking : undefined;
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -67,10 +67,10 @@ export function BookingLinkDialog({ leadId, data, propertyId, reference, booking
         <p className="text-xs leading-5 text-muted-foreground">Shows {current.agent}&apos;s free times for a viewing of {lengthLabel(current.minutes)}. Works until {formatLeadDate(current.expiresAt, true)}. The page never shows the unit number or address.</p>
         <Button type="button" size="sm" variant="ghost" className="-ml-2.5 text-muted-foreground" onClick={() => setRenewing(true)}><RefreshCw aria-hidden="true" />Make a new link</Button>
       </div> : <form onSubmit={submit} onChange={reset} aria-busy={pending} className="space-y-4">
-        <LeadField id={`${id}-agent`} label="Agent" hint={choices.length ? "The client sees this person's name and free times." : "No one can take this viewing yet. Assign the lead and the property to the same agent, or ask an administrator."}><select id={`${id}-agent`} name="assignedMembershipId" className={selectClassName} defaultValue={assignee} required>{choices.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></LeadField>
+        <AssigneeSelect id={`${id}-agent`} label="Agent" hint="The client sees this person's name and free times." field={assignee} />
         <LeadField id={`${id}-length`} label="Length"><select id={`${id}-length`} name="durationMinutes" className={selectClassName} defaultValue={booking?.minutes ?? DEFAULT_VIEWING_MINUTES}>{[...new Set<number>([...VIEWING_LENGTHS, booking?.minutes ?? DEFAULT_VIEWING_MINUTES])].sort((a, b) => a - b).map(value => <option key={value} value={value}>{lengthLabel(value)}</option>)}</select></LeadField>
         {current && <p className="text-xs leading-5 text-muted-foreground">The link you have now stops working. A time the client already asked for or booked stays.</p>}
-        <FormEnd clash="" anyway="" error={error} pending={pending} save={current ? "Replace the link" : "Create link"} disabled={!choices.length} onCancel={current ? () => setRenewing(false) : undefined} />
+        <FormEnd clash="" anyway="" error={error} pending={pending} save={current ? "Replace the link" : "Create link"} disabled={!assignee.choices.length} onCancel={current ? () => setRenewing(false) : undefined} />
       </form>}
     </DialogContent>
   </Dialog>;
