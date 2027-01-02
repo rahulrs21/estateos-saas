@@ -123,6 +123,13 @@ function Workspace() {
             {/* AI Content: the drafts and one draft draw their own green header; writing and editing are sheets. */}
             <Stack.Screen name="ai-content" options={{ ...pushOptions(colors), title: "AI Content", headerShown: false }} />
             <Stack.Screen name="ai-draft/[draftId]" options={{ ...pushOptions(colors), title: "Draft", headerShown: false }} />
+            {/* Deals: the list and a deal draw their own green header; the forms are sheets. */}
+            <Stack.Screen name="deals" options={{ ...pushOptions(colors), title: "Deals", headerShown: false }} />
+            <Stack.Screen name="deal/[dealId]" options={{ ...pushOptions(colors), title: "Deal", headerShown: false }} />
+            <Stack.Screen name="deal-form" options={richSheetOptions(colors, "Deal")} />
+            <Stack.Screen name="deal-decision" options={richSheetOptions(colors, "Deal")} />
+            <Stack.Screen name="deal-person" options={richSheetOptions(colors, "Add Person")} />
+            <Stack.Screen name="deal-note" options={richSheetOptions(colors, "Add Note")} />
             <Stack.Screen name="team" options={{ ...pushOptions(colors), title: "Team", headerShown: false }} />
             <Stack.Screen name="campaign" options={{ ...pushOptions(colors), title: "Campaign", headerShown: false }} />
             <Stack.Screen name="meeting/[meetingId]" options={{ ...pushOptions(colors), title: "Meeting", headerShown: false }} />

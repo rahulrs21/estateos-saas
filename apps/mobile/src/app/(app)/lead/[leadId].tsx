@@ -6,6 +6,7 @@ import { Linking, RefreshControl, ScrollView, StyleSheet, View } from "react-nat
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useCallHistory } from "@/api/calls";
+import { useLeadDeals } from "@/api/deals";
 import { ApiError } from "@/api/client";
 import { useLeadConversation } from "@/api/inbox";
 import { isLeadId, useAddLeadNote, useAnalyzeLead, useLead, useLeadInsights, useLeadPreview, useMoveLeadStage, useViewingBrief } from "@/api/leads";
@@ -31,6 +32,7 @@ import {
 } from "@/features/leads/lead-detail-rich";
 import { openViewing, ShortlistCard, ViewingsCard } from "@/features/leads/lead-properties-cards";
 import { useAvatarFlight } from "@/features/leads/lead-transition";
+import { LeadDealsCard } from "@/features/deals/deal-cards";
 import { MeetingsCard } from "@/features/meetings/meetings-card";
 import { VideoCallsCard } from "@/features/video/video-calls-card";
 import { ask } from "@/lib/ask";
@@ -55,6 +57,7 @@ export default function LeadDetailScreen() {
   const calls = useCallHistory(company.id, subject, isLeadId(leadId));
   const meetings = useMeetings(company.id, "ALL", subject, isLeadId(leadId));
   const videoCalls = useSubjectVideoCalls(company.id, subject, isLeadId(leadId));
+  const deals = useLeadDeals(company.id, leadId);
   const toast = useToast();
   const conversationId = useLeadConversation(company.id, leadId).data ?? null;
   const move = useMoveLeadStage(company.id, leadId);
@@ -94,7 +97,7 @@ export default function LeadDetailScreen() {
 
   const refresh = async () => {
     setRefreshing(true);
-    try { await Promise.all([detail.refetch(), insights.refetch(), calls.refetch(), meetings.refetch(), videoCalls.refetch(), ...(editable ? [properties.refetch()] : [])]); } finally { setRefreshing(false); }
+    try { await Promise.all([detail.refetch(), insights.refetch(), calls.refetch(), meetings.refetch(), videoCalls.refetch(), deals.refetch(), ...(editable ? [properties.refetch()] : [])]); } finally { setRefreshing(false); }
   };
   // "More": Mark as Lost, chosen from the sheet, is the confirmation (as in iOS).
   const lost = choice && pipeline?.lost ? { choice, option: pipeline.lost } : null;
@@ -182,6 +185,8 @@ export default function LeadDetailScreen() {
           onEmail={email}
           onSave={() => { saveToContacts(lead).catch(() => toast("This phone could not open its contacts", "error")); }}
         />
+
+        <LeadDealsCard query={deals} leadId={leadId} />
 
         <CallsCard history={calls.data} subject={subject} phone={lead.phone} now={now} />
 

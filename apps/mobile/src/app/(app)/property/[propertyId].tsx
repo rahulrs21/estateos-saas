@@ -5,6 +5,7 @@ import { useState } from "react";
 import { RefreshControl, ScrollView, Share, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { usePropertyDeals } from "@/api/deals";
 import { isPropertyId, useProperty, usePropertyLeads } from "@/api/inventory";
 import { useActionSheet } from "@/components/ui/action-sheet";
 import { Glyph } from "@/components/ui/glyph";
@@ -20,6 +21,7 @@ import { askAbout } from "@/features/copilot/ask-subject";
 import { AddPhotosButton } from "@/features/inventory/add-photos";
 import { InventoryPhoto } from "@/features/inventory/inventory-parts";
 import { PropertyLeadsCard } from "@/features/inventory/property-leads-card";
+import { PropertyDealsCard } from "@/features/deals/deal-cards";
 import { addListing, PropertyListingsCard } from "@/features/inventory/property-listings-card";
 import { detailRows, placeLine, shareMessage, statusLine } from "@/features/inventory/property-model";
 import { FrostedButton, FrostedGroup, InfoCard, InfoRow, InfoStrip, LocationMap } from "@/features/inventory/property-parts";
@@ -45,6 +47,7 @@ export default function PropertyDetailScreen() {
   const { company } = useActiveCompany();
   const detail = useProperty(company.id, propertyId);
   const leads = usePropertyLeads(company.id, propertyId, Boolean(detail.data));
+  const deals = usePropertyDeals(company.id, propertyId, Boolean(detail.data));
   const { show, sheet } = useActionSheet();
   const [photo, setPhoto] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -55,7 +58,7 @@ export default function PropertyDetailScreen() {
   const book = () => { if (property) router.push({ pathname: "/book-viewing", params: { propertyId: property.id, title: property.title } }); };
   const refresh = async () => {
     setRefreshing(true);
-    try { await Promise.all([detail.refetch(), leads.refetch()]); } finally { setRefreshing(false); }
+    try { await Promise.all([detail.refetch(), leads.refetch(), deals.refetch()]); } finally { setRefreshing(false); }
   };
 
   const buttons = (
@@ -155,6 +158,8 @@ export default function PropertyDetailScreen() {
           </InfoCard>
 
           <PropertyListingsCard companyId={company.id} role={company.role} detail={detail.data!} show={show} />
+
+          <PropertyDealsCard deals={deals.data?.deals} />
 
           <PropertyLeadsCard query={leads} />
 

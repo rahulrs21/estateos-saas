@@ -22,3 +22,4 @@ export * from "../../../src/modules/mobile/team";
 export * from "../../../src/modules/mobile/video-calls";
 export * from "../../../src/modules/mobile/lead-properties";
 export * from "../../../src/modules/mobile/inventory-forms";
+export * from "../../../src/modules/mobile/deals";

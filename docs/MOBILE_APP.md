@@ -248,6 +248,16 @@ Owners and administrators add and edit properties; they and agents add and edit 
 - **Stays on the web:** the map pin, amenities, features, payment plans, projects and buildings, and archiving a property. An address edited on the phone does not move the pin.
 - `tests/mobile-inventory-forms.test.ts` holds the form's rules to the server's schemas.
 
+### Deals
+
+Account → Shortcuts → Deals, and a Deals card on every lead and on a property that has one. The rules are the website's ([DEALS_PLAN.md](DEALS_PLAN.md)); deals record money owed and paid, they never move money.
+
+- **Reading:** four addresses for the app over the web's own readers (`src/modules/mobile/server/deals.ts`): `/api/mobile/deals`, `/api/mobile/deals/[dealId]`, `/api/mobile/leads/[leadId]/deals` and `/api/mobile/inventory/properties/[propertyId]/deals`. Owners and administrators see every deal; others see the deals they are responsible for or have a share in.
+- **Changing:** the web's endpoints (`/api/deals...`) only, with the version the member saw. The app offers the moves the rules allow (`tests/mobile-deals.test.ts` compares them with `planMove`), and the server decides again.
+- **Missing papers** never stop a deal: the server names them (`DOCUMENTS_MISSING`), the app asks, and "Move Anyway" sends `acceptMissing`.
+- **In words:** history, papers and the lost reason are sent as text, so a new kind on the web never breaks an installed app. File names are never sent.
+- **Commission:** owners and administrators see the fees and every share, anyone else only their own share. View only; fees, shares and document files are changed on the website.
+
 ### Inventory (reading)
 
 - `GET /api/mobile/inventory?view=properties|listings&search=&propertyStatus=&listingStatus=&page=` returns one page of one segment, and both segments' counts (the other segment is counted with a one-row read).

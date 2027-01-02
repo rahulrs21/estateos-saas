@@ -37,6 +37,7 @@ jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => 
 jest.mock("@/api/inbox", () => ({ useLeadConversation: () => ({ data: mockConversation }), useFileSource: (path: string | null) => mockFile(path) }));
 jest.mock("@/api/inventory", () => ({ inventoryMediaPath: (id: string) => `/media/${id}`, useProperty: (...args: unknown[]) => mockProperty(...args) }));
 jest.mock("@/api/calls", () => ({ useCallHistory: () => ({ data: mockCalls, refetch: jest.fn() }) }));
+jest.mock("@/api/deals", () => ({ useLeadDeals: () => ({ data: undefined, isError: false, refetch: jest.fn() }) }));
 jest.mock("@/api/lead-properties", () => ({ useLeadProperties: () => ({ data: mockProperties, isError: false, refetch: jest.fn() }), useSaveInterest: () => ({ mutate: jest.fn(), isPending: false }) }));
 jest.mock("@/api/meetings", () => ({ useMeetings: () => ({ data: undefined, isError: false, refetch: jest.fn() }) }));
 jest.mock("@/api/video-calls", () => ({ useSubjectVideoCalls: () => ({ data: undefined, isError: false, refetch: jest.fn() }) }));

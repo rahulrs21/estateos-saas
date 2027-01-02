@@ -32,6 +32,7 @@ jest.mock("react-native-maps", () => {
   return { __esModule: true, default: Map, Marker: ({ children }: { children?: unknown }) => <View testID="pin">{children as never}</View>, Circle: () => <View testID="area" /> };
 });
 jest.mock("@/features/company/active-company", () => ({ useActiveCompany: () => ({ company: { id: "c1", name: "Demo Realty", role: "AGENT" } }) }));
+jest.mock("@/api/deals", () => ({ usePropertyDeals: () => ({ data: undefined, isError: false, refetch: jest.fn() }) }));
 jest.mock("@/api/inventory-forms", () => ({ useListingStep: () => ({ mutate: jest.fn(), isPending: false }) }));
 jest.mock("@/api/inbox", () => ({ useFileSource: () => ({ data: undefined }) }));
 jest.mock("@/api/inventory", () => ({

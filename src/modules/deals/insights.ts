@@ -128,5 +128,6 @@ export function sumCampaignDeals(items: (CampaignDeals | undefined)[]): Campaign
 
 /** Fils earned for each AED 1 spent. Only when everything was spent in AED: currencies are never converted. */
 export function returnPerDirham(earned: number, spend: readonly { currency: string; amountMinor: number }[]) {
-  return spend.length === 1 && spend[0].currency === "AED" && spend[0].amountMinor > 0 ? Math.round(earned / spend[0].amountMinor * 100) : null;
+  const [only] = spend;
+  return only && spend.length === 1 && only.currency === "AED" && only.amountMinor > 0 ? Math.round(earned / only.amountMinor * 100) : null;
 }
